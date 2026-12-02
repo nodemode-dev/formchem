@@ -7,7 +7,9 @@
 .fc-brand:hover { background: var(--bg-hover); }
 .fc-brand-name { color: var(--text-primary); font-size: var(--fc-13); font-weight: 600; letter-spacing: 0.2px; }
 .fc-mark { display: block; flex: none; }
-.fc-menubar { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.fc-menubar { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.fc-menubar::-webkit-scrollbar { display: none; }
+.fc-menu-btn { flex: none; }
 .fc-menu-btn { height: var(--ctl-md); padding: 0 var(--space-2); border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font-size: var(--fc-12); cursor: default; }
 .fc-menu-btn:hover, .fc-menu-btn.is-open { background: var(--bg-tertiary); color: var(--text-primary); }
 .has-native-menus .fc-titlebar { grid-template-columns: auto minmax(0, 1fr) auto; }

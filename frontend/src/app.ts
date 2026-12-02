@@ -276,6 +276,12 @@ export function startApp(): ShellHosts {
 
   const menus = buildMenus(() => ext.menuItems(), () => recentIds);
   new MenuBar(h.menubar, commands, menus);
+  h.menubar.addEventListener('wheel', (e) => {
+    const bar = h.menubar;
+    if (bar.scrollWidth <= bar.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    bar.scrollLeft += e.deltaY;
+  }, { passive: false });
   if (wantsNativeMenus()) {
     native = new NativeMenus(commands, () => menus);
     rebuildNative();
