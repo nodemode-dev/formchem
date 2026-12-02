@@ -35,7 +35,7 @@ interface FragRec {
   circleNodes: Keyed;
 }
 
-interface TextRec { ref: DocObject; styleKey: string; epoch: number; box: Box; node: SVGGElement }
+interface TextRec { ref: DocObject; styleRefs: unknown[]; style: Style; styleKey: string; epoch: number; box: Box; node: SVGGElement }
 
 type TextLike = TextObject | CaptionObject;
 
@@ -365,11 +365,11 @@ export function createRenderer(): FormChemRenderer {
 
   function syncText(id: Id, obj: TextLike): number {
     const prev = texts.get(id);
-    const st = styleFor(doc!, obj, undefined);
+    const st = styleFor(doc!, obj, prev);
     if (prev && prev.ref === obj && prev.styleKey === st.styleKey && prev.epoch === measure.epoch) return 0;
     const view = textView(obj, st.style, obj.color ?? st.style.foreground);
     const node = textNodes!.get(id);
-    texts.set(id, { ref: obj, styleKey: st.styleKey, epoch: measure.epoch, box: view.box, node });
+    texts.set(id, { ref: obj, styleRefs: st.styleRefs, style: st.style, styleKey: st.styleKey, epoch: measure.epoch, box: view.box, node });
     return textNodes!.patch(id, view.specs) ? 1 : 0;
   }
 
