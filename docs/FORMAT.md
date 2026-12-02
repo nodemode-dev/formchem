@@ -18,6 +18,8 @@ The contract every part of FormChem reads and writes: the document model (`docum
 - Ops and transactions
 - Validation
 - Coalescing
+- Shared examples
+- Versioning
 
 ## Units and identifiers
 
@@ -48,7 +50,7 @@ Ids are short random strings: a one-letter kind prefix and 8 characters from `[a
 
 The prefix is a hint for people reading the JSON. Readers never parse it and accept any id matching `^[A-Za-z0-9_-]{1,64}$` (imported files bring their own). Writers never renumber ids. Built-in style preset ids are fixed names (below) and are not document records.
 
-In a map (a JSON object keyed by id, such as `objects`, `atoms`, `bonds`), the key equals the record's `id` field.
+In a map (a JSON object keyed by id, such as `objects`, `atoms`, `bonds`), the key equals the record's `id` field. The order of keys in a map carries no meaning (undo may put a restored key last); everything ordered is a list (`pages`, a page's `order`, `children`, `runs`) or an explicit field (a bond's `z`).
 
 ## document.json
 
@@ -431,4 +433,47 @@ The window shows a drag as a local preview and commits one transaction when the 
 - the new one's `at` is at most 1000 ms after the previous one's `at`,
 - no other transaction was applied to the document in between, and the previous one has not been undone.
 
-The merged transaction keeps the previous `id` and `label`, takes the new `at`, and has the previous ops followed by the new ops, compacted: a `set` is dropped when a later `set` in the list has the same path and no op between them has a path that may overlap it, and the later `set` takes the dropped one's `old` (a set whose `value` then equals its `old`, both present or both absent, is dropped). Two paths may overlap when one is as long as or longer than the other and, key by key over the shorter length, the keys are equal or both are an integer or an id step. The merged `inverse` is computed from the merged `ops` as usual. Keys name the stream: `"nudge"`, `"drag:[gesture id]"`, `"style:[field]"`, `"label:[atom id]"`.
+The merged transaction keeps the previous `id`, `label` and `coalesce`, takes the new `at`, and has the previous ops followed by the new ops, compacted. Compaction walks the list in order; for each `set` it looks back for an earlier `set` with the same path, stopping at the first op whose path may overlap; when it finds one, it removes the earlier set and the later set takes its `old`. Then every `set` whose `value` equals its `old` (both present and deeply equal, or both absent) is dropped. Two paths may overlap when, key by key over the shorter length, the keys are equal or both are an integer or an id step (an index and an id step may name the same item). The merged `inverse` is computed from the merged `ops` as usual. Keys name the stream: `"nudge"`, `"drag:[gesture id]"`, `"style:[field]"`, `"label:[atom id]"`.
+
+## Shared examples
+
+Both implementations must produce exactly these normalised ops, inverses and outcomes. Ids are short here for reading. Every example starts from the document left by the one before it; the first starts from this document (root fields other than `pages` and `objects` as in the document.json example):
+
+```json
+"pages": [ { "id": "p1", "size": { "w": 595.28, "h": 841.89 }, "order": ["f1"] } ],
+"objects": { "f1": { "id": "f1", "kind": "fragment",
+  "atoms": { "a1": { "id": "a1", "element": "C", "x": 100, "y": 200 }, "a2": { "id": "a2", "element": "C", "x": 112.47, "y": 192.8 } },
+  "bonds": { "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1 } } } }
+```
+
+Below, `F` stands for the path prefix `["objects", "f1"]` (so `F+atoms,a3` is `["objects", "f1", "atoms", "a3"]`) and `P` for `["pages", { "id": "p1" }, "order"]`; `A3` is `{ "id": "a3", "element": "O", "x": 124.94, "y": 200 }`, `B2` is `{ "id": "b2", "a": "a2", "b": "a3", "order": 2 }`, `B1` and `A2` are the records of the start document, and `T` is `{ "id": "o1", "kind": "text", "x": 80, "y": 240, "runs": [ { "t": "H" }, { "t": "2", "sub": true }, { "t": "O" } ] }`.
+
+**1. Add bond.** Sent: `set F+atoms,a3 value A3`, `set F+bonds,b2 value B2`. Normalised: unchanged (neither key existed, so no `old`). Inverse: `set F+bonds,b2 old B2`, `set F+atoms,a3 old A3` (no `value`: the keys are deleted).
+
+**2. Set element and charge.** Sent: `set F+atoms,a3,element value "N"`, `set F+atoms,a3,charge value 1`. Normalised: the first gains `old "O"`; the second has no `old`. Inverse: `set F+atoms,a3,charge old 1`, then `set F+atoms,a3,element value "O" old "N"`.
+
+**3. Delete atom a2 with its bonds.** Sent: `set F+bonds,b1`, `set F+bonds,b2`, `set F+atoms,a2` (no values). Normalised: each gains its `old` (`B1`, `B2`, `A2`). Inverse: `set F+atoms,a2 value A2`, `set F+bonds,b2 value B2`, `set F+bonds,b1 value B1`, in that order, so atoms return before the bonds that need them.
+
+**4. Add text.** Sent: `set ["objects","o1"] value T`, `{ "op": "ins", "path": P, "value": "o1" }`. Normalised: the `ins` gains `"index": 1`. Inverse: `{ "op": "del", "path": P, "index": 1, "value": "o1" }`, then `set ["objects","o1"] old T`.
+
+**5. Bring to front.** Sent: `{ "op": "move", "path": P, "id": "f1", "to": 1 }`. Normalised: `{ "op": "move", "path": P, "from": 0, "to": 1 }`. Inverse: `{ "op": "move", "path": P, "from": 1, "to": 0 }`. The page order is now `["o1", "f1"]`.
+
+**6. Change a run to superscript.** Sent: `{ "op": "del", "path": ["objects","o1","runs"], "index": 1 }`, `{ "op": "ins", "path": ["objects","o1","runs"], "index": 1, "value": { "t": "2", "sup": true } }`. Normalised: the `del` gains `"value": { "t": "2", "sub": true }`. Inverse: `del` index 1 with value `{ "t": "2", "sup": true }`, then `ins` index 1 with value `{ "t": "2", "sub": true }`.
+
+After example 6 the document holds `a1` and `a3` (N, charge 1) with no bonds, and `o1` reads H, superscript 2, O. Applying each inverse right after its transaction restores the previous document exactly (map key order aside).
+
+**Rejected.** Each of these is applied to the document after example 6 and rejected as a whole, leaving the document unchanged, with this first error:
+
+| Sent | Error |
+| --- | --- |
+| `set F+bonds,b9 value { "id": "b9", "a": "a1", "b": "a9" }` | `bond b9: missing atom a9` |
+| add atom `a4`, then bonds `b3` (a1 to a4) and `b4` (a4 to a1) | `bond b4: duplicates b3` |
+| add atom `a4` and bond `b3` (a1 to a4), then `set F+atoms,a4` with no value | `bond b3: missing atom a4` |
+| `set F+atoms,a1,id value "a7"` | `ids cannot be changed` |
+| `{ "op": "ins", "path": ["pages", 0, "order"], "value": "o1" }` | `object o1 appears 2 times` |
+
+**Coalesced nudges.** From the start document, three user transactions with `coalesce` `"nudge"` set `F+atoms,a1,x` to 101 at 10:00:00.000, to 102 at 10:00:00.400 and to 103 at 10:00:02.000. The first two merge into one transaction with the first one's id and the `at` 10:00:00.400, `ops` `[ set F+atoms,a1,x value 102 old 100 ]` and `inverse` `[ set F+atoms,a1,x value 100 old 102 ]`. The third does not merge: it is 1600 ms after the merged one.
+
+## Versioning
+
+`format_version` changes only for a change that an older reader would misread. Adding a field or an object kind keeps version 1: older readers keep what they do not know. A new value in a field that Validation checks (an atom or bond enum) also keeps version 1, and an older engine rejects only the edits that use it. No format_version 2 is planned.
