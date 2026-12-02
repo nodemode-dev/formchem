@@ -1,5 +1,9 @@
 import { commandStateChanged } from '../app/commands-shell';
+import { documentCounts, hillFormula } from '../chem/formula';
+import type { DocEvent } from '../engine/client-api';
+import { isFragment, type Derived, type DerivedFragment, type FormChemDocument, type Fragment, type Id } from '../engine/model';
 import { t } from '../i18n';
+import { setStatusFormula } from './status';
 import { mountOnce, q, setAttr, setClass, setHidden, setText } from './dom';
 import { icon } from './icons';
 
@@ -69,6 +73,97 @@ export function toggleAnalysis(): void { setAnalysisOpen(!open); }
 export function onAnalysisToggle(fn: (open: boolean) => void): () => void {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
+}
+
+interface AnalysisSource {
+  readonly doc: FormChemDocument;
+  readonly derived: Derived | null;
+  readonly rev: number;
+  on(fn: (e: DocEvent) => void): () => void;
+}
+
+let source: AnalysisSource | null = null;
+let sourceOff: (() => void) | null = null;
+let scope: Id[] | null = null;
+let queued = false;
+
+export function setAnalysisScope(fragmentIds: readonly Id[] | null): void {
+  scope = fragmentIds ? [...fragmentIds] : null;
+  refreshSoon();
+}
+
+export function setAnalysisSource(next: AnalysisSource | null): void {
+  if (next === source) return;
+  sourceOff?.();
+  sourceOff = null;
+  source = next;
+  scope = null;
+  if (next) sourceOff = next.on((e) => { if (e.type === 'tx' || e.type === 'reset' || e.type === 'derived') refreshSoon(); });
+  refreshSoon();
+}
+
+function refreshSoon(): void {
+  if (queued) return;
+  queued = true;
+  queueMicrotask(() => { queued = false; refreshAnalysis(); });
+}
+
+function pageFragments(doc: FormChemDocument): Fragment[] {
+  const out: Fragment[] = [];
+  const seen = new Set<Id>();
+  const walk = (ids: readonly Id[]): void => {
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const o = doc.objects[id];
+      if (isFragment(o)) out.push(o);
+      else if (o?.kind === 'group') walk(o.children);
+    }
+  };
+  if (scope) walk(scope);
+  else walk(doc.pages[0]?.order ?? []);
+  return out.filter((f) => Object.keys(f.atoms).length > 0);
+}
+
+const fixed = (n: number | undefined, digits: number): string => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(digits) : '');
+
+function combinedAnalysis(frags: DerivedFragment[], formula: string, charge: number): Partial<Record<AnalysisRow, string>> {
+  const mw = frags.reduce((s, f) => s + (f.mw ?? 0), 0);
+  const exact = frags.reduce((s, f) => s + (f.exact_mass ?? 0), 0);
+  const mz = frags.length === 1 ? frags[0].mz : charge ? exact / Math.abs(charge) : undefined;
+  const ea: Record<string, number> = {};
+  for (const f of frags) {
+    const part = (f as DerivedFragment & { elemental_analysis?: Record<string, number> }).elemental_analysis ?? {};
+    for (const [el, pct] of Object.entries(part)) ea[el] = (ea[el] ?? 0) + (pct * (f.mw ?? 0)) / (mw || 1);
+  }
+  return {
+    formula,
+    'exact-mass': fixed(exact, 4),
+    'molecular-weight': fixed(mw, 2),
+    mz: fixed(mz, 4),
+    elemental: Object.entries(ea).map(([el, pct]) => `${el} ${pct.toFixed(2)}%`).join(', '),
+  };
+}
+
+export function refreshAnalysis(): void {
+  const s = source;
+  const frags = s ? pageFragments(s.doc) : [];
+  if (!s || !frags.length) {
+    setAnalysis(null);
+    setStatusFormula('');
+    return;
+  }
+  const derived = s.derived && s.derived.rev === s.rev ? s.derived : null;
+  const found = derived ? frags.map((f) => derived.fragments[f.id]) : [];
+  const fresh = !!derived && found.every((d) => !!d);
+  const counts = documentCounts(s.doc, frags.map((f) => f.id), fresh ? derived : null);
+  if (!fresh) {
+    setStatusFormula(hillFormula(counts), true);
+    return;
+  }
+  const formula = found.length === 1 && found[0].formula ? found[0].formula : hillFormula(counts);
+  setAnalysis(combinedAnalysis(found, formula, counts.charge));
+  setStatusFormula(formula, false);
 }
 
 export function setAnalysis(values: Partial<Record<AnalysisRow, string>> | null): void {
