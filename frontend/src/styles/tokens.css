@@ -158,6 +158,8 @@
   --fc-status-h: 28px;
   --fc-stage-min-w: 320px;
   --fc-stage-min-h: 200px;
+  --fc-panel-w: 296px;
+  --fc-ext-w: 340px;
   --traffic-w: 0px;
   --fc-handle: 8px;
   --fc-sel: var(--accent-color);
