@@ -1,3 +1,4 @@
+import math
 import re
 from datetime import datetime, timezone
 from typing import Any, Literal, NotRequired, TypedDict
@@ -327,6 +328,196 @@ def fragment_bounds(frag: dict) -> dict | None:
     xs = [a["x"] for a in atoms]
     ys = [a["y"] for a in atoms]
     return {"x": min(xs), "y": min(ys), "w": max(xs) - min(xs), "h": max(ys) - min(ys)}
+
+
+RADICALS = ("none", "doublet", "singlet", "triplet")
+LABEL_SIDES = ("auto", "left", "right", "centre", "above", "below")
+SHOW_CARBON = ("auto", "always")
+BOND_ORDERS = (1, 2, 3, 4, 1.5, "dative", "zero", "hydrogen", "ionic")
+BOND_STEREO = ("none", "wedge", "hash", "hollow", "wavy", "either")
+DOUBLE_POSITIONS = ("auto", "left", "right", "centre")
+BOND_QUERIES = ("any", "single_or_double", "single_or_aromatic", "double_or_aromatic")
+BOND_TOPOLOGIES = ("ring", "chain")
+_MAX_SAFE_INT = 2**53 - 1
+
+
+def _is_num(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _is_int(v: Any) -> bool:
+    if isinstance(v, bool):
+        return False
+    return isinstance(v, int) or (isinstance(v, float) and math.isfinite(v) and v.is_integer())
+
+
+def _int_in(v: Any, lo: int, hi: int) -> bool:
+    return _is_int(v) and lo <= v <= hi
+
+
+def _one_of(v: Any, options: tuple) -> bool:
+    return not isinstance(v, bool) and v in options
+
+
+def _check_atom(id_: str, a: dict, errors: list[str]) -> None:
+    el = a.get("element")
+    if not isinstance(el, str) or not (el in ELEMENTS or el in SPECIAL_ELEMENTS):
+        errors.append(f"atom {id_}: bad element")
+    if not _is_num(a.get("x")) or not _is_num(a.get("y")):
+        errors.append(f"atom {id_}: bad position")
+    if "charge" in a and not _int_in(a["charge"], -15, 15):
+        errors.append(f"atom {id_}: bad charge")
+    if "isotope" in a and not _int_in(a["isotope"], 1, 300):
+        errors.append(f"atom {id_}: bad isotope")
+    if "hydrogens" in a and not _int_in(a["hydrogens"], 0, 12):
+        errors.append(f"atom {id_}: bad hydrogens")
+    if "lone_pairs" in a and not _int_in(a["lone_pairs"], 0, 4):
+        errors.append(f"atom {id_}: bad lone_pairs")
+    if "map" in a and not _int_in(a["map"], 1, _MAX_SAFE_INT):
+        errors.append(f"atom {id_}: bad map")
+    if (not _int_in(a.get("rgroup"), 1, 32)) if el == "R#" else ("rgroup" in a):
+        errors.append(f"atom {id_}: bad rgroup")
+    if "radical" in a and not _one_of(a["radical"], RADICALS):
+        errors.append(f"atom {id_}: bad radical")
+    if "label_side" in a and not _one_of(a["label_side"], LABEL_SIDES):
+        errors.append(f"atom {id_}: bad label_side")
+    if "show_carbon" in a and not _one_of(a["show_carbon"], SHOW_CARBON):
+        errors.append(f"atom {id_}: bad show_carbon")
+
+
+def _check_bond(id_: str, b: dict, atoms: dict, pairs: dict[str, str], errors: list[str]) -> None:
+    ea, eb = b.get("a"), b.get("b")
+    for end in (ea, eb):
+        if not isinstance(end, str) or end not in atoms:
+            errors.append(f"bond {id_}: missing atom {_js_str(end)}")
+    if ea == eb:
+        errors.append(f"bond {id_}: joins an atom to itself")
+    elif isinstance(ea, str) and isinstance(eb, str):
+        key = f"{ea}|{eb}" if ea < eb else f"{eb}|{ea}"
+        if key in pairs:
+            errors.append(f"bond {id_}: duplicates {pairs[key]}")
+        else:
+            pairs[key] = id_
+    for field, options in (("order", BOND_ORDERS), ("stereo", BOND_STEREO), ("double", DOUBLE_POSITIONS),
+                           ("query", BOND_QUERIES), ("topology", BOND_TOPOLOGIES)):
+        if field in b and not _one_of(b[field], options):
+            errors.append(f"bond {id_}: bad {field}")
+
+
+def _js_str(v: Any) -> str:
+    if v is None:
+        return "undefined"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return str(v)
+
+
+def validate(doc: Any) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(doc, dict):
+        return ["document must be an object"]
+    if doc.get("format") != FORMAT:
+        errors.append("format must be formchem")
+    fv = doc.get("format_version")
+    if isinstance(fv, bool) or fv != FORMAT_VERSION:
+        errors.append("format_version must be 1")
+    if not isinstance(doc.get("id"), str):
+        errors.append("id must be a string")
+    if not isinstance(doc.get("style"), dict):
+        errors.append("style must be an object")
+    if not isinstance(doc.get("objects"), dict):
+        errors.append("objects must be a map")
+    if not isinstance(doc.get("pages"), list) or not doc["pages"]:
+        errors.append("pages must be a non-empty list")
+    if errors:
+        return errors
+    objects: dict = doc["objects"]
+    pages: list = doc["pages"]
+
+    seen: set[str] = set()
+
+    def claim(id_: Any) -> None:
+        if not isinstance(id_, str) or not ID_PATTERN.fullmatch(id_):
+            errors.append(f"bad id {_js_str(id_)}")
+        elif id_ in seen:
+            errors.append(f"duplicate id {id_}")
+        else:
+            seen.add(id_)
+
+    def keyed(key: str, rec: Any) -> bool:
+        if not isinstance(rec, dict):
+            errors.append(f"record {key} must be an object")
+            return False
+        if rec.get("id") != key:
+            errors.append(f"key {key} does not match id {_js_str(rec.get('id'))}")
+        return True
+
+    for page in pages:
+        if not isinstance(page, dict):
+            errors.append("page must be an object")
+            continue
+        claim(page.get("id"))
+        if not isinstance(page.get("order"), list):
+            errors.append(f"page {_js_str(page.get('id'))}: order must be a list")
+    for key, obj in objects.items():
+        claim(key)
+        if not keyed(key, obj):
+            continue
+        if not isinstance(obj.get("kind"), str):
+            errors.append(f"object {key}: kind must be a string")
+        if obj.get("kind") == "fragment":
+            atoms, bonds = obj.get("atoms"), obj.get("bonds")
+            if not isinstance(atoms, dict) or not isinstance(bonds, dict):
+                errors.append(f"fragment {key}: atoms and bonds must be maps")
+                continue
+            for aid, atom in atoms.items():
+                claim(aid)
+                if keyed(aid, atom):
+                    _check_atom(aid, atom, errors)
+            pairs: dict[str, str] = {}
+            for bid, bond in bonds.items():
+                claim(bid)
+                if keyed(bid, bond):
+                    _check_bond(bid, bond, atoms, pairs, errors)
+        elif obj.get("kind") == "group":
+            if not isinstance(obj.get("children"), list) or not obj["children"]:
+                errors.append(f"group {key} is empty")
+
+    count: dict[str, int] = {}
+    containers: list[tuple[str, list]] = []
+    for page in pages:
+        if isinstance(page, dict) and isinstance(page.get("order"), list):
+            containers.append((f"page {_js_str(page.get('id'))}", page["order"]))
+    for key, obj in objects.items():
+        if isinstance(obj, dict) and obj.get("kind") == "group" and isinstance(obj.get("children"), list):
+            containers.append((f"group {key}", obj["children"]))
+    for where, items in containers:
+        for id_ in items:
+            if not isinstance(id_, str) or id_ not in objects:
+                errors.append(f"{where}: unknown object {_js_str(id_)}")
+            else:
+                count[id_] = count.get(id_, 0) + 1
+    for key in objects:
+        n = count.get(key, 0)
+        if n != 1:
+            errors.append(f"object {key} appears {n} times")
+    reached: set[str] = set()
+    stack: list[str] = []
+    for page in pages:
+        if isinstance(page, dict) and isinstance(page.get("order"), list):
+            stack.extend(i for i in page["order"] if isinstance(i, str))
+    while stack:
+        id_ = stack.pop()
+        if id_ in reached or id_ not in objects:
+            continue
+        reached.add(id_)
+        obj = objects[id_]
+        if isinstance(obj, dict) and obj.get("kind") == "group" and isinstance(obj.get("children"), list):
+            stack.extend(c for c in obj["children"] if isinstance(c, str))
+    for key in objects:
+        if count.get(key, 0) == 1 and key not in reached:
+            errors.append(f"object {key} is not on any page")
+    return errors
 
 
 def page_of(doc: dict, object_id: str) -> Page | None:
