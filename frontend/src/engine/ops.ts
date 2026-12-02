@@ -137,7 +137,7 @@ export function applyOp<T>(doc: T, op: Op): Step<T> {
     const list = resolvePath(doc, path);
     if (!Array.isArray(list)) throw new OpError('del from a non-list');
     let i: number;
-    if (op.id !== undefined) i = findIndexById(list, op.id);
+    if (typeof op.id === 'string') i = findIndexById(list, op.id);
     else {
       if (!isIndex(op.index) || op.index < 0 || op.index >= list.length) throw new OpError(`index ${String(op.index)} out of range`);
       i = op.index;
@@ -150,7 +150,7 @@ export function applyOp<T>(doc: T, op: Op): Step<T> {
     const list = resolvePath(doc, path);
     if (!Array.isArray(list)) throw new OpError('move in a non-list');
     let from: number;
-    if (op.id !== undefined) from = findIndexById(list, op.id);
+    if (typeof op.id === 'string') from = findIndexById(list, op.id);
     else {
       if (!isIndex(op.from) || op.from < 0 || op.from >= list.length) throw new OpError(`index ${String(op.from)} out of range`);
       from = op.from;
