@@ -22,9 +22,6 @@ export interface ShellCommandDeps {
   systemInfo(): unknown;
   reportIssue(): unknown;
   checkUpdates(): unknown;
-  extPanel(): unknown;
-  extReload(): unknown;
-  extManage(): unknown;
   menusInWindow(): unknown;
   nextWindow(): unknown;
   newWindow(): unknown;
@@ -41,6 +38,7 @@ export interface ShellCommandDeps {
   canUndo?(): boolean;
   canRedo?(): boolean;
   gridOn?(): boolean;
+  terminalOpen?(): boolean;
 }
 
 export const SHELL_LINKS = {
@@ -164,7 +162,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', checked: () => deps.gridOn?.() ?? true, run: () => deps.showGrid() },
     later('show-rulers', 'Show Rulers', 'View', '0.4.0', 'ruler'),
     { id: 'toggle-analysis', label: () => t('Analysis Panel'), group: 'View', icon: 'panelProps', checked: () => deps.analysisOpen(), run: () => deps.toggleAnalysis() },
-    { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', run: () => deps.terminal() },
+    { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', checked: () => deps.terminalOpen?.() ?? false, run: () => deps.terminal() },
     { id: 'new-terminal', label: () => t('New Terminal'), group: 'View', icon: 'terminal', run: () => deps.newTerminal() },
     { id: 'claude-code', label: () => t('Claude Code'), group: 'View', keys: ['Shift+Mod+`'], icon: 'agent', run: () => deps.claudeCode() },
     { id: 'agent-chat', label: () => t('Chat with Claude'), group: 'View', keys: ['Alt+Mod+J'], icon: 'agentChat', run: () => deps.chat() },
@@ -224,10 +222,6 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
 
     { id: 'next-window', label: () => t('Next Window'), group: 'Window', run: () => deps.nextWindow() },
     { id: 'agents', label: () => t('Agents and MCP...'), group: 'Window', icon: 'agent', run: () => deps.agents() },
-
-    { id: 'ext-panel', label: () => t('Extensions Panel'), group: 'Extensions', icon: 'addins', run: () => deps.extPanel() },
-    { id: 'ext-reload', label: () => t('Reload Extensions'), group: 'Extensions', icon: 'refresh', run: () => deps.extReload() },
-    { id: 'ext-manage', label: () => t('Manage Extensions...'), group: 'Extensions', icon: 'settings', run: () => deps.extManage() },
 
     { id: 'help', label: () => t('FormChem Help'), group: 'Help', keys: ['F1'], icon: 'info', run: () => deps.help() },
     { id: 'whats-new', label: () => t("What's New"), group: 'Help', run: () => deps.whatsNew() },
