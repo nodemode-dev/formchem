@@ -3,6 +3,7 @@ import io
 import json
 import mimetypes
 import zipfile
+import zlib
 from pathlib import Path
 
 from app.core import config, files
@@ -88,6 +89,13 @@ def is_package(data: bytes) -> bool:
 
 
 def unpack(data: bytes, name: str = "the package") -> tuple[dict, dict[str, bytes]]:
+    try:
+        return _unpack(data, name)
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, KeyError) as exc:
+        raise PackageError(f"{name} is damaged and cannot be read: {exc}.") from exc
+
+
+def _unpack(data: bytes, name: str) -> tuple[dict, dict[str, bytes]]:
     if not data.startswith(b"PK"):
         raise PackageError(f"{name} is not a FormChem package (it is not a zip file).")
     try:
