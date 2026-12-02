@@ -1,1 +1,14 @@
-{}
+{
+  "0": "Home",
+  "1": "Menu principale",
+  "2": "Titolo del disegno",
+  "3": "Disegno senza titolo",
+  "4": "Strumenti della finestra",
+  "5": "Area di disegno",
+  "6": "Analisi",
+  "7": "Stato",
+  "8": "Connessione al motore in corso",
+  "9": "Motore pronto",
+  "10": "Offline, riconnessione in corso",
+  "11": "Avvio di FormChem"
+}
