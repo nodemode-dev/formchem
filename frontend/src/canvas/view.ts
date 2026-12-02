@@ -168,6 +168,8 @@ export class CanvasView {
   private placed = '';
   private blank: FormChemDocument | null = null;
   private lastDown = { t: 0, x: 0, y: 0, n: 0 };
+  private readonly touches = new Map<number, Point>();
+  private pinch: { d: number; doc: Point; zoom: number } | null = null;
 
   constructor(host: HTMLElement, opts: CanvasViewOptions) {
     this.renderer = opts.renderer;
@@ -601,8 +603,54 @@ export class CanvasView {
     last.y = e.clientY;
   }
 
+  private touchDown(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch') return false;
+    this.touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (this.touches.size < 2) return false;
+    this.cancelGesture();
+    for (const id of this.touches.keys()) {
+      try { this.root.setPointerCapture(id); } catch { this.touches.delete(id); }
+    }
+    this.startPinch();
+    return true;
+  }
+
+  private startPinch(): void {
+    const [a, b] = [...this.touches.values()];
+    if (!a || !b) { this.pinch = null; return; }
+    const r = this.root.getBoundingClientRect();
+    const mx = (a[0] + b[0]) / 2 - r.left, my = (a[1] + b[1]) / 2 - r.top;
+    this.pinch = {
+      d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])),
+      doc: [(mx - this.vp.x) / this.vp.zoom, (my - this.vp.y) / this.vp.zoom],
+      zoom: this.vp.zoom,
+    };
+  }
+
+  private touchMove(e: PointerEvent): boolean {
+    if (!this.touches.has(e.pointerId)) return false;
+    this.touches.set(e.pointerId, [e.clientX, e.clientY]);
+    const p = this.pinch;
+    if (!p) return false;
+    const [a, b] = [...this.touches.values()];
+    const r = this.root.getBoundingClientRect();
+    const mx = (a[0] + b[0]) / 2 - r.left, my = (a[1] + b[1]) / 2 - r.top;
+    const z = clampZoom(p.zoom * (Math.hypot(a[0] - b[0], a[1] - b[1]) / p.d));
+    this.setViewport({ x: mx - p.doc[0] * z, y: my - p.doc[1] * z, zoom: z });
+    return true;
+  }
+
+  private touchUp(e: PointerEvent): boolean {
+    if (!this.touches.delete(e.pointerId)) return false;
+    if (!this.pinch) return false;
+    if (this.touches.size >= 2) this.startPinch();
+    else this.pinch = null;
+    return true;
+  }
+
   private onDown(e: PointerEvent): void {
-    if (this.gesture) return;
+    if (this.touchDown(e)) return;
+    if (this.gesture || this.pinch) return;
     if (document.activeElement !== this.root && !this.editor.isOpen) this.root.focus({ preventScroll: true });
     const panButton = e.button === 1 || (e.button === 0 && this.spaceHeld);
     if (isMac && e.button === 0 && e.ctrlKey && !panButton) return;
@@ -621,6 +669,7 @@ export class CanvasView {
 
   private onMove(e: PointerEvent): void {
     this.inside = true;
+    if (this.touchMove(e) || this.pinch) return;
     const g = this.gesture;
     if (g && g.id !== e.pointerId) return;
     if (g?.kind === 'pan') {
@@ -635,6 +684,7 @@ export class CanvasView {
   }
 
   private onUp(e: PointerEvent, cancelled: boolean): void {
+    if (this.touchUp(e)) return;
     const g = this.gesture;
     if (!g || g.id !== e.pointerId) return;
     if (this.root.hasPointerCapture(e.pointerId)) this.root.releasePointerCapture(e.pointerId);
