@@ -27,9 +27,9 @@ const ring = (id: string, label: string, icon: string, keys?: string[]): ToolDef
 });
 
 export const TOOLS: ToolDef[] = [
-  { id: 'select', label: 'Select', icon: 'cursor', group: 'select', keys: ['v'], create: () => new SelectTool('select') },
-  { id: 'lasso', label: 'Lasso', icon: 'lasso', group: 'select', keys: ['l'], create: () => new SelectTool('lasso', true) },
-  bond('single', 'Single bond', 'bondSingle', ['b']),
+  { id: 'select', label: 'Select', icon: 'cursor', group: 'select', keys: ['V'], create: () => new SelectTool('select') },
+  { id: 'lasso', label: 'Lasso', icon: 'lasso', group: 'select', keys: ['L'], create: () => new SelectTool('lasso', true) },
+  bond('single', 'Single bond', 'bondSingle', ['B']),
   bond('double', 'Double bond', 'bondDouble'),
   bond('triple', 'Triple bond', 'bondTriple'),
   bond('wedge', 'Wedge bond', 'bondWedge'),
@@ -39,19 +39,19 @@ export const TOOLS: ToolDef[] = [
   bond('dashed', 'Dashed bond', 'bondDashed'),
   bond('dative', 'Dative bond', 'bondDative'),
   bond('aromatic', 'Aromatic bond', 'bondAromatic'),
-  { id: 'chain', label: 'Chain', icon: 'chain', group: 'bond', keys: ['c'], create: () => new ChainTool() },
-  ring('benzene', 'Benzene', 'ringBenzene', ['r']),
+  { id: 'chain', label: 'Chain', icon: 'chain', group: 'chain', keys: ['C'], create: () => new ChainTool() },
+  ring('benzene', 'Benzene', 'ringBenzene', ['R']),
   ring('ring3', 'Cyclopropane', 'ring3'),
   ring('ring4', 'Cyclobutane', 'ring4'),
   ring('ring5', 'Cyclopentane', 'ring5'),
   ring('ring6', 'Cyclohexane', 'ring6'),
   ring('ring7', 'Cycloheptane', 'ring7'),
   ring('ring8', 'Cyclooctane', 'ring8'),
-  { id: 'label', label: 'Atom label', icon: 'atomLabel', group: 'text', create: () => new LabelTool() },
-  { id: 'text', label: 'Text', icon: 'textBox', group: 'text', keys: ['t'], create: () => new TextTool() },
-  { id: 'eraser', label: 'Eraser', icon: 'eraser', group: 'edit', keys: ['e'], create: () => new EraserTool() },
-  { id: 'hand', label: 'Hand', icon: 'hand', group: 'view', create: () => new HandTool() },
-  { id: 'zoom', label: 'Zoom', icon: 'zoomIn', group: 'view', keys: ['z'], create: () => new ZoomTool() },
+  { id: 'label', label: 'Atom label', icon: 'atomLabel', group: 'atom', keys: ['A'], create: () => new LabelTool() },
+  { id: 'text', label: 'Text', icon: 'textBox', group: 'text', keys: ['T'], create: () => new TextTool() },
+  { id: 'eraser', label: 'Eraser', icon: 'eraser', group: 'eraser', keys: ['E'], create: () => new EraserTool() },
+  { id: 'hand', label: 'Hand', icon: 'hand', group: 'hand', keys: ['H'], create: () => new HandTool() },
+  { id: 'zoom', label: 'Zoom', icon: 'zoomIn', group: 'zoom', keys: ['Z'], create: () => new ZoomTool() },
 ];
 
 export const toolDef = (id: string): ToolDef | undefined => TOOLS.find((t) => t.id === id);
