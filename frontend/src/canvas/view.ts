@@ -48,6 +48,82 @@ interface Gesture {
   vy: number;
 }
 
+class HandTool implements Tool {
+  readonly id = 'hand';
+  readonly cursor = 'grab';
+  private start: { sx: number; sy: number; vx: number; vy: number } | null = null;
+
+  down(ctx: ToolContext, p: ToolPointer): void {
+    const v = ctx.viewport();
+    this.start = { sx: p.screen[0], sy: p.screen[1], vx: v.x, vy: v.y };
+    ctx.setCursor('grabbing');
+  }
+
+  move(ctx: ToolContext, p: ToolPointer): void {
+    const s = this.start;
+    if (!s || p.button < 0) return;
+    ctx.setViewport({ x: s.vx + p.screen[0] - s.sx, y: s.vy + p.screen[1] - s.sy, zoom: ctx.viewport().zoom });
+  }
+
+  up(ctx: ToolContext): void {
+    this.start = null;
+    ctx.setCursor(this.cursor);
+  }
+
+  deactivate(): void { this.start = null; }
+}
+
+class ZoomTool implements Tool {
+  readonly id = 'zoom';
+  readonly cursor = 'zoom-in';
+  private start: { doc: Point; sx: number; sy: number } | null = null;
+  private dragged = false;
+
+  down(_ctx: ToolContext, p: ToolPointer): void {
+    this.start = { doc: p.doc, sx: p.screen[0], sy: p.screen[1] };
+    this.dragged = false;
+  }
+
+  move(ctx: ToolContext, p: ToolPointer): void {
+    const s = this.start;
+    if (!s || p.button < 0) {
+      ctx.setCursor(p.alt ? 'zoom-out' : 'zoom-in');
+      return;
+    }
+    if (!this.dragged && Math.hypot(p.screen[0] - s.sx, p.screen[1] - s.sy) < CLICK_PX) return;
+    this.dragged = true;
+    (ctx as ViewToolContext).band({ kind: 'rect', a: s.doc, b: p.doc });
+  }
+
+  up(ctx: ToolContext, p: ToolPointer): void {
+    const s = this.start;
+    this.start = null;
+    if (!s) return;
+    const view = (ctx as ViewToolContext).view;
+    view.setBand(null);
+    if (this.dragged) {
+      const x = Math.min(s.doc[0], p.doc[0]), y = Math.min(s.doc[1], p.doc[1]);
+      const w = Math.abs(p.doc[0] - s.doc[0]), h = Math.abs(p.doc[1] - s.doc[1]);
+      if (w > 0 && h > 0) view.zoomFit({ x, y, w, h });
+      return;
+    }
+    const z = ctx.viewport().zoom;
+    view.zoomAt(p.alt ? z / 2 : z * 2, p.screen[0], p.screen[1]);
+  }
+
+  deactivate(ctx: ToolContext): void {
+    this.start = null;
+    (ctx as ViewToolContext).band(null);
+  }
+}
+
+export function viewTools(): ToolDef[] {
+  return [
+    { id: 'hand', label: 'Hand', icon: 'hand', group: 'hand', keys: ['H'], create: () => new HandTool() },
+    { id: 'zoom', label: 'Zoom', icon: 'zoom', group: 'zoom', keys: ['Z'], create: () => new ZoomTool() },
+  ];
+}
+
 const isTyping = (n: EventTarget | null): boolean =>
   n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement || (n instanceof HTMLElement && n.isContentEditable);
 
@@ -139,6 +215,7 @@ export class CanvasView {
     });
 
     for (const d of opts.tools) this.defs.set(d.id, d);
+    for (const d of viewTools()) if (!this.defs.has(d.id)) this.defs.set(d.id, d);
     this.listen();
     this.setClient(opts.client ?? null);
     const first = opts.defaultTool && this.defs.has(opts.defaultTool) ? opts.defaultTool : opts.tools[0]?.id;
