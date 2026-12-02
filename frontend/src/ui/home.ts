@@ -78,7 +78,7 @@ function markup(): string {
 <div class="fc-home-drag" data-tauri-drag-region></div>
 <nav class="fc-home-nav" aria-label="${x('Home')}">
 <div class="fc-home-traffic" data-tauri-drag-region></div>
-<div class="fc-home-brand">${brandMark(26)}<span class="fc-home-brand-name" translate="no">${PRODUCT_NAME}</span><span class="fc-home-brand-by" translate="no">by nodemode.ai</span></div>
+<div class="fc-home-brand">${brandMark(26)}<span class="fc-home-brand-text" translate="no"><span class="fc-home-brand-name">${PRODUCT_NAME}</span><span class="fc-home-brand-by">by nodemode.ai</span></span></div>
 ${navItem('start', 'home', 'Start', false)}
 ${navItem('recent', 'molecule', 'Recent drawings')}
 ${navItem('templates', 'template', 'Templates')}
@@ -86,7 +86,7 @@ ${navItem('databases', 'database', 'Databases')}
 ${navItem('trash', 'delete', 'Trash')}
 <div class="fc-home-nav-sep"></div>
 <div class="fc-home-nav-title">${x('Agents')}</div>
-<button class="fc-home-nav-item" type="button" data-a="agents">${icon('agent', 16)}<span translate="no">Claude Code, Codex, Cursor, Antigravity</span></button>
+<button class="fc-home-nav-item" type="button" data-a="agents" title="${x('Connect Claude Code, Codex, Cursor or Antigravity')}">${icon('agent', 16)}<span translate="no">Claude Code, Codex, Cursor, Antigravity</span></button>
 <div class="fc-home-nav-foot">
 <button class="fc-home-nav-item" type="button" data-a="local" title="${x('Your drawings stay on this computer')}">${icon('cloudOff', 16)}<span>${x('Local only')}</span></button>
 <button class="fc-home-nav-item" type="button" data-a="prefs">${icon('settings', 16)}<span>${x('Preferences')}</span></button>
