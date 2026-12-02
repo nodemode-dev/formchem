@@ -759,6 +759,7 @@ export class CanvasView {
     if (!this.doc_) return;
     const p = this.pointer(e, g.button);
     this.tool_?.up?.(this.ctx, p);
+    this.placeHandle();
     this.setHover(this.hitTest(p.doc));
   }
 
