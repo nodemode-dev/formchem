@@ -374,7 +374,7 @@ class Store:
                     if s.derived is not None and s.derived.get("rev") == rev:
                         break
                     snap = copy.deepcopy(s.doc)
-                found = await asyncio.to_thread(fn, snap)
+                found = await asyncio.to_thread(fn, snap, rev)
                 derived = _shape_derived(found, s.id, rev)
                 if derived is None:
                     break
@@ -397,7 +397,7 @@ class Store:
             if s.derived is not None and s.derived.get("rev") == rev:
                 return copy.deepcopy(s.derived)
             snap = copy.deepcopy(s.doc)
-        derived = _shape_derived(fn(snap), s.id, rev)
+        derived = _shape_derived(fn(snap, rev), s.id, rev)
         if derived is not None:
             with s.lock:
                 if s.derived is None or s.derived.get("rev", -1) < rev:
