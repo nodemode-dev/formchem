@@ -1,5 +1,5 @@
 import { commands } from '../commands/registry';
-import { PopupMenu, type MenuItem } from './menu';
+import { PopupMenu, restoreFocus, type MenuItem } from './menu';
 
 export interface ContextMenuOptions { keyboard?: boolean; onClose?: () => void }
 
@@ -15,7 +15,7 @@ function shared(): PopupMenu {
     const back = returnTo, done = closed;
     returnTo = null;
     closed = null;
-    if (back?.isConnected && document.activeElement?.closest('.fc-menu')) back.focus();
+    if (document.activeElement?.closest('.fc-menu')) restoreFocus(back);
     done?.();
   };
   document.addEventListener('keydown', (e) => {

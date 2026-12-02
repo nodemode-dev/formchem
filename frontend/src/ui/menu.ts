@@ -22,6 +22,11 @@ export function moreHint(panel: HTMLElement, list: HTMLElement, instant = false,
 
 export const modalOpen = (): boolean => !!document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])');
 
+export function restoreFocus(back: HTMLElement | null): void {
+  if (back?.isConnected && back !== document.body) back.focus();
+  else if (document.activeElement instanceof HTMLElement && document.activeElement.closest('.fc-menu')) document.activeElement.blur();
+}
+
 const AIM_MS = 260;
 let px = NaN, py = NaN, tracking = false;
 
@@ -305,7 +310,7 @@ export class MenuBar {
         this.openIndex = -1;
         this.mark(btn, false);
         this.returnTo = null;
-        if (inside && back?.isConnected) back.focus();
+        if (inside) restoreFocus(back);
       };
       btn.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); if (this.openIndex === i) this.close(); else this.open(i); });
       btn.addEventListener('pointerenter', (e) => this.over(i, e, true));
@@ -430,6 +435,6 @@ export class MenuBar {
     this.shut();
     const back = this.returnTo;
     this.returnTo = null;
-    if (inside && back?.isConnected) back.focus();
+    if (inside) restoreFocus(back);
   }
 }
