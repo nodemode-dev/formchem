@@ -18,6 +18,9 @@
 .fc-canvas.is-space, .fc-canvas.is-space * { cursor: grab; }
 .fc-canvas.is-space:active, .fc-canvas.is-space:active * { cursor: grabbing; }
 .fc-canvas-svg text { cursor: inherit; }
+.fc-canvas-keycursor { fill: none; stroke: color-mix(in srgb, var(--fc-sel) 28%, transparent); stroke-linecap: round; }
+.fc-canvas:not(.has-key-cursor) .fc-canvas-keycursor { display: none; }
+.fc-canvas-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 .fc-text-edit { position: fixed; left: 0; top: 0; z-index: var(--z-raised); min-width: 1ch; max-width: 60vw; padding: 1px 3px; border: 1px solid var(--fc-sel); border-radius: var(--radius-xs); background: #ffffff; color: #000000; box-shadow: var(--shadow-sm); font-size: 13px; line-height: 1.15; white-space: pre; outline: none; caret-color: var(--fc-sel); transform: translate(0, -50%); user-select: text; -webkit-user-select: text; }
 .fc-text-edit.is-centre { transform: translate(-50%, -50%); text-align: center; }

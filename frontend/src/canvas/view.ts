@@ -1,11 +1,12 @@
 import type { DocEvent, DocumentClient } from '../engine/client-api';
-import { emptyDocument, type FormChemDocument, type Id, type Page, type Point, type Style } from '../engine/model';
+import { bondBetween, emptyDocument, neighbours, newId, type Atom, type FormChemDocument, type Fragment, type Id, type Page, type Point, type Style } from '../engine/model';
+import { atomPath, bondPath, objectPath, pagePath, type Op } from '../engine/ops';
 import { t } from '../i18n';
 import { contextMenuOpen } from '../ui/context-menu';
 import { el, isMac, q, setClass, setStyleVar } from '../ui/dom';
 import { modalOpen } from '../ui/menu';
 import { openCanvasMenu } from './context';
-import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, type Box } from './hit';
+import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, visibleOrder, type Box } from './hit';
 import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
 import { TextEditor, type TextEditOptions } from './text-editor';
 import type { Hit, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
@@ -132,6 +133,13 @@ const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, N
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+const ARROW_DIRS: Record<string, number> = { ArrowRight: 0, ArrowUp: 90, ArrowLeft: 180, ArrowDown: 270 };
+
+const angleOf = (from: { x: number; y: number }, to: { x: number; y: number }): number =>
+  ((Math.atan2(-(to.y - from.y), to.x - from.x) * 180) / Math.PI + 360) % 360;
+
+const angDiff = (a: number, b: number): number => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+
 export class CanvasView {
   readonly root: HTMLElement;
   readonly svg: SVGSVGElement;
@@ -140,6 +148,10 @@ export class CanvasView {
   private readonly paper: HTMLElement;
   private readonly overlay: SVGSVGElement;
   private readonly bandPath: SVGPathElement;
+  private readonly cursorPath: SVGPathElement;
+  private readonly live: HTMLElement;
+  private kcursor: Hit | null = null;
+  private growArmed = false;
   private readonly defs = new Map<string, ToolDef>();
   private readonly instances = new Map<string, Tool>();
   private readonly lastInGroup = new Map<string, string>();
@@ -184,8 +196,11 @@ export class CanvasView {
     this.overlay.setAttribute('aria-hidden', 'true');
     this.bandPath = document.createElementNS(SVG_NS, 'path');
     this.bandPath.setAttribute('class', 'fc-canvas-band');
-    this.overlay.appendChild(this.bandPath);
-    this.root.append(this.svg, this.overlay);
+    this.cursorPath = document.createElementNS(SVG_NS, 'path');
+    this.cursorPath.setAttribute('class', 'fc-canvas-keycursor');
+    this.overlay.append(this.cursorPath, this.bandPath);
+    this.live = el('<div class="fc-canvas-live" aria-live="polite" aria-atomic="true"></div>');
+    this.root.append(this.svg, this.overlay, this.live);
     host.classList.add('has-canvas');
     host.appendChild(this.root);
     this.renderer.mount(this.svg);
@@ -272,7 +287,8 @@ export class CanvasView {
       }
       const s = prune(doc, this.sel);
       if (s !== this.sel) this.setSelection(s);
-      if (!hitExists(doc, this.hov)) this.setHover(NO_HIT);
+      if (this.kcursor && !hitExists(doc, this.kcursor)) this.setKeyCursor(null, false);
+      if (!hitExists(doc, this.hov)) this.setHover(this.kcursor ?? NO_HIT);
       if (e.type === 'reset') this.fitted = false;
       this.fitIfReady();
       this.viewDirty = true;
@@ -551,6 +567,7 @@ export class CanvasView {
       this.renderer.setViewport({ ...this.vp });
       this.placePaper();
       this.placeBand();
+      this.placeKeyCursor();
       this.emit('viewport');
     }
     if (this.renderDirty) {
@@ -671,6 +688,7 @@ export class CanvasView {
   private onMove(e: PointerEvent): void {
     this.inside = true;
     if (this.touchMove(e) || this.pinch) return;
+    if (this.kcursor && (e.movementX || e.movementY)) this.setKeyCursor(null, false);
     const g = this.gesture;
     if (g && g.id !== e.pointerId) return;
     if (g?.kind === 'pan') {
@@ -778,6 +796,213 @@ export class CanvasView {
     return this.inside || this.root.contains(a) || a === document.body || a === null;
   }
 
+  keyboardCursor(): Hit | null { return this.kcursor; }
+
+  setKeyCursor(h: Hit | null, say = true): void {
+    this.kcursor = h && (h.kind === 'atom' || h.kind === 'bond') ? h : null;
+    this.growArmed = false;
+    setClass(this.root, 'has-key-cursor', !!this.kcursor);
+    this.setHover(this.kcursor ?? NO_HIT);
+    this.placeKeyCursor();
+    if (say && this.kcursor) this.announce(this.describe(this.kcursor));
+  }
+
+  private placeKeyCursor(): void {
+    const h = this.kcursor;
+    let d = '';
+    let w = 0;
+    if (h?.kind === 'atom' || h?.kind === 'bond') {
+      const f = this.doc.objects[h.frag];
+      if (f?.kind === 'fragment') {
+        const ends = h.kind === 'atom' ? [f.atoms[h.atom], f.atoms[h.atom]] : [f.atoms[f.bonds[h.bond]?.a ?? ''], f.atoms[f.bonds[h.bond]?.b ?? '']];
+        if (ends[0] && ends[1]) {
+          const [x0, y0] = this.toScreen([ends[0].x, ends[0].y]), [x1, y1] = this.toScreen([ends[1].x, ends[1].y]);
+          d = `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`;
+          w = Math.max(14, 0.7 * this.style().bond_length * this.vp.zoom);
+          if (h.kind === 'bond') w *= 0.6;
+        }
+      }
+    }
+    if (this.cursorPath.getAttribute('d') !== d) this.cursorPath.setAttribute('d', d);
+    this.cursorPath.setAttribute('stroke-width', w.toFixed(1));
+  }
+
+  private announce(text: string): void {
+    if (this.live.textContent === text) this.live.textContent = '';
+    this.live.textContent = text;
+  }
+
+  private describe(h: Hit): string {
+    const f = h.kind === 'atom' || h.kind === 'bond' ? this.doc.objects[h.frag] : undefined;
+    if (f?.kind !== 'fragment') return '';
+    if (h.kind === 'atom') {
+      const a = f.atoms[h.atom];
+      if (!a) return '';
+      const n = neighbours(f, a.id).length;
+      return `${a.label ?? a.element}, ${n === 1 ? t('1 bond') : t(`${n} bonds`)}`;
+    }
+    if (h.kind !== 'bond') return '';
+    const b = f.bonds[h.bond];
+    const order = b?.order ?? 1;
+    const name = order === 2 ? t('Double bond') : order === 3 ? t('Triple bond') : t('Single bond');
+    return b?.stereo && b.stereo !== 'none' ? `${name}, ${t(b.stereo)}` : name;
+  }
+
+  private readingOrder(): Fragment[] {
+    const page = this.page();
+    if (!page) return [];
+    const row = this.style().bond_length * 3;
+    const frags: Array<{ f: Fragment; x: number; y: number }> = [];
+    for (const id of visibleOrder(this.doc, page)) {
+      const o = this.doc.objects[id];
+      if (o.kind !== 'fragment' || o.locked) continue;
+      const b = objectBounds(this.doc, id);
+      if (b) frags.push({ f: o, x: b.x, y: b.y });
+    }
+    frags.sort((a, b) => Math.round(a.y / row) - Math.round(b.y / row) || a.x - b.x);
+    return frags.map((x) => x.f);
+  }
+
+  private firstAtom(f: Fragment): Hit {
+    let best: Atom | null = null;
+    for (const a of Object.values(f.atoms)) if (!best || a.x < best.x - 0.01 || (Math.abs(a.x - best.x) <= 0.01 && a.y < best.y)) best = a;
+    return best ? { kind: 'atom', frag: f.id, atom: best.id, d: 0 } : NO_HIT;
+  }
+
+  private tabCursor(back: boolean): boolean {
+    const order = this.readingOrder();
+    if (!order.length) return false;
+    const k = this.kcursor;
+    const at = k && (k.kind === 'atom' || k.kind === 'bond') ? order.findIndex((f) => f.id === k.frag) : back ? order.length : -1;
+    const next = at + (back ? -1 : 1);
+    if (next < 0 || next >= order.length) {
+      this.setKeyCursor(null, false);
+      return false;
+    }
+    this.setKeyCursor(this.firstAtom(order[next]));
+    return true;
+  }
+
+  private moveCursor(dir: number, toBond: boolean): void {
+    const k = this.kcursor;
+    if (!k || (k.kind !== 'atom' && k.kind !== 'bond')) return;
+    const f = this.doc.objects[k.frag];
+    if (f?.kind !== 'fragment') return;
+    let from: Atom | undefined;
+    if (k.kind === 'bond') {
+      const b = f.bonds[k.bond], a1 = b && f.atoms[b.a], a2 = b && f.atoms[b.b];
+      if (!a1 || !a2) return;
+      if (toBond) from = angDiff(angleOf(a1, a2), dir) < 90 ? a1 : a2;
+      else {
+        const pick = angDiff(angleOf(a1, a2), dir) < angDiff(angleOf(a2, a1), dir) ? a2 : a1;
+        this.setKeyCursor({ kind: 'atom', frag: f.id, atom: pick.id, d: 0 });
+        return;
+      }
+    } else from = f.atoms[k.atom];
+    if (!from) return;
+    let best: { atom: Id; bond: Id } | null = null, bestOff = 67.5;
+    for (const b of Object.values(f.bonds)) {
+      if (b.a !== from.id && b.b !== from.id) continue;
+      const other = f.atoms[b.a === from.id ? b.b : b.a];
+      if (!other) continue;
+      const off = angDiff(angleOf(from, other), dir);
+      if (off < bestOff) { bestOff = off; best = { atom: other.id, bond: b.id }; }
+    }
+    if (!best) {
+      this.announce(t('No bond in that direction. Press Enter, then an arrow key, to add one.'));
+      return;
+    }
+    this.setKeyCursor(toBond ? { kind: 'bond', frag: f.id, bond: best.bond, d: 0, t: 0.5 } : { kind: 'atom', frag: f.id, atom: best.atom, d: 0 });
+  }
+
+  private grow(k: Extract<Hit, { kind: 'atom' }>, dir: number): void {
+    const client = this.doc_;
+    const f = this.doc.objects[k.frag];
+    if (!client || f?.kind !== 'fragment') return;
+    const a = f.atoms[k.atom];
+    if (!a) return;
+    const L = this.style().bond_length;
+    const used = neighbours(f, a.id).map((id) => f.atoms[id]).filter((n): n is Atom => !!n).map((n) => angleOf(a, n));
+    let best: number | null = null, score = Infinity;
+    for (let ang = 0; ang < 360; ang += 30) {
+      const off = angDiff(ang, dir);
+      if (off > 90) continue;
+      const sep = used.length ? Math.min(...used.map((u) => angDiff(u, ang))) : 180;
+      if (sep < 60) continue;
+      const s = off + (used.length === 1 ? Math.abs(sep - 120) * 0.5 : 0);
+      if (s < score) { score = s; best = ang; }
+    }
+    if (best === null) {
+      this.growArmed = false;
+      this.announce(t('No room for a bond in that direction.'));
+      return;
+    }
+    const rad = (best * Math.PI) / 180;
+    const x = a.x + L * Math.cos(rad), y = a.y - L * Math.sin(rad);
+    const near = Object.values(f.atoms).find((o) => o.id !== a.id && Math.hypot(o.x - x, o.y - y) < 0.3 * L);
+    const ops: Op[] = [];
+    let target: Id;
+    if (near) {
+      target = near.id;
+      if (!bondBetween(f, a.id, near.id)) {
+        const bid = newId('b');
+        ops.push({ op: 'set', path: bondPath(f.id, bid), value: { id: bid, a: a.id, b: near.id } });
+      }
+    } else {
+      target = newId('a');
+      const bid = newId('b');
+      ops.push({ op: 'set', path: atomPath(f.id, target), value: { id: target, element: 'C', x, y } });
+      ops.push({ op: 'set', path: bondPath(f.id, bid), value: { id: bid, a: a.id, b: target } });
+    }
+    if (ops.length && !client.commit(t('Add bond'), ops)) {
+      this.growArmed = false;
+      return;
+    }
+    this.setKeyCursor({ kind: 'atom', frag: f.id, atom: target, d: 0 });
+  }
+
+  private startCursor(): void {
+    const order = this.readingOrder();
+    if (order.length) { this.setKeyCursor(this.firstAtom(order[0])); return; }
+    const client = this.doc_, page = this.page();
+    if (!client || !page) return;
+    const [x, y] = [(this.size.w / 2 - this.vp.x) / this.vp.zoom, (this.size.h / 2 - this.vp.y) / this.vp.zoom];
+    const fid = newId('f'), aid = newId('a');
+    const ops: Op[] = [
+      { op: 'set', path: objectPath(fid), value: { id: fid, kind: 'fragment', atoms: { [aid]: { id: aid, element: 'C', x, y } }, bonds: {} } },
+      { op: 'ins', path: pagePath(page.id, 'order'), value: fid },
+    ];
+    if (client.commit(t('Add atom'), ops)) this.setKeyCursor({ kind: 'atom', frag: fid, atom: aid, d: 0 });
+  }
+
+  private cursorKey(e: KeyboardEvent): boolean {
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    const focused = document.activeElement === this.root;
+    if (e.key === 'Tab' && plain && focused) return this.tabCursor(e.shiftKey);
+    const k = this.kcursor;
+    if (!k) {
+      if (e.key === 'Enter' && plain && !e.shiftKey && focused) { this.startCursor(); return true; }
+      return false;
+    }
+    if (e.key === 'Escape' && !this.growArmed) { this.setKeyCursor(null, false); return true; }
+    if (e.key === 'Escape') { this.growArmed = false; return true; }
+    const dir = ARROW_DIRS[e.key];
+    if (dir !== undefined && !e.altKey && !e.shiftKey) {
+      if (e.ctrlKey || e.metaKey) this.moveCursor(dir, true);
+      else if (this.growArmed && k.kind === 'atom') this.grow(k, dir);
+      else this.moveCursor(dir, false);
+      return true;
+    }
+    if (e.key === 'Enter' && plain && !e.shiftKey) {
+      if (k.kind === 'atom') {
+        this.growArmed = true;
+        this.announce(t('Press an arrow key to add a bond in that direction.'));
+      }
+      return true;
+    }
+    return false;
+  }
+
   private onKeyDown(e: KeyboardEvent): void {
     if (e.defaultPrevented || e.isComposing || isTyping(e.target) || !this.ours()) return;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -787,6 +1012,11 @@ export class CanvasView {
       return;
     }
     if (!this.doc_ || !this.tool_) return;
+    if (!this.gesture && this.cursorKey(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (e.key === 'Escape') {
       const handled = !!this.tool_.key?.(this.ctx, e, this.hov);
       if (!handled) {
