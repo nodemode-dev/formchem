@@ -54,11 +54,14 @@ export function setLocal(key: string, value: string | null): void {
 }
 
 let cache: Settings = {};
+let loaded = false;
 let loading: Promise<Settings> | null = null;
+
+export const settingsLoaded = (): boolean => loaded;
 
 export function loadSettings(fresh = false): Promise<Settings> {
   if (loading && !fresh) return loading;
-  const p = api.settings().then((s) => { cache = s ?? {}; return cache; }).catch(() => cache);
+  const p = api.settings().then((s) => { cache = s ?? {}; loaded = true; return cache; }).catch(() => cache);
   loading = p;
   p.finally(() => { if (loading === p) loading = null; });
   return p;
