@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")"
+lite=0
+for arg in "$@"; do [ "$arg" = "--lite" ] && lite=1; done
+PY=""
+for c in python3.14 python3.13 python3.12 python3 python; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then PY="$c"; break; fi
+done
+[ -n "$PY" ] || { echo "[formchem] Python 3.12 or newer is required" >&2; exit 1; }
+[ -d venv ] || "$PY" -m venv venv
+act=venv/bin/activate
+[ -f "$act" ] || act=venv/Scripts/activate
+# shellcheck disable=SC1090
+source "$act"
+python -m pip install --upgrade pip
+req=requirements.txt
+if [[ "$OSTYPE" == "darwin"* ]] && [ -f requirements_macos.txt ]; then req=requirements_macos.txt; fi
+pip install -r "$req"
+if [ "$lite" = 0 ] && [ -f requirements_optional.txt ]; then
+  pip install -r requirements_optional.txt || echo "[formchem] the optional packages did not install; the engine runs without them"
+fi
