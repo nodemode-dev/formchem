@@ -161,8 +161,45 @@ class Prompt extends Dialog {
   }
 }
 
+export type SaveChoice = 'save' | 'discard' | 'cancel';
+
+class SaveChanges extends Dialog {
+  private readonly text = el('<p class="fc-note fc-confirm-text"></p>');
+  private readonly save: HTMLButtonElement;
+  private resolve: ((v: SaveChoice) => void) | null = null;
+
+  constructor() {
+    super(t('Save changes?'), 440);
+    this.body.appendChild(this.text);
+    this.button(t("Don't Save"), 'ghost', () => this.finish('discard'));
+    this.button(t('Cancel'), 'ghost', () => this.finish('cancel'));
+    this.save = this.button(t('Save'), 'primary', () => this.finish('save'));
+    this.onClose = () => this.finish('cancel');
+  }
+
+  ask(name: string): Promise<SaveChoice> {
+    this.resolve?.('cancel');
+    setText(this.text, t(`Do you want to save the changes you made to ${name}? Your changes are lost if you don't save them.`));
+    this.open(this.save);
+    return new Promise((r) => { this.resolve = r; });
+  }
+
+  private finish(v: SaveChoice): void {
+    const r = this.resolve;
+    this.resolve = null;
+    if (this.isOpen) this.close();
+    r?.(v);
+  }
+}
+
 let confirmDialog: Confirm | null = null;
 let promptDialog: Prompt | null = null;
+let saveDialog: SaveChanges | null = null;
+
+export function askSaveChanges(name: string): Promise<SaveChoice> {
+  saveDialog ??= new SaveChanges();
+  return saveDialog.ask(name);
+}
 
 export function confirmAction(title: string, text: string, okLabel = t('OK'), danger = false): Promise<boolean> {
   confirmDialog ??= new Confirm();
