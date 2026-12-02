@@ -1,0 +1,209 @@
+from dataclasses import dataclass, field
+
+from rdkit import Chem
+from rdkit.Chem import rdCIPLabeler
+
+from app.services.chem import convert, warning
+
+PT = Chem.GetPeriodicTable()
+SAN = Chem.SanitizeFlags
+CIP_MAX_ITERATIONS = 250_000
+
+
+@dataclass
+class Perception:
+    conv: convert.Conversion
+    implicit_h: dict[str, int] = field(default_factory=dict)
+    valence_errors: list[dict] = field(default_factory=list)
+    aromatic_rings: list[list[str]] = field(default_factory=list)
+    cip: dict[str, str] = field(default_factory=dict)
+    warnings: list[dict] = field(default_factory=list)
+
+
+def sanitize(conv: convert.Conversion) -> None:
+    mol = conv.mol
+    valence_bad: set[int] = set()
+    kekule_bad: set[int] = set()
+    for p in Chem.DetectChemistryProblems(mol):
+        kind = p.GetType()
+        if kind == "AtomValenceException":
+            valence_bad.add(p.GetAtomIdx())
+        elif kind in ("KekulizeException", "AtomKekulizeException"):
+            kekule_bad.update(p.GetAtomIndices() if hasattr(p, "GetAtomIndices") else [p.GetAtomIdx()])
+        else:
+            conv.problems.append({"code": "sanitize", "text": p.Message()})
+    charges = [a.GetFormalCharge() for a in mol.GetAtoms()]
+    ops = SAN.SANITIZE_ALL
+    if valence_bad:
+        ops ^= SAN.SANITIZE_PROPERTIES
+    if kekule_bad:
+        ops ^= SAN.SANITIZE_KEKULIZE
+    for _ in range(6):
+        failed = Chem.SanitizeMol(mol, ops, catchErrors=True)
+        if failed == SAN.SANITIZE_NONE:
+            break
+        conv.problems.append({"code": "sanitize", "text": f"skipped {failed}"})
+        ops ^= failed
+    try:
+        mol.UpdatePropertyCache(strict=False)
+    except Exception:
+        pass
+    if not ops & SAN.SANITIZE_SYMMRINGS:
+        try:
+            Chem.GetSymmSSSR(mol)
+        except Exception:
+            Chem.FastFindRings(mol)
+    conv.sanitized = True
+    moved = [conv.owner[a.GetIdx()] for a in mol.GetAtoms() if a.GetFormalCharge() != charges[a.GetIdx()] and conv.drawn[a.GetIdx()]]
+    if moved:
+        conv.warnings.append(warning("hypervalent", "Hypervalent form read as its charge-separated equivalent for identifiers and masses.", moved))
+    if kekule_bad:
+        atoms = [conv.owner[i] for i in sorted(kekule_bad)]
+        conv.warnings.append(warning("cannot_kekulise", "Cannot kekulise: aromatic system with an odd electron count.", atoms))
+
+
+def prepare(frag: dict, expansions: dict | None = None, expand: bool = True) -> convert.Conversion:
+    conv = convert.to_mol(frag, expansions=expansions, expand=expand)
+    sanitize(conv)
+    convert.assign_stereo(conv)
+    return conv
+
+
+def allowed_valences(atom: Chem.Atom) -> list[int]:
+    z, q = atom.GetAtomicNum(), atom.GetFormalCharge()
+    base = list(PT.GetValenceList(z)) if z else [-1]
+    if base[0] == -1:
+        return []
+    if q == 0:
+        return base
+    shifted = z - q
+    if 0 < shifted <= PT.GetMaxAtomicNumber() and PT.GetRow(shifted) == PT.GetRow(z):
+        values = list(PT.GetValenceList(shifted))
+        if values[0] != -1:
+            return values
+    return sorted({v - abs(q) for v in base if v - abs(q) >= 0}) or [0]
+
+
+def explicit_valence(atom: Chem.Atom) -> int:
+    try:
+        return int(atom.GetValence(Chem.ValenceType.EXPLICIT))
+    except Exception:
+        total = sum(b.GetValenceContrib(atom) for b in atom.GetBonds())
+        return int(round(total + atom.GetNumExplicitHs()))
+
+
+def _valence(p: Perception, ignored: set[str]) -> None:
+    conv = p.conv
+    mol = conv.mol
+    for a in mol.GetAtoms():
+        if a.GetAtomicNum() == 0:
+            continue
+        allowed = allowed_valences(a)
+        if not allowed:
+            continue
+        valence = explicit_valence(a) + a.GetNumRadicalElectrons()
+        try:
+            violated = a.HasValenceViolation()
+        except Exception:
+            violated = False
+        if not violated and valence <= max(allowed):
+            continue
+        aid = conv.owner[a.GetIdx()]
+        if aid in ignored:
+            continue
+        if a.GetSymbol() == "N" and a.GetFormalCharge() == 0 and valence == 5:
+            p.warnings.append(warning("hypervalent", "Nitrogen drawn with five bonds; the charge-separated form is preferred.", [aid]))
+            continue
+        if not conv.drawn[a.GetIdx()]:
+            p.warnings.append(warning("abbreviation_valence", f"The abbreviation on this atom has a valence problem ({a.GetSymbol()} {valence}).", [aid]))
+            continue
+        p.valence_errors.append({"atom": aid, "valence": valence, "allowed": allowed})
+
+
+def _rings(p: Perception) -> None:
+    conv = p.conv
+    ri = conv.mol.GetRingInfo()
+    for atoms, bonds in zip(ri.AtomRings(), ri.BondRings()):
+        if all(conv.mol.GetBondWithIdx(b).GetIsAromatic() for b in bonds) and all(conv.drawn[i] for i in atoms):
+            p.aromatic_rings.append([conv.owner[i] for i in atoms])
+    for b in conv.mol.GetBonds():
+        if b.GetBondType() == Chem.BondType.AROMATIC and not ri.NumBondRings(b.GetIdx()) and conv.bond_id(b.GetIdx()):
+            p.warnings.append(warning("aromatic_outside_ring", "Aromatic bond outside a ring.", bonds=[conv.bond_id(b.GetIdx())]))
+
+
+def _cip(p: Perception) -> None:
+    conv = p.conv
+    mol = conv.mol
+    try:
+        rdCIPLabeler.AssignCIPLabels(mol, maxRecursiveIterations=CIP_MAX_ITERATIONS)
+    except Exception as exc:
+        p.warnings.append(warning("cip_failed", f"CIP labels were not assigned: {exc}"))
+        return
+    for a in mol.GetAtoms():
+        if a.HasProp("_CIPCode") and conv.drawn[a.GetIdx()]:
+            p.cip[conv.owner[a.GetIdx()]] = a.GetProp("_CIPCode")
+    for b in mol.GetBonds():
+        bid = conv.bond_id(b.GetIdx())
+        if bid and b.HasProp("_CIPCode"):
+            p.cip[bid] = b.GetProp("_CIPCode")
+    try:
+        undefined = [conv.owner[si.centeredOn] for si in Chem.FindPotentialStereo(mol)
+                     if si.type == Chem.StereoType.Atom_Tetrahedral and si.specified == Chem.StereoSpecified.Unspecified
+                     and conv.drawn[si.centeredOn]]
+    except Exception:
+        undefined = []
+    if undefined:
+        p.warnings.append(warning("undefined_stereocentre", f"{len(undefined)} stereocentre(s) without a configuration.", undefined))
+
+
+def _geometry(p: Perception, frag: dict) -> None:
+    atoms = frag.get("atoms") or {}
+    limit = 0.1 * convert.median_bond_length(frag)
+    cell = max(limit, 1e-3)
+    grid: dict[tuple[int, int], list[str]] = {}
+    close: set[str] = set()
+    for aid in sorted(atoms):
+        a = atoms[aid]
+        gx, gy = int(a["x"] // cell), int(a["y"] // cell)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for other in grid.get((gx + dx, gy + dy), ()):
+                    o = atoms[other]
+                    if (a["x"] - o["x"]) ** 2 + (a["y"] - o["y"]) ** 2 < limit * limit:
+                        close.update((aid, other))
+        grid.setdefault((gx, gy), []).append(aid)
+    if close:
+        p.warnings.append(warning("overlapping_atoms", "Atoms closer than a tenth of a bond length.", close))
+
+
+def _misc(p: Perception) -> None:
+    conv = p.conv
+    mol = conv.mol
+    for a in mol.GetAtoms():
+        iso = a.GetIsotope()
+        if iso and a.GetAtomicNum() and conv.drawn[a.GetIdx()] and PT.GetMassForIsotope(a.GetAtomicNum(), iso) <= 0:
+            p.warnings.append(warning("unknown_isotope", f"{iso}{a.GetSymbol()} is not a known nuclide.", [conv.owner[a.GetIdx()]]))
+    pieces = Chem.GetMolFrags(mol, asMols=False, sanitizeFrags=False)
+    charge = sum(a.GetFormalCharge() for a in mol.GetAtoms())
+    if len(pieces) > 1 and charge:
+        p.warnings.append(warning("charge_imbalance", f"The pieces of this fragment carry a net charge of {charge:+d}."))
+
+
+def perceive(frag: dict, expansions: dict | None = None, conv: convert.Conversion | None = None) -> Perception:
+    conv = conv or prepare(frag, expansions)
+    atoms = frag.get("atoms") or {}
+    ignored = {aid for aid, a in atoms.items() if a.get("ignore_warnings")}
+    p = Perception(conv)
+    for i, a in enumerate(conv.mol.GetAtoms()):
+        if conv.drawn[i]:
+            p.implicit_h[conv.owner[i]] = int(a.GetTotalNumHs())
+    for aid in conv.expanded:
+        p.implicit_h[aid] = 0
+    _valence(p, ignored)
+    _rings(p)
+    _cip(p)
+    _geometry(p, frag)
+    _misc(p)
+    p.warnings = conv.warnings + p.warnings
+    p.warnings = [w for w in p.warnings if not w.get("atoms") or not set(w["atoms"]) <= ignored]
+    return p
