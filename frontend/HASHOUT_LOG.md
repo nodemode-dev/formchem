@@ -1,0 +1,303 @@
+# frontend HASHOUT_LOG
+
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 and _v0.2.0. It follows the family template (formdeck's window and formvis's title bar), so most reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+
+## Org navi map
+
+```
+src/main.ts                 entry: theme and language init, then startApp
+src/app.ts                  composition root: shell hosts, title bar, drag regions, live socket, command clicks
+src/commands/registry.ts    CommandRegistry and the commands singleton (DOM-free)
+src/io/                     api.ts (REST), window-key.ts (key and ticket), live.ts (LiveClient)
+src/app/                    menus.ts, commands-shell.ts, window-tools.ts, catalogue.ts, handoffs.ts
+src/ui/                     dom.ts, icons.ts, brand.ts, themes.ts, toast.ts, menu.ts, native-menu.ts, context-menu.ts,
+                            titlebar.ts, command-palette.ts, analysis-panel.ts, status.ts, dialogs.ts, prefs/,
+                            help-dialogs.ts, updates.ts, agents-dialog.ts, home.ts, home-cards.ts, chat-panel.ts
+src/dock/                   the family's shared dock module 2.2.1 (vendored), with src/dock-adapter.ts
+src/extensions/             host.ts and the vendored host-bridge.ts
+src/i18n/                   index.ts, keys/part00.json, keys/part01.json, locales/<code>/ (26 languages)
+src/styles/                 tokens.css (the only z-index source), base.css, shell.css
+public/                     favicon.svg, manifest.webmanifest, splash.html
+index.html                  pre-paint script: theme, overlay title bar, native menus, dock reservation
+src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs
+src-tauri/                  tauri.conf.json, capabilities, Info.plist, entitlements.plist, flatpak/
+assets/                     formchem_mark.svg, icon_src/build.py, icon set
+```
+
+## TOC
+
+1. Dependencies are the template's, nothing more · package.json
+2. System fonts first, no web font · styles/tokens.css, index.html
+3. Seventeen family themes · ui/themes.ts, index.html
+4. One z-index scale and the shell tokens · styles/tokens.css
+5. base.css is split out of tokens.css · styles/base.css
+6. The app grid has three rows, the dock adds a fourth later · styles/shell.css, app.ts
+7. Title bar layout and native menus · styles/shell.css, index.html
+8. Overlay title bar and drag regions · index.html, app.ts, styles/tokens.css
+9. The window key contract · io/window-key.ts
+10. A generic live client · io/live.ts
+11. The registry is DOM-free · commands/registry.ts
+12. app.ts registers no commands · app.ts
+13. Language storage and the empty locale files · i18n/index.ts, i18n/locales
+14. The mark is inline and unique per call · ui/brand.ts
+15. Vite: loopback only, strict ports, one proxy · vite.config.ts
+16. Shell windows are built through chrome() · src-tauri/src/main.rs
+17. Traffic lights are placed on both axes · src-tauri/src/traffic_lights.rs
+18. The splash stays until the page is ready · src-tauri/src/reveal.rs, frontend/public/splash.html
+19. The shell commands that remain · src-tauri/src/main.rs
+20. Loopback only, and the engine handshake · src-tauri/src/engine_start.rs, tauri.conf.json, capabilities
+21. File associations and the chemical mime types · tauri.conf.json
+22. Entitlements, Info.plist and the Flatpak · src-tauri/entitlements.plist, Info.plist, flatpak/
+23. Icons are drawn from the mark · assets/icon_src/build.py
+24. Menus follow the guide-literal shape · ui/menu.ts, styles/menu.css
+25. Menu keyboard and the focused row · ui/menu.ts
+26. The row cache knows which commands exist · ui/menu.ts setItems
+27. modalOpen looks for visible dialogs only · ui/menu.ts
+28. One shared right-click menu · ui/context-menu.ts
+29. Native menus on macOS and Menus in Window · ui/native-menu.ts
+30. The twelve menus are one list · app/menus.ts
+31. The title bar menu bar clips instead of overlapping · styles/shell.css, app.ts
+32. Every shell command is registered once, later ones are off · app/commands-shell.ts
+33. Edit commands carry no keys · app/commands-shell.ts
+34. Command state outside the registry · app/commands-shell.ts, ui/titlebar.ts
+35. Title bar tools and the Export split button · ui/titlebar.ts, app.ts
+36. Find a Command · ui/command-palette.ts
+37. The Analysis panel and the status bar · ui/analysis-panel.ts, ui/status.ts
+38. One Dialog base with a focus trap · ui/dialogs.ts
+39. Preferences is bound once and patched · ui/prefs/, styles/prefs.css
+40. Reset All Preferences keeps the shared theme · ui/prefs
+41. Help, Shortcuts, What's New, Report an Issue and About · ui/help-dialogs.ts
+42. Updates go through two shell commands · ui/updates.ts, src-tauri/src/main.rs
+43. Agents and MCP dialog · ui/agents-dialog.ts
+44. Home is an overlay that patches its lists · ui/home.ts, ui/home-cards.ts, styles/home.css
+45. Home does not use data-cmd and stacks above the shell · ui/home.ts, styles/base.css
+46. The dock module is vendored whole · dock/, dock-adapter.ts
+47. The dock adapter holds FormChem's words and consent · dock-adapter.ts
+48. The chat pane · ui/chat-panel.ts, styles/terminal.css
+49. The extensions host · extensions/host.ts, extensions/host-bridge.ts
+50. Extension commands, documents and undo · extensions/host.ts
+51. The window answers engine tool calls · app/window-tools.ts, app/catalogue.ts, app/handoffs.ts
+52. What a command does when there is nothing to act on · app.ts
+53. Start-up order in app.ts · app.ts
+54. Stylesheet order, tokens and icons added in phase 2 · index.html, styles/tokens.css, ui/icons.ts
+55. 509 new strings in part01.json · i18n/keys/part01.json
+
+## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
+
+Runtime dependencies are @tauri-apps/api 2.12.1, @xterm/xterm 6.0.0 and @xterm/addon-fit 0.11.0 (the dock terminal in phase 2). Dev dependencies are typescript 7.0.2 and vite 8.3.5. All are pinned exactly as formdeck pins them, so one family upgrade moves every app together. There is no @tauri-apps/cli and no `tauri` script: the build scripts call the CLI themselves, and adding it later means @tauri-apps/cli 2.12.1 plus the script. `npm audit --audit-level=low` reports no vulnerabilities, and package-lock.json carries version 0.1.0 in both fields.
+
+## 2. System fonts first, no web font · _v0.1.0 (styles/tokens.css, index.html)
+
+The font stacks lead with system fonts (-apple-system, SF Pro, then Inter, Segoe UI, system-ui), so no web font is fetched and nothing can swap after first paint. That is why index.html has no font preload links. The cost is that Linux without Inter shows the system face. If the owner wants bundled Inter and JetBrains Mono, add @fontsource/inter 5.3.0 and @fontsource/jetbrains-mono 5.3.0 (both OFL-1.1) with formdeck's fonts.css, and a preload for the two weights used above the fold.
+
+## 3. Seventeen family themes · _v0.1.0 (ui/themes.ts THEMES, index.html PROFILES and LIGHT)
+
+formdeck has 16 profiles; the survey's "17" counted its interface line. To give FormChem the 17 the plan asks for, the 17th is formvis's `nineties` (labelled 90s, light), the next family theme in formvis and formVFX order. It is in `THEMES` and in both tables of the pre-paint script, so choosing it paints right on first frame. The default is `studio` with accent `#f97316`. The shared key `nodemode_ui_settings` is unchanged, and `watchSharedTheme()` follows the storage event, so changing the theme in another Form app restyles this one live.
+
+## 4. One z-index scale and the shell tokens · _v0.1.0 (styles/tokens.css)
+
+The whole formdeck z scale is kept, and `--z-toast: 3000` moved into the scale block so no raw number is left anywhere. formdeck's `--fd-9` to `--fd-18` became `--fc-9` to `--fc-18`, and `--fd-titlebar-h` became `--fc-titlebar-h` (44px). New tokens are `--fc-status-h` (28px; formdeck derived it from a slide token that is dropped), `--fc-handle`, `--fc-sel`, `--fc-guide`, `--fc-pasteboard`, and `--fc-stage-min-w` and `--fc-stage-min-h`, which reserve the canvas size so the stage never grows when the canvas mounts. Slide-only tokens (strip, props, notes, thumb, tabs, options) and the leftover `--cv-*` block are not carried. Density classes are `html.fc-density-compact` and `html.fc-density-comfortable`.
+
+## 5. base.css is split out of tokens.css · _v0.1.0 (styles/base.css)
+
+formdeck keeps the reset and the shared floating-surface rules inside tokens.css. Here tokens.css holds only variables, and base.css holds the reset, body font, `[hidden]`, `.icon`, reduced motion, `#overlay-root` (fixed, at the menu z token, pointer-events none with children auto), `#toast-root`, `.fc-toast` and the glass rule for `.fc-menu, .fc-dd-pop, .fc-flyout, .fc-search-pop, .fc-pop`. The split lets a later stylesheet be checked for raw z-index numbers by looking at one file. Toasts keep formdeck's order, oldest at the bottom.
+
+## 6. The app grid has three rows, the dock adds a fourth later · _v0.1.0 (styles/shell.css, app.ts)
+
+`.fc-app` rows are title bar, workspace and status. The terminal dock agent adds its row the way formdeck's terminal.css does: `:root[data-ft-dock="open"] .fc-app { grid-template-rows: var(--fc-titlebar-h) minmax(0,1fr) var(--ft-dock-h) var(--fc-status-h) }` plus the right-side variant, and mounts with `dock.mount(shell().root, shell().status)`. The workspace is a grid of stage column and panel; the panel has width 0 until the Analysis panel exists, and the stage has a dot grid and a reserved minimum size. `startApp()` is idempotent and returns the mount hosts (`ShellHosts`), so later modules mount into named hosts instead of querying the DOM.
+
+## 7. Title bar layout and native menus · _v0.1.0 (styles/shell.css, index.html)
+
+The title bar grid is brand, menubar, document slot, title tools. `.has-native-menus` hides the menubar and drops to three columns, formdeck's rule. index.html sets that class before first paint unless localStorage `formchem.menusInWindow` is '1' (formdeck's key renamed), so the bar never reflows when the setting is read. The dock reservation also reads `formchem.dock`; formdeck's old `formdeck_dock_*` fallbacks are dropped. The document title input `.fc-doc-title` is mounted hidden, because there is no document yet, and phase 2 shows it with `setHidden`.
+
+## 8. Overlay title bar and drag regions · _v0.1.0 (index.html, app.ts, styles/tokens.css, styles/shell.css)
+
+On macOS under Tauri the title bar is an overlay: the page row is 38px and the traffic lights sit in it. The pre-paint script adds `has-overlay-titlebar` to `<html>` for that case, so the row is never 44px first and 38px after. `--traffic-w` is 0 by default and 64px under that class, and the bar's left padding is `calc(var(--traffic-w) + var(--space-2))`, which gave 72px in the emulated check. Tauri only drags when the pressed element itself carries `data-tauri-drag-region`, so app.ts puts it on `.fc-titlebar`, `.fc-menubar`, `.fc-doc-slot` and `.fc-title-tools` and not on buttons, which stay clickable. A phase 2 module that adds a non-interactive wrapper inside the bar must add the attribute to it too.
+
+## 9. The window key contract · _v0.1.0 (io/window-key.ts)
+
+The window proves itself to the engine with header `X-Formchem-Window-Key`, kept in sessionStorage `formchem-window-key` and read first from the injected global `window.__FORMCHEM_WINDOW_KEY`. `POST /api/window/key` and `POST /api/window/ticket` are formdeck's endpoints. The module patches `window.fetch` for same-origin `/api/*` and `/mcp` so no caller can forget the header. The backend guard and the desktop shell must use exactly these names. `ui-settings.ts` (formdeck's mirror of localStorage to `/api/settings`) is not ported; the Preferences work in phase 2 may want it.
+
+## 10. A generic live client · _v0.1.0 (io/live.ts LiveClient)
+
+formdeck's LiveClient knows decks. This one is generic: the path is `/api/live?ticket=...`, it sends `{t:'hello', kind:'window', name}` on open, records `clientId` from the engine's own hello, and reconnects with backoff from 250ms doubling to 5s. While offline it queues every message except hello, sub, unsub and ping, so a command sent during a reconnect is not lost and a stale subscribe is not replayed twice. `onStatus` calls its handler at once with the current state, so the status bar can show "Connecting to the engine" without a flash of the wrong state.
+
+## 11. The registry is DOM-free · _v0.1.0 (commands/registry.ts)
+
+`CommandRegistry` takes a `KeyLike` instead of a KeyboardEvent and finds macOS through a guarded `navigator` check, so the command line tool or a worker can import it. `register(...defs)` throws on a duplicate id and returns an unregister function. Key combos are written `Mod+,` style: `formatKeys` shows glyphs on macOS and Ctrl+ elsewhere, and `acceleratorOf` turns Mod into CmdOrCtrl for Tauri menus. `catalogue()` is what `api.mirrorCommands` posts to `/api/commands/catalogue` so agents see the same list as the menus.
+
+## 12. app.ts registers no commands · _v0.1.0 (app.ts)
+
+No command is registered in phase 1, so phase 2 never meets a "duplicate command" error. The brand carries `data-cmd="home"` and does nothing until someone registers `home`. Clicks on any `[data-cmd]` inside #app run the command if it exists, and the window keydown calls `commands.dispatch(e)` except while typing without Mod. The shell has a single `startApp()` entry and floating UI goes to `#overlay-root`, a direct child of body, never inside the grid.
+
+## 13. Language storage and the empty locale files · _v0.1.0 (i18n/index.ts, i18n/keys/part00.json, i18n/locales)
+
+The storage key is `formchem_lang` (underscore, as formdeck's `formdeck_lang` was). There are 26 languages: English plus 25 locale folders, each with `part00.json` equal to `{}`. Values are keyed by the index of the English string, as in formdeck, so the translation pass fills the files without touching code. The skip list for `i18n_tool` is formdeck's with the `fc-` prefix; the slide-only classes `.fd-strip-scroll` and `.fd-notes-text` are dropped. `setLanguage(code)` stores and reloads, which avoids a half-translated window.
+
+## 14. The mark is inline and unique per call · _v0.1.0 (ui/brand.ts brandMark)
+
+`brandMark(size, label)` returns inline SVG with class `fc-mark`, and its gradient id is `fc-mark<N>-g`, unique per call. Two marks on one page (title bar and Home, later) would otherwise share an id, and the second would paint with the first's gradient or none when the first is hidden. `PRODUCT_NAME` is 'FormChem'. Icons stay inline `currentColor` SVG in `ui/icons.ts`: the map is formdeck's 210 names, byte for byte, with `icon(name, size)` falling back to `info`. No icon library is used. formvis's caption icons are not in the map; add them if Windows and Linux custom caption buttons are ever built.
+
+## 15. Vite: loopback only, strict ports, one proxy · _v0.1.0 (vite.config.ts)
+
+`server.host` is false, the dev port is 5220 and the preview port 5221, both with `strictPort`, so a busy port is an error and never a silent move to a port the engine's CORS list does not allow. `/api` is proxied to 127.0.0.1:8220 with `ws: true`, which also carries the live socket, and `/mcp` is proxied the same way, formdeck's shape. tsconfig adds `resolveJsonModule` for the locale files and includes vite.config.ts in the check.
+
+## 16. Shell windows are built through chrome() · _v0.1.0 (src-tauri/src/main.rs chrome)
+
+Every app window (main and `doc-N`) goes through one `chrome()` helper: on macOS `TitleBarStyle::Overlay` with `hidden_title(true)`, title "FormChem", minimum size 980x640 (formdeck's MIN_LOGICAL), the reveal background, and an `on_page_load(Finished)` that places the traffic lights. An app-wide `on_window_event` places them again on Resized, Focused, ThemeChanged and ScaleFactorChanged for every window except the splash. Windows and Linux keep native decorations for now. Title changes go through the `set_window_title` command, not `document.title` alone, because AppKit relays the title bar out after a title change and moves the lights. Only parse-checked with rustfmt; no cargo build was run.
+
+## 17. Traffic lights are placed on both axes · _v0.1.0 (src-tauri/src/traffic_lights.rs)
+
+Ported from formvis: left inset 14, row height 38, and the placement is applied again after 120 ms (`SETTLE`). Tao's own `traffic_light_position` is not used, because it sizes the title bar container to the button height plus y and only moves buttons sideways, and it re-applies itself on every draw. This code sizes the container to the whole 38px row and sets each button's origin on both axes, so the lights sit centred in the same row the page draws. It uses objc2-foundation 0.3 for `NSRect`, macOS only.
+
+## 18. The splash stays until the page is ready · _v0.1.0 (src-tauri/src/reveal.rs, frontend/public/splash.html)
+
+The splash stays until the page calls `app_ready` and at least 2.6 seconds have passed since launch, with a 20 second fallback reveal. On macOS and Linux the main window is created visible at alpha 0, because a hidden webview stops animation frames and the page would never reach its first frame. `revealApp()` in `ui/dom.ts` invokes `app_ready` with `{ bg: [r,g,b] | null }` after the first real frame, so the window background matches the theme. The splash page defines `window.formchemSplashDone()`; the shell calls it, then waits 220 ms for the bar to finish. The splash is transparent, 360x200, with corners rounded in Rust on macOS.
+
+## 19. The shell commands that remain · _v0.1.0 (src-tauri/src/main.rs)
+
+Kept from formdeck: `system_fonts` (labels and text annotations may use installed fonts), `open_window` (labels `doc-N`, cascaded 28px), `print_window` and `app_ready`. Dropped: `open_presenter`, `swap_presenter` and `monitor_count`, which exist only for the slide show. Added from formvis: `set_window_title`. Files to open arrive at launch as repeated `?open=<path>` parameters, and later through `window.__formchemOpen(paths)`, retried every 250 ms for 15 seconds until the page defines it. `formchem://window-closed` is emitted with the label on every window Destroyed.
+
+## 20. Loopback only, and the engine handshake · _v0.1.0 (src-tauri/src/engine_start.rs, tauri.conf.json, capabilities)
+
+`loopback_url` and the capability accept only `http://127.0.0.1:*`; formdeck also accepted localhost, but a single spelling is easier to audit. The shell starts the sidecar `formchem-engine` with `FORMCHEM_PORT=0`, `FORMCHEM_PORT_PREFER=8221`, `FORMCHEM_WINDOW_KEY_STDOUT=1` and `FORMCHEM_SHELL_PID`, reads the address `http://127.0.0.1:<port>` and the line `formchem-window-key: <key>` from stdout, and never shows lines containing `window-key` in the failure dialog. Exit code 2 means another engine holds the data folder. The log is `<data>/Logs/formchem-engine.log`. Only `FORMCHEM_DATA_DIR` and `~/formchem` are read; formdeck's legacy folder names are gone, and so is its `#[cfg(test)]` module.
+
+## 21. File associations and the chemical mime types · _v0.1.0 (src-tauri/tauri.conf.json)
+
+`.fchem` is the Editor with mime `application/x-formchem`. `.mol`, `.sdf`, `.rxn`, `.cdxml`, `.cdx` and `.smi` are Viewer, rank Alternate, so FormChem is offered but never takes the default from a dedicated chemistry app. Their mime types are the registered chemical ones: chemical/x-mdl-molfile, chemical/x-mdl-sdfile, chemical/x-mdl-rxnfile, chemical/x-cdxml, chemical/x-cdx and chemical/x-daylight-smiles. The bundle category is Productivity, because no family app uses a science category and the family apps use Productivity, GraphicsAndDesign, Video and Utility; the Linux deb section is `science`. AppImage `bundleMediaFramework` is false and deb and rpm carry no gstreamer recommends, since FormChem plays no media.
+
+## 22. Entitlements, Info.plist and the Flatpak · _v0.1.0 (src-tauri/entitlements.plist, Info.plist, flatpak/)
+
+entitlements.plist has only the two hardened-runtime exceptions the frozen engine needs (formvis's set); formdeck's audio-input and camera entitlements are dropped because FormChem uses neither. Info.plist keeps only `NSSupportsAutomaticGraphicsSwitching`, so the app stays on the integrated GPU, and has no camera, microphone or local network strings. The Flatpak drops `--socket=pulseaudio` (no sound) and keeps `--share=network` and `--filesystem=home`. The metainfo carries one release line, 0.1.0 dated 2026-12-02, and the homepage `https://formai.tools/download/?utm_source=github`. Cargo.lock was made with `cargo generate-lockfile` and resolves tauri 2.12.7, tauri-build 2.7.6, tauri-plugin-updater 2.14.1, tauri-plugin-shell 2.6.0, wry 0.57.4 and objc2-app-kit 0.3.2.
+
+## 23. Icons are drawn from the mark · _v0.1.0 (assets/icon_src/build.py, assets/formchem_mark.svg)
+
+`build.py` renders the mark with cairosvg and writes ICO and PNG with Pillow and its own ICNS writer, as formdeck's build.py does, so no npm registry call is needed. The full rasters are the mark as drawn with its own margin of 4 of 64. The macOS variant crops to the tile, draws it 824px on a 1024px canvas (100px margin, the family's Apple grid margin) with a drop shadow, and builds icon.icns from it; icon.ico (16 to 256) comes from the full mark. formdeck ships no Windows Square logo files, so none are made. cairosvg (LGPL-3.0-or-later) and Pillow (MIT-CMU) are build-time only, used in a throwaway venv, and are never shipped. The `--web` flag also writes the favicon and touch icons into frontend/public; it was not run, so those rasters are not made yet and the manifest points at favicon.svg.
+
+## 24. Menus follow the guide-literal shape · _v0.2.0 (ui/menu.ts, styles/menu.css)
+
+`menu.ts` takes the shape of formvis's menu: `MENU_SHARE`, `MENU_PAD`, `menuCap`, `barFloor` (reads `.fc-menubar`), `openAt` with the bar floor, `openUnder` for bar menus, `openBeside` for submenus and `showMore` for the fade hint. A card is `.fc-menu` holding `.fc-menu-list` and `.fc-menu-more`, exported as `MENU_CARD` so Home or the Export split can build the same card. Every menu is capped at 75 percent of the window, sits below the bar, and shows the "more" pill only while rows remain below the fold. formdeck's hover-aim triangle is kept (`track`, `cameFrom`, `within`, `AIM_MS = 260`) so a pointer can cross to a submenu or slide between bar buttons. formdeck's `openAt(x, y, below)` flag is not used; the bar calls `openUnder(r.left, r.bottom + 4)`. The card's glass comes from base.css's shared `.fc-menu` rule, and `--fc-menu-more` is registered with `@property` so the pill fades without a layout step. Rows carry `data-cmd`; the app's click delegation lives on `#app` and menus live in `#overlay-root`, so a row never runs twice. Labels go through `t()` on refresh, and a language change reloads the window, so there is no relabel pass.
+
+## 25. Menu keyboard and the focused row · _v0.2.0 (ui/menu.ts PopupMenu.nav, MenuBar)
+
+formdeck has no menu keyboard, so it is ported from formvis's MenuBar: F10, Alt alone (focus lands on the first bar button and first letters are underlined through `html.is-menu-mnemonics`), Alt plus a letter (not on macOS), arrows across the bar and through rows, Right or Enter into a submenu, Left or Escape out, Home, End, PageUp, PageDown, Tab to close, and type-ahead. The row logic is `PopupMenu.nav(e)` so the context menu shares it. A focused row is focused with `preventScroll` and then scrolled with `scrollIntoView({ block: 'nearest' })`, which honours the list's `scroll-padding-block-end: min(88px, 40%)` while `has-more` is set, so an arrowed-to row never sits under the fade. End reaches the last row, scrolls the list to its end and drops the hint. The `MenuBar` listens to `commands.onChange` and patches an open menu (`update()`), then rechecks the hint, so rows added after opening do not leave a stale pill.
+
+## 26. The row cache knows which commands exist · _v0.2.0 (ui/menu.ts setItems)
+
+`setItems` keys its row cache on the item list plus which ids are registered (a JSON replacer marks missing ids), so a command registered later shows up instead of being cached away. Missing ids are skipped, empty submenus are dropped, and separators are drawn only between rows (never leading, trailing or doubled). This matters because many ids in the menu list belong to later versions and are not registered until their phase.
+
+## 27. modalOpen looks for visible dialogs only · _v0.2.0 (ui/menu.ts modalOpen)
+
+formdeck asks its dialog module whether a dialog is open; FormChem's menu module asks the DOM instead. The first version matched `[aria-modal="true"]:not([hidden])`, which also matched the dialog frame inside a hidden scrim, so once any dialog, the palette or the extension modal had been built, F10, Alt and the native menu rows were blocked for good. It now counts `dialog[open]` or `[aria-modal="true"]` that has no `[hidden]` ancestor. The dialogs keep their markup, so the check and the markup have to stay in step.
+
+## 28. One shared right-click menu · _v0.2.0 (ui/context-menu.ts, styles/menu.css)
+
+There is one standalone `PopupMenu` with class `is-context`, layered at `--z-context`. `openContextMenu(x, y, items, { keyboard?, onClose? })` returns false and opens nothing when no row resolves. `bindContextMenu(el, build)` handles `contextmenu` and the keyboard route (the ContextMenu key and Shift+F10, which open at the target's corner with the first row focused); returning null from `build` lets the event through. It closes on outside press, blur, resize, Escape and Tab. Home cards and the Export split use it; the stage has no right-click menu until the drawing tools.
+
+## 29. Native menus on macOS and Menus in Window · _v0.2.0 (ui/native-menu.ts, app.ts)
+
+`NativeMenus(commands, getMenus)` is formdeck's port: an app menu named FormChem (About with the copyright and Apache-2.0, Settings bound to `preferences` and Mod+comma, Services, Hide, Hide Others, Show All, Quit), the def's own menus, and a Window menu that merges Minimize, Zoom, Fullscreen, the def's items and Bring All to Front (set with `setAsWindowsMenuForNSApp`). Help is set with `setAsHelpMenuForNSApp` even when empty so macOS adds its search field. `preferences` is dropped from File in the native build (it lives in the app menu), separators are tidied, and `commands.onChange` triggers `refresh`, which rebuilds only when the shape changed. The in-window `MenuBar` is always built: `html.has-native-menus` hides it, and it is the fallback if the native build fails. `wantsNativeMenus()` is Tauri on macOS with the in-window switch off. The switch is localStorage `formchem.menusInWindow`, read by index.html before first paint; `setMenusInWindow` is the one writer, shared by the command and Preferences, and a change applies at the next start. Not run in a real macOS window: no Tauri build exists here.
+
+## 30. The twelve menus are one list · _v0.2.0 (app/menus.ts)
+
+`buildMenus(extensionItems?, recentItems?)` returns the whole `MenuDef[]`: File, Edit, View, Insert, Structure, Reaction, Arrange, Analysis, 3D, Window, Extensions, Help. File and View items are functions so Open Recent and the macOS-only Menus in Window entry are read at each open. Open Recent is the recent ids, a separator and `open-recent`, or only `open-recent` when the list is empty. Extensions falls back to `ext-panel`, `ext-reload`, `ext-manage` when the host gives nothing. Both native and in-window menus read this one list, so they cannot drift.
+
+## 31. The title bar menu bar clips instead of overlapping · _v0.2.0 (styles/shell.css, app.ts)
+
+Found in a browser run: twelve menus need 660 px. At 1280 px the Help button ran under Undo, and at 1000 px Window, Extensions and Help ran under the gear and panel buttons. Under 1440 px `.fc-menu-btn` has 6 px padding and no gap, the brand name hides under 1200 px, and `.fc-menubar` clips and scrolls horizontally with its scrollbar hidden; app.ts turns a vertical wheel over an overflowing bar into a horizontal scroll. All twelve fit at 1280 px (590 of 590); at 1000 and 800 the bar clips and nothing overlaps. No edge fade shows that a menu is clipped.
+
+## 32. Every shell command is registered once, later ones are off · _v0.2.0 (app/commands-shell.ts)
+
+All 106 ids of the command list are registered in one place, with labels as functions that call `t()` so a language switch needs no re-register. Groups are the menu names. Commands that belong to a later version are registered with `enabled: () => false` and a no-op `run`, with `when` and `description` naming the version from the plan (save, save-as and close-document 0.3.0; canvas, arrange, zoom, rulers, duplicate, delete, find, insert-smiles, clean and flips 0.4.0; reaction and insert arrow, shape, table, image 0.5.0; check-structure, abbreviations, stereo and analysis 0.6.0; import, every export, print and copy-as 0.7.0; insert-name 0.9.0; 3D 0.10.0; demos 0.13.0). The version for `find` is a guess, the plan does not place it. Registering them now means the menus, Find a Command, the catalogue and the MCP list show the real shape of the app, and an agent sees "later" instead of an unknown id. `ext-panel`, `ext-reload` and `ext-manage` come from the extensions host's `baseCommands()`, so the shell does not register them twice; `view-terminal` gained `checked` through an optional `terminalOpen` dep.
+
+## 33. Edit commands carry no keys · _v0.2.0 (app/commands-shell.ts)
+
+Undo, redo, cut, copy, paste and select-all have no key bindings in the registry, because `dispatch` calls `preventDefault` for any matching combo, even for a disabled command, and that would kill native Mod+Z, X, C, V and A inside text fields. The menus show the standard accelerators as text instead. Cut and copy are enabled only when a text field has focus and a selection, paste when a field has focus; they run `document.execCommand`, and paste reads `navigator.clipboard.readText()` and inserts with `insertText`, because `execCommand('paste')` is blocked in browsers. Without a field they fall through to the document hooks, which phase 4 fills. Menu rows must not steal focus on pointerdown, or these read as disabled. Keys that are bound: preferences Mod+comma, view-terminal Mod+backtick, claude-code Shift+Mod+backtick, agent-chat Alt+Mod+J, command-palette Shift+Mod+P, help F1, shortcuts Mod+slash, and home Alt+Mod+H.
+
+## 34. Command state outside the registry · _v0.2.0 (app/commands-shell.ts commandStateChanged, ui/titlebar.ts)
+
+The registry's `onChange` fires on register and on key changes only, so state that moves elsewhere (focus, a panel opening, the dock) is announced with `commandStateChanged()`, a document event named `fc:command-state`. commands-shell dispatches it on focusin and focusout; the Analysis panel on toggle. The title bar re-syncs on `onChange`, `onRun`, that event and window focus, batched in a microtask. A module whose `enabled()` depends on outside state should call it too. `open-recent` takes `{ path }` and without one shows Home. `preferences` reads "Settings..." on macOS and "Preferences..." elsewhere, while the title bar gear keeps the tooltip "Settings" everywhere.
+
+## 35. Title bar tools and the Export split button · _v0.2.0 (ui/titlebar.ts, app.ts)
+
+Undo and redo use `.fc-icon-btn`, the rest `.fc-tt-btn`. A button title is rebuilt from the registry: `Label (keys)` and, when disabled, the reason on a second line. A button whose id is not registered stays disabled. `is-on` follows `registry.checked`, and the Analysis button mirrors it in `aria-pressed`. The Export main part runs `export-png`, which is off until 0.7.0, so `.is-half-off` drops the call-to-action glow while the chevron (`export-menu`) stays live. The chevron opens `openContextMenu` under `tools.exportAnchor()` with the six export ids; a click on the chevron within 250 ms of the menu closing does not reopen it, because the outside press closes it first, so the chevron toggles. `setDocTitle(text)` sets the document title value, `document.title` and the Tauri `set_window_title` command, so the traffic lights are re-placed after a title change. When the overlay title bar is on, `.fc-sep` gets the drag attribute; buttons never do.
+
+## 36. Find a Command · _v0.2.0 (ui/command-palette.ts, styles/palette.css)
+
+The palette is a self-contained modal (`.fc-palette-scrim` at `--z-modal`, inside `#overlay-root`) because no shared Dialog existed when it was written; it can move onto `ui/dialogs.ts` later. Every typed word must appear in the label, id, group or `when` text (score 10 and up), otherwise a subsequence match on the label scores under 10. Twelve fixed rows are reused and patched with `setText` and `setClass`, so typing never rebuilds the list, and the list re-filters on `commands.onChange` while open. Disabled rows are dimmed with the reason and do nothing on Enter or click. The palette hides `command-palette` itself and disabled `ext:` commands. It is built hidden at start (`mountPalette`) so the first open has no build step. Escape and a click on the scrim close it and focus returns to where it was. A dedicated `--z-palette` token (1200) was offered but not needed.
+
+## 37. The Analysis panel and the status bar · _v0.2.0 (ui/analysis-panel.ts, ui/status.ts, styles/panel.css)
+
+The `.fc-panel` column animates its width from 0 to `var(--fc-panel-w, 296px)` while `.fc-ap` inside keeps the full width, so its content never reflows and the stage shrinks smoothly. The `is-animated` class is added two frames after mount, so a remembered open state paints open at start with no slide. Closed content is `inert` and hidden from assistive tech. Below 900 px the panel floats over the stage at `--z-rail`. `setAnalysis(values | null)` is how phase 6 fills formula, exact mass, molecular weight, m/z and elemental analysis; null puts the dashes back. The open state is localStorage `formchem.analysisOpen`. The status bar patches `.fc-st-version` to `FormChem <VERSION>` and `.fc-st-engine` from the live socket with `t()` and a title; the idle hint is "Press <palette keys> to find a command" and is recomputed when keys are rebound. `setHint` pins a hint and `flashHint` shows one for 2.4 s. app.ts's old `watchEngine` is gone, because running both would patch the same nodes twice.
+
+## 38. One Dialog base with a focus trap · _v0.2.0 (ui/dialogs.ts, styles/dialogs.css)
+
+`Dialog`, `confirmAction`, `promptName` and `anyDialogOpen` are formdeck's, plus a Tab focus trap (formdeck had none), an `aria-label` from the title, `html.fc-modal-open` while any dialog is open, and `focus({ preventScroll: true })` so a long dialog keeps its top in view. `Dialog.open` re-appends the scrim to `#overlay-root` only while it is hidden, so a dialog opened from another stacks above it and no visible node moves. formdeck's SaveChanges dialog is not ported because there are no documents yet. The shared helpers `copyText`, `segSet`, `segOn`, `copyButtonHtml` and `flashCopied` moved here from formdeck's dialogs-file.ts. dialogs.css holds `.fc-field`, `.fc-input`, `.fc-note`, `.fc-text`, `.fc-badge` and `.fc-kv`; the generic controls formdeck kept in shell.css (`.fc-seg`, `.fc-check`, `.fc-swatch`, `.fc-search`) are scoped under `.fc-dialog` so other modules' rules cannot clash with them.
+
+## 39. Preferences is bound once and patched · _v0.2.0 (ui/prefs/index.ts, sections.ts, store.ts, icons.ts)
+
+The layout and the rail-to-section wire are formdeck's PreferencesDialog with `fc-` classes. The eight sections are General, Interface, Drawing, Chemistry, 3D, Files, Network and Plugins. Section bodies are markup in `sections.ts` with `data-pref` (engine keys), `data-local`, `data-agents`, `data-c` (Claude Code path and folder) and `data-p` (Codex, Cursor and Antigravity paths). The dialog binds them once; `syncPrefs()` patches values in place on open, after every save and when settings reload, and `syncLook()` patches theme, accent, language, density and the menus checkbox on open and when another Form app changes the shared theme. The first open waits up to 400 ms for GET /api/settings so stored values, not defaults, are what first paints. "Check for a new version at start" in Plugins and "Check for updates at start" in Network are two checkboxes on the one key `checkUpdates`. Later phases read keys with `pref(key)` or `loadSettings()` and listen for `PREFS_EVENT` (`formchem:prefs-changed`). Menus in Window shows only on the macOS desktop app, and the Plugins row for Extensions runs `ext-manage` and hides while that command is missing. Drawing style presets are plain labels (1996 journal style, Compact journal style, Presentation, Large print), with no publisher names. The rail icons that did not exist (`pfDrawing`, `pfChemistry`, `pf3d`, `pfNetwork`) were added to icons.ts at integration, and `railIcon()` is now a thin call to `icon()`. Under 1040 px the rail shows icons only; under 640 px the rail and its wire hide. Window-only keys are `formchem.menusInWindow`, `formchem.prefsRailCollapsed` and `formchem.skippedUpdate`.
+
+## 40. Reset All Preferences keeps the shared theme · _v0.2.0 (ui/prefs)
+
+Reset removes localStorage `formchem.*` and `formchem_*`, writes the defaults to the engine and reloads. Unlike formdeck it does not remove `nodemode_ui_settings`, because the theme is shared with the other Form apps, and the dialog text says so. Agent access, the Claude Code path and the program paths are not reset: they are sealed or machine specific, and the window should change them on purpose.
+
+## 41. Help, Shortcuts, What's New, Report an Issue and About · _v0.2.0 (ui/help-dialogs.ts)
+
+Keyboard Shortcuts lists `commands.catalogue()` grouped in menu order (File through Help, then any other group, an empty group as Other); later commands show dimmed. formdeck's key rebinding is not ported, since the brief asks for a list; the registry's `setKeys` and the engine `keys` setting are ready if it is wanted. What's New is a local list (`NEWS_020`) and fetches nothing. Report an Issue opens a new-issue URL on github.com/nodemode-dev/formchem with the person's text, system info and the last 50 session errors (collected by `watchErrors`, also `noteError`) in a code block, cut to about 6000 characters so the URL stays under GitHub's limit; FormChem sends nothing itself. About follows formvis: the mark, "FormChem" and the version, the tagline, the engine line from /api/version (version, Python, RDKit, Indigo, or "Engine offline. Start it with ./formchem boot."), links, Apache-2.0 with the copyright, and a collapsed "Third-party notices" that fetches /api/notices only when opened into a fixed 280 px box so nothing jumps.
+
+## 42. Updates go through two shell commands · _v0.2.0 (ui/updates.ts, src-tauri/src/main.rs, build.rs, capabilities)
+
+The window has no `@tauri-apps/plugin-updater`; `updates.ts` uses formvis's contract, `invoke('check_for_update')` returning `{ status, version, message, notes }` with status current, available, unconfigured or failed, and `invoke('install_update')`. At integration both commands were ported into main.rs (registered in `generate_handler`, `build.rs` APP_COMMANDS and the capability), and both refuse while the updater public key is empty, which is the case until the first release. The shell's own start-up check and its dialog were removed, so the window's `checkUpdatesAtStart` is the only automatic check, and it runs only when the Network switch is on and the window is in Tauri. A manual Help, Check for Updates runs even when the switch is off, because the person asked. Skip this version stores `formchem.skippedUpdate` and keeps the start-up check silent for that version. In a browser the dialog says updates are checked by the desktop app and offers Downloads. The Rust was parse-checked with rustfmt only; no cargo build was run.
+
+## 43. Agents and MCP dialog · _v0.2.0 (ui/agents-dialog.ts)
+
+formdeck's dialog with tabs All at once, Claude Code, Codex, Cursor and Claude Desktop. The MCP URL is `http://127.0.0.1:<port>/mcp`, where the port is `location.port` when the engine serves the window (desktop) and 8220 otherwise, then corrected from `port` in GET /api/capabilities. The install line is `./formchem agents install`, and Claude Desktop uses `./formchem mcp` over stdio. The starter-prompt button is dropped because there is no drawing to describe yet. The seal notice shows when GET /api/settings reports `sealBroken`. The Claude Code status line reads GET /api/agent/claude/status and says the engine did not answer when the route is missing, so that route and its `{ installed, path, version, binNote }` shape must stay.
+
+## 44. Home is an overlay that patches its lists · _v0.2.0 (ui/home.ts, ui/home-cards.ts, styles/home.css)
+
+Home has Start, Recent, Templates, Databases and Trash views, opened from the brand and by Alt+Mod+H, and it is open at start because no document exists. It fetches its own lists: `refresh()` runs on every `open()`, guarded by a sequence number so a slow reply never overwrites a newer one. If the engine is unreachable the empty states show; they start as `is-loading` (same box, transparent text) so nothing jumps. Grids are patched with `patchList` keyed by item id, so the same card node survives a refresh (checked with a probe); Start shows the first 8 recent and databases, the pages show all. Empty-state boxes sit beside the grid so `patchList` never touches them. A card preview is 4:3 because structures are not slide-shaped; a `thumb` URL shows an image swapped with `swapMedia`, otherwise a dashed blank with the kind icon shows. The eight template category chips are toggles shared by Start and Templates with the search box. The hero is FormPortal's `section.family` look: two columns, a dashed line and three washes over the surface. Dropping a file on the hero uses an enter and leave depth counter so child elements do not flicker the glow, only drags carrying Files react, and a drop elsewhere on Home is prevented so the webview never navigates to a file. The nav width is `--fc-home-nav-w` (180 to 420 px, dragging under 120 hides it, arrows on the separator), stored as `formchem.homeNav` and `formchem.homeNavHidden`. Under the macOS overlay title bar the nav gets a 24 px spacer for the lights and the main column a 24 px drag strip. Below 720 px the nav becomes a horizontal strip. The brand stacks "FormChem" over "by nodemode.ai" because one line was cut at 232 px. Icons not in the set (`home`, `molecule`, `flask`, `database`) were moved into icons.ts at integration. Native file drops may be intercepted by Tauri before the webview; if so the shell must forward them to `openFiles`.
+
+## 45. Home does not use data-cmd and stacks above the shell · _v0.2.0 (ui/home.ts, styles/base.css, app.ts)
+
+The Home host is inside `#app`, and app.ts runs any `[data-cmd]` click inside it, so Home buttons use `data-a` and call hooks (`HomeHooks`) instead; the paste button carries `data-run` for `runCommand`. Home sits at `--z-home`, above `#overlay-root`, so dialogs, menus and toasts opened from Home would be hidden. base.css already had formdeck's `body.nm-home` rules; they now key on `body.fc-home-open`, which Home sets while shown, and raise `#overlay-root` and `#toast-root` to `--z-home-modal`. CSS for generic class names (`.fc-chip`, `.fc-badge`, `.fc-card`, the search box) is scoped under `.fc-home`. While Home is shown the document title is FormChem.
+
+## 46. The dock module is vendored whole · _v0.2.0 (frontend/src/dock/, backend/app/services/agent_lookup.py)
+
+`frontend/src/dock/` is formdeck's shared module at 2.2.1, copied byte for byte with `cp`: `MANIFEST.json`, `CONTRACT.md` and 15 module files. All 15 SHA-256 values in the manifest match, and `setup/agents.py sync --check` verifies them. Nothing in it is edited, so a family fix is a re-copy. FormChem's differences live in the adapter, never in the module.
+
+## 47. The dock adapter holds FormChem's words and consent · _v0.2.0 (dock-adapter.ts)
+
+`DOCK_KEY` is `formchem.dock` with no legacy keys, matching the index.html pre-paint script, which reads only that key. `KINDS` are shell, claude, codex, cursor and antigravity. `formchemDock(host, dock)` makes every `DockHost` field optional: the chat pane mounts `ChatPanel`, `layerOpen` looks for a dialog in `#overlay-root` or a non-empty Home host (integration also counts the palette), and `allowed` and `choose` post `agentsAllowed` or `agentsBlocked` to /api/settings, where the engine seals them. `reserveDock()` reserves the dock's grid space before first paint. The second argument returns the Dock so the chat pane can open Claude Code with a resume id. On the window side of consent, `watchConsent()` answers live `tool` messages named `consent` (a `toolResult` with `{allowed, once?}` or an error when withdrawn) and `consentGone`; `outsideAgents.answer()` also sends `consentAnswer`. The window tool dispatcher must skip the name `consent` and not answer it as unknown (see entry 51). Docked terminals sit in a fourth grid row, so the three-row grid of entry 6 became four rows at the bottom and a second column on the right.
+
+## 48. The chat pane · _v0.2.0 (ui/chat-panel.ts, styles/terminal.css)
+
+formdeck's pane with `fc-` names and `t()` throughout. The "From Claude Code..." picker is an inline select in the chat settings, because formdeck's was a deck dialog. Copy prompt and Copy MCP command work without hooks (the port comes from /api/capabilities, falling back to 8220). The conversation id is `general` until documents exist. terminal.css holds the dock grid rows, the chat pane and chat styles together (formdeck kept chat in chat.css), plus scoped `.ft-dock` rules for inputs and notes; formdeck's palette rules were not carried because the palette has its own sheet.
+
+## 49. The extensions host · _v0.2.0 (extensions/host.ts, extensions/host-bridge.ts, styles/extensions.css)
+
+`host-bridge.ts` is formdeck's kit copied byte for byte and never edited. formvis carries a newer revision of the same kit (it rejects pending calls with CANCELLED on a second `host.hello` and limits `broadcast` to frames with a granted `document` permission); if the family moves to it, re-copy it whole. `host.ts` is the class `FormchemExtensions`, a singleton through `mountExtensions(wiring)` and `extensions()`. It does not register `ext-panel`, `ext-reload` and `ext-manage`; it exposes `baseCommands()`, `togglePanel()`, `panelOpen()`, `reload()` and `manage()`, and it registers and unregisters the dynamic `ext:<id>:<command>` ids itself, skipping an id that already exists. `menuItems()` returns the dynamic ids, a separator and the three base ids. The list is polled through GET /api/extensions/stamp (two file times) every 2 s while the window has focus, and the full list is fetched only when the stamp changed. The pane is built once, hidden, appended to the workspace in grid column 3 after the Analysis panel (`.fc-workspace.has-ext-pane` sets three columns), and rows and tabs are patched with `patchList`. A small local `Modal` in `#overlay-root` serves the consent question, `dialog` panels and the downloads-name prompt, so the host does not depend on `ui/dialogs.ts`. `ext.theme` is re-sent on the shared theme event with formdeck's token map. `extensions.css` is imported only by index.html, not by host.ts, or it would load twice. In Tauri, `files.save` calls `invoke('plugin:dialog|save')` directly, because `@tauri-apps/plugin-dialog` is not a dependency; it needs `dialog:allow-save`, which the capability already carries.
+
+## 50. Extension commands, documents and undo · _v0.2.0 (extensions/host.ts)
+
+`document.read` answers `{ product: 'formchem', page: null, writable: false, mode: 'view', what }` and `document.apply` refuses with -32004 and "the document is not writable", as form.md says for a read-only host; the bridge's own -32602 check on `ops` runs first. `app.run` goes through `commands.call(id, args)` and refuses unknown ids, ids starting `ext:` or `ext-`, risky commands, disabled commands and a call that did not run. Arguments are checked against the command's `params` (unknown key, required, type, enum, min and max) and answer -32602; formdeck used a catalogue module FormChem does not have. `wiring.step(label, run)` wraps a mutating command run by an extension so phase 3 can make each change one undo step; without it the command just runs. `emit` sends `document.changed`, `selection.changed` and `document.opened` (the first two debounced 120 ms), and nothing calls it until documents exist.
+
+## 51. The window answers engine tool calls · _v0.2.0 (app/window-tools.ts, app/catalogue.ts, app/handoffs.ts)
+
+`answerWindowTools(registry, live)` answers `{t:'tool'}` messages: `run_command` through `commands.call`, the extension tools through `extensions().agent`, nothing for the name `consent`, and a refusal for a call past its `until`. `mirrorCatalogue` posts the catalogue to the engine 600 ms after registration and after every registry change, again on reconnect and every 2 minutes, with `missing` listing menu ids that are not registered; the integration run mirrored 110 commands in 12 groups with none missing. `showHandoffs` shows an agent's handoff as a toast and a 6 s status hint (`<agent> is ready for you: <note>`), asks `{t:'handoffs'}` on every connect, shows up to 3 stored ones and dedupes by agent, state, time and note, so a note posted while no window was open still appears.
+
+## 52. What a command does when there is nothing to act on · _v0.2.0 (app.ts)
+
+There are no documents in 0.2.0, so: `new-document` closes Home and shows the empty editor; `open` picks files with a browser file input and toasts "Opening drawings arrives in 0.3.0 with documents"; `open-recent` with a path, Home file drops and recent cards toast the same. `new-window` uses Tauri `open_window` or `window.open`, `close-window` closes the Tauri window or calls `window.close()`, and `next-window` cycles Tauri windows (a toast in a browser). `show-grid` toggles `.fc-stage.is-gridless` and stores `formchem.showGrid`. Open Recent: app.ts registers `recent:<id>` for the first 10 library items whenever Home reports a new library, and rebuilds the native menus. The Home card menu registers `home-card-open` (off until 0.3.0) and `home-card-forget` ("Remove from Recent") only while the menu is open and unregisters them a tick after it closes, because the menu closes before it runs the row; this keeps them out of the palette.
+
+## 53. Start-up order in app.ts · _v0.2.0 (app.ts startApp)
+
+The order is: `watchErrors`, theme, shell hosts, click and key delegation, grid state, `reserveDock` and the Dock (mounted before the status bar; `layerOpen` is a dialog, the palette or Home), the extensions host and its base commands, `registerShellCommands`, the title bar tools, the Analysis panel, the status bar, the palette, the menus (in-window bar always, native menus when wanted), Home opened, window tools, the catalogue mirror, handoffs, `live.connect`, `revealApp`, and finally `checkUpdatesAtStart` in a timeout after the reveal. Commands are registered before the menus are built so rows resolve, and the reveal comes last so the window is never shown half built. In the integration run at 4x CPU and 1280x720 the body was app-ready 824 ms after load, the status read "Engine ready" at 900 ms, and no console errors appeared.
+
+## 54. Stylesheet order, tokens and icons added in phase 2 · _v0.2.0 (index.html, styles/tokens.css, ui/icons.ts)
+
+index.html loads tokens, base, shell, menu, dialogs, prefs, home, titlebar, palette, panel, extensions, light-mode, scrollbars, responsive, dock-tokens, dock/dock.css and terminal, in that order. menu.css comes before responsive.css so the coarse-pointer row height still wins, and the dock sheets come after responsive.css as in formdeck. Tokens added: `--fc-panel-w: 296px` and `--fc-ext-w: 340px`; no new z-index layer was needed (the palette uses `--z-modal`, Home uses the existing `--z-home` and `--z-home-modal`). shell.css lost its duplicate `.has-native-menus .fc-menubar` rule, since menu.css keeps it. Icons added to icons.ts: home, molecule, flask, database, pfDrawing, pfChemistry, pf3d and pfNetwork. No new dependency came in with phase 2; package.json and Cargo.lock are unchanged, so the notices file did not change either. NOTICE.md gained rows for the Form Extension Contract kit, the dock module 2.2.1 and the agent program finder 1.1.0.
+
+## 55. 509 new strings in part01.json · _v0.2.0 (i18n/keys/part01.json, setup/i18n_tool.py)
+
+Every phase 2 string goes through `t()`, and 509 new English strings live in `i18n/keys/part01.json`. The other 25 languages are not translated yet: `./formchem i18n check` reports only missing translations (13025 gaps) and exits 1 for that reason alone. Brand and program names (FormChem, Codex, Cursor, Antigravity, file paths, code) carry `translate="no"` or stay untranslated. The scanner change that kept junk keys out of the list is in the backend log.

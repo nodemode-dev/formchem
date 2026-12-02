@@ -1,0 +1,31 @@
+import type { MenuDef, MenuItem } from '../ui/menu';
+import { isMacDesktop } from '../ui/native-menu';
+
+export type MenuSource = () => MenuItem[] | null | undefined;
+
+const EXTENSIONS_FALLBACK: MenuItem[] = ['ext-panel', 'ext-reload', 'ext-manage'];
+
+const EXPORT: MenuItem = { label: 'Export', items: ['export-png', 'export-svg', 'export-pdf', '-', 'export-cdxml', 'export-mol', 'export-smiles'] };
+const COPY_AS: MenuItem = { label: 'Copy As', items: ['copy-smiles', 'copy-molfile', 'copy-inchi', 'copy-svg'] };
+const ALIGN: MenuItem = { label: 'Align', items: ['align-left', 'align-center', 'align-right', '-', 'align-top', 'align-middle', 'align-bottom'] };
+
+export function buildMenus(extensionItems?: MenuSource, recentItems?: MenuSource): MenuDef[] {
+  const recent = (): MenuItem => {
+    const list = recentItems?.() ?? [];
+    return { label: 'Open Recent', items: list.length ? [...list, '-', 'open-recent'] : ['open-recent'] };
+  };
+  return [
+    { label: 'File', items: () => ['home', 'new-document', 'open', recent(), '-', 'new-window', 'close-window', 'close-document', '-', 'save', 'save-as', 'save-copy', '-', 'import', EXPORT, 'print', '-', 'preferences'] },
+    { label: 'Edit', items: ['undo', 'redo', '-', 'cut', 'copy', COPY_AS, 'paste', 'duplicate', 'delete', '-', 'select-all', 'find'] },
+    { label: 'View', items: () => ['zoom-in', 'zoom-out', 'zoom-fit', 'zoom-100', '-', 'show-grid', 'show-rulers', '-', 'toggle-analysis', '-', 'view-terminal', 'new-terminal', 'claude-code', 'agent-chat', 'command-palette', ...(isMacDesktop() ? ['-', 'menus-in-window'] : [])] },
+    { label: 'Insert', items: ['insert-smiles', 'insert-name', 'insert-template', '-', 'insert-text', 'insert-arrow', 'insert-shape', 'insert-table', 'insert-image'] },
+    { label: 'Structure', items: ['clean-structure', 'layout-structure', 'check-structure', '-', 'expand-abbreviation', 'contract-abbreviation', '-', 'add-hydrogens', 'remove-hydrogens', 'show-stereo', '-', 'flip-horizontal', 'flip-vertical'] },
+    { label: 'Reaction', items: ['add-reaction-arrow', 'set-reaction-roles', '-', 'map-atoms', 'clear-mapping', '-', 'stoichiometry-grid'] },
+    { label: 'Arrange', items: ['bring-front', 'bring-forward', 'send-backward', 'send-back', '-', ALIGN, 'distribute-h', 'distribute-v', '-', 'rotate-90', '-', 'group', 'ungroup'] },
+    { label: 'Analysis', items: ['show-analysis', 'compute-properties', '-', 'copy-analysis'] },
+    { label: '3D', items: ['view-3d', '-', 'build-3d', 'minimize-3d', 'conformers'] },
+    { label: 'Window', items: ['next-window', '-', 'agents'] },
+    { label: 'Extensions', items: () => { const own = extensionItems?.(); return own?.length ? own : EXTENSIONS_FALLBACK; } },
+    { label: 'Help', items: ['help', 'whats-new', 'shortcuts', 'demos', '-', 'help-github', 'report-issue', '-', 'check-for-updates', 'system-info', 'about'] },
+  ];
+}

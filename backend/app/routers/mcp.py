@@ -1,0 +1,408 @@
+import json
+import time
+import uuid
+
+from fastapi import APIRouter, Request, Response
+
+from app.core import config
+from app.routers import live
+from app.routers.live import local_origin
+from app.services import bridge
+from app.services.hub import HUB, Client
+
+router = APIRouter()
+VERSIONS = ["2026-07-28", "2025-11-25"]
+LEGACY = ["2025-06-18", "2025-03-26", "2024-11-05"]
+DRAWING_FROM = "0.3.0"
+HANDOFF_STATES = ("working", "ready", "question", "clear")
+SERVER = {"name": "formchem", "title": "FormChem", "version": config.VERSION}
+CAPS = {"tools": {}, "resources": {}}
+LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
+INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, running on this computer; the person watches it in the FormChem window. "
+                f"This version is the family shell: there are no documents and no drawing tools until {DRAWING_FROM}, so do not offer to draw, read or convert structures yet. "
+                "Workflow: get_context first; list_commands and run_command reach the window's menu commands; extensions_list and extension_command reach Form extensions; "
+                "handoff {state: ready or question, note} tells the person where your work stands in the window. Commands, extensions and a handoff change what the person sees, "
+                "so the first one asks the person in the window to allow agents. Details: resource formchem://guide.")
+WORKFLOW = [
+    "1. get_context -> window open or not, agents allowed or not, catalogue size, your last handoff",
+    "2. list_commands {text} -> command ids; run_command {id} runs one in the window as the person's click would",
+    "3. extensions_list -> Form extensions and their commands; extension_command {id, command} runs one in the window",
+    "4. handoff {state: ready, note} when you are done; state question when you need the person's input",
+]
+GUIDE = f"""# FormChem agent guide
+
+FormChem is a chemical structure drawing suite and a member of the FormAI family. The engine on this computer serves this MCP server; the person works in the FormChem window and sees every change there.
+
+## What exists in this version
+This version is the family shell: Home, the menus and title bar, Preferences, the command palette, the terminal and agent dock, Form extensions, Help and updates. There is no document model and no drawing yet. The chemistry tools (drawing structures and reactions, reading and writing structure files, rendering, validation and analysis) arrive from {DRAWING_FROM}. Until then, say so plainly instead of offering to draw.
+
+## Tools
+- get_context: app, version, whether a window is open, whether agents are allowed, the size of the command catalogue and your last handoff. Call it first.
+- list_commands {{text?, group?, id?, limit?}}: the window's command catalogue (the same commands as the menus, the title bar and the palette): id, label, group, what it does. Commands that arrive in a later version are listed as off.
+- run_command {{id, params?, confirm?}}: runs one command in the open window, exactly as the person's click would. A command marked risky needs confirm true.
+- extensions_list: the Form extensions FormChem found (installed by FormPortal or run from a folder by form.ext), their state and their commands.
+- extension_command {{id, command, args?}}: runs a command an extension contributes, in the open window. The window asks the person to allow the extension the first time.
+- handoff {{state?, note?}}: tells the person where your work stands: working, ready (done, for them to look at), question (you need their input; say what in note) or clear. It shows in the window. With no state it lists the current handoffs.
+
+## Asking the person
+run_command, extension_command and handoff with a state change what the person sees, so the first such call from an agent asks the person in the FormChem window: Deny, Allow once or Always allow. With no window open there is nobody to ask, and the call is refused with a sentence saying so. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
+
+## Errors
+Every error names the next step. Read it, do that, retry once. If get_context itself fails, the problem is the connection or the engine: ask the person to run ./formchem (or open the app).
+"""
+RESOURCES = [{"uri": "formchem://guide", "name": "guide", "title": "FormChem agent guide", "description": "What exists in this version, the tools, asking the person and errors.", "mimeType": "text/markdown"}]
+
+
+class ToolError(Exception):
+    pass
+
+
+class Agent:
+    def __init__(self, key: str, name: str):
+        self.key = key
+        self.name = name or "agent"
+        self.inapp = False
+
+
+SESSIONS: dict[str, Agent] = {}
+HANDOFFS: dict[str, dict] = {}
+
+
+def _tool(name: str, description: str, props: dict, required: list[str] | None = None, read: bool = False, destructive: bool = False) -> dict:
+    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": required or []},
+            "annotations": {"readOnlyHint": read, "destructiveHint": destructive, "openWorldHint": False}}
+
+
+_S = {"type": "string"}
+TOOLS = [
+    _tool("get_context", f"FormChem's version, whether a window is open, whether agents are allowed, the command catalogue size and your last handoff. No drawing tools exist until {DRAWING_FROM}.", {}, read=True),
+    _tool("list_commands", "The window's command catalogue, the same commands as the menus, title bar and palette: id, label, group and what it does; commands of a later version are listed as off. "
+          "text narrows by words (all must match), group by one group; id returns one command in full.",
+          {"text": _S, "group": _S, "id": _S, "limit": {"type": "integer", "description": "Most rows to return (default 60)"}}, read=True),
+    _tool("run_command", "Runs one command in the open FormChem window, exactly as the person's click would. Use list_commands to find the id. A command marked risky cannot be undone; pass confirm true for it.",
+          {"id": {"type": "string", "description": "Command id from list_commands, such as preferences or show-grid"}, "params": {"type": "object", "description": "Parameters the command lists, if any"},
+           "confirm": {"type": "boolean"}}, ["id"]),
+    _tool("extensions_list", "The Form extensions FormChem found (installed by FormPortal or run from a folder by form.ext): id, name, version, source, state (ready, needs-permission, refused with the reason) and the commands each contributes.",
+          {}, read=True),
+    _tool("extension_command", "Runs a command an extension contributes, in the open FormChem window, as the person's click on it in the Extensions menu would; the person is asked to allow the extension the first time. "
+          "id and command come from extensions_list.",
+          {"id": {"type": "string", "description": "Extension id"}, "command": {"type": "string", "description": "Command id the extension contributes"}, "args": {"type": "object", "description": "Arguments passed to the extension with the command"}},
+          ["id", "command"]),
+    _tool("handoff", "Tells the person where your work stands: working (still on it), ready (done, for them to look at) or question (you need their input, say what in note); clear removes your handoff. "
+          "It shows in the FormChem window. With no state, lists the current handoffs.",
+          {"state": {"type": "string", "enum": list(HANDOFF_STATES)}, "note": {"type": "string", "description": "One short line for the person"}}),
+]
+NAMES = {t["name"] for t in TOOLS}
+MUTATING = {"run_command", "extension_command"}
+
+
+def _ok(text: str, data: dict | None = None) -> dict:
+    out = {"content": [{"type": "text", "text": text}]}
+    if data is not None:
+        out["structuredContent"] = data
+    return out
+
+
+def _fail(text: str) -> dict:
+    return {"content": [{"type": "text", "text": text}], "isError": True}
+
+
+def _clip(s: str, n: int) -> str:
+    s = " ".join(str(s).split())
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def _mutating(name: str, args: dict) -> bool:
+    if name in MUTATING:
+        return True
+    if name == "handoff":
+        return bool(args.get("state"))
+    return False
+
+
+def _inapp(request: Request) -> tuple[bool, str]:
+    try:
+        from app.services import claude_code
+    except ImportError:
+        return False, ""
+    value = request.headers.get(claude_code.INAPP_HEADER, "")
+    if not claude_code.is_inapp(value):
+        return False, ""
+    return True, claude_code.inapp_name(value)
+
+
+def _agent(request: Request, params: dict) -> Agent:
+    sid = request.headers.get("mcp-session-id")
+    info = (params.get("_meta") or {}).get("io.modelcontextprotocol/clientInfo") or {}
+    key = sid or f"anon-{info.get('name') or 'agent'}"
+    a = SESSIONS.get(key)
+    if a is None:
+        a = SESSIONS[key] = Agent(key, info.get("name") or "agent")
+    a.inapp, tab = _inapp(request)
+    if a.inapp:
+        a.name = tab
+    HUB.seen_agent(a.name, a.key)
+    return a
+
+
+def _asked(name: str, args: dict) -> str:
+    if name == "run_command" and args.get("id"):
+        return f"run the command {_clip(str(args.get('id')), 80)}"
+    if name == "extension_command" and args.get("command"):
+        return f"run the extension command {_clip(str(args.get('command')), 80)} of {_clip(str(args.get('id') or ''), 60)}"
+    if name == "handoff" and args.get("state"):
+        return f"post a {_clip(str(args.get('state')), 20)} handoff in the window"
+    return f"use {name.replace('_', ' ')}" if name else "act in FormChem"
+
+
+async def _gate(a: Agent, name: str, args: dict) -> str | None:
+    if a.inapp:
+        return None
+    try:
+        from app.services.consent import ask
+    except ImportError:
+        return "FormChem cannot ask the person for permission in this build (the consent service is missing), so changes from outside agents are refused."
+    if await ask(a.name, _asked(name, args)):
+        return None
+    if config.read_settings().get("agentsBlocked"):
+        return "The person has blocked agents in FormChem. They can change it in Preferences."
+    if not bridge.window_connected():
+        return "No FormChem window is open to ask the person whether you may do this. Ask them to open FormChem (./formchem, or the app), then retry."
+    return "The person did not allow agents to do this in FormChem. Ask them to allow it (the question in the FormChem window, or Preferences), then retry."
+
+
+def _handoff_line(h: dict) -> str:
+    return f"{h['agent']}: {h['state']}" + (f" ({_clip(h['note'], 80)})" if h.get("note") else "") + f" at {h['at'][11:16]}"
+
+
+async def t_get_context(a: Agent, args: dict) -> dict:
+    from app.routers import commands as cat
+    s = config.read_settings()
+    wins = bridge.windows()
+    away = sum(1 for c in wins if c.away)
+    blocked = bool(s.get("agentsBlocked"))
+    allowed = not blocked and (bool(s.get("agentsAllowed")) or any(c.agents for c in wins))
+    lines = [f"FormChem {config.VERSION} · engine at /mcp · client {a.name}" + (" (FormChem's own tab)" if a.inapp else "")]
+    if wins:
+        lines.append(f"Window: {len(wins)} open" + (f" ({away} in the background)" if away else ""))
+    else:
+        lines.append("Window: none open (run_command, extension_command and the handoff display need it: ask the person to run ./formchem or open the app)")
+    if a.inapp:
+        lines.append("Agents: you run in FormChem's own tab, so you are never asked for permission")
+    else:
+        lines.append("Agents: " + ("blocked by the person (Preferences)" if blocked else "allowed" if allowed else "not yet allowed (your first change asks the person in the window)"))
+    lines.append(f"Documents: none. FormChem {config.VERSION} is the family shell; drawing, reading and analysing structures arrive from {DRAWING_FROM}, so do not offer them yet.")
+    count = cat.size()
+    lines.append(f"Commands: {count} in the catalogue (list_commands)" if count else "Commands: the catalogue is empty until a window has opened (list_commands)")
+    mine = HANDOFFS.get(a.name)
+    if mine:
+        lines.append("Your handoff: " + _handoff_line(mine))
+    lines.append("Workflow:")
+    lines.extend(WORKFLOW)
+    return _ok("\n".join(lines), {"app": config.APP_NAME, "version": config.VERSION, "window": bool(wins), "windows": len(wins), "agentsAllowed": allowed, "agentsBlocked": blocked,
+                                  "inapp": a.inapp, "documents": [], "drawingTools": False, "drawingFrom": DRAWING_FROM, "commands": count, "handoff": mine})
+
+
+def _param_line(c: dict) -> str:
+    ps = c.get("params") or {}
+    if not isinstance(ps, dict) or not ps:
+        return ""
+
+    def one(name: str, p: dict) -> str:
+        kind = "|".join(str(v) for v in p["enum"]) if p.get("enum") else ("colour" if p.get("format") == "color" else p.get("type", "string"))
+        rng = f" {p['min']}..{p['max']}" if p.get("min") is not None and p.get("max") is not None else ""
+        return f"{name}{'' if p.get('required') else '?'}: {kind}{rng}"
+    return " · params {" + ", ".join(one(n, p) for n, p in ps.items() if isinstance(p, dict)) + "}"
+
+
+async def t_list_commands(a: Agent, args: dict) -> dict:
+    from app.routers import commands as cat
+    cid = str(args.get("id") or "").strip()
+    if cid:
+        found = cat.find(cid)
+        if found is None:
+            hint = cat.near(cid)
+            raise ToolError(f"No command has the id {cid}." + (f" Did you mean {', '.join(hint)}?" if hint else "") + " Search with list_commands {text}.")
+        return _ok(json.dumps(found, ensure_ascii=False), found)
+    rows = cat.search(str(args.get("group") or ""), str(args.get("text") or ""))
+    if not rows and not cat.size():
+        return _ok("The catalogue is empty: the FormChem window has not sent it yet. Open the window, wait a few seconds, then ask again.", {"commands": []})
+    limit = max(1, min(400, int(args.get("limit") or 60)))
+    lines = [f"{c['id']} · {c.get('label', '')} · {c.get('group', '')}{' · risky' if c.get('risky') else ''}{' · off now' if c.get('enabled') is False else ''} · {c.get('when') or c.get('description', '')}{_param_line(c)}"
+             for c in rows[:limit]]
+    more = f"\n{len(rows) - limit} more; narrow with text or group." if len(rows) > limit else ""
+    return _ok(f"{len(rows)} commands:\n" + "\n".join(lines) + more,
+               {"commands": [{k: c.get(k) for k in ("id", "label", "group", "risky", "enabled", "params") if k != "params" or c.get("params")} for c in rows[:limit]]})
+
+
+async def t_run_command(a: Agent, args: dict) -> dict:
+    from app.routers import commands as cat
+    cid = str(args.get("id") or "").strip()
+    if not cid:
+        raise ToolError("Give id, a command id from list_commands.")
+    found = cat.find(cid)
+    if found and found.get("risky") and args.get("confirm") is not True:
+        raise ToolError(f"{cid} cannot be undone. Ask the person, then call again with confirm true.")
+    out = await cat.execute(cid, args.get("params") if isinstance(args.get("params"), dict) else {})
+    if not out["ok"]:
+        return _fail(out["error"])
+    result = out.get("result")
+    return _ok(f"Ran {cid}." + (f" {result}" if isinstance(result, str) and result else ""), {"id": cid, "result": result})
+
+
+def _extensions():
+    try:
+        from app.routers import extensions
+    except ImportError:
+        raise ToolError("This FormChem build has no extensions host, so there are no extensions to list or run.") from None
+    return extensions
+
+
+async def t_extensions_list(a: Agent, args: dict) -> dict:
+    exts = _extensions()
+    data = await exts.agent_list()
+    rows = data["extensions"]
+    if not rows:
+        return _ok(f"No extensions for FormChem in {data['root']}. FormPortal installs them; form.ext's Run in App adds one from a folder.", data)
+    lines = [f"{e['id']} · {e['name']} {e['version']} · {e['source']} · {e['state']}{(': ' + e['reason']) if e.get('reason') else ''}"
+             + (f" · commands {', '.join(c['id'] for c in e.get('commands') or [])}" if e.get("commands") else "") for e in rows]
+    return _ok(f"{len(rows)} extension{'' if len(rows) == 1 else 's'}" + ("" if data["live"] else " (no window is open, so consent states are not known)") + ":\n" + "\n".join(lines), data)
+
+
+async def t_extension_command(a: Agent, args: dict) -> dict:
+    ext_id = str(args.get("id") or "").strip()
+    command = str(args.get("command") or "").strip()
+    if not ext_id or not command:
+        raise ToolError("Give id and command, from extensions_list.")
+    exts = _extensions()
+    out = await exts.agent_command(ext_id, command, args.get("args") if isinstance(args.get("args"), dict) else {})
+    if not out["ok"]:
+        return _fail(out["error"])
+    return _ok(out.get("text") or f"Ran {ext_id}: {command}.", {"id": ext_id, "command": command, "result": out.get("result")})
+
+
+def _handoff_list() -> list[dict]:
+    return sorted(HANDOFFS.values(), key=lambda h: h["at"], reverse=True)
+
+
+async def t_handoff(a: Agent, args: dict) -> dict:
+    state = str(args.get("state") or "").strip()
+    if state:
+        if state not in HANDOFF_STATES:
+            raise ToolError("state is working, ready, question or clear.")
+        note = str(args.get("note") or "").strip()[:400]
+        if state == "question" and not note:
+            raise ToolError("A question needs note: say what you need from the person.")
+        at = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime())
+        entry = None if state == "clear" else {"agent": a.name, "state": state, "note": note, "at": at}
+        if entry is None:
+            HANDOFFS.pop(a.name, None)
+        else:
+            HANDOFFS[a.name] = entry
+        await HUB.broadcast_all({"t": "handoff", "agent": a.name, "state": state, "note": note, "at": at})
+        shown = "Shown in the FormChem window." if bridge.window_connected() else "No FormChem window is open; the person sees it when they open one."
+        return _ok(f"Handoff {state}{(': ' + _clip(note, 120)) if note else ''}. {shown}", {"handoff": entry, "shown": bridge.window_connected()})
+    items = _handoff_list()
+    return _ok("\n".join(_handoff_line(h) for h in items) if items else "No handoff from any agent.", {"handoffs": items})
+
+
+async def _send_handoffs(client: Client, msg: dict) -> None:
+    await client.send({"t": "handoffs", "items": _handoff_list()})
+
+
+live.HANDLERS["handoffs"] = _send_handoffs
+HANDLERS = {name[2:]: fn for name, fn in globals().items() if name.startswith("t_") and callable(fn)}
+
+
+async def call_tool(a: Agent, name: str, args: dict) -> dict:
+    if _mutating(name, args):
+        refused = await _gate(a, name, args)
+        if refused:
+            return _fail(refused)
+    try:
+        return await HANDLERS[name](a, args)
+    except ToolError as exc:
+        return _fail(str(exc))
+    except (ValueError, TypeError, KeyError) as exc:
+        return _fail(f"{name}: bad arguments ({type(exc).__name__}: {_clip(str(exc), 200)}).")
+    except Exception as exc:
+        return _fail(f"{name} failed: {type(exc).__name__}: {_clip(str(exc), 300)}")
+
+
+@router.post("/mcp")
+async def mcp(request: Request) -> Response:
+    if not local_origin(request.headers.get("origin")):
+        return Response(status_code=403, content=json.dumps(_err(None, -32600, "Origin not allowed")), media_type="application/json")
+    try:
+        msg = json.loads(await request.body())
+    except ValueError:
+        return Response(content=json.dumps(_err(None, -32700, "Parse error")), media_type="application/json", status_code=400)
+    if isinstance(msg, list):
+        return Response(content=json.dumps(_err(None, -32600, "Batches are not supported")), media_type="application/json", status_code=400)
+    if not isinstance(msg, dict):
+        return Response(content=json.dumps(_err(None, -32600, "Invalid request")), media_type="application/json", status_code=400)
+    req_id, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
+    if req_id is None:
+        return Response(status_code=202)
+    meta = params.get("_meta") or {}
+    version = meta.get("io.modelcontextprotocol/protocolVersion") or request.headers.get("mcp-protocol-version") or "2025-11-25"
+    modern = version == "2026-07-28"
+    headers = {}
+    if method == "initialize":
+        asked = params.get("protocolVersion")
+        sid = uuid.uuid4().hex
+        while len(SESSIONS) > 500:
+            SESSIONS.pop(next(iter(SESSIONS)))
+        SESSIONS[sid] = Agent(sid, (params.get("clientInfo") or {}).get("name") or "agent")
+        if HUB.seen_agent(SESSIONS[sid].name, sid):
+            await HUB.broadcast_all({"t": "agents", "names": HUB.agent_names()})
+        headers["Mcp-Session-Id"] = sid
+        out = _res(req_id, {"protocolVersion": asked if asked in VERSIONS + LEGACY else VERSIONS[1], "capabilities": CAPS, "serverInfo": SERVER, "instructions": INSTRUCTIONS}, False)
+    elif version not in VERSIONS + LEGACY:
+        out = _err(req_id, -32602, f"Unsupported protocol version {version}; supported: {', '.join(VERSIONS)}")
+    elif method == "server/discover":
+        out = _res(req_id, {"supportedVersions": VERSIONS, "capabilities": CAPS, "_meta": {"io.modelcontextprotocol/serverInfo": SERVER}, "instructions": INSTRUCTIONS}, True)
+    elif method == "ping":
+        out = _res(req_id, {}, modern)
+    elif method == "tools/list":
+        out = _res(req_id, {"tools": TOOLS, **(LIST_CACHE if modern else {})}, modern)
+    elif method == "tools/call":
+        name, args = params.get("name"), params.get("arguments") or {}
+        if name not in NAMES or not isinstance(args, dict):
+            out = _err(req_id, -32602, f"No tool named {name}")
+        else:
+            out = _res(req_id, await call_tool(_agent(request, params), name, args), modern)
+    elif method == "resources/list":
+        out = _res(req_id, {"resources": RESOURCES, **(LIST_CACHE if modern else {})}, modern)
+    elif method == "resources/templates/list":
+        out = _res(req_id, {"resourceTemplates": [], **(LIST_CACHE if modern else {})}, modern)
+    elif method == "resources/read":
+        uri = params.get("uri")
+        if uri == "formchem://guide":
+            out = _res(req_id, {"contents": [{"uri": uri, "mimeType": "text/markdown", "text": GUIDE}]}, modern)
+        else:
+            out = _err(req_id, -32002, f"Resource not found: {uri}")
+    elif method == "prompts/list":
+        out = _res(req_id, {"prompts": [], **(LIST_CACHE if modern else {})}, modern)
+    else:
+        out = _err(req_id, -32601, f"Method not found: {method}")
+    return Response(content=json.dumps(out, ensure_ascii=False), media_type="application/json", headers=headers)
+
+
+@router.get("/mcp")
+def mcp_get() -> Response:
+    return Response(status_code=405, headers={"Allow": "POST, DELETE"})
+
+
+@router.delete("/mcp")
+def mcp_delete(request: Request) -> Response:
+    SESSIONS.pop(request.headers.get("mcp-session-id") or "", None)
+    return Response(status_code=204)
+
+
+def _res(req_id, result: dict, modern: bool) -> dict:
+    return {"jsonrpc": "2.0", "id": req_id, "result": {**result, **({"resultType": "complete"} if modern else {})}}
+
+
+def _err(req_id, code: int, message: str) -> dict:
+    return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}

@@ -1,0 +1,6 @@
+body.theme-light .fc-dialog, body.theme-light .fc-toast { box-shadow: var(--shadow-lg); }
+body.theme-light .fc-scrim { background: var(--bg-scrim); }
+body.theme-light .fc-titlebar { background: linear-gradient(to bottom, var(--bg-secondary), var(--surface-1)); }
+body.theme-light .fc-tt-btn.is-on { color: color-mix(in srgb, var(--accent-color) 45%, var(--text-primary)); }
+body.theme-light .fc-home-hero-actions .fc-btn-primary { box-shadow: none; }
+html.theme-light-pending, html.theme-light-pending body { color-scheme: light; }

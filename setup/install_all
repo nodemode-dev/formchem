@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+fc_say "installing backend"
+( cd "$FORMCHEM_ROOT/backend" && ./oc_install "$@" )
+fc_say "installing frontend"
+( cd "$FORMCHEM_ROOT/frontend" && ./oc_install "$@" )
+fc_say "done. Boot with ./formchem"

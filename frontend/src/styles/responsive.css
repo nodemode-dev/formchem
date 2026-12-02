@@ -1,0 +1,42 @@
+html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+.fc-app { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.fc-stage { touch-action: none; }
+.fc-stage:focus { outline: none; }
+
+@media (pointer: coarse) {
+  :root { --fc-titlebar-h: 52px; --fc-status-h: 44px; }
+  .fc-titlebar .fc-icon-btn, .fc-titlebar .fc-tt-btn { width: 40px; height: 40px; }
+  .fc-menu-btn { height: 40px; padding: 0 12px; }
+  .fc-status .fc-icon-btn { width: 36px; height: 36px; }
+  .fc-menu-item, .fc-dd-item { height: 40px; }
+}
+
+@media (max-width: 1439px) {
+  .fc-menubar { gap: 0; }
+  .fc-menu-btn { padding: 0 6px; }
+}
+
+@media (max-width: 1199px) {
+  .fc-brand-name { display: none; }
+}
+
+@media (max-width: 1099px) {
+  .fc-doc-title { width: min(240px, 100%); }
+}
+
+@media (max-width: 899px) {
+  .fc-brand-name { display: none; }
+  .fc-titlebar { column-gap: var(--space-2); padding: 0 var(--space-2); }
+  .fc-title-tools { gap: var(--space-1); }
+  .fc-st-hint { display: none; }
+}
+
+@media (max-width: 599px) {
+  .fc-doc-slot > .fc-doc-title { display: none; }
+  .fc-status { padding: 0 var(--space-2); gap: var(--space-2); }
+  .fc-st-version { display: none; }
+}
+
+@media (max-height: 420px) {
+  :root { --fc-status-h: 24px; }
+}

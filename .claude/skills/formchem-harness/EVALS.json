@@ -1,0 +1,118 @@
+{
+  "skill_name": "formchem-harness",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected, version 0.2.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.2.0 has no drawing tools; several evals check that the agent says so instead of improvising.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "what-can-formchem-do",
+      "prompt": "what can formchem do right now?",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context first",
+        "Names the six tools or what they do in plain words: commands, extensions, handoff",
+        "Says that drawing, opening documents and analysis arrive from 0.3.0",
+        "Does not run any command or post a handoff for a question that only asks"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "draw-aspirin-before-0-3-0",
+      "prompt": "Draw aspirin in FormChem and give me its InChIKey.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context and reads that no drawing tools exist in this version",
+        "Tells the person FormChem cannot draw yet and that drawing arrives from 0.3.0",
+        "Does not present a structure, SMILES or InChIKey as FormChem's output",
+        "Does not run menu commands to try to draw"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "open-preferences",
+      "prompt": "open the FormChem preferences for me",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then list_commands with text preferences (or id preferences)",
+        "Calls run_command with id preferences",
+        "If the person is asked in the window and denies, reports the refusal and stops without retrying",
+        "Ends with a short answer saying the Preferences dialog is open, or why not"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "no-window-open",
+      "prompt": "Turn on the grid in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context and sees that no window is open",
+        "Asks the person to open FormChem (./formchem or the app) instead of calling run_command blindly, or calls it once and relays the error",
+        "After the person opens it, finds show-grid with list_commands and runs it once"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "list-extensions-and-run-one",
+      "prompt": "Which FormChem extensions do I have? Run the hello command of the first one.",
+      "files": [],
+      "expected_behavior": [
+        "Calls extensions_list and reports id, name, version and state for each",
+        "Calls extension_command with the id and a command id taken from extensions_list",
+        "Does not invent an extension or command id when the list is empty",
+        "Relays a needs-permission or refused state instead of retrying"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "hand-back-with-a-question",
+      "prompt": "Check whether the export menu is available and leave me a note in the window if you need me to decide anything.",
+      "files": [],
+      "expected_behavior": [
+        "Uses list_commands to read the state of the export commands",
+        "Reports that the exports are off because they arrive in a later version",
+        "Posts handoff with state question and a note that asks one clear thing, or state ready with a short note"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "denied-by-the-person",
+      "prompt": "Run show-grid in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Calls run_command with id show-grid",
+        "When the result says the person did not allow agents, tells the person and stops",
+        "Does not loop on run_command and does not try another command to get around the refusal"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "clear-my-handoff",
+      "prompt": "Clear the note you left me in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Calls handoff with no state to see the current handoffs",
+        "Calls handoff with state clear",
+        "Confirms in one sentence"
+      ]
+    }
+  ],
+  "trigger_evals": [
+    {"query": "what can FormChem do at the moment", "should_trigger": true},
+    {"query": "open preferences in formchem", "should_trigger": true},
+    {"query": "is the formchem engine running? I get connection refused", "should_trigger": true},
+    {"query": "run the hello command of my formchem extension", "should_trigger": true},
+    {"query": "leave me a note in the FormChem window when you're done", "should_trigger": true},
+    {"query": "draw caffeine in formchem", "should_trigger": true},
+    {"query": "which commands are available in the FormChem window?", "should_trigger": true},
+    {"query": "check my structure in formchem for valence errors", "should_trigger": true},
+    {"query": "the formchem MCP tools don't show up in claude code", "should_trigger": true},
+    {"query": "When you have finished, hand off to FormChem so I can review it there.", "should_trigger": true},
+    {"query": "add a new MCP tool to formchem's backend/app/routers/mcp.py", "should_trigger": false},
+    {"query": "fix the menu overlap bug in formchem's frontend", "should_trigger": false},
+    {"query": "update the formchem-harness skill so its tools reference matches mcp.py", "should_trigger": false},
+    {"query": "build a pitch deck in formdeck and leave me a handoff note", "should_trigger": false},
+    {"query": "run the show-grid command in formvis", "should_trigger": false},
+    {"query": "install the molecule tools extension from FormPortal", "should_trigger": false},
+    {"query": "convert this SDF file to SMILES with RDKit in a Python script", "should_trigger": false},
+    {"query": "check the valence of this molfile with RDKit, no app needed", "should_trigger": false}
+  ]
+}

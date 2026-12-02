@@ -1,0 +1,17 @@
+**FormChem**
+
+- [Home](Home)
+- [Getting Started](Getting-Started)
+- [Agents](Agents)
+- [Terminal](Terminal)
+- [Extensions](Extensions)
+- [Project Format](Project-Format)
+- [Architecture](Architecture)
+- [Desktop](Desktop)
+- [Development](Development)
+- [Releasing](Releasing)
+
+**Documents**
+
+- [README](https://github.com/nodemode-dev/formchem/blob/main/README.md)
+- [Notices](https://github.com/nodemode-dev/formchem/blob/main/NOTICE.md)

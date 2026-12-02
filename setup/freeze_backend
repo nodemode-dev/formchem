@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+fc_venv
+python -c "import PyInstaller" 2>/dev/null || fc_die "PyInstaller missing, run ./formchem install-desktop"
+triple="$(fc_target_triple)" || fc_die "rustc not found; install Rust or set FORMCHEM_TARGET"
+[ -f "$FORMCHEM_ROOT/frontend/dist/index.html" ] || "$FORMCHEM_ROOT/setup/build_frontend"
+[ -f "$FORMCHEM_ROOT/THIRD-PARTY-NOTICES.txt" ] || fc_die "THIRD-PARTY-NOTICES.txt missing, run python3 setup/notices.py"
+cd "$FORMCHEM_ROOT/backend"
+sep=":"
+[ "$(fc_os)" = windows ] && sep=";"
+ext="$(fc_exe)"
+extra=()
+if [ -d "$FORMCHEM_ROOT/backend/app/fonts" ]; then extra+=(--add-data "$FORMCHEM_ROOT/backend/app/fonts${sep}fonts"); fi
+if [ "$(fc_os)" = windows ] && [ "${FORMCHEM_ENGINE_WINDOWED:-1}" != 0 ]; then extra+=(--noconsole); fi
+rm -rf build/pyinstaller dist-engine
+pyinstaller --noconfirm --clean --onefile --name formchem-engine \
+  --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
+  --add-data "$FORMCHEM_ROOT/frontend/dist${sep}frontend_dist" \
+  --add-data "$FORMCHEM_ROOT/THIRD-PARTY-NOTICES.txt${sep}." \
+  --collect-submodules app --collect-submodules uvicorn \
+  --collect-all rdkit --collect-all indigo \
+  ${extra[@]+"${extra[@]}"} \
+  "$FORMCHEM_ROOT/backend/formchem_engine.py"
+mkdir -p "$FORMCHEM_ROOT/src-tauri/binaries"
+out="$FORMCHEM_ROOT/src-tauri/binaries/formchem-engine-${triple}${ext}"
+cp "dist-engine/formchem-engine${ext}" "$out"
+"$out" --selfcheck
+fc_say "sidecar ready: $out"

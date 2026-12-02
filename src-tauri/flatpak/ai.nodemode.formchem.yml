@@ -1,0 +1,31 @@
+id: ai.nodemode.formchem
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: formchem
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  - --share=network
+  - --filesystem=home
+modules:
+  - name: formchem
+    buildsystem: simple
+    sources:
+      - type: file
+        path: formchem.deb
+      - type: file
+        path: ai.nodemode.formchem.metainfo.xml
+    build-commands:
+      - ar -x formchem.deb
+      - tar -xf data.tar.gz
+      - install -Dm755 usr/bin/formchem /app/bin/formchem
+      - install -Dm755 usr/bin/formchem-engine /app/bin/formchem-engine
+      - install -Dm644 usr/share/applications/FormChem.desktop /app/share/applications/ai.nodemode.formchem.desktop
+      - desktop-file-edit --set-icon=ai.nodemode.formchem /app/share/applications/ai.nodemode.formchem.desktop
+      - install -Dm644 usr/share/icons/hicolor/32x32/apps/formchem.png /app/share/icons/hicolor/32x32/apps/ai.nodemode.formchem.png
+      - install -Dm644 usr/share/icons/hicolor/128x128/apps/formchem.png /app/share/icons/hicolor/128x128/apps/ai.nodemode.formchem.png
+      - install -Dm644 usr/share/icons/hicolor/256x256@2/apps/formchem.png /app/share/icons/hicolor/256x256/apps/ai.nodemode.formchem.png
+      - install -Dm644 ai.nodemode.formchem.metainfo.xml /app/share/metainfo/ai.nodemode.formchem.metainfo.xml
