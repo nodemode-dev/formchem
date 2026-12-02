@@ -20,7 +20,7 @@ export function moreHint(panel: HTMLElement, list: HTMLElement, instant = false,
   if (instant) { void getComputedStyle(panel.lastElementChild ?? panel).opacity; setClass(panel, 'no-fade', false); }
 }
 
-export const modalOpen = (): boolean => !!document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])');
+export const modalOpen = (): boolean => Array.from(document.querySelectorAll('dialog[open], [aria-modal="true"]')).some((n) => !n.closest('[hidden]'));
 
 export function restoreFocus(back: HTMLElement | null): void {
   if (back?.isConnected && back !== document.body) back.focus();
