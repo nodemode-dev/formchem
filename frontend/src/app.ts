@@ -244,7 +244,7 @@ export function startApp(): ShellHosts {
     saveAs: () => void docs.saveAs(),
     saveCopy: () => void docs.saveCopy(),
     closeDocument: () => void docs.close(),
-    insertSmiles: () => void docs.insertSmiles(),
+    insertSmiles: (smiles?: string) => docs.insertSmiles(smiles),
     hasDocument: () => docs.hasDocument(),
     canUndo: () => docs.canUndo(),
     canRedo: () => docs.canRedo(),

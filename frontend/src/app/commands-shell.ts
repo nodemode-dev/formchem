@@ -39,7 +39,7 @@ export interface ShellCommandDeps {
   saveAs(): unknown;
   saveCopy(): unknown;
   closeDocument(): unknown;
-  insertSmiles(): unknown;
+  insertSmiles(smiles?: string): unknown;
   hasDocument(): boolean;
   canUndo?(): boolean;
   canRedo?(): boolean;
@@ -179,7 +179,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'command-palette', label: () => t('Find a Command...'), group: 'View', keys: ['Shift+Mod+P'], icon: 'commandPalette', run: () => deps.palette() },
     { id: 'menus-in-window', label: () => t('Menus in Window'), group: 'View', when: 'macOS desktop only', enabled: () => inTauri() && IS_MAC, checked: menusInWindowOn, run: () => deps.menusInWindow() },
 
-    { id: 'insert-smiles', label: () => t('Structure from SMILES...'), group: 'Insert', mutates: true, description: 'Asks for a SMILES string and adds the structure to the middle of the first page as one undo step.', run: () => deps.insertSmiles() },
+    { id: 'insert-smiles', label: () => t('Structure from SMILES...'), group: 'Insert', mutates: true, description: 'Adds the structure of a SMILES string to the active drawing (a new one when none is open) at the middle of the visible page, selected, as one undo step. With smiles it inserts that string; without it asks the person for one.', params: { smiles: { type: 'string', description: 'SMILES to insert, such as c1ccccc1O; leave it out to ask the person', example: 'c1ccccc1O' } }, run: (params) => deps.insertSmiles(typeof params?.smiles === 'string' ? params.smiles : undefined) },
     later('insert-name', 'Structure from Name...', 'Insert', '0.9.0'),
     later('insert-template', 'Template...', 'Insert', '0.4.0', 'template'),
     later('insert-arrow', 'Arrow', 'Insert', '0.5.0', 'arrow'),
