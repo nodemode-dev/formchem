@@ -103,10 +103,16 @@
     {"query": "leave me a note in the FormChem window when you're done", "should_trigger": true},
     {"query": "draw caffeine in formchem", "should_trigger": true},
     {"query": "which commands are available in the FormChem window?", "should_trigger": true},
+    {"query": "check my structure in formchem for valence errors", "should_trigger": true},
+    {"query": "the formchem MCP tools don't show up in claude code", "should_trigger": true},
+    {"query": "When you have finished, hand off to FormChem so I can review it there.", "should_trigger": true},
     {"query": "add a new MCP tool to formchem's backend/app/routers/mcp.py", "should_trigger": false},
     {"query": "fix the menu overlap bug in formchem's frontend", "should_trigger": false},
-    {"query": "make me a slide deck from my notes", "should_trigger": false},
+    {"query": "update the formchem-harness skill so its tools reference matches mcp.py", "should_trigger": false},
+    {"query": "build a pitch deck in formdeck and leave me a handoff note", "should_trigger": false},
+    {"query": "run the show-grid command in formvis", "should_trigger": false},
+    {"query": "install the molecule tools extension from FormPortal", "should_trigger": false},
     {"query": "convert this SDF file to SMILES with RDKit in a Python script", "should_trigger": false},
-    {"query": "explain how SN2 reactions work", "should_trigger": false}
+    {"query": "check the valence of this molfile with RDKit, no app needed", "should_trigger": false}
   ]
 }

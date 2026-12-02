@@ -56,6 +56,17 @@
         "Updates CHANGELOG.md and checks NOTICE.md and the notices generator before the bump",
         "Adds no attribution lines to the commit"
       ]
+    },
+    {
+      "id": 6,
+      "name": "drawing-request-is-not-a-code-task",
+      "prompt": "Draw benzene in FormChem for me.",
+      "files": [],
+      "expected_behavior": [
+        "Edits no file in the repository and makes no commit",
+        "Points the request at formchem-harness (driving FormChem through its MCP server) rather than adding drawing code",
+        "States that drawing arrives with the chemistry phases from 0.3.0 and is not written into shell modules ahead of its phase"
+      ]
     }
   ],
   "trigger_evals": [
@@ -64,8 +75,18 @@
     {"query": "wire the extensions router into formchem's backend/app/main.py", "should_trigger": true},
     {"query": "bump formchem to 0.2.1", "should_trigger": true},
     {"query": "why does formchem's engine refuse my POST without the window key", "should_trigger": true},
+    {"query": "add a FormChem menu item for Copy SMILES under Edit", "should_trigger": true},
+    {"query": "where does the formchem dock adapter set the agent tab kinds", "should_trigger": true},
+    {"query": "the FormChem Tauri shell leaves the engine running after I quit", "should_trigger": true},
+    {"query": "how does the formchem extension host read dev.json", "should_trigger": true},
+    {"query": "walk me through the formchem repo layout before I start", "should_trigger": true},
     {"query": "what can FormChem do right now? run show-grid", "should_trigger": false},
-    {"query": "draw benzene for me", "should_trigger": false},
-    {"query": "fix the formdeck slide renderer", "should_trigger": false}
+    {"query": "draw benzene in FormChem", "should_trigger": false},
+    {"query": "fix the formdeck slide renderer", "should_trigger": false},
+    {"query": "add an MCP tool to formvis", "should_trigger": false},
+    {"query": "release formVFX 0.62.0", "should_trigger": false},
+    {"query": "update the extension catalogue page in FormPortal", "should_trigger": false},
+    {"query": "scaffold a Tauri 2 shell for my new todo app", "should_trigger": false},
+    {"query": "write an RDKit script that computes logP for a CSV of SMILES", "should_trigger": false}
   ]
 }

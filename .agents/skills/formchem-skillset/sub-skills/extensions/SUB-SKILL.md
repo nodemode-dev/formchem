@@ -14,7 +14,7 @@ Let Form extensions installed by FormPortal, or run from a folder by form.ext, a
 | Path | Role |
 | --- | --- |
 | `frontend/src/extensions/host-bridge.ts` | Vendored family postMessage host bridge. Never edited here |
-| `frontend/src/extensions/host.ts` | FormChem's host: product `formchem`, the Extensions pane, rows by source (Catalogue, File, Development), permission chips, the `formai://extensions?product=formchem` manage link, contributed commands `ext:<id>:<command>` |
+| `frontend/src/extensions/host.ts` | FormChem's host: product `formchem`, the Extensions pane, rows by source (Catalogue, File, Development), permission chips, the `formai://extensions?product=formchem` manage link, contributed commands `ext:[id]:[command]` |
 | `frontend/src/styles/extensions.css` | Pane styles from tokens |
 | `backend/app/services/formext_host.py` | Vendored engine host: `API = "1"`, id and version rules, MIME table, `PERMISSIONS`, `portal_root()`, reads `enabled.json` and `dev.json` |
 | `backend/app/routers/extensions.py` | `/api/extensions`: listing, the file server (exempt from the window key for iframe loads), `fetch` (https only, global addresses), `save`, `manage`, and the agent endpoints `agent_list()` and `agent_command()` |

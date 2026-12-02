@@ -1,6 +1,6 @@
 ---
 name: formchem-skillset
-description: "Guides development of the FormChem codebase, the chemical structure drawing suite of the FormAI family: its FastAPI engine, vanilla TypeScript and Vite window, and Tauri 2 desktop shell. Use whenever a task changes, fixes, reviews or explains FormChem code: the engine core (config, guards, window key, settings seal, live socket, bridge), the window shell (Home, title bar, status bar, command registry, palette, Preferences, dialogs, themes, i18n), the menus, the terminal and agent dock, Form extensions, the MCP server and agent setup, the desktop shell and sidecar, or a release. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, setup, HASHOUT_LOG, port 8220 or 5220, adding a command, a menu item, an MCP tool or an extension API. Encodes the repo laws and the clean-room rule. Not for driving FormChem as a user (use formchem-harness)."
+description: "Guides development of the FormChem codebase (the formchem repo), the FormAI family's chemical structure drawing suite: FastAPI engine, vanilla TypeScript and Vite window, Tauri 2 shell. Use whenever a task changes, fixes, reviews or explains FormChem code: the formchem engine (config, guards, window key, settings seal, live socket, bridge), the window shell (Home, title bar, command registry, palette, Preferences, themes), adding a FormChem menu or menu item, the terminal and agent dock, the Form extension host, the MCP server and agent setup, the Tauri shell and sidecar, or a release of FormChem. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, setup, HASHOUT_LOG, port 8220 or 5220, a new command, MCP tool or extension API. Encodes the repo laws and the clean-room rule. Not for driving FormChem as a user (use formchem-harness), and not for the code of other Form apps such as FormDeck, FormVis, FormVFX or FormPortal (use their own skillsets)."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
@@ -69,6 +69,17 @@ The window reaches the engine only through `frontend/src/io/api.ts` (REST with t
 | Desktop build, sidecar, updater, Tauri commands, title bar overlay | `desktop` |
 | A release, version sites, CHANGELOG, NOTICE, CI | `release` |
 | Any chemistry feature, a file format, a name for a command or panel | `clean-room` first |
+| Use FormChem: draw a molecule, run a menu command, hand off in the window | Not this pack: `formchem-harness` |
+
+## Layout of this pack
+
+```text
+formchem-skillset/
+  SKILL.md                 this router, the subsystem map and the laws in short
+  references/repo-laws.md  each law with its reason and exact format
+  EVALS.json               evaluation prompts and the trigger tests (should and should not load)
+  sub-skills/              engine, window-shell, menus, dock, extensions, agents, desktop, release, clean-room
+```
 
 Paths inside a SUB-SKILL.md resolve against that sub-skill's folder; `references/repo-laws.md` and `EVALS.json` live at this pack's root.
 

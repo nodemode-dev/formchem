@@ -70,4 +70,4 @@ type(scope): plain summary (x.y.z)
 One or two sentences saying why.
 ```
 
-Types: feat, fix, chore, docs, build, ci, style, refactor. One coherent change per commit. Identity `nodemode-ai <mackin@nodemode.ai>`, Eastern time, no Co-Authored-By or other attribution lines. The version bump commit `chore(release): x.y.z (x.y.z)` is the last of a series and changes all nine version sites listed in `.docs/BRANCHING.md`.
+Types: feat, fix, chore, docs, build, ci, style, refactor. One coherent change per commit. Identity `nodemode-ai` with the email `mackin@nodemode.ai` (already in the repo config), Eastern time, no Co-Authored-By or other attribution lines. The version bump commit `chore(release): x.y.z (x.y.z)` is the last of a series and changes all nine version sites listed in `.docs/BRANCHING.md`.

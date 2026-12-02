@@ -37,7 +37,7 @@ Ship a version that builds the same everywhere, credits every dependency and car
 
 ## Rules
 
-- No attribution lines in commits. Identity `nodemode-ai <mackin@nodemode.ai>`.
+- No attribution lines in commits. Identity `nodemode-ai` with the email `mackin@nodemode.ai`.
 - A dependency without a `NOTICE.md` row does not ship. GPL stays out of the bundle, AGPL nowhere.
 - Do not run tauri build, cargo build or pyinstaller locally for a release; formcompiler builds.
 

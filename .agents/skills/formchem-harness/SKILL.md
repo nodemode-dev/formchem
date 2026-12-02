@@ -1,6 +1,6 @@
 ---
 name: formchem-harness
-description: "Drives FormChem, the chemical structure drawing suite of the FormAI family, through its MCP server. Use whenever the person wants an agent to work in FormChem or asks what FormChem can do, and FormChem is mentioned or its tools (get_context, list_commands, run_command, extensions_list, extension_command, handoff) are available. Covers connecting to the engine on 127.0.0.1:8220, the approval question in the window, running menu commands in the window, Form extensions, handing work back with handoff, and checking what the person sees. In this version (0.2.0) FormChem is the family shell: no documents and no drawing tools until 0.3.0, so the pack also covers saying so plainly. Not for changing FormChem's own source code (use formchem-skillset)."
+description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to draw a molecule in FormChem, check a structure, run a FormChem menu command or extension, hand off to FormChem, or asks what FormChem can do, and FormChem is mentioned or the formchem tools (get_context, list_commands, run_command, extensions_list, extension_command, handoff) are available. Covers connecting to the FormChem MCP server on 127.0.0.1:8220, the approval question in the window, Form extensions, handoff notes and checking what the person sees. In 0.2.0 FormChem is the family shell with no documents or drawing tools until 0.3.0, so the pack also covers saying so plainly instead of drawing by other means. Not for changing FormChem's own source code (use formchem-skillset), not for driving other Form apps such as FormDeck, FormVis or FormPortal (use their harnesses), and not for general chemistry or RDKit scripts outside FormChem."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
@@ -51,7 +51,8 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | Run an extension's command, which extensions are installed | `session-and-connection`, then `extensions_list` and `extension_command` |
 | Tell the person you are done, ask them something, clear your note | `handoff` |
 | Check what the person sees, did the command work, which commands are on | `visual-qa` |
-| Draw a molecule, open a file, convert a format, compute properties, 3D | Not yet: say it arrives from 0.3.0 and offer what exists |
+| Draw a molecule, check a structure, open a file, convert a format, compute properties, 3D | Not yet: say it arrives from 0.3.0 and offer what exists |
+| Change FormChem's own code, add an MCP tool, edit this pack | Not this pack: `formchem-skillset` |
 
 ## When something fails
 

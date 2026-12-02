@@ -27,7 +27,7 @@ Keep the engine small, local and guarded: it answers only this computer, only th
 
 ## Adding a router
 
-1. `backend/app/routers/<name>.py` with `router = APIRouter()`; full paths, or relative paths and `prefix="/api"` at include time.
+1. `backend/app/routers/[name].py` with `router = APIRouter()`; full paths, or relative paths and `prefix="/api"` at include time.
 2. In `main.py`, extend the alphabetical import line and add `app.include_router(...)` after the existing ones. Startup and shutdown work goes into `lifespan` around `yield`.
 3. Live messages: register `live.HANDLERS["type"] = handler` from the new module instead of editing `handle()`.
 4. A new setting key goes into `SETTINGS_KEYS` or the POST drops it.

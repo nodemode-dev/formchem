@@ -23,7 +23,7 @@ One menu definition drives both the in-window menu bar and the native macOS menu
 
 - An item is a command id; its label, keys and enabled state come from the registry. A menu never runs code of its own.
 - `preferences` is "Settings..." on macOS and "Preferences..." elsewhere, keys Mod+,.
-- Open Recent is filled from the Home library; the Extensions menu from the extensions host (`ext:<id>:<command>`).
+- Open Recent is filled from the Home library; the Extensions menu from the extensions host (`ext:[id]:[command]`).
 - Native menus on macOS desktop unless `formchem.menusInWindow` is set; the pre-paint boot adds `has-native-menus` so the bar never appears and then vanishes.
 - Menus render into `#overlay-root`, are capped to the space below the bar, and show the scroll hint when cut. They never cover the title bar row (the family menu overlap rules).
 - Later-phase items are shown disabled rather than hidden, so the menus do not change shape between versions.

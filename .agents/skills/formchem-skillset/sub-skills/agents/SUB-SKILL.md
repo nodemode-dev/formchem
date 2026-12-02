@@ -13,7 +13,7 @@ Give agents a small, honest tool surface that only describes what FormChem can d
 
 | Path | Role |
 | --- | --- |
-| `backend/app/routers/mcp.py` | `VERSIONS`, `LEGACY`, `SERVER`, `INSTRUCTIONS`, `GUIDE` (`formchem://guide`), `TOOLS` (`_tool(...)` entries), `MUTATING`, `_mutating`, `_gate`, `_inapp`, `t_<name>` handlers collected into `HANDLERS`, `HANDOFFS`, `POST/GET/DELETE /mcp` |
+| `backend/app/routers/mcp.py` | `VERSIONS`, `LEGACY`, `SERVER`, `INSTRUCTIONS`, `GUIDE` (`formchem://guide`), `TOOLS` (`_tool(...)` entries), `MUTATING`, `_mutating`, `_gate`, `_inapp`, `t_[name]` handlers collected into `HANDLERS`, `HANDOFFS`, `POST/GET/DELETE /mcp` |
 | `backend/app/routers/commands.py` | `/api/commands`: `POST /catalogue` (from the window), `GET ""`, `GET /{id}`, `POST /run`, `POST /batch`, `POST /{id}`; `find`, `search`, `execute` (through `bridge.window_call("run_command")`) |
 | `backend/app/services/consent.py` | `async def ask(agent_name, summary) -> bool`: asks the person in the window |
 | `setup/mcp_stdio.py` | stdio relay to the HTTP server; starts the engine if needed; `DEFAULT_PORT = 8220`; forwards `FORMCHEM_INAPP_TOKEN` as the in-app header |
@@ -25,8 +25,8 @@ Give agents a small, honest tool surface that only describes what FormChem can d
 ## Adding a tool
 
 1. Add one `_tool(name, description, props, required, read=..., destructive=...)` to `TOOLS`. Props are literal dicts or module-level names, so `agents.py` can read them without running the server.
-2. Add `async def t_<name>(a, args) -> dict` returning `_ok(text, data)` or raising `ToolError` with a sentence that names the next step.
-3. If it changes anything the person sees, add it to `MUTATING`, or to `_mutating` as `if name == "<name>": return ...` when only some arguments change things. Never skip the gate for outside agents.
+2. Add `async def t_[name](a, args) -> dict` returning `_ok(text, data)` or raising `ToolError` with a sentence that names the next step.
+3. If it changes anything the person sees, add it to `MUTATING`, or to `_mutating` as `if name == "[name]": return ...` when only some arguments change things. Never skip the gate for outside agents.
 4. Describe only what works now. A tool for a later phase lands in that phase.
 5. Run `./formchem agents sync`, then `sync --check`, and commit `mcp.py` with the regenerated `references/tools.md`, the `.agents/skills` mirror and `agents/manifest.json`.
 
