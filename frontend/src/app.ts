@@ -216,7 +216,7 @@ export function startApp(): ShellHosts {
   dock.onTab = () => commandStateChanged();
   dock.mount(h.root, h.status);
 
-  const ext = mountExtensions({ host: h.workspace, commands, changed: rebuildNative });
+  const ext = mountExtensions({ host: h.workspace, commands, changed: rebuildNative, document: () => session.active });
   commands.register(...ext.baseCommands());
 
   const failed = (what: string) => (e: unknown): void => { toast(`${what}: ${errText(e)}`, 'error'); };
@@ -224,6 +224,7 @@ export function startApp(): ShellHosts {
     showHome: () => home?.open('start'),
     hideHome: leaveHome,
     titleInput: h.docTitle,
+    changed: (c, kind) => ext.emit(kind === 'opened' ? 'document.opened' : 'document.changed', { id: c.id, title: c.title, rev: c.rev, dirty: c.dirty }),
   });
   const openItem = (item: LibraryItem): void => {
     if (item.path) void docs.openPath(item.path);
