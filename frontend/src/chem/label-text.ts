@@ -59,8 +59,7 @@ export function tokenize(body: string): string[] {
 export function reverseLabel(text: string): string {
   const { isotope, body, charge } = splitLabel(text);
   const tokens = tokenize(body);
-  if (tokens.length < 2) return text;
-  if (isotope) tokens[0] = isotope + tokens[0];
+  if (tokens.length < 2 || isotope) return text;
   return tokens.reverse().join('') + charge;
 }
 
