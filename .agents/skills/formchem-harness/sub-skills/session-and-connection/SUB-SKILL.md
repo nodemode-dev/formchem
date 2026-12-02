@@ -18,7 +18,7 @@ Get a working connection, learn what the person's FormChem can do right now, and
 
 ## Procedure
 
-1. **Call `get_context`.** Read four lines: Window (open or none), Agents (allowed, not yet allowed, blocked, or FormChem's own tab), Documents (none in 0.2.0) and Commands (catalogue size).
+1. **Call `get_context`.** Read four lines: Window (open or none), Agents (allowed, not yet allowed, blocked, or FormChem's own tab), Documents and Commands (catalogue size). In 0.4.0 the Documents line may still say "none" and name 0.3.0, because the server text predates documents. Whether a drawing is open shows in the catalogue instead: `list_commands {id: "save"}` is on only while one is open. The catalogue is the window's last report and can lag a moment; `run_command` always checks the live state in the window.
 2. **No window?** Commands, extensions and the approval question need it. Ask the person to run `./formchem` or open the app. Read-only calls (`get_context`, `list_commands` from the saved catalogue, `extensions_list` without live states) still work.
 3. **Find what to do.** `list_commands {text}` for menu commands; `extensions_list` for extensions. A command marked `off now` is not available: do not run it.
 4. **Expect the question.** The first change (run_command, extension_command, handoff with a state) asks the person in the window: Deny, Allow once, Always allow. Wait for the answer; the call returns when they choose.
@@ -42,5 +42,5 @@ Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tab
 ## Gate
 
 - [ ] `get_context` was the first call.
-- [ ] The plan uses only tools that exist in 0.2.0.
+- [ ] The plan uses only the six tools and the commands and extensions they report; nothing assumes the 0.8.0 drawing tools.
 - [ ] No change was attempted after a refusal.

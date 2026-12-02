@@ -30,18 +30,23 @@
     {
       "name": "formchem-harness",
       "sub_skills": [
+        "extension-drawings",
         "handoff",
         "session-and-connection",
-        "visual-qa"
+        "visual-qa",
+        "window-commands"
       ]
     },
     {
       "name": "formchem-skillset",
       "sub_skills": [
         "agents",
+        "canvas",
+        "chemistry-engine",
         "clean-room",
         "desktop",
         "dock",
+        "document-format",
         "engine",
         "extensions",
         "menus",

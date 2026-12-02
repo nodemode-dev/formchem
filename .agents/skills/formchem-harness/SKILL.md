@@ -1,28 +1,30 @@
 ---
 name: formchem-harness
-description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to draw a molecule in FormChem, check a structure, run a FormChem menu command or extension, hand off to FormChem, or asks what FormChem can do, and FormChem is mentioned or the formchem tools (get_context, list_commands, run_command, extensions_list, extension_command, handoff) are available. Covers connecting to the FormChem MCP server on 127.0.0.1:8220, the approval question in the window, Form extensions, handoff notes and checking what the person sees. In 0.2.0 FormChem is the family shell with no documents or drawing tools until 0.3.0, so the pack also covers saying so plainly instead of drawing by other means. Not for changing FormChem's own source code (use formchem-skillset), not for driving other Form apps such as FormDeck, FormVis or FormPortal (use their harnesses), and not for general chemistry or RDKit scripts outside FormChem."
+description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to work in FormChem: draw or insert a structure from SMILES, clean up a drawing, undo, select all, zoom, run a FormChem menu command or extension, read or change the open fchem drawing through an extension, check a structure for valence errors, leave a note in the window, or asks what FormChem can do, and FormChem is named or the formchem tools (get_context, list_commands, run_command, extensions_list, extension_command, handoff) are available. Covers connecting on 127.0.0.1:8220 when the tools do not show up, the approval question, the commands catalogue, the extension drawing contract and handoff. There are no direct drawing tools before 0.8.0, so it also covers saying so plainly. Not for changing FormChem's source code (use formchem-skillset), not for other Form apps such as FormDeck or FormVis, and not for standalone RDKit scripts."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.2.0"
+  version: "0.4.0"
 ---
 
 # FormChem harness
 
 FormChem is a chemical structure drawing suite running on this computer. Its MCP server (`formchem`) lives in the engine and reaches the FormChem window, where the person sees everything an agent does. This pack is the method for using it.
 
-## What exists today (0.2.0)
+## What exists today (0.4.0)
 
-FormChem 0.2.0 is the family shell: Home, the menus and title bar, Preferences, the command palette, the terminal and agent dock, Form extensions, Help and updates. There is no document and no canvas yet.
+FormChem 0.4.0 has drawings: `.fchem` documents kept by the engine with undo, autosave and versions, an RDKit chemistry service that computes SMILES, InChIKey, formula, masses and valence warnings after every change, and a 2D canvas where the person draws with tools and hover keys. The family shell is still there: Home, menus, Preferences, the palette, the dock, Form extensions and Help.
 
-The MCP server has six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`, plus the resource `formchem://guide`. `references/tools.md` lists them with every argument; it is generated from the server.
+The MCP server still has six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`, plus the resource `formchem://guide`. `references/tools.md` lists them with every argument; it is generated from the server.
 
-**The drawing tools arrive in 0.3.0.** Opening and saving documents, drawing structures from SMILES, names or molfiles, reading structures back, rendering, validation and analysis do not exist yet. When the person asks for any of them, say that FormChem cannot do it yet and that it arrives with the chemistry phases. Never pretend, never draw by other means and present it as FormChem's work.
+**What an agent can do with a drawing now.** Through `run_command`: open a `.fchem` or structure file by absolute path, insert a structure from SMILES, undo and redo, save and close, select all, clean up or lay out a structure and zoom when the canvas commands are on (`window-commands`). Through a Form extension with the document permission: read the drawing with its derived SMILES, InChIKey, formula and valence errors, and change it by id (`extension-drawings`).
+
+**What it cannot do yet.** There are no direct drawing tools: no drawing atoms and bonds by call, no reading the structure back through MCP, no rendering, no validation, no conversion. They arrive in 0.8.0. Some server texts still say documents arrive in 0.3.0; trust `list_commands` over them. When the person asks for something only those tools would do, say so plainly and offer the command or extension route. Never draw by other means and present it as FormChem's work.
 
 ## Doctrine (applies to every route)
 
 1. **Context first.** Call `get_context` before anything else. It says whether a window is open, whether agents are allowed and how big the command catalogue is.
-2. **Honest about the version.** Only offer what the tools do. A command listed as off in `list_commands` arrives in a later version; do not run it.
+2. **Honest about the version.** Only offer what the tools do. A command listed as off in `list_commands` is not available now (a later version, or nothing to act on); do not run it. A command that opens a prompt in the window waits for the person: say so instead of claiming the result.
 3. **The person decides.** Commands, extension commands and a handoff with a state ask the person in the window the first time. A refusal is an answer: report it and stop, never retry in a loop.
 4. **Hand off, do not announce in chat alone.** When done, `handoff {state: "ready", note}`; when you need the person, `handoff {state: "question", note}`. It shows in their window.
 5. **Read the error.** Every error names the next step. Do that once, then report.
@@ -36,6 +38,8 @@ formchem-harness/
   EVALS.json                       evaluation prompts and trigger tests for this pack
   sub-skills/
     session-and-connection/        connecting, get_context, the approval question, errors
+    window-commands/               drawing work through run_command; references/command-catalogue.md
+    extension-drawings/            reading and changing the drawing through a Form extension
     handoff/                       handoff states, notes, clearing, what the person sees
     visual-qa/                     checking what the person sees without a render tool
 ```
@@ -48,10 +52,12 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | --- | --- |
 | No FormChem tools, connection refused, "is FormChem running", the first call of a session | `session-and-connection` |
 | "What can FormChem do?", open Preferences, show the grid, run a menu command | `session-and-connection`, then `list_commands` and `run_command` |
+| Draw or insert a structure from SMILES, open a drawing or structure file, undo, save, select all, clean up, zoom | `window-commands` |
+| Read atoms, bonds, SMILES, InChIKey or valence errors from the open drawing, change it by id, check a structure | `extension-drawings` (and `window-commands` when no extension fits) |
 | Run an extension's command, which extensions are installed | `session-and-connection`, then `extensions_list` and `extension_command` |
 | Tell the person you are done, ask them something, clear your note | `handoff` |
 | Check what the person sees, did the command work, which commands are on | `visual-qa` |
-| Draw a molecule, check a structure, open a file, convert a format, compute properties, 3D | Not yet: say it arrives from 0.3.0 and offer what exists |
+| Draw atom by atom, render an image, convert a format without opening it, 3D, names | Not yet: say the drawing tools arrive in 0.8.0 (3D in 0.10.0, names in 0.9.0) and offer what exists |
 | Change FormChem's own code, add an MCP tool, edit this pack | Not this pack: `formchem-skillset` |
 
 ## When something fails
@@ -64,12 +70,14 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | "did not allow agents" or "blocked agents" | The person answered Deny, or blocked agents in Preferences | Stop and tell the person what you wanted to do; they can allow it in Preferences |
 | "The catalogue is empty" | No window has sent its commands yet | Ask the person to open FormChem, wait a few seconds, call `list_commands` again |
 | "No command has the id" | A stale or mistyped id | Use the ids `list_commands {text}` returns |
-| "is off in the window right now" | The command belongs to a later version, or has nothing to act on | Do not retry; tell the person |
+| "is not available right now" | The command belongs to a later version, or has nothing to act on (no drawing open, nothing to undo) | Do not retry; tell the person the reason it gives |
+| "takes no parameters" | The command does not accept arguments in this build | Run it without `params`; if it prompts, ask the person to fill the prompt |
+| "Give the absolute path" or "does not exist" | `open-recent` needs an absolute path to a file that exists | Ask the person for the full path |
 
 ## Done means
 
 - `get_context` was called first and its answer shaped the plan.
-- Nothing was claimed that the tools did not do; requests for drawing were answered with "from 0.3.0".
+- Nothing was claimed that the tools did not do; a structure was called drawn only when a command or extension answer said so, and requests beyond the commands were answered with "the drawing tools arrive in 0.8.0".
 - Every command run returned without `isError`, or its error was reported to the person.
 - The work ends with a `handoff` (`ready` with a note, or `question` with the question).
 

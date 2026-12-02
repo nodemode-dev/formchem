@@ -1,23 +1,28 @@
 ---
 name: formchem-skillset
-description: "Guides development of the FormChem codebase (the formchem repo), the FormAI family's chemical structure drawing suite: FastAPI engine, vanilla TypeScript and Vite window, Tauri 2 shell. Use whenever a task changes, fixes, reviews or explains FormChem code: the formchem engine (config, guards, window key, settings seal, live socket, bridge), the window shell (Home, title bar, command registry, palette, Preferences, themes), adding a FormChem menu or menu item, the terminal and agent dock, the Form extension host, the MCP server and agent setup, the Tauri shell and sidecar, or a release of FormChem. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, setup, HASHOUT_LOG, port 8220 or 5220, a new command, MCP tool or extension API. Encodes the repo laws and the clean-room rule. Not for driving FormChem as a user (use formchem-harness), and not for the code of other Form apps such as FormDeck, FormVis, FormVFX or FormPortal (use their own skillsets)."
+description: "Guides development of the FormChem codebase, the FormAI family's chemical structure drawing suite. Use whenever a task changes, fixes or explains FormChem code: the document format (docs/FORMAT.md, model.ts, model.py, ops, undo, validation, the fchem file package, molfile and SMILES import, the y axis), the engine document store, the RDKit service (SMILES, InChIKey, formula, masses, layout, warnings per fragment), the SVG canvas renderer patching on every edit, drawing tools (bond, chain, ring: one undo step per drag), hover hotkeys, hit testing at any zoom, selection, the window shell, title bar, themes, menus, the agent dock, Form extensions, adding an MCP tool, the Tauri shell, or a release and version bump. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, FORMAT.md, port 8220 or 5220. Not for driving FormChem as a user (use formchem-harness), not for other Form apps such as FormDeck or FormVis (their own skillsets), and not for standalone RDKit scripts outside the repo."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.2.0"
+  version: "0.4.0"
 ---
 
 # FormChem skillset
 
 Route every change to FormChem's code through this file. It maps the subsystems that exist today, states the laws that hold everywhere and names the specialist to load. FormChem is a Python 3.12 FastAPI engine (`backend/`, port 8220), a vanilla TypeScript and Vite window (`frontend/`, port 5220, no framework) that talks to the engine over REST and one WebSocket, and a Tauri 2 shell (`src-tauri/`) that runs the frozen engine as a sidecar.
 
-**Where FormChem is (0.2.0).** Phase 1 built the family skeleton, phase 2 the family shell. There is no document model, no chemistry engine and no canvas yet: those arrive from 0.3.0 (document format and chemistry engine), 0.4.0 (the 2D canvas) and later phases in `DEV_PLAN.md` of the owner's planning sidecar. Do not write chemistry code into shell modules ahead of its phase.
+**Where FormChem is (0.4.0).** Phases 1 and 2 built the family skeleton and shell. 0.3.0 added the document format and ops, the engine's document store with undo, autosave, versions and importers, the RDKit chemistry service, and the window's document client and local chemistry. 0.4.0 adds the 2D canvas: the SVG renderer, the drawing tools and hover hotkeys, the canvas view with hit testing, selection, context menus and the tool rail. Reactions and annotations (0.5.0), stereo labels, abbreviations and structure checks (0.6.0), exchange formats and export (0.7.0) and the agent drawing tools (0.8.0) come later, per `DEV_PLAN.md` in the owner's planning sidecar. Do not write a later phase's code ahead of it; its commands stay registered and disabled.
 
 ## Subsystem map
 
 | Subsystem | Root | Specialist |
 | --- | --- | --- |
 | Engine core: config, guards, window key, settings and seal, live socket, bridge, library | `backend/app/main.py`, `core/`, `routers/system.py`, `routers/live.py`, `services/hub.py`, `services/bridge.py`, `routers/library.py`, `backend/formchem_engine.py` | `engine` |
+| Engine document store: open documents, transactions, undo and redo, autosave, versions, recovery, the `.fchem` package, importers, the live `tx` messages | `backend/app/services/store.py`, `services/history.py`, `services/package.py`, `services/importers.py`, `routers/documents.py`, `core/files.py` | `engine` |
+| The format contract: document.json, styles, ids, ops and inverses, transactions, validation, coalescing, the derived cache shape | `docs/FORMAT.md`, `frontend/src/engine/model.ts`, `engine/ops.ts`, `backend/app/services/model.py`, `services/ops.py` | `document-format` |
+| Chemistry engine on RDKit: conversion, sanitising, valence, aromaticity, identifiers, formula, masses, layout, file reading and writing, the derived cache | `backend/app/services/chem/`, `backend/app/routers/chem.py` | `chemistry-engine` |
+| Window documents and chemistry: the document client and session, the actions behind File and Insert, the Analysis panel, local valence, rings, labels and formula | `frontend/src/engine/client.ts`, `engine/session.ts`, `engine/client-api.ts`, `app/documents.ts`, `ui/analysis-panel.ts`, `frontend/src/chem/` | `window-shell` (chemistry rules in `chemistry-engine`) |
+| Canvas: SVG renderer, drawing tools and hover hotkeys, view, hit testing, selection, text editor, canvas context menus, tool rail | `frontend/src/canvas/` (`render/`, `tools/`, `geom.ts`, `view.ts`, `hit.ts`, `selection.ts`, `text-editor.ts`, `context.ts`, `types.ts`), `ui/tool-rail.ts`, `styles/canvas.css`, `styles/canvas-view.css`, `styles/tool-rail.css`, `public/fonts/` | `canvas` |
 | Window shell: app root, command registry, palette, Home, title bar, status bar, Preferences, dialogs, themes, i18n, styles | `frontend/src/app.ts`, `app/commands-shell.ts`, `commands/registry.ts`, `io/`, `ui/`, `i18n/`, `styles/` | `window-shell` |
 | Menus: in-window menu bar, native macOS menus, context menus | `frontend/src/ui/menu.ts`, `ui/native-menu.ts`, `ui/context-menu.ts`, `app/menus.ts`, `styles/menu.css` | `menus` |
 | Terminal and agent dock | `frontend/src/dock/` (vendored), `frontend/src/dock-adapter.ts`, `backend/app/routers/terminal.py`, `services/terminal.py`, `services/claude_code.py`, `services/agent_programs.py`, `services/agent_lookup.py` (vendored) | `dock` |
@@ -31,16 +36,25 @@ Route every change to FormChem's code through this file. It maps the subsystems 
 
 ```text
 frontend commands/registry.ts -> nothing (DOM free; the cli and workers may import it)
+engine/model.ts, engine/ops.ts -> nothing (pure, DOM free; the contract)
+chem/                         -> engine/model.ts only (pure, no t(), no DOM)
+engine/client.ts, session.ts  -> model, ops, client-api, io/api, io/live
+canvas/render                 -> canvas/types.ts, engine/model, engine/ops (its own geom, valence, rings)
+canvas/tools                  -> canvas/types.ts, engine/model, engine/ops, canvas/geom.ts
+canvas/view.ts, ui/tool-rail  -> canvas/types.ts, hit.ts, selection.ts, ui/dom, ui/icons, i18n
 io/                           -> registry only for the catalogue mirror
 ui/, dock-adapter, extensions -> io, ui/dom, ui/icons, i18n
 app.ts                        -> everything; the composition root (wiring only)
-backend routers               -> core, services (hub, bridge, library, terminal, formext_host)
+backend services/model.py, ops.py -> nothing (pure; the contract)
+services/store.py             -> model, ops, package, history, importers, hub; chem.derive imported lazily
+services/chem/                -> rdkit, indigo, model (never the store or routers)
+backend routers               -> core, services (hub, bridge, library, store, chem, terminal, formext_host)
 mcp.py                        -> commands, extensions, consent, claude_code (in-app tokens), bridge, hub
 window-only abilities         -> reach the engine as window tools over /api/live (bridge.window_call)
 desktop shell                 -> frozen engine (formchem_engine.py) -> serves frontend/dist
 ```
 
-The window reaches the engine only through `frontend/src/io/api.ts` (REST with the window key) and `io/live.ts` (`/api/live`). The engine never imports frontend code.
+The window reaches the engine only through `frontend/src/io/api.ts` (REST with the window key) and `io/live.ts` (`/api/live`). The engine never imports frontend code. A document change travels one way: a tool or command commits a transaction through the document client, the engine validates and applies it, then broadcasts `tx` and later `derived` to every window, which patches its mirror and its SVG.
 
 ## Laws for every change
 
@@ -55,12 +69,18 @@ The window reaches the engine only through `frontend/src/io/api.ts` (REST with t
 7. **No tests** unless the owner asks for them in words. Checks run as scratch outside the repository.
 8. **Dependencies.** Only what the repo already uses unless the task names more; every new one gets a `NOTICE.md` row first. Vite keeps `host: false`, explicit port, `strictPort`.
 9. **Commits.** Conventional Commits `type(scope): summary (x.y.z)` with a body; the version bump commit is last; no attribution lines.
+10. **The format contract wins.** `docs/FORMAT.md` is the truth; `model.ts` and `model.py` follow it, and a format change edits all three in one change. Every document change is one transaction of ops: one undo step per gesture, per command and per agent call.
 
 ## Routing
 
 | Task | Load |
 | --- | --- |
 | A new engine route, a setting key, the window key, guards, the live socket, a window tool | `engine` |
+| Opening, saving, undo, autosave, versions, recovery, importing a structure file into a new drawing | `engine`, then `document-format` for the ops |
+| A new field or object kind, an op or path problem, a validation error, coalescing, the `.fchem` package shape | `document-format` |
+| SMILES, InChI, formula, masses, implicit hydrogens, valence errors, warnings, 2D clean-up or layout, a structure file reader or writer, the derived cache | `chemistry-engine` |
+| Drawing on the canvas: how a bond, label or wedge renders, a drawing tool, a hover hotkey, snapping, hit testing, selection, zoom and pan, the tool rail, canvas right-click menus | `canvas` |
+| New, Open, Save, Insert from SMILES, the Analysis panel, the status bar formula, the dirty mark | `window-shell`, with `chemistry-engine` for the values |
 | Home, the title bar, status bar, palette, Preferences, About, dialogs, themes, translations, styles | `window-shell` |
 | A menu item, a submenu, a shortcut label, macOS native menus, menu overlap | `menus`, then `window-shell` for the command |
 | Terminal tabs, Claude Code, Codex, Cursor or Antigravity tabs, the consent dialog, chat | `dock` |
@@ -69,7 +89,7 @@ The window reaches the engine only through `frontend/src/io/api.ts` (REST with t
 | Desktop build, sidecar, updater, Tauri commands, title bar overlay | `desktop` |
 | A release, version sites, CHANGELOG, NOTICE, CI | `release` |
 | Any chemistry feature, a file format, a name for a command or panel | `clean-room` first |
-| Use FormChem: draw a molecule, run a menu command, hand off in the window | Not this pack: `formchem-harness` |
+| Use FormChem: insert a structure, run a menu command, hand off in the window | Not this pack: `formchem-harness` |
 
 ## Layout of this pack
 
@@ -78,7 +98,10 @@ formchem-skillset/
   SKILL.md                 this router, the subsystem map and the laws in short
   references/repo-laws.md  each law with its reason and exact format
   EVALS.json               evaluation prompts and the trigger tests (should and should not load)
-  sub-skills/              engine, window-shell, menus, dock, extensions, agents, desktop, release, clean-room
+  sub-skills/              engine, document-format, chemistry-engine, canvas, window-shell, menus, dock,
+                           extensions, agents, desktop, release, clean-room
+    chemistry-engine/references/warning-codes.md   every ChemWarning code and where it comes from
+    canvas/references/hover-keys.md                 the hover key map with the code that implements it
 ```
 
 Paths inside a SUB-SKILL.md resolve against that sub-skill's folder; `references/repo-laws.md` and `EVALS.json` live at this pack's root.
@@ -101,7 +124,7 @@ cd frontend && npx tsc --noEmit     type-check
 backend/venv/bin/python -m compileall -q backend/app setup
 ```
 
-Scratch engines for checks: `FORMCHEM_PORT=[port] FORMCHEM_DATA_DIR=[scratch]/data venv/bin/python -m uvicorn app.main:app --port [port]` from `backend/`.
+Scratch engines for checks: `FORMCHEM_PORT=[port] FORMCHEM_DATA_DIR=[scratch]/data venv/bin/python -m uvicorn app.main:app --port [port]` from `backend/`. `backend/venv/bin/python backend/formchem_engine.py --selfcheck` confirms RDKit and Indigo import. Never point a check at `~/formchem`: a scratch data folder keeps the person's drawings, autosaves and versions out of it.
 
 ## Done means
 
