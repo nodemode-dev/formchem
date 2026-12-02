@@ -31,6 +31,11 @@ select.fc-input { padding-right: 6px; }
 .fc-text { margin: 0; color: var(--text-secondary); font-size: var(--fc-13); line-height: 1.55; }
 .fc-text .fc-key { margin: 0 2px; }
 .fc-confirm-text { color: var(--text-secondary); font-size: var(--fc-13); }
+.fc-check-list { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.fc-check-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line-0); }
+.fc-check-row:last-child { border-bottom: none; }
+.fc-check-text { flex: 1 1 auto; min-width: 0; color: var(--text-secondary); font-size: var(--fc-13); line-height: 1.4; }
+.fc-check-row .fc-btn { flex: none; }
 
 .fc-dialog .fc-seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--surface-1); }
 .fc-dialog .fc-seg button { display: inline-grid; place-items: center; flex: 1; min-width: 0; height: 26px; padding: 0 8px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fc-12); white-space: nowrap; cursor: pointer; }

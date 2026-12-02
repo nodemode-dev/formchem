@@ -133,7 +133,7 @@ function checkStructure(view: CanvasView): void {
     setText(list.firstElementChild, t('No problems found.'));
   }
   for (const r of rows ?? []) {
-    const row = el('<div class="fc-field fc-check-row"><span class="fc-check-text"></span></div>');
+    const row = el('<div class="fc-check-row"><span class="fc-check-text"></span></div>');
     setText(row.firstElementChild, r.text);
     if (r.atoms.length || r.bonds.length) {
       const link = el<HTMLButtonElement>('<button class="fc-btn fc-btn-sm fc-btn-ghost" type="button"></button>');
