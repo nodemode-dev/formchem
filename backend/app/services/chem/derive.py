@@ -30,7 +30,7 @@ def content_key(frag: dict, expansions: dict | None = None) -> str:
 
 def _empty() -> dict:
     return {"smiles": "", "cxsmiles": "", "inchi": "", "inchikey": "", "formula": "", "mw": 0.0, "exact_mass": 0.0,
-            "implicit_h": {}, "valence_errors": [], "aromatic_rings": [], "cip": {}, "warnings": []}
+            "elemental_analysis": {}, "implicit_h": {}, "valence_errors": [], "aromatic_rings": [], "cip": {}, "warnings": []}
 
 
 def compute_fragment(frag: dict, expansions: dict | None = None) -> dict:
@@ -47,6 +47,7 @@ def compute_fragment(frag: dict, expansions: dict | None = None) -> dict:
         "formula": ident["formula"],
         "mw": round(mass.average_mass(conv.mol), 4),
         "exact_mass": round(mass.exact_mass(conv.mol), 6),
+        "elemental_analysis": mass.elemental_analysis(conv.mol),
         "implicit_h": p.implicit_h,
         "valence_errors": p.valence_errors,
         "aromatic_rings": p.aromatic_rings,
