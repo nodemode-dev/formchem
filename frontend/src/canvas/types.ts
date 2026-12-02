@@ -20,6 +20,7 @@ export interface Viewport { x: number; y: number; zoom: number }
 
 export interface RenderState {
   doc: FormChemDocument;
+  rev: number;
   derived: Derived | null;
   selection: Selection;
   hover: Hit;

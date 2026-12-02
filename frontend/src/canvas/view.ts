@@ -573,8 +573,14 @@ export class CanvasView {
     }
     if (this.renderDirty) {
       this.renderDirty = false;
-      this.renderer.update({ doc: this.doc, derived: this.doc_?.derived ?? null, selection: this.sel, hover: this.hov, preview: null });
+      this.renderer.update({ doc: this.doc, rev: this.settledRev(), derived: this.doc_?.derived ?? null, selection: this.sel, hover: this.hov, preview: null });
     }
+  }
+
+  private settledRev(): number {
+    const c = this.doc_ as (DocumentClient & { unconfirmed?: number; previewing?: unknown }) | null;
+    if (!c || (c.unconfirmed ?? 0) > 0 || c.previewing) return -1;
+    return c.rev;
   }
 
   private placePaper(): void {

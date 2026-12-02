@@ -177,7 +177,7 @@ export function createRenderer(): FormChemRenderer {
     return out;
   }
 
-  function syncFragment(id: Id, frag: Fragment, derived: DerivedFragment | undefined): number {
+  function syncFragment(id: Id, frag: Fragment, derived: DerivedFragment | undefined, fresh: boolean): number {
     let rec = frags.get(id);
     if (!rec) {
       rec = newFrag(id);
@@ -186,7 +186,7 @@ export function createRenderer(): FormChemRenderer {
     const st = styleFor(doc!, frag, rec);
     const styleChanged = st.styleKey !== rec.styleKey;
     const epochChanged = rec.epoch !== measure.epoch;
-    const derivedChanged = derived !== rec.derived;
+    const derivedChanged = fresh && derived !== rec.derived;
     if (rec.frag === frag && !styleChanged && !epochChanged && !derivedChanged) return 0;
 
     const prevFrag = rec.frag;
@@ -497,11 +497,12 @@ export function createRenderer(): FormChemRenderer {
     const ids = page ? flatten(d, page.order) : [];
     let patched = 0;
     const live = new Set<Id>();
+    const fresh = !!state.derived && state.derived.rev === state.rev && !state.preview?.length;
     for (const id of ids) {
       const o = d.objects[id];
       live.add(id);
       if (o.kind === 'fragment') {
-        patched += syncFragment(id, o, state.derived?.fragments[id]);
+        patched += syncFragment(id, o, state.derived?.fragments[id], fresh);
       } else if (o.kind === 'text' || o.kind === 'caption') {
         patched += syncText(id, o);
       }
