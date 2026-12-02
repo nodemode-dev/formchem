@@ -2,6 +2,7 @@ import asyncio
 import copy
 import json
 import logging
+import re
 import threading
 import time
 from pathlib import Path
@@ -10,6 +11,9 @@ from app.core import config, files
 from app.services import model, package
 
 AUTOSAVE_DIR = "Autosave"
+VERSIONS_DIR = "Versions"
+VERSION_LIMIT = 20
+VERSION_NAME = re.compile(r"^\d{8}T\d{9}Z(-\d{1,4})?$")
 DEFAULT_SECONDS = 60
 MIN_SECONDS = 10
 MAX_SECONDS = 3600
@@ -130,6 +134,62 @@ async def stop() -> None:
     for key, task in list(_TASKS.items()):
         task.cancel()
         _TASKS.pop(key, None)
+
+
+def versions_dir(doc_id: str) -> Path:
+    d = config.data_dir() / VERSIONS_DIR / _safe_id(doc_id)
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _version_files(doc_id: str) -> list[Path]:
+    return sorted((p for p in versions_dir(doc_id).glob(f"*{package.EXT}") if VERSION_NAME.fullmatch(p.stem)), key=lambda p: p.stem)
+
+
+def record_version(doc_id: str, data: bytes) -> str:
+    folder = versions_dir(doc_id)
+    stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime()) + f"{int(time.time() * 1000) % 1000:03d}Z"
+    name, n = stamp, 1
+    while (folder / f"{name}{package.EXT}").exists():
+        n += 1
+        name = f"{stamp}-{n}"
+    files.write_atomic(folder / f"{name}{package.EXT}", data)
+    for old in _version_files(doc_id)[:-VERSION_LIMIT]:
+        files.remove_quietly(old)
+    return name
+
+
+def _version_at(stem: str) -> str:
+    s = stem.split("-", 1)[0]
+    return f"{s[0:4]}-{s[4:6]}-{s[6:8]}T{s[9:11]}:{s[11:13]}:{s[13:15]}.{s[15:18]}Z"
+
+
+def _title_of(path: Path) -> str | None:
+    try:
+        doc, _ = package.read(path)
+    except package.PackageError:
+        return None
+    return doc.get("title") if isinstance(doc.get("title"), str) else None
+
+
+def list_versions(doc_id: str) -> list[dict]:
+    out = []
+    for p in reversed(_version_files(doc_id)):
+        try:
+            size = p.stat().st_size
+        except OSError:
+            continue
+        out.append({"version": p.stem, "at": _version_at(p.stem), "bytes": size, "title": _title_of(p)})
+    return out
+
+
+def load_version(doc_id: str, version: str) -> tuple[dict, dict[str, bytes]]:
+    if not isinstance(version, str) or not VERSION_NAME.fullmatch(version):
+        raise ValueError(f"bad version {version!r}")
+    path = versions_dir(doc_id) / f"{version}{package.EXT}"
+    if not path.is_file():
+        raise FileNotFoundError(f"version {version} of {doc_id} is not kept")
+    return package.read(path)
 
 
 def after_change(s, origin: str) -> None:
