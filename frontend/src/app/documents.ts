@@ -18,6 +18,7 @@ export interface DocumentHooks {
   titleInput: HTMLInputElement;
   changed?(client: EngineDocumentClient, kind: 'opened' | 'changed'): void;
   placement?(client: EngineDocumentClient): { page: Id; at: Point } | null;
+  preset?(): string | undefined;
   inserted?(client: EngineDocumentClient, fragments: Fragment[]): void;
 }
 
@@ -64,7 +65,12 @@ export class DocumentActions {
   canRedo(): boolean { return session.active?.canRedo() ?? false; }
 
   async newDocument(): Promise<void> {
-    try { await session.create(); } catch (e) { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); }
+    try { await session.create(this.createOpts()); } catch (e) { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); }
+  }
+
+  private createOpts(): { preset?: string } {
+    const preset = this.hooks.preset?.();
+    return preset ? { preset } : {};
   }
 
   async openPath(path: string): Promise<EngineDocumentClient | null> {
@@ -179,7 +185,7 @@ export class DocumentActions {
       toast(`${t('Could not read the SMILES')}: ${answer.warnings?.find((w) => w?.text)?.text ?? t('it holds no structure')}`, 'error');
       return;
     }
-    const c = session.active ?? await session.create().catch((e: unknown) => { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); return null; });
+    const c = session.active ?? await session.create(this.createOpts()).catch((e: unknown) => { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); return null; });
     if (!c) return;
     const ops = this.placeOps(c, frags);
     if (!ops) return;
