@@ -45,6 +45,8 @@ export interface ToolPointer {
   button: number;
 }
 
+export type Band = { kind: 'rect'; a: Point; b: Point } | { kind: 'lasso'; points: Point[] };
+
 export interface ToolContext {
   client: DocumentClient;
   page(): Id;
@@ -59,6 +61,7 @@ export interface ToolContext {
   labelBox(frag: Id, atom: Id): { x: number; y: number; w: number; h: number } | null;
   editText(at: Point, initial: string, done: (text: string | null) => void): void;
   setTool(id: string): void;
+  band?(b: Band | null): void;
 }
 
 export interface Tool {

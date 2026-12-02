@@ -1,7 +1,7 @@
 import { bondBetween, bondsOf, isFragment, neighbours, newId, type Bond, type Fragment, type Id, type Point, type ShapeObject, type LineObject } from '../../engine/model';
 import { atomPath, bondPath, objectPath, pagePath, type Op } from '../../engine/ops';
 import { angleFrom, dist, inRect, pointInPolygon, polar, rectFrom, rectInside, rectsTouch, rectCentre, snapAngle, type Rect } from '../geom';
-import { selectionKey, type Hit, type Selection, type Tool, type ToolContext, type ToolPointer } from '../types';
+import { selectionKey, type Band, type Hit, type Selection, type Tool, type ToolContext, type ToolPointer } from '../types';
 import { MERGE_FRACTION } from './build';
 import { atomsOfSelection, commitDraft, draftFor, EMPTY_SELECTION, makeSelection, moved, objectBounds, previewDraft, selectFragment, selectionEmpty, splitKey, topLevelObjects } from './common';
 import type { AtomRef, Draft } from './draft';
@@ -188,7 +188,7 @@ export class SelectTool implements Tool {
       const page = draftFor(ctx).page;
       const found = selectInArea(ctx, (q) => inRect(q, r), (b) => (m.touch ? rectsTouch(b, r) : rectInside(b, r)), page);
       ctx.setSelection(m.add ? union(m.base, found) : found);
-      ctx.client.preview(marqueeOps(page, r));
+      showBand(ctx, { kind: 'rect', a: m.start.doc, b: p.doc }, () => marqueeOps(page, r));
     } else {
       m.points.push(p.doc);
       const page = draftFor(ctx).page;
@@ -200,7 +200,7 @@ export class SelectTool implements Tool {
         page,
       );
       ctx.setSelection(m.add ? union(m.base, found) : found);
-      ctx.client.preview(lassoOps(page, poly));
+      showBand(ctx, { kind: 'lasso', points: poly }, () => lassoOps(page, poly));
     }
   }
 
@@ -215,7 +215,7 @@ export class SelectTool implements Tool {
     } else if (m.kind === 'rotate') {
       commitDraft(ctx, 'Rotate', this.rotateDraft(ctx, m, p));
     } else {
-      ctx.client.preview(null);
+      clearBand(ctx);
       if (!moved(m.start, p) && !m.add) ctx.setSelection(EMPTY_SELECTION);
     }
   }
@@ -246,8 +246,10 @@ export class SelectTool implements Tool {
   }
 
   private cancel(ctx: ToolContext): void {
-    if (this.mode) ctx.client.preview(null);
-    if (this.mode && (this.mode.kind === 'marquee' || this.mode.kind === 'lasso')) ctx.setSelection(this.mode.base);
+    if (this.mode && (this.mode.kind === 'marquee' || this.mode.kind === 'lasso')) {
+      clearBand(ctx);
+      ctx.setSelection(this.mode.base);
+    } else if (this.mode) ctx.client.preview(null);
     this.mode = null;
   }
 
@@ -301,6 +303,16 @@ const corners = (r: Rect): Point[] => [
   [r.x, r.y + r.h],
   [r.x + r.w, r.y + r.h],
 ];
+
+function showBand(ctx: ToolContext, b: Band, ops: () => Op[]): void {
+  if (ctx.band) ctx.band(b);
+  else ctx.client.preview(ops());
+}
+
+function clearBand(ctx: ToolContext): void {
+  if (ctx.band) ctx.band(null);
+  else ctx.client.preview(null);
+}
 
 function marqueeOps(page: Id, r: Rect): Op[] {
   const shape: ShapeObject = { id: MARQUEE_ID, kind: 'shape', geom: 'rect', x: r.x, y: r.y, w: r.w, h: r.h, stroke: { width: 0.5, dash: 'dash' }, fill: null };

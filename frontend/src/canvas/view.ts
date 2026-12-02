@@ -9,7 +9,7 @@ import { openCanvasMenu } from './context';
 import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, visibleOrder, type Box } from './hit';
 import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
 import { TextEditor, type TextEditOptions } from './text-editor';
-import type { Hit, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
+import type { Band, Hit, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
 
 export const PT_PX = 96 / 72;
 export const ZOOM_MIN = 0.05;
@@ -22,7 +22,7 @@ const WHEEL_ZOOM = 0.006;
 const CLICK_MS = 420;
 const CLICK_PX = 5;
 
-export type Band = { kind: 'rect'; a: Point; b: Point } | { kind: 'lasso'; points: Point[] };
+export type { Band };
 
 export interface ViewToolContext extends ToolContext {
   readonly view: CanvasView;
