@@ -185,7 +185,7 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
   const defs: CommandDef[] = [
     { id: 'zoom-in', label: () => t('Zoom In'), group: 'View', keys: ['Mod+='], icon: 'zoomIn', when: NEED_DRAWING, enabled: open, run: () => view.zoomIn() },
     { id: 'zoom-out', label: () => t('Zoom Out'), group: 'View', keys: ['Mod+-'], icon: 'zoomOut', when: NEED_DRAWING, enabled: open, run: () => view.zoomOut() },
-    { id: 'zoom-fit', label: () => t('Zoom to Fit'), group: 'View', keys: ['Mod+0'], icon: 'fitView', when: NEED_DRAWING, enabled: open, run: () => view.zoomToContent() },
+    { id: 'zoom-fit', label: () => t('Zoom to Fit'), group: 'View', keys: ['Mod+0'], icon: 'fitView', when: NEED_DRAWING, enabled: open, run: () => view.zoomFit() },
     { id: 'zoom-100', label: () => t('Actual Size'), group: 'View', keys: ['Mod+1'], when: NEED_DRAWING, enabled: open, run: () => view.zoom100() },
     { id: 'duplicate', label: () => t('Duplicate'), group: 'Edit', keys: ['Mod+D'], icon: 'duplicate', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => duplicate(view) },
     { id: 'delete', label: () => t('Delete'), group: 'Edit', keys: ['Delete', 'Backspace'], icon: 'delete', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => remove(view) },
