@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 and _v0.2.0. It follows the family template (formdeck's window and formvis's title bar), so most reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.4.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, and from 0.4.0 the canvas: renderer, tools, view and tool rail. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -16,7 +16,14 @@ src/ui/                     dom.ts, icons.ts, brand.ts, themes.ts, toast.ts, men
 src/dock/                   the family's shared dock module 2.2.1 (vendored), with src/dock-adapter.ts
 src/extensions/             host.ts and the vendored host-bridge.ts
 src/i18n/                   index.ts, keys/part00.json, keys/part01.json, locales/<code>/ (26 languages)
-src/styles/                 tokens.css (the only z-index source), base.css, shell.css
+src/engine/                 model.ts and ops.ts (the format contract, docs/FORMAT.md), client.ts (one document mirror), session.ts
+src/chem/                   graph, elements, label-text, valence, rings, formula (what the window draws without the engine)
+src/canvas/                 types.ts (contract), view.ts, hit.ts, selection.ts, text-editor.ts, context.ts, geom.ts,
+                            render/ (SVG renderer), tools/ (every tool, hover keys, transforms)
+src/app/                    also documents.ts (DocumentActions), canvas.ts (mountCanvas), canvas-commands.ts
+src/ui/                     also tool-rail.ts
+public/fonts/               Arimo and Tinos (SIL OFL 1.1) with their licences
+src/styles/                 tokens.css (the only z-index source), base.css, shell.css, canvas.css, canvas-view.css, tool-rail.css
 public/                     favicon.svg, manifest.webmanifest, splash.html
 index.html                  pre-paint script: theme, overlay title bar, native menus, dock reservation
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs
@@ -81,6 +88,12 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 53. Start-up order in app.ts · app.ts
 54. Stylesheet order, tokens and icons added in phase 2 · index.html, styles/tokens.css, ui/icons.ts
 55. 509 new strings in part01.json · i18n/keys/part01.json
+56. model.ts and ops.ts are the window half of the format contract · engine/model.ts, engine/ops.ts
+57. The client keeps a confirmed document and a current one · engine/client.ts
+58. Arrivals are applied in revision order · engine/client.ts
+59. Rejects, gaps and reconnects · engine/client.ts resync
+60. Derived data is adopted only at its revision · engine/client.ts
+61. The session owns the open documents · engine/session.ts
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -301,3 +314,27 @@ index.html loads tokens, base, shell, menu, dialogs, prefs, home, titlebar, pale
 ## 55. 509 new strings in part01.json · _v0.2.0 (i18n/keys/part01.json, setup/i18n_tool.py)
 
 Every phase 2 string goes through `t()`, and 509 new English strings live in `i18n/keys/part01.json`. The other 25 languages are not translated yet: `./formchem i18n check` reports only missing translations (13025 gaps) and exits 1 for that reason alone. Brand and program names (FormChem, Codex, Cursor, Antigravity, file paths, code) carry `translate="no"` or stay untranslated. The scanner change that kept junk keys out of the list is in the backend log.
+
+## 56. model.ts and ops.ts are the window half of the format contract · _v0.3.0 (engine/model.ts, engine/ops.ts)
+
+The decisions behind the shape (objects in one map keyed by id, ops that carry their own inversion, derived data never in the file, the root keys ops refuse) are in docs/FORMAT.md and backend entries 35 to 38; this entry is only what is different in the window. The TypeScript ops are pure: they copy the path they change and share the rest, so the old document is untouched and the renderer can find what changed by comparing references. Documents are therefore immutable in the window. Engine-originated transactions are applied with `applyTransaction(doc, tx, { validate: false })` because the engine already validated them; local ones are made with `makeTransaction` and validated before they are sent. `touched(ops)` reports per object whether it changed whole, by atom ids or by bond ids, and it is the renderer's patch list. Validation error strings are identical to the engine's. Arimo stands in for Arial and Helvetica, Tinos for Times, so the bundled fonts had to include Tinos.
+
+## 57. The client keeps a confirmed document and a current one · _v0.3.0 (engine/client.ts)
+
+`EngineDocumentClient` holds `confirmed` (the engine's state at `rev`) and `current`, which is confirmed plus the person's pending local transactions. A local edit shows at once and is sent on the live socket (REST when the socket is down). When the echo or the ack arrives, the pending ops are applied to `confirmed` and `current` keeps its object identity if nothing interleaved, so the renderer sees no change at all and nothing flashes. A remote transaction while edits are pending re-stacks them on the new confirmed document and emits one synthetic `tx` whose ops are the inverse of the old pending, the remote ops and the re-normalised pending, so `touched()` on it names every path to patch. Pending changes that no longer apply are dropped with a `rejected` event. `commit()` clears the preview, because the gesture's commit replaces it. The window always goes through the session and never builds an `EngineDocumentClient` itself.
+
+## 58. Arrivals are applied in revision order · _v0.3.0 (engine/client.ts)
+
+The `tx` broadcast, `txAck`, REST answers and undo or redo responses all go into slots keyed by revision and are applied strictly in order, so an ack that overtakes an earlier remote transaction waits for it. A transaction that changes nothing is acked at the current revision and not broadcast, so an ack at or below the reached revision just drops the pending change. A window skips a `tx` whose `client` is its own id. REST posts are chained in commit order, and undo, redo, save and close first wait (at most 3 seconds) for pending changes to settle, so the engine's history order is what the person saw. `canUndo` is also true while a local change is pending.
+
+## 59. Rejects, gaps and reconnects · _v0.3.0 (engine/client.ts resync)
+
+A `txReject` of the newest pending edit applies its inverse (a `tx` event with ops and inverse swapped, `local: true`) and then `rejected`; an older one re-stacks. A revision missing for 1.5 seconds, or the socket reopening after a close, calls `resync()`: it fetches the snapshot, drops pending changes the engine already acknowledged, resends those it cannot have seen (revision unchanged, or set-only transactions whose values are not in the snapshot) and reports the rest as `rejected` with "connection dropped". Transactions with ins, del or move after a reconnect with a changed revision are not resent, because the engine does not dedupe by transaction id and a second application could change the document twice. The fake-socket checks passed; the reconnect path was not run against a real engine.
+
+## 60. Derived data is adopted only at its revision · _v0.3.0 (engine/client.ts)
+
+A derived message older than `rev` is ignored, a newer one is held (up to 8 revisions) and adopted when that revision arrives, and an equal one replaces `derived` and emits. `chem/valence.hydrogenCount` and `chem/formula` trust whatever `derived` they are given, so callers pass it only when `derived.rev === client.rev`. This is what keeps a pending edit from showing the previous structure's hydrogens or formula. `derivedFor(fid)` gives one fragment's cache.
+
+## 61. The session owns the open documents · _v0.3.0 (engine/session.ts)
+
+`session.create()`, `open(path)`, `attach(id)`, `activate(id)` and `close(id)` are the only way the window opens documents; `onActive(fn)` fires at once with the current value, so a late subscriber (the canvas, the Analysis panel) needs no special first call. A live `closed` message drops the document, disposes its client and activates the most recently used other one. `opened` and `saved` refresh the recent list through `GET /api/library/recent`, debounced 250 ms, so File > Open Recent follows saves made in any window. New and Open return the document info without the document, so the session follows with a GET.
