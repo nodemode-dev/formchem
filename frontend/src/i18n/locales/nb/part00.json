@@ -1,1 +1,14 @@
-{}
+{
+  "0": "Hjem",
+  "1": "Hovedmeny",
+  "2": "Tegningstittel",
+  "3": "Tegning uten navn",
+  "4": "Vindusverktøy",
+  "5": "Tegneområde",
+  "6": "Analyse",
+  "7": "Status",
+  "8": "Kobler til motoren",
+  "9": "Motoren er klar",
+  "10": "Frakoblet, kobler til på nytt",
+  "11": "Starter FormChem"
+}
