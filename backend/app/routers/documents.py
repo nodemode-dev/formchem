@@ -3,7 +3,9 @@ import asyncio
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from app.core import window_key
+from app.routers.live import HANDLERS
 from app.services import ops as opsmod
+from app.services.hub import Client
 from app.services.store import STORE, StoreError
 
 router = APIRouter()
@@ -148,3 +150,26 @@ async def restore(doc_id: str, body: dict = Body(...)) -> dict:
         raise HTTPException(404, str(exc))
     except opsmod.OpError as exc:
         raise _rejected(exc)
+
+
+async def live_tx(client: Client, msg: dict) -> None:
+    tx = msg.get("tx")
+    sent = tx.get("id") if isinstance(tx, dict) else None
+    doc_id = msg.get("doc")
+    if not isinstance(doc_id, str) or doc_id not in STORE.sessions:
+        await client.send({"t": "txReject", "id": sent, "doc": doc_id, "errors": [f"no open drawing has the id {doc_id}"]})
+        return
+    client.docs.add(doc_id)
+    agent = client.kind != "window"
+    try:
+        result = await STORE.apply(doc_id, tx, "agent" if agent else "user", agent=client.name if agent else None, client=client.id)
+    except opsmod.OpError as exc:
+        await client.send({"t": "txReject", "id": sent, "doc": doc_id, "errors": exc.errors})
+        return
+    except KeyError:
+        await client.send({"t": "txReject", "id": sent, "doc": doc_id, "errors": [f"the drawing {doc_id} was closed"]})
+        return
+    await client.send({"t": "txAck", "id": sent, "doc": doc_id, "rev": result["rev"], "tx": result["tx"]["id"]})
+
+
+HANDLERS["tx"] = live_tx
