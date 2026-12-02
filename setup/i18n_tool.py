@@ -61,6 +61,8 @@ def keep(s: str) -> str | None:
         return None
     if re.search(r"[<>]|\$\{|''\}", s) or s.count("{") != s.count("}"):
         return None
+    if re.search(r"rgba?\(|color-mix\(|:not\(|\[[a-z-]+(=[^\]]*)?\]|\b(fill|stroke)=\"|^\[[a-z_]+\]", s):
+        return None
     return s
 
 
