@@ -1,8 +1,31 @@
+import { mirrorCatalogue } from './app/catalogue';
+import { commandStateChanged, registerShellCommands } from './app/commands-shell';
+import { showHandoffs } from './app/handoffs';
+import { buildMenus } from './app/menus';
+import { answerWindowTools } from './app/window-tools';
 import { commands } from './commands/registry';
-import { live, type LiveStatus } from './io/live';
+import { Dock } from './dock/dock';
+import { formchemDock, reserveDock } from './dock-adapter';
+import { mountExtensions } from './extensions/host';
+import { t } from './i18n';
+import { live } from './io/live';
+import { agentsDialog } from './ui/agents-dialog';
+import { isAnalysisOpen, mountAnalysisPanel, toggleAnalysis } from './ui/analysis-panel';
 import { brandMark, PRODUCT_NAME } from './ui/brand';
-import { inTauri, isMac, mountOnce, q, revealApp, setClass, setText } from './ui/dom';
+import { mountPalette, openPalette, paletteOpen } from './ui/command-palette';
+import { openContextMenu } from './ui/context-menu';
+import { anyDialogOpen } from './ui/dialogs';
+import { inTauri, isMac, mountOnce, q, revealApp, setClass } from './ui/dom';
+import { aboutDialog, helpDialog, openGitHub, reportIssueDialog, shortcutsDialog, systemInfoDialog, watchErrors, whatsNewDialog } from './ui/help-dialogs';
+import { chooseStructureFiles, Home, type Library, type LibraryItem, type ListKind } from './ui/home';
+import { MenuBar } from './ui/menu';
+import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
+import { preferencesDialog } from './ui/prefs';
+import { mountStatus } from './ui/status';
 import { applyTheme, readDensity, watchSharedTheme } from './ui/themes';
+import { mountTitleTools } from './ui/titlebar';
+import { toast } from './ui/toast';
+import { checkForUpdates, checkUpdatesAtStart } from './ui/updates';
 import { VERSION } from './version';
 
 export interface ShellHosts {
@@ -61,21 +84,72 @@ function isTyping(t: EventTarget | null): boolean {
   return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
 }
 
-function watchEngine(h: ShellHosts): void {
-  const dot = q(h.status, '.fc-st-engine .fc-st-dot');
-  const text = q(h.status, '.fc-st-engine .fc-st-text');
-  let seen = false;
-  live.onStatus((s: LiveStatus) => {
-    if (s === 'open') seen = true;
-    setClass(dot, 'is-ok', s === 'open');
-    setClass(dot, 'is-warn', s !== 'open' && seen);
-    setText(text, s === 'open' ? 'Engine ready' : seen ? 'Offline, reconnecting' : 'Connecting to the engine');
-  });
-  live.connect();
+const GRID_KEY = 'formchem.showGrid';
+const RECENT_IN_MENU = 10;
+const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
+
+const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
+const tauriWindow = (): Promise<typeof import('@tauri-apps/api/window')> => import('@tauri-apps/api/window');
+
+function openingLater(): void {
+  toast(t('Opening drawings arrives in 0.3.0 with documents.'));
+}
+
+async function openWindow(): Promise<void> {
+  const url = new URL(location.pathname, location.origin).toString();
+  if (inTauri()) { await (await tauriCore()).invoke('open_window', { url }); return; }
+  if (!window.open(url, '_blank')) throw new Error(t('the browser blocked the new window. Allow pop-ups for FormChem and try again.'));
+}
+
+async function closeWindow(): Promise<void> {
+  if (inTauri()) { await (await tauriWindow()).getCurrentWindow().close(); return; }
+  window.close();
+}
+
+async function nextWindow(): Promise<void> {
+  if (!inTauri()) { toast(t('Next Window works in the desktop app. In a browser, switch tabs instead.')); return; }
+  const { getAllWebviewWindows, getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+  const here = getCurrentWebviewWindow().label;
+  const all = (await getAllWebviewWindows()).filter((w) => w.label !== 'splash');
+  if (all.length < 2) return;
+  const at = all.findIndex((w) => w.label === here);
+  await all[(at + 1) % all.length].setFocus();
+}
+
+function gridOn(): boolean {
+  try { return localStorage.getItem(GRID_KEY) !== '0'; } catch { return true; }
+}
+
+function syncGrid(stage: HTMLElement): void {
+  setClass(stage, 'is-gridless', !gridOn());
+}
+
+function recentCommands(lib: Library, open: (item: LibraryItem) => void): { ids: string[]; off: () => void } {
+  const items = lib.recent.slice(0, RECENT_IN_MENU);
+  const ids = items.map((it) => `recent:${it.id}`);
+  const off = commands.register(...items.map((it, i) => ({ id: ids[i], label: it.name, group: 'File', icon: 'history', description: it.path ?? it.name, run: () => open(it) })));
+  return { ids, off };
+}
+
+let cardOff: (() => void) | null = null;
+
+function cardMenu(kind: ListKind, item: LibraryItem, at: { x: number; y: number }, forget: (ids: string[]) => unknown): void {
+  const open = 'home-card-open', drop = 'home-card-forget';
+  cardOff?.();
+  const off = commands.register(
+    { id: open, label: () => t('Open'), group: 'Home', icon: 'folderOpen', when: 'Arrives in 0.3.0 with documents', enabled: () => false, run: () => undefined },
+    { id: drop, label: () => t('Remove from Recent'), group: 'Home', icon: 'delete', run: () => forget([item.id]) },
+  );
+  const done = (): void => { if (cardOff === done) cardOff = null; off(); };
+  cardOff = done;
+  const items = kind === 'recent' ? [open, '-', drop] : [open];
+  if (!openContextMenu(at.x, at.y, items, { onClose: () => window.setTimeout(() => { if (cardOff === done) done(); }, 0) })) done();
 }
 
 export function startApp(): ShellHosts {
   if (hosts) return hosts;
+  watchErrors();
   applyTheme();
   const density = readDensity();
   setClass(document.documentElement, 'fc-density-compact', density === 'compact');
@@ -121,7 +195,117 @@ export function startApp(): ShellHosts {
     commands.dispatch(e);
   });
 
-  watchEngine(h);
+  syncGrid(h.stage);
+  let home: Home | null = null;
+  let native: NativeMenus | null = null;
+  let recentIds: string[] = [];
+  let recentOff: () => void = () => undefined;
+  let exportClosedAt = 0;
+  const rebuildNative = (): void => { if (native) void native.build().catch(() => undefined); };
+  const leaveHome = (): void => { if (home?.isOpen()) home.close(); };
+
+  reserveDock();
+  const dock: Dock<'antigravity'> = new Dock(formchemDock({
+    context: () => 'FormChem window: no drawing open',
+    openSettings: () => commands.run('agents'),
+    layerOpen: () => anyDialogOpen() || paletteOpen() || !!home?.isOpen(),
+  }, () => dock));
+  dock.onChange = () => commandStateChanged();
+  dock.onTab = () => commandStateChanged();
+  dock.mount(h.root, h.status);
+
+  const ext = mountExtensions({ host: h.workspace, commands, changed: rebuildNative });
+  commands.register(...ext.baseCommands());
+
+  const chooseAndOpen = (): void => { void chooseStructureFiles().then((files) => { if (files.length) openingLater(); }); };
+  const failed = (what: string) => (e: unknown): void => { toast(`${what}: ${errText(e)}`, 'error'); };
+
+  registerShellCommands({
+    home: () => home?.open('start'),
+    newDocument: leaveHome,
+    openFile: (path?: string) => { if (path) openingLater(); else chooseAndOpen(); },
+    preferences: () => preferencesDialog(),
+    palette: openPalette,
+    toggleAnalysis,
+    analysisOpen: isAnalysisOpen,
+    terminal: () => { leaveHome(); dock.toggle(); },
+    terminalOpen: () => dock.isOpen(),
+    newTerminal: () => { leaveHome(); void dock.newTerminal(); },
+    claudeCode: () => { leaveHome(); void dock.show('claude'); },
+    chat: () => { leaveHome(); void dock.show('chat'); },
+    agents: agentsDialog,
+    about: aboutDialog,
+    help: helpDialog,
+    shortcuts: shortcutsDialog,
+    whatsNew: whatsNewDialog,
+    systemInfo: systemInfoDialog,
+    reportIssue: reportIssueDialog,
+    checkUpdates: () => void checkForUpdates(),
+    menusInWindow: () => {
+      const next = !menusInWindow();
+      if (setMenusInWindow(next)) toast(t(next ? 'The menus stay in the window from the next start.' : 'The menus go to the menu bar from the next start.'));
+    },
+    nextWindow: () => void nextWindow().catch(failed(t('Could not switch windows'))),
+    newWindow: () => void openWindow().catch(failed(t('Could not open a new window'))),
+    closeWindow: () => void closeWindow().catch(failed(t('Could not close the window'))),
+    exportMenu: () => {
+      if (performance.now() - exportClosedAt < 250) return;
+      const r = tools.exportAnchor().getBoundingClientRect();
+      const opened = openContextMenu(r.left, r.bottom + 6, EXPORT_ITEMS, { onClose: () => { exportClosedAt = performance.now(); tools.setExportMenuOpen(false); } });
+      tools.setExportMenuOpen(opened);
+    },
+    undo: () => undefined,
+    redo: () => undefined,
+    cut: () => undefined,
+    copy: () => undefined,
+    paste: () => undefined,
+    selectAll: () => undefined,
+    showGrid: () => {
+      try { localStorage.setItem(GRID_KEY, gridOn() ? '0' : '1'); } catch { return; }
+      syncGrid(h.stage);
+      commandStateChanged();
+    },
+    gridOn,
+    helpGithub: openGitHub,
+  });
+
+  const tools = mountTitleTools(h.titleTools, commands);
+  mountAnalysisPanel(h.panel);
+  mountStatus(h, live);
+  mountPalette();
+
+  const menus = buildMenus(() => ext.menuItems(), () => recentIds);
+  new MenuBar(h.menubar, commands, menus);
+  if (wantsNativeMenus()) {
+    native = new NativeMenus(commands, () => menus);
+    rebuildNative();
+  }
+
+  home = new Home(h.homeHost, {
+    newDocument: () => commands.run('new-document'),
+    openFile: () => commands.run('open'),
+    openFiles: () => openingLater(),
+    openRecent: () => openingLater(),
+    preferences: () => commands.run('preferences'),
+    agents: () => commands.run('agents'),
+    runCommand: (id) => commands.run(id),
+    moreMenu: (kind, item, at) => cardMenu(kind, item, at, (ids) => home?.forget(ids)),
+    onLibrary: (lib) => {
+      recentOff();
+      const next = recentCommands(lib, () => openingLater());
+      recentIds = next.ids;
+      recentOff = next.off;
+      rebuildNative();
+    },
+  });
+  home.open('start');
+
+  answerWindowTools(commands, live);
+  mirrorCatalogue(commands, live, () => menus);
+  showHandoffs(live);
+  live.onStatus((s) => { if (s === 'open' && home?.isOpen()) void home.refresh(); });
+  live.connect();
   revealApp();
+  window.setTimeout(() => { void checkUpdatesAtStart(); }, 0);
   return h;
 }
