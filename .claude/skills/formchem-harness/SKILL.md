@@ -51,7 +51,8 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | Run an extension's command, which extensions are installed | `session-and-connection`, then `extensions_list` and `extension_command` |
 | Tell the person you are done, ask them something, clear your note | `handoff` |
 | Check what the person sees, did the command work, which commands are on | `visual-qa` |
-| Draw a molecule, open a file, convert a format, compute properties, 3D | Not yet: say it arrives from 0.3.0 and offer what exists |
+| Draw a molecule, check a structure, open a file, convert a format, compute properties, 3D | Not yet: say it arrives from 0.3.0 and offer what exists |
+| Change FormChem's own code, add an MCP tool, edit this pack | Not this pack: `formchem-skillset` |
 
 ## When something fails
 
