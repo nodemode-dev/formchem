@@ -9,7 +9,7 @@ import { openCanvasMenu } from './context';
 import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, visibleOrder, type Box } from './hit';
 import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
 import { TextEditor, type TextEditOptions } from './text-editor';
-import type { Band, Hit, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
+import type { Band, Hit, RenderDisplay, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
 
 export const PT_PX = 96 / 72;
 export const ZOOM_MIN = 0.05;
@@ -164,6 +164,7 @@ export class CanvasView {
   private offClient: (() => void) | null = null;
   private pageId: Id | null = null;
   private drawnPage: Id | null | undefined = undefined;
+  private display_: RenderDisplay | undefined = undefined;
   private vp: Viewport = { x: 0, y: 0, zoom: PT_PX };
   private size = { w: 0, h: 0 };
   private fitted = false;
@@ -247,6 +248,16 @@ export class CanvasView {
   }
 
   get client(): DocumentClient | null { return this.doc_; }
+
+  get context(): ViewToolContext { return this.ctx; }
+
+  setDisplay(d: RenderDisplay): void {
+    const was = this.display_;
+    if (was && (Object.keys(d) as Array<keyof RenderDisplay>).every((k) => d[k] === was[k])) return;
+    this.display_ = { ...d };
+    this.renderDirty = true;
+    this.invalidate();
+  }
 
   private requireClient(): DocumentClient {
     if (!this.doc_) throw new Error('canvas: no document is open');
@@ -586,7 +597,7 @@ export class CanvasView {
         this.drawnPage = pid;
         (this.renderer as Renderer & { setPage?: (id: Id | null) => void }).setPage?.(pid);
       }
-      this.renderer.update({ doc: this.doc, rev: this.settledRev(), derived: this.doc_?.derived ?? null, selection: this.sel, hover: this.hov, preview: null });
+      this.renderer.update({ doc: this.doc, rev: this.settledRev(), display: this.display_, derived: this.doc_?.derived ?? null, selection: this.sel, hover: this.hov, preview: null });
     }
   }
 
