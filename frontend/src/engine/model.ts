@@ -512,6 +512,141 @@ export function fragmentBounds(frag: Fragment): Bounds | null {
   return x0 === Infinity ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
+export const RADICALS: readonly Radical[] = ['none', 'doublet', 'singlet', 'triplet'];
+export const LABEL_SIDES: readonly LabelSide[] = ['auto', 'left', 'right', 'centre', 'above', 'below'];
+export const SHOW_CARBON: readonly ShowCarbon[] = ['auto', 'always'];
+export const BOND_ORDERS: readonly BondOrder[] = [1, 2, 3, 4, 1.5, 'dative', 'zero', 'hydrogen', 'ionic'];
+export const BOND_STEREO: readonly BondStereo[] = ['none', 'wedge', 'hash', 'hollow', 'wavy', 'either'];
+export const DOUBLE_POSITIONS: readonly DoublePosition[] = ['auto', 'left', 'right', 'centre'];
+export const BOND_QUERIES: readonly BondQuery[] = ['any', 'single_or_double', 'single_or_aromatic', 'double_or_aromatic'];
+export const BOND_TOPOLOGIES: readonly BondTopology[] = ['ring', 'chain'];
+
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const intIn = (v: unknown, lo: number, hi: number): boolean => isInt(v) && v >= lo && v <= hi;
+const oneOf = (v: unknown, list: readonly unknown[]): boolean => list.includes(v);
+
+function checkAtom(id: string, a: Rec, errors: string[]): void {
+  const el = a.element;
+  if (typeof el !== 'string' || !(ELEMENTS.includes(el) || SPECIAL_ELEMENTS.includes(el))) errors.push(`atom ${id}: bad element`);
+  if (!isNum(a.x) || !isNum(a.y)) errors.push(`atom ${id}: bad position`);
+  if (a.charge !== undefined && !intIn(a.charge, -15, 15)) errors.push(`atom ${id}: bad charge`);
+  if (a.isotope !== undefined && !intIn(a.isotope, 1, 300)) errors.push(`atom ${id}: bad isotope`);
+  if (a.hydrogens !== undefined && !intIn(a.hydrogens, 0, 12)) errors.push(`atom ${id}: bad hydrogens`);
+  if (a.lone_pairs !== undefined && !intIn(a.lone_pairs, 0, 4)) errors.push(`atom ${id}: bad lone_pairs`);
+  if (a.map !== undefined && !intIn(a.map, 1, Number.MAX_SAFE_INTEGER)) errors.push(`atom ${id}: bad map`);
+  if (el === 'R#' ? !intIn(a.rgroup, 1, 32) : a.rgroup !== undefined) errors.push(`atom ${id}: bad rgroup`);
+  if (a.radical !== undefined && !oneOf(a.radical, RADICALS)) errors.push(`atom ${id}: bad radical`);
+  if (a.label_side !== undefined && !oneOf(a.label_side, LABEL_SIDES)) errors.push(`atom ${id}: bad label_side`);
+  if (a.show_carbon !== undefined && !oneOf(a.show_carbon, SHOW_CARBON)) errors.push(`atom ${id}: bad show_carbon`);
+}
+
+function checkBond(id: string, b: Rec, atoms: Rec, pairs: Map<string, string>, errors: string[]): void {
+  const ends = [b.a, b.b];
+  for (const end of ends) if (typeof end !== 'string' || !(end in atoms)) errors.push(`bond ${id}: missing atom ${String(end)}`);
+  if (b.a === b.b) errors.push(`bond ${id}: joins an atom to itself`);
+  else if (typeof b.a === 'string' && typeof b.b === 'string') {
+    const key = b.a < b.b ? `${b.a}|${b.b}` : `${b.b}|${b.a}`;
+    const other = pairs.get(key);
+    if (other !== undefined) errors.push(`bond ${id}: duplicates ${other}`);
+    else pairs.set(key, id);
+  }
+  if (b.order !== undefined && !oneOf(b.order, BOND_ORDERS)) errors.push(`bond ${id}: bad order`);
+  if (b.stereo !== undefined && !oneOf(b.stereo, BOND_STEREO)) errors.push(`bond ${id}: bad stereo`);
+  if (b.double !== undefined && !oneOf(b.double, DOUBLE_POSITIONS)) errors.push(`bond ${id}: bad double`);
+  if (b.query !== undefined && !oneOf(b.query, BOND_QUERIES)) errors.push(`bond ${id}: bad query`);
+  if (b.topology !== undefined && !oneOf(b.topology, BOND_TOPOLOGIES)) errors.push(`bond ${id}: bad topology`);
+}
+
+export function validate(doc: unknown): string[] {
+  const errors: string[] = [];
+  if (!isRec(doc)) return ['document must be an object'];
+  if (doc.format !== FORMAT) errors.push('format must be formchem');
+  if (doc.format_version !== FORMAT_VERSION) errors.push('format_version must be 1');
+  if (typeof doc.id !== 'string') errors.push('id must be a string');
+  if (!isRec(doc.style)) errors.push('style must be an object');
+  if (!isRec(doc.objects)) errors.push('objects must be a map');
+  if (!Array.isArray(doc.pages) || doc.pages.length === 0) errors.push('pages must be a non-empty list');
+  if (errors.length) return errors;
+  const objects = doc.objects as Rec;
+  const pages = doc.pages as unknown[];
+
+  const seen = new Set<string>();
+  const claim = (id: unknown): void => {
+    if (typeof id !== 'string' || !ID_PATTERN.test(id)) errors.push(`bad id ${String(id)}`);
+    else if (seen.has(id)) errors.push(`duplicate id ${id}`);
+    else seen.add(id);
+  };
+  const keyed = (key: string, rec: unknown): rec is Rec => {
+    if (!isRec(rec)) {
+      errors.push(`record ${key} must be an object`);
+      return false;
+    }
+    if (rec.id !== key) errors.push(`key ${key} does not match id ${String(rec.id)}`);
+    return true;
+  };
+
+  for (const p of pages) {
+    if (!isRec(p)) {
+      errors.push('page must be an object');
+      continue;
+    }
+    claim(p.id);
+    if (!Array.isArray(p.order)) errors.push(`page ${String(p.id)}: order must be a list`);
+  }
+  for (const [key, o] of Object.entries(objects)) {
+    claim(key);
+    if (!keyed(key, o)) continue;
+    if (typeof o.kind !== 'string') errors.push(`object ${key}: kind must be a string`);
+    if (o.kind === 'fragment') {
+      if (!isRec(o.atoms) || !isRec(o.bonds)) {
+        errors.push(`fragment ${key}: atoms and bonds must be maps`);
+        continue;
+      }
+      for (const [aid, a] of Object.entries(o.atoms)) {
+        claim(aid);
+        if (keyed(aid, a)) checkAtom(aid, a, errors);
+      }
+      const pairs = new Map<string, string>();
+      for (const [bid, b] of Object.entries(o.bonds)) {
+        claim(bid);
+        if (keyed(bid, b)) checkBond(bid, b, o.atoms, pairs, errors);
+      }
+    } else if (o.kind === 'group') {
+      if (!Array.isArray(o.children) || o.children.length === 0) errors.push(`group ${key} is empty`);
+    }
+  }
+
+  const count = new Map<string, number>();
+  const containers: [string, unknown[]][] = [];
+  for (const p of pages) if (isRec(p) && Array.isArray(p.order)) containers.push([`page ${String(p.id)}`, p.order]);
+  for (const [key, o] of Object.entries(objects)) if (isRec(o) && o.kind === 'group' && Array.isArray(o.children)) containers.push([`group ${key}`, o.children]);
+  for (const [where, list] of containers) {
+    for (const id of list) {
+      if (typeof id !== 'string' || !(id in objects)) errors.push(`${where}: unknown object ${String(id)}`);
+      else count.set(id, (count.get(id) ?? 0) + 1);
+    }
+  }
+  for (const key of Object.keys(objects)) {
+    const n = count.get(key) ?? 0;
+    if (n !== 1) errors.push(`object ${key} appears ${n} times`);
+  }
+  const reached = new Set<string>();
+  const stack: string[] = [];
+  for (const p of pages) if (isRec(p) && Array.isArray(p.order)) for (const id of p.order) if (typeof id === 'string') stack.push(id);
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (reached.has(id) || !(id in objects)) continue;
+    reached.add(id);
+    const o = objects[id];
+    if (isRec(o) && o.kind === 'group' && Array.isArray(o.children)) for (const c of o.children) if (typeof c === 'string') stack.push(c);
+  }
+  for (const key of Object.keys(objects)) if ((count.get(key) ?? 0) === 1 && !reached.has(key)) errors.push(`object ${key} is not on any page`);
+  return errors;
+}
+
 export function pageOf(doc: FormChemDocument, objectId: Id): Page | undefined {
   const parent = new Map<Id, Id>();
   for (const o of Object.values(doc.objects)) if (o.kind === 'group') for (const c of o.children) parent.set(c, o.id);
