@@ -10,25 +10,25 @@ This file is the human list, with the reason each work is there. The full licenc
 | --- | --- | --- |
 | formdeck (https://github.com/nodemode-dev/formdeck, 0.47.0) and formvis (https://github.com/nodemode-dev/formvis, 2.9.0), same owner (NodeAgentc, Inc.): the window shell, the root dispatcher and setup scripts, the PyInstaller sidecar and the Tauri 2 shell, the MCP server and stdio bridge shape, the guard, window key and seal | Apache-2.0 | `frontend/index.html`, `frontend/src/ui/`, `formchem`, `formchem.bat`, `setup/`, `backend/app/`, `backend/formchem_engine.py`, `src-tauri/` |
 | NodeMode stylized design system (through formdeck and formvis): tokens, theme profiles, theme boot, dom-stable helpers, icon subset | MIT | `frontend/src/styles/tokens.css`, `frontend/src/ui/themes.ts`, `frontend/src/ui/dom.ts`, `frontend/src/ui/icons.ts` |
-| Form Extension Contract kit, Apache-2.0, nodemode: the host bridge and the extension resolver and file server, vendored unchanged | Apache-2.0 | `frontend/src/extensions/host-bridge.ts`, `backend/app/services/formext_host.py` |
-| The family terminal dock module 2.2.1, from formvis, same owner: tabs, terminals, agent tabs, chat pane, consent dialog, copied byte for byte with its `MANIFEST.json` | Apache-2.0 | `frontend/src/dock/` |
-| The family agent finder (`agent_lookup.py`), from formvis, same owner: finds and starts Claude Code, Codex, Cursor's agent and Antigravity, copied unchanged | Apache-2.0 | `backend/app/services/agent_lookup.py` |
+| formvis traffic-light placement and overlay title bar, same owner (NodeAgentc, Inc.) | Apache-2.0 | `src-tauri/src/traffic_lights.rs`, `frontend/index.html`, `frontend/src/app.ts` |
 
 ## Distributed with the app
 
 | Package | License | Notes |
 | --- | --- | --- |
-| Inter (via @fontsource, Latin subset) | SIL OFL 1.1 font, MIT packaging | bundled font files, the interface typeface |
-| @xterm/xterm, @xterm/addon-fit | MIT | app, the terminal dock |
-| ptyprocess (not Windows), pywinpty (Windows; its wheel carries winpty and OpenConsole.exe and conpty.dll from Microsoft Terminal, both MIT, and MIT or Apache-2.0 Rust crates listed in its SBOM) | ISC, MIT | engine, the terminal dock's pseudo-terminal |
-| keyring, jaraco.classes, jaraco.context, jaraco.functools, more-itertools, jeepney (Linux) | MIT | engine, keeps the key that seals the agent access setting in the system keychain |
+| @xterm/xterm 6.0.0, @xterm/addon-fit 0.11.0 | MIT | app, the terminal dock |
+| ptyprocess 0.7.0 (not Windows), pywinpty 3.0.5 (Windows; its wheel carries winpty and OpenConsole.exe and conpty.dll from Microsoft Terminal, both MIT, and MIT or Apache-2.0 Rust crates listed in its SBOM) | ISC, MIT | engine, the terminal dock's pseudo-terminal |
+| keyring 25.7.0, jaraco.classes, jaraco.context, jaraco.functools, more-itertools, jeepney (Linux) | MIT | engine, keeps the key that seals the agent access setting in the system keychain |
 | SecretStorage (Linux), pywin32-ctypes (Windows) | BSD-3-Clause | engine, keychain access for keyring |
-| fastapi, uvicorn, python-multipart | MIT, BSD-3-Clause, Apache-2.0 | engine |
+| fastapi 0.141.1, uvicorn 0.53.0, python-multipart 0.0.32 | MIT, BSD-3-Clause, Apache-2.0 | engine |
+| httpx 0.28.1 | BSD-3-Clause | engine |
 | starlette, pydantic, pydantic-core | BSD-3-Clause, MIT, MIT | engine, through fastapi |
-| RDKit (Python wheel, with the InChI library and CoordGen it carries) | BSD-3-Clause | engine, the chemistry core: structure model, sanitisation, canonical SMILES, InChI, stereo, coordinates; required from 0.1.0 |
-| Indigo (`epam.indigo`) | Apache-2.0 | engine, reading and writing chemical drawing formats; required from 0.1.0 |
+| RDKit 2025.9.3 (`rdkit` Python wheel, with the InChI library and CoordGen it carries) | BSD-3-Clause | engine, the chemistry core: structure model, sanitisation, canonical SMILES, InChI, stereo, coordinates; required from 0.1.0 |
+| Indigo 1.49.0 (`epam.indigo`) | Apache-2.0 | engine, reading and writing chemical drawing formats; required from 0.1.0 |
 | Other Python packages frozen into the engine | listed with their licences in `THIRD-PARTY-NOTICES.txt` | read from the installed metadata of `backend/requirements.txt` |
-| @tauri-apps/api; tauri, tauri-plugin-shell, tauri-plugin-dialog, tauri-plugin-updater, tauri-plugin-single-instance, serde, serde_json | MIT or Apache-2.0 | desktop shell |
+| @tauri-apps/api 2.12.1; tauri, tauri-plugin-shell, tauri-plugin-dialog, tauri-plugin-updater, tauri-plugin-single-instance, serde, serde_json, regex | MIT or Apache-2.0 | desktop shell |
+| fontdb 0.24 | MIT | desktop shell, lists installed font families |
+| objc2-foundation 0.3 (macOS shell) | MIT | desktop shell, window geometry for the traffic-light placement |
 
 ## Desktop shell: crates under other licences
 
