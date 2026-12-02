@@ -121,6 +121,7 @@ export class ToolRail {
   private slots: Slot[] = [];
   private flyFor: Slot | null = null;
   private suppress = false;
+  private recent: string[] = [];
   private readonly offs: Array<() => void> = [];
 
   constructor(host: HTMLElement, private readonly view: RailView) {
@@ -130,7 +131,11 @@ export class ToolRail {
     host.prepend(this.node);
     overlayRoot().appendChild(this.flyout);
     this.build();
-    this.offs.push(view.on('tool', () => this.sync()));
+    this.offs.push(view.on('tool', () => {
+      const id = this.view.activeTool();
+      this.recent = [id, ...this.recent.filter((x) => x !== id)];
+      this.sync();
+    }));
     const outside = (e: PointerEvent): void => { if (!this.flyout.hidden && !this.flyout.contains(e.target as Node) && !this.flyFor?.node.contains(e.target as Node)) this.closeFlyout(false); };
     document.addEventListener('pointerdown', outside, true);
     this.offs.push(() => document.removeEventListener('pointerdown', outside, true));
@@ -325,7 +330,12 @@ export class ToolRail {
       const i = slot.tools.indexOf(cur);
       const next = slot.tools[(i + 1) % slot.tools.length];
       this.view.setTool(next.id);
-    } else this.view.setTool(cur.id);
+      return true;
+    }
+    const plain = slot.tools.filter((d) => !d.keys?.some((k) => k !== slot.group.key));
+    const pool = plain.length ? plain : slot.tools;
+    const pick = pool.includes(cur) ? cur : this.recent.map((id) => pool.find((d) => d.id === id)).find((d) => !!d) ?? pool[0];
+    this.view.setTool(pick.id);
     return true;
   }
 
