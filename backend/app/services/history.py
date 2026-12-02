@@ -186,14 +186,18 @@ def is_autosave(path: Path) -> str | None:
     return None
 
 
-def versions_dir(doc_id: str) -> Path:
+def versions_dir(doc_id: str, create: bool = True) -> Path:
     d = config.data_dir() / VERSIONS_DIR / _safe_id(doc_id)
-    d.mkdir(parents=True, exist_ok=True)
+    if create:
+        d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def _version_files(doc_id: str) -> list[Path]:
-    return sorted((p for p in versions_dir(doc_id).glob(f"*{package.EXT}") if VERSION_NAME.fullmatch(p.stem)), key=lambda p: p.stem)
+    folder = versions_dir(doc_id, create=False)
+    if not folder.is_dir():
+        return []
+    return sorted((p for p in folder.glob(f"*{package.EXT}") if VERSION_NAME.fullmatch(p.stem)), key=lambda p: p.stem)
 
 
 def record_version(doc_id: str, data: bytes) -> str:
@@ -236,7 +240,7 @@ def list_versions(doc_id: str) -> list[dict]:
 def load_version(doc_id: str, version: str) -> tuple[dict, dict[str, bytes]]:
     if not isinstance(version, str) or not VERSION_NAME.fullmatch(version):
         raise ValueError(f"bad version {version!r}")
-    path = versions_dir(doc_id) / f"{version}{package.EXT}"
+    path = versions_dir(doc_id, create=False) / f"{version}{package.EXT}"
     if not path.is_file():
         raise FileNotFoundError(f"version {version} of {doc_id} is not kept")
     return package.read(path)
