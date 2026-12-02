@@ -33,6 +33,22 @@ const FORMATS = ['FCHEM', 'MOL', 'SDF', 'RXN', 'SMILES', 'CDXML', 'CDX', 'CML', 
 const CATEGORIES = ['Rings', 'Amino acids', 'Sugars', 'Nucleotides', 'Reaction schemes', 'Glassware', 'Teaching', 'Journal styles'];
 const KINDS: ListKind[] = ['recent', 'templates', 'databases', 'trash'];
 
+export const STRUCTURE_ACCEPT = '.fchem,.mol,.sdf,.sd,.rxn,.rdf,.smi,.smiles,.cdxml,.cdx,.cml,.cif,.pdb,.jdx,.dx';
+
+export function chooseStructureFiles(multiple = true): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = multiple;
+    input.accept = STRUCTURE_ACCEPT;
+    input.addEventListener('change', () => resolve(Array.from(input.files ?? [])), { once: true });
+    input.addEventListener('cancel', () => resolve([]), { once: true });
+    input.click();
+  });
+}
+
+const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+
 const x = (s: string): string => escapeHtml(t(s));
 
 function navItem(view: HomeView, ico: string, label: string, count = true): string {
@@ -133,6 +149,41 @@ export class Home {
     host.appendChild(this.root);
     this.sidePanel();
     this.wire();
+    this.dropZone();
+  }
+
+  private dropZone(): void {
+    const hero = q(this.root, '.fc-home-hero');
+    let depth = 0;
+    const over = (on: boolean): void => {
+      if (hero.hasAttribute('data-drop-over') !== on) setAttr(hero, 'data-drop-over', on ? '' : null);
+    };
+    hero.addEventListener('dragenter', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth++;
+      over(true);
+    });
+    hero.addEventListener('dragover', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+    hero.addEventListener('dragleave', () => {
+      depth = Math.max(0, depth - 1);
+      if (!depth) over(false);
+    });
+    hero.addEventListener('drop', (e) => {
+      depth = 0;
+      over(false);
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length) this.hooks.openFiles(files);
+    });
+    this.root.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    this.root.addEventListener('drop', (e) => { if (hasFiles(e)) e.preventDefault(); });
   }
 
   isOpen(): boolean { return !this.root.hidden; }
