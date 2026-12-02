@@ -24,14 +24,17 @@ body.theme-light .fc-export-btn, .fc-export-btn.is-half-off { box-shadow: none; 
   .fc-tt-label, .fc-export-btn { height: 40px; }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 1439px) {
   .fc-tt-label > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .fc-tt-label { width: var(--ctl-md); padding: 0; justify-content: center; }
 }
 
+@media (max-width: 1099px) {
+  .fc-export-btn > .fc-export-main > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
 @media (max-width: 899px) {
   .fc-title-tools > [data-cmd="undo"], .fc-title-tools > [data-cmd="redo"], .fc-title-tools > .fc-sep { display: none; }
-  .fc-export-btn > .fc-export-main > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (max-width: 599px) {
