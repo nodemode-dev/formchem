@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { contextMenuOpen } from '../ui/context-menu';
 import { el, isMac, q, setClass, setStyleVar } from '../ui/dom';
 import { modalOpen } from '../ui/menu';
+import { openCanvasMenu } from './context';
 import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, type Box } from './hit';
 import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
 import { TextEditor, type TextEditOptions } from './text-editor';
@@ -720,6 +721,41 @@ export class CanvasView {
 
   get busy(): boolean { return !!this.gesture; }
 
+  hitPoint(h: Hit): Point | null {
+    const doc = this.doc;
+    if (h.kind === 'atom' || h.kind === 'bond') {
+      const f = doc.objects[h.frag];
+      if (f?.kind !== 'fragment') return null;
+      if (h.kind === 'atom') { const a = f.atoms[h.atom]; return a ? [a.x, a.y] : null; }
+      const b = f.bonds[h.bond], a1 = b && f.atoms[b.a], a2 = b && f.atoms[b.b];
+      return a1 && a2 ? [(a1.x + a2.x) / 2, (a1.y + a2.y) / 2] : null;
+    }
+    if (h.kind === 'object') {
+      const b = objectBounds(doc, h.object);
+      return b ? [b.x + b.w / 2, b.y + b.h / 2] : null;
+    }
+    return null;
+  }
+
+  openMenu(clientX?: number, clientY?: number): boolean {
+    if (!this.doc_ || this.gesture) return false;
+    const r = this.root.getBoundingClientRect();
+    if (clientX === undefined || clientY === undefined) {
+      const at = this.hitPoint(this.hov);
+      const c = at ? this.toClient(at) : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      return openCanvasMenu(this, Math.round(c.x), Math.round(c.y), this.hov, { keyboard: true });
+    }
+    return openCanvasMenu(this, clientX, clientY, this.hitTest(this.toDoc(clientX, clientY)));
+  }
+
+  private onContextMenu(e: MouseEvent): void {
+    e.preventDefault();
+    e.stopPropagation();
+    const kb = e.button !== 2 && e.clientX === 0 && e.clientY === 0;
+    if (kb) this.openMenu();
+    else this.openMenu(e.clientX, e.clientY);
+  }
+
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
     let dx = e.deltaX, dy = e.deltaY;
@@ -796,6 +832,7 @@ export class CanvasView {
     });
     add(r, 'wheel', (e) => this.onWheel(e), { passive: false });
     add(r, 'auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+    add(r, 'contextmenu', (e) => this.onContextMenu(e));
     add(window, 'keydown', (e) => this.onKeyDown(e), { capture: true });
     add(window, 'keyup', (e) => this.onKeyUp(e), { capture: true });
     add(window, 'blur', () => this.onKeyUp(new KeyboardEvent('keyup', { code: 'Space' })));
