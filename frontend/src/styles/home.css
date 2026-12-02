@@ -92,3 +92,25 @@
 body.theme-light .fc-home-hero-actions .fc-btn-primary { box-shadow: none; }
 body.theme-light .fc-home-hero[data-drop-over] { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-color) 18%, transparent), var(--shadow-md); }
 :root[data-oled] .fc-card-preview { background: var(--bg-primary); }
+
+.fc-home-narrow { display: none; }
+@media (max-width: 899px) {
+  .fc-home-hero { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .fc-home-head { flex-wrap: wrap; align-items: flex-start; }
+}
+@media (max-width: 719px) {
+  .fc-home, .fc-home.is-nav-hidden { grid-template-columns: minmax(0, 1fr); }
+  .fc-home-nav, .fc-home-resizer, .fc-home .fc-home-nav-hide, .fc-home.is-nav-hidden .fc-home-nav-show { display: none; }
+  :root.has-overlay-titlebar .fc-home-drag { left: var(--traffic-w); }
+  .fc-home-narrow { display: flex; gap: 4px; max-width: 1180px; margin: 0 auto; padding: 16px 16px 0; overflow-x: auto; }
+  :root.has-overlay-titlebar .fc-home-narrow { padding-top: var(--fc-titlebar-h); }
+  .fc-home-narrow .fc-home-nav-item { height: 32px; padding: 0 10px; }
+  .fc-home-narrow .fc-home-nav-item > span:not(.icon) { flex: none; overflow: visible; }
+  .fc-home-page { gap: 26px; padding: 20px 16px 40px; }
+  .fc-home-hero { padding: 20px; }
+  .fc-home-search { width: 100%; margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-home .fc-card, .fc-home-hero, .fc-card-more, .fc-home-resizer::after { transition: none; }
+  .fc-home .fc-card:hover { transform: none; }
+}

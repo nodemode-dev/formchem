@@ -96,6 +96,7 @@ ${navItem('trash', 'delete', 'Trash')}
 <button class="fc-home-nav-hide" type="button" title="${x('Hide the side panel')}" aria-label="${x('Hide the side panel')}">${icon('chevronLeft', 14)}</button>
 <button class="fc-home-nav-show" type="button" title="${x('Show the side panel')}" aria-label="${x('Show the side panel')}">${icon('chevronRight', 14)}</button>
 <div class="fc-home-main">
+<nav class="fc-home-narrow" aria-label="${x('Home')}">${navItem('start', 'home', 'Start', false)}${navItem('recent', 'molecule', 'Recent', false)}${navItem('templates', 'template', 'Templates', false)}${navItem('databases', 'database', 'Databases', false)}${navItem('trash', 'delete', 'Trash', false)}<button class="fc-home-nav-item" type="button" data-a="prefs" title="${x('Preferences')}" aria-label="${x('Preferences')}">${icon('settings', 16)}</button></nav>
 <div class="fc-home-page" data-page="start">
 <header class="fc-home-head"><div><h1 class="fc-home-title fc-home-greeting"></h1><p class="fc-home-sub">${x('Draw structures and reactions, or open a file to start.')}</p></div><div class="fc-home-head-actions">${open}${fresh}</div></header>
 <section class="fc-home-hero" aria-label="${x('Start from a structure')}">
