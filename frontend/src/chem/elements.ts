@@ -85,6 +85,54 @@ function mainGroupAt(period: number, group: number): readonly number[] {
   return (symbol && DEFAULT_VALENCES[symbol]) || GENERIC_BY_GROUP[group] || [0];
 }
 
+export type Theme = 'light' | 'dark';
+
+const PALETTE: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
+  H: ['#5d6673', '#b9c1cc'],
+  B: ['#b0583f', '#f0a48c'],
+  N: ['#2753c7', '#86a6ff'],
+  O: ['#c92a2a', '#ff7f78'],
+  F: ['#2c8a3c', '#7fd88a'],
+  Si: ['#7c6a3c', '#d8c08c'],
+  P: ['#c25e00', '#ffab5c'],
+  S: ['#9a7a00', '#ead05a'],
+  Cl: ['#1d7f4c', '#66d39a'],
+  As: ['#7a4fa8', '#c3a0ec'],
+  Se: ['#a65a14', '#f2a866'],
+  Br: ['#8c2f1a', '#e58a70'],
+  Te: ['#8a6418', '#e0bc6e'],
+  I: ['#6b2a9e', '#c38df0'],
+  Li: ['#8a3fb3', '#cc96ef'],
+  Na: ['#6a3fb8', '#b79bf2'],
+  K: ['#6a3fb8', '#b79bf2'],
+  Mg: ['#3d7d1f', '#9ed97f'],
+  Ca: ['#3d7d1f', '#9ed97f'],
+  Al: ['#69707e', '#c4cad4'],
+  Fe: ['#b3541e', '#f0a070'],
+  Cu: ['#a35a2a', '#e8a578'],
+  Zn: ['#5a6b8c', '#a8b8d8'],
+  Pd: ['#2e6b80', '#7fc2d6'],
+  Pt: ['#4d6170', '#a9bccb'],
+  Au: ['#9a7400', '#f0cc5a'],
+  Ag: ['#646a74', '#c6ccd4'],
+  Hg: ['#5c5f8a', '#afb3e0'],
+});
+
+const METAL_COLOUR: readonly [string, string] = ['#4f5f80', '#a3b3d6'];
+const NOBLE_COLOUR: readonly [string, string] = ['#1f7c86', '#6fd0da'];
+const OTHER_COLOUR: readonly [string, string] = ['#6d5a8c', '#bcaad8'];
+
+export function elementColour(symbol: string, theme: Theme = 'light'): string | null {
+  if (symbol === 'C') return null;
+  const i = theme === 'dark' ? 1 : 0;
+  const own = PALETTE[symbol];
+  if (own) return own[i];
+  const info = INFO.get(symbol);
+  if (!info) return null;
+  if (info.group === 18) return NOBLE_COLOUR[i];
+  return info.metal ? METAL_COLOUR[i] : OTHER_COLOUR[i];
+}
+
 export interface ValenceRule {
   allowed: readonly number[] | null;
   hypervalent: readonly number[];
