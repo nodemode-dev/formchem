@@ -221,6 +221,14 @@ export const ICONS: Record<string, string> = {
   pfPlugins: L('<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v3"/>'),
   pfFold: L('<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>'),
   newWindow: L('<rect x="3.5" y="7.5" width="13" height="13" rx="1.5"/><path d="M3.5 11h13"/><path d="M12 3.5h7a1.5 1.5 0 0 1 1.5 1.5v7"/><path d="M14.5 9.5l6-6"/>'),
+  home: L('<path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/>'),
+  molecule: L('<path d="M12 3.5l7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z"/><circle cx="12" cy="12" r="3.6"/>'),
+  flask: L('<path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 17.6a2 2 0 0 0 1.7 2.9h10.2a2 2 0 0 0 1.7-2.9l-5.3-8.9V3.5"/><path d="M7.6 14.5h8.8"/>'),
+  database: L('<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>'),
+  pfDrawing: L('<path d="M3.5 19.5l4.5-3 4.5 3 3-2"/><path d="M12.5 13.5l7-7a1.7 1.7 0 0 0-2.4-2.4l-7 7-.8 3.2z"/>'),
+  pfChemistry: L('<path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 18a1.6 1.6 0 0 0 1.4 2.5h10.8a1.6 1.6 0 0 0 1.4-2.5l-5.3-9.3V3.5"/><path d="M7.4 14.5h9.2"/>'),
+  pf3d: L('<path d="M12 3.5l7.5 4.25v8.5L12 20.5l-7.5-4.25v-8.5z"/><path d="M4.5 7.75L12 12l7.5-4.25M12 12v8.5"/>'),
+  pfNetwork: L('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/>'),
 };
 
 export function icon(name: string, size = 16): string {
