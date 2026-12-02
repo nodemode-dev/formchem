@@ -1,8 +1,8 @@
-import { get, post } from '../io/api';
-import { live as sharedLive, type LiveClient, type LiveMessage } from '../io/live';
+import { get, post, request } from '../io/api';
+import { live as sharedLive, type LiveClient, type LiveMessage, type LiveStatus } from '../io/live';
 import type { DocEvent, DocumentClient } from './client-api';
 import { newId, nowIso, type Derived, type FormChemDocument, type Id } from './model';
-import { applyOps, applyTransaction, inverseOf, makeTransaction, OpError, type Op, type Transaction } from './ops';
+import { applyOps, applyTransaction, inverseOf, makeTransaction, OpError, resolvePath, sameValue, type Op, type Transaction } from './ops';
 
 export const DOCUMENTS = '/api/documents';
 export const docUrl = (id: Id, tail = ''): string => `${DOCUMENTS}/${encodeURIComponent(id)}${tail ? `/${tail}` : ''}`;
@@ -35,6 +35,22 @@ const SETTLE_MS = 3000;
 const EARLY_DERIVED = 8;
 
 const errorsOf = (e: unknown): string[] => (e instanceof OpError ? e.errors : [e instanceof Error ? e.message : String(e)]);
+
+function refusal(body: { errors?: unknown; detail?: unknown }): string[] {
+  const detail = body.detail as { errors?: unknown; message?: unknown } | string | undefined;
+  const list = Array.isArray(body.errors) ? body.errors : typeof detail === 'object' && Array.isArray(detail?.errors) ? detail.errors : null;
+  if (list && list.length) return list.map(String);
+  if (typeof detail === 'string') return [detail];
+  if (typeof detail === 'object' && typeof detail?.message === 'string') return [detail.message];
+  return ['the engine refused the change'];
+}
+
+function valueAt(doc: unknown, path: Op['path']): unknown {
+  try { return resolvePath(doc, path); } catch { return undefined; }
+}
+
+const setsPresent = (doc: FormChemDocument, tx: Transaction): boolean =>
+  tx.ops.length > 0 && tx.ops.every((op) => op.op === 'set' && sameValue(valueAt(doc, op.path), op.value));
 
 export class EngineDocumentClient implements DocumentClient {
   readonly id: Id;
@@ -73,6 +89,7 @@ export class EngineDocumentClient implements DocumentClient {
       live.on('txReject', (m) => this.onReject(m)),
       live.on('derived', (m) => this.onDerived(m)),
       live.on('saved', (m) => this.onSaved(m)),
+      live.onStatus((s) => this.watchLink(s)),
     );
   }
 
@@ -172,7 +189,99 @@ export class EngineDocumentClient implements DocumentClient {
   }
 
   protected send(p: Pending): void {
-    if (this.live.connected && this.live.send({ t: 'tx', doc: this.id, tx: p.tx })) p.via = 'live';
+    if (this.live.connected && this.live.send({ t: 'tx', doc: this.id, tx: p.tx })) {
+      p.via = 'live';
+      return;
+    }
+    p.via = 'rest';
+    this.restChain = this.restChain.then(() => this.postTx(p));
+  }
+
+  private restChain: Promise<void> = Promise.resolve();
+
+  private async postTx(p: Pending): Promise<void> {
+    if (this.closed || !this.pending.includes(p)) return;
+    try {
+      const res = await request(docUrl(this.id, 'tx'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.live.clientId ? { tx: p.tx, client: this.live.clientId } : { tx: p.tx }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { rev?: unknown; errors?: unknown; detail?: unknown };
+      if (res.status === 409) {
+        this.reject(p.tx.id, refusal(body));
+        return;
+      }
+      if (!res.ok) {
+        p.via = 'unsent';
+        return;
+      }
+      this.arrive(Number(body.rev), { ack: p.tx.id });
+    } catch {
+      p.via = 'unsent';
+    }
+  }
+
+  private lost = false;
+  private syncing: Promise<void> | null = null;
+
+  private watchLink(s: LiveStatus): void {
+    if (s === 'closed') this.lost = true;
+    else if (s === 'open' && this.lost) {
+      this.lost = false;
+      void this.resync(true);
+    }
+  }
+
+  resync(reconnected = false): Promise<void> {
+    if (this.closed) return Promise.resolve();
+    if (this.syncing) return this.syncing;
+    this.syncing = get<DocumentSnapshot>(docUrl(this.id))
+      .then((snap) => this.adopt(snap, reconnected))
+      .catch((e) => { console.warn(`[doc ${this.id}] could not resync`, e); })
+      .finally(() => { this.syncing = null; });
+    return this.syncing;
+  }
+
+  private adopt(snap: DocumentSnapshot, reconnected: boolean): void {
+    if (this.closed || !snap?.doc) return;
+    if (this.gapTimer) clearTimeout(this.gapTimer);
+    this.gapTimer = null;
+    const oldRev = this.confirmedRev;
+    const included = new Set<Id>();
+    for (const [rev, slot] of [...this.slots]) {
+      if (rev > snap.rev) continue;
+      for (const id of slot.acks) included.add(id);
+      if (slot.tx) included.add(slot.tx.id);
+      this.slots.delete(rev);
+    }
+    this.confirmed = snap.doc;
+    this.confirmedRev = snap.rev;
+    this.engineUndo = !!snap.canUndo;
+    this.engineRedo = !!snap.canRedo;
+    if (snap.path !== undefined) this.filePath = snap.path;
+    const resend: Pending[] = [];
+    const lostOnes: Transaction[] = [];
+    this.pending = this.pending.filter((p) => {
+      if (included.has(p.tx.id)) return false;
+      if (p.via === 'rest' || (p.via === 'live' && !reconnected)) return true;
+      if (snap.rev === oldRev) { resend.push(p); return true; }
+      if (setsPresent(snap.doc, p.tx)) return false;
+      if (p.tx.ops.every((op) => op.op === 'set')) { resend.push(p); return true; }
+      lostOnes.push(p.tx);
+      return false;
+    });
+    const dropped = this.restack();
+    this.setDirty(!!snap.dirty || this.pending.length > 0);
+    if (snap.derived && snap.derived.rev === snap.rev) this.latest = snap.derived;
+    else if (this.latest && this.latest.rev < snap.rev) this.latest = null;
+    this.refreshPreview();
+    this.emit({ type: 'reset' });
+    if (this.latest) this.emit({ type: 'derived', derived: this.latest });
+    for (const tx of lostOnes) this.emit({ type: 'rejected', tx, errors: ['The connection to the engine dropped before this change was confirmed.'] });
+    for (const d of dropped) this.emit({ type: 'rejected', tx: d.tx, errors: d.errors });
+    for (const p of resend) if (this.pending.includes(p)) this.send(p);
+    this.drain();
   }
 
   private async travel(kind: 'undo' | 'redo'): Promise<boolean> {
@@ -374,7 +483,7 @@ export class EngineDocumentClient implements DocumentClient {
   }
 
   protected lostTrack(): void {
-    console.warn(`[doc ${this.id}] lost track of revision ${this.confirmedRev + 1}`);
+    void this.resync(false);
   }
 
   protected watchGap(): void {
