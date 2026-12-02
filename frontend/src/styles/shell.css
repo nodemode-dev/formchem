@@ -73,6 +73,9 @@
 .fc-st-dot.is-warn { background: var(--warn); }
 .fc-st-dot.is-error { background: var(--danger); }
 .fc-st-version { color: var(--text-muted); }
+.fc-st-formula { color: var(--text-secondary); transition: color var(--transition-fast); }
+.fc-st-formula.is-pending { color: var(--text-muted); }
+.fc-st-formula[hidden] { display: none; }
 .fc-status .fc-icon-btn { width: 22px; height: 22px; }
 
 .fc-home-host:empty { display: none; }

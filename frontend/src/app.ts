@@ -61,7 +61,7 @@ const SHELL = `<div class="fc-app">
 </main>
 <footer class="fc-status" aria-label="Status">
 <div class="fc-status-left"><span class="fc-st fc-st-engine"><span class="fc-st-dot"></span><span class="fc-st-text">Connecting to the engine</span></span><span class="fc-st-hint"></span></div>
-<div class="fc-status-right"><span class="fc-st fc-st-version" translate="no">${PRODUCT_NAME} ${VERSION}</span></div>
+<div class="fc-status-right"><span class="fc-st fc-st-formula" translate="no" hidden></span><span class="fc-st fc-st-version" translate="no">${PRODUCT_NAME} ${VERSION}</span></div>
 </footer>
 </div>
 <div class="fc-home-host"></div>`;
