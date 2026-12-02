@@ -1,4 +1,6 @@
+import asyncio
 import copy
+import logging
 import threading
 import time
 from dataclasses import dataclass, field
@@ -13,6 +15,26 @@ from app.services.hub import HUB
 HISTORY_LIMIT = 500
 LABEL_LIMIT = 120
 OUTSIDE_ORIGINS = ("user", "agent", "system")
+log = logging.getLogger("formchem.store")
+
+
+def _deriver():
+    try:
+        from app.services.chem.derive import derive_document
+    except Exception:
+        return None
+    return derive_document
+
+
+def _shape_derived(found: object, doc_id: str, rev: int) -> dict | None:
+    if not isinstance(found, dict):
+        return None
+    if isinstance(found.get("fragments"), dict):
+        frags, extra = found["fragments"], {k: v for k, v in found.items() if k != "fragments"}
+    else:
+        frags, extra = found, {}
+    fragments = {fid: {**v, "rev": rev} for fid, v in frags.items() if isinstance(v, dict)}
+    return {**extra, "doc": doc_id, "rev": rev, "fragments": fragments}
 
 
 class StoreError(ValueError):
@@ -130,6 +152,8 @@ class Store:
 
     async def _announce(self, kind: str, s: Session) -> None:
         await HUB.broadcast_all({"t": kind, "doc": s.id, "info": self.info(s)})
+        if kind == "opened":
+            self.schedule_derive(s)
 
     @staticmethod
     def _prepare(tx: object, origin: str) -> dict:
@@ -223,6 +247,56 @@ class Store:
             if agent:
                 message["agent"] = agent
         await HUB.broadcast_all(message)
+        self.schedule_derive(s)
+
+    def schedule_derive(self, s: Session) -> None:
+        if s.deriving:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        s.deriving = True
+        loop.create_task(self._derive_loop(s))
+
+    async def _derive_loop(self, s: Session) -> None:
+        try:
+            fn = _deriver()
+            while fn is not None and self.sessions.get(s.id) is s:
+                with s.lock:
+                    rev = s.rev
+                    if s.derived is not None and s.derived.get("rev") == rev:
+                        break
+                    snap = copy.deepcopy(s.doc)
+                found = await asyncio.to_thread(fn, snap)
+                derived = _shape_derived(found, s.id, rev)
+                if derived is None:
+                    break
+                with s.lock:
+                    if s.derived is None or s.derived.get("rev", -1) < rev:
+                        s.derived = derived
+                await HUB.broadcast_all({"t": "derived", "doc": s.id, "rev": rev, "derived": derived})
+        except Exception:
+            log.exception("could not derive chemistry for %s", s.id)
+        finally:
+            s.deriving = False
+
+    def derive_now(self, doc_id: str) -> dict | None:
+        s = self.get(doc_id)
+        fn = _deriver()
+        if fn is None:
+            return None
+        with s.lock:
+            rev = s.rev
+            if s.derived is not None and s.derived.get("rev") == rev:
+                return copy.deepcopy(s.derived)
+            snap = copy.deepcopy(s.doc)
+        derived = _shape_derived(fn(snap), s.id, rev)
+        if derived is not None:
+            with s.lock:
+                if s.derived is None or s.derived.get("rev", -1) < rev:
+                    s.derived = derived
+        return derived
 
 
 STORE = Store()
