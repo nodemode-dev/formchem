@@ -79,7 +79,7 @@ function plugins(): string {
   return grp('Outside Agents', check('agents', 'Let Claude Code, Codex, Cursor and Antigravity read and edit drawings', 'data-agents')
     + note('Only this window can change this. Agents connect to the engine on this computer.')
     + `<p class="fc-note fc-prefs-seal" hidden>${h('The saved agent permission was changed outside FormChem, so it is off again.')}</p>`)
-    + grp('Extensions', `<div class="fc-field fc-prefs-run" data-row="ext-manage"><span>${h('Manage Extensions')}</span><button class="fc-btn fc-btn-ghost" type="button" data-run="ext-manage">${h('Open...')}</button></div>`
+    + grp('Extensions', `<div class="fc-field fc-prefs-run" data-row="ext-manage"><span>${h('Manage Extensions')}</span><button class="fc-btn" type="button" data-run="ext-manage">${h('Open...')}</button></div>`
     + note('Extensions are found, installed and updated through FormPortal, the FormAI family hub.'))
     + grp('Claude Code', `<div class="fc-field"><span>${h('Found')}</span><span class="fc-note fc-prefs-claude" translate="no"></span></div>`
     + path('data-c', 'bin', 'Program', 'Found automatically; or the full path to claude')
