@@ -138,6 +138,14 @@ export class SelectTool implements Tool {
     this.cancel(ctx);
   }
 
+  handle(ctx: ToolContext): Point | null {
+    const m = this.mode;
+    if (m && (m.kind === 'marquee' || m.kind === 'lasso')) return null;
+    const sel = ctx.selection();
+    if (selectionEmpty(sel)) return null;
+    return rotateHandle(ctx.client.view, sel, ctx.viewport().zoom);
+  }
+
   down(ctx: ToolContext, p: ToolPointer): void {
     if (p.button !== 0) return;
     const sel = ctx.selection();
