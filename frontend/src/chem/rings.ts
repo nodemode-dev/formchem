@@ -1,5 +1,5 @@
 import type { Fragment, Id } from '../engine/model';
-import { edgesOf, graphOf, type Graph } from './graph';
+import { centroid, edgesOf, graphOf, pos, sideOf, type Graph } from './graph';
 
 export interface RingInfo {
   rings: Id[][];
@@ -156,6 +156,79 @@ export function ringsOf(frag: Fragment): RingInfo {
   return info;
 }
 
-export const isRingAtom = (frag: Fragment, atom: Id): boolean => ringsOf(frag).atomRings.has(atom);
+export type DoubleSide = 'left' | 'right' | 'centre';
+
+export interface PlacementOptions { labelled?: (atom: Id) => boolean }
+
+const isDoubleLike = (order: unknown): boolean => order === 2 || order === 1.5;
+
+function ringFor(frag: Fragment, bond: Id): number | null {
+  const info = ringsOf(frag);
+  const list = info.bondRings.get(bond);
+  if (!list || !list.length) return null;
+  const b = frag.bonds[bond];
+  const pa = frag.atoms[b.a];
+  const pb = frag.atoms[b.b];
+  const mid: [number, number] = [(pa.x + pb.x) / 2, (pa.y + pb.y) / 2];
+  let best = list[0];
+  let bestKey: [number, number, number] | null = null;
+  for (const i of list) {
+    const doubles = info.ringBonds[i].filter((id) => isDoubleLike(frag.bonds[id]?.order)).length;
+    const c = centroid(info.rings[i].map((id) => pos(frag.atoms[id])));
+    const key: [number, number, number] = [-doubles, info.rings[i].length, Math.hypot(c[0] - mid[0], c[1] - mid[1])];
+    if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && (key[1] < bestKey[1] || (key[1] === bestKey[1] && key[2] < bestKey[2])))) {
+      best = i;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
+const defaultLabelled = (frag: Fragment) => (id: Id): boolean => {
+  const a = frag.atoms[id];
+  return !!a && (a.element !== 'C' || !!a.label || a.show_carbon === 'always');
+};
+
+export function doubleBondSide(frag: Fragment, bond: Id, opts: PlacementOptions = {}): DoubleSide {
+  const b = frag.bonds[bond];
+  if (!b) return 'centre';
+  if (b.double && b.double !== 'auto') return b.double;
+  if (!isDoubleLike(b.order ?? 1)) return 'centre';
+  const pa = frag.atoms[b.a];
+  const pb = frag.atoms[b.b];
+  if (!pa || !pb) return 'centre';
+  const ring = ringFor(frag, bond);
+  if (ring !== null) {
+    const info = ringsOf(frag);
+    return sideOf(pos(pa), pos(pb), centroid(info.rings[ring].map((id) => pos(frag.atoms[id])))) ?? 'centre';
+  }
+  const g = graphOf(frag);
+  const others = (atom: Id, skip: Id): Id[] => edgesOf(g, atom).filter((e) => e.other !== skip).map((e) => e.other).sort();
+  const na = others(b.a, b.b);
+  const nb = others(b.b, b.a);
+  if (!na.length || !nb.length) return 'centre';
+  const labelled = opts.labelled ?? defaultLabelled(frag);
+  if (labelled(b.a) && labelled(b.b)) return 'centre';
+  let left = 0, right = 0;
+  for (const id of [...na, ...nb]) {
+    const s = sideOf(pos(pa), pos(pb), pos(frag.atoms[id]));
+    if (s === 'left') left++;
+    else if (s === 'right') right++;
+  }
+  if (left !== right) return left > right ? 'left' : 'right';
+  for (const id of [...na, ...nb]) {
+    const s = sideOf(pos(pa), pos(pb), pos(frag.atoms[id]));
+    if (s) return s;
+  }
+  return 'centre';
+}
+
+export function doubleBondSides(frag: Fragment, opts: PlacementOptions = {}): Map<Id, DoubleSide> {
+  const out = new Map<Id, DoubleSide>();
+  for (const [id, b] of Object.entries(frag.bonds)) if (isDoubleLike(b.order ?? 1)) out.set(id, doubleBondSide(frag, id, opts));
+  return out;
+}
+
+export const isRingAtom =(frag: Fragment, atom: Id): boolean => ringsOf(frag).atomRings.has(atom);
 export const isRingBond = (frag: Fragment, bond: Id): boolean => ringsOf(frag).bondRings.has(bond);
 export const ringsOfAtom = (frag: Fragment, atom: Id): Id[][] => (ringsOf(frag).atomRings.get(atom) ?? []).map((i) => ringsOf(frag).rings[i]);
