@@ -30,19 +30,7 @@ export interface Library {
 
 export const EMPTY_LIBRARY: Library = { recent: [], templates: [], databases: [], trash: [], counts: { recent: 0, templates: 0, databases: 0, trash: 0 } };
 
-const L = (body: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-
-const LOCAL_ICONS: Record<string, string> = {
-  home: L('<path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/>'),
-  molecule: L('<path d="M12 3.5l7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z"/><circle cx="12" cy="12" r="3.6"/>'),
-  flask: L('<path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 17.6a2 2 0 0 0 1.7 2.9h10.2a2 2 0 0 0 1.7-2.9l-5.3-8.9V3.5"/><path d="M7.6 14.5h8.8"/>'),
-  database: L('<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>'),
-};
-
-export function homeIcon(name: string, size = 16): string {
-  const svg = LOCAL_ICONS[name];
-  return svg ? `<span class="icon" style="width:${size}px;height:${size}px" aria-hidden="true">${svg}</span>` : icon(name, size);
-}
+export const homeIcon = (name: string, size = 16): string => icon(name, size);
 
 const KIND_ICON: Record<ListKind, string> = { recent: 'molecule', templates: 'template', databases: 'database', trash: 'delete' };
 
