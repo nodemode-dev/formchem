@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+py="$(fc_python)" || fc_die "Python 3.12+ is required"
+exec "$py" "$FORMCHEM_ROOT/setup/line_counts.py" "$@"
