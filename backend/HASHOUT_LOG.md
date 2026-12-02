@@ -86,6 +86,9 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 57. Saving by name and saving a copy · services/store.py, routers/documents.py
 58. Uploads are copied into the data folder first · routers/documents.py
 59. The derived cache carries elemental analysis · services/chem/derive.py
+60. The skill packs describe what the code does, not the plan · .claude/skills, .agents/skills, agents/manifest.json
+61. get_context lists open drawings and says what agents can do today · routers/mcp.py
+62. The notices generator reads the flat font layout · setup/notices.py
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -322,3 +325,15 @@ With no path and no saved path, or when a `name` is given, a save goes to `<data
 ## 59. The derived cache carries elemental analysis · _v0.3.0 (services/chem/derive.py)
 
 Derived fragments now include `elemental_analysis` (`{symbol: percent}` from `mass.elemental_analysis`), so the Analysis panel fills every row from the cache and the window never computes percentages itself. The contract owner added `elemental_analysis?` to `DerivedFragment` in model.ts and to the Derived table of docs/FORMAT.md. The top-level `engine` key that `derive_document` adds beside `doc`, `rev` and `fragments` is still outside FORMAT.md's table.
+
+## 60. The skill packs describe what the code does, not the plan · _v0.4.0 (.claude/skills, .agents/skills, agents/manifest.json)
+
+formchem-skillset gained `document-format`, `chemistry-engine` (with a warning-codes reference that maps 40 codes to the modules that emit them) and `canvas` (with a hover-keys reference that mirrors `HOVER_KEY_MAP`); formchem-harness gained `window-commands` and `extension-drawings`. Both packs went through the god-tier-skill-creator pipeline and its validator reports zero FAIL. The harness states what the code shows at the time, because a skill that promises a command that is off teaches an agent to fail: it tells agents to call `list_commands {id}` first, which gives the parameters and whether the command is on right now, and it quotes the window's real refusal text ("is not available right now: [reason]"). `open-recent {path}` with an absolute path is documented as the agent's file route, since the store imports molfile, SDF, RXN, SMILES, CML, cdxml and cdx into a new unsaved drawing. `agents/manifest.json` lists sub-skills from the folders, so a sync changes it whenever sub-skills are added (five this time). Not run: with-skill versus baseline runs of the evaluations; trigger accuracy was scored by keyword coverage only.
+
+## 61. get_context lists open drawings and says what agents can do today · _v0.4.0 (routers/mcp.py)
+
+The MCP text still said there were no documents. `get_context` now lists each open drawing (id, title, path, unsaved changes, revision, fragment count, formula) from `STORE.sessions`, taking the session lock for each and showing the formula only when the derived cache matches the current revision (otherwise "still being worked out", so an agent never reads a stale formula). `DRAWING_FROM` is 0.8.0: agents change drawings through `run_command` with the window's own commands and through Form extensions until dedicated drawing tools arrive. Telling agents the truth matters here because they act on it without asking.
+
+## 62. The notices generator reads the flat font layout · _v0.4.0 (setup/notices.py)
+
+The bundled fonts sit flat in `frontend/public/fonts` with `Arimo-OFL.txt` and `Tinos-OFL.txt`, but the generator only looked for `fonts/full/<family>/OFL.txt`, so THIRD-PARTY-NOTICES.txt carried no font licences. It now reads both layouts (a `Family-OFL.txt` file and an optional `Family-VERSION` file beside the fonts, or the old folder), and the notices were regenerated with both families. The licence is SIL OFL 1.1: Arimo and Tinos moved from `apache/` to `ofl/` in google/fonts in April 2026, so the Apache-2.0 named in the brief and in the first FORMAT.md is out of date; OFL allows bundling with software as long as the licence and copyright travel with the files.
