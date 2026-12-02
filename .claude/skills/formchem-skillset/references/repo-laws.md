@@ -15,6 +15,7 @@ Each law with the reason it exists and the exact format to follow. They apply to
 - Trademarks
 - Ports, Vite and the engine
 - Commits and versions
+- The format contract
 
 ## Clean room
 
@@ -71,3 +72,7 @@ One or two sentences saying why.
 ```
 
 Types: feat, fix, chore, docs, build, ci, style, refactor. One coherent change per commit. Identity `nodemode-ai` with the email `mackin@nodemode.ai` (already in the repo config), Eastern time, no Co-Authored-By or other attribution lines. The version bump commit `chore(release): x.y.z (x.y.z)` is the last of a series and changes all nine version sites listed in `.docs/BRANCHING.md`.
+
+## The format contract
+
+`docs/FORMAT.md` defines document.json, the `.fchem` package, the derived cache and the ops; `frontend/src/engine/model.ts` with `ops.ts` and `backend/app/services/model.py` with `ops.py` implement it exactly. When code disagrees with the file, the file wins. A format change edits the file and both models in one change, with identical validation error strings. Every document change is a transaction of ops, and one transaction is one undo step: one per gesture, per command and per agent call. Reason: the engine, every window, extensions and agents read the same document, and a field known to one side only is silently dropped or refused by the other. Details in `sub-skills/document-format/SUB-SKILL.md`.
