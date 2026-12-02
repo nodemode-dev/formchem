@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0. It follows the family template (formdeck's window and formvis's title bar), so most reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 and _v0.2.0. It follows the family template (formdeck's window and formvis's title bar), so most reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -9,8 +9,13 @@ src/main.ts                 entry: theme and language init, then startApp
 src/app.ts                  composition root: shell hosts, title bar, drag regions, live socket, command clicks
 src/commands/registry.ts    CommandRegistry and the commands singleton (DOM-free)
 src/io/                     api.ts (REST), window-key.ts (key and ticket), live.ts (LiveClient)
-src/ui/                     dom.ts, icons.ts, brand.ts, themes.ts, toast.ts
-src/i18n/                   index.ts, keys/part00.json, locales/<code>/part00.json (26 languages)
+src/app/                    menus.ts, commands-shell.ts, window-tools.ts, catalogue.ts, handoffs.ts
+src/ui/                     dom.ts, icons.ts, brand.ts, themes.ts, toast.ts, menu.ts, native-menu.ts, context-menu.ts,
+                            titlebar.ts, command-palette.ts, analysis-panel.ts, status.ts, dialogs.ts, prefs/,
+                            help-dialogs.ts, updates.ts, agents-dialog.ts, home.ts, home-cards.ts, chat-panel.ts
+src/dock/                   the family's shared dock module 2.2.1 (vendored), with src/dock-adapter.ts
+src/extensions/             host.ts and the vendored host-bridge.ts
+src/i18n/                   index.ts, keys/part00.json, keys/part01.json, locales/<code>/ (26 languages)
 src/styles/                 tokens.css (the only z-index source), base.css, shell.css
 public/                     favicon.svg, manifest.webmanifest, splash.html
 index.html                  pre-paint script: theme, overlay title bar, native menus, dock reservation
@@ -63,6 +68,19 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 40. Reset All Preferences keeps the shared theme · ui/prefs
 41. Help, Shortcuts, What's New, Report an Issue and About · ui/help-dialogs.ts
 42. Updates go through two shell commands · ui/updates.ts, src-tauri/src/main.rs
+43. Agents and MCP dialog · ui/agents-dialog.ts
+44. Home is an overlay that patches its lists · ui/home.ts, ui/home-cards.ts, styles/home.css
+45. Home does not use data-cmd and stacks above the shell · ui/home.ts, styles/base.css
+46. The dock module is vendored whole · dock/, dock-adapter.ts
+47. The dock adapter holds FormChem's words and consent · dock-adapter.ts
+48. The chat pane · ui/chat-panel.ts, styles/terminal.css
+49. The extensions host · extensions/host.ts, extensions/host-bridge.ts
+50. Extension commands, documents and undo · extensions/host.ts
+51. The window answers engine tool calls · app/window-tools.ts, app/catalogue.ts, app/handoffs.ts
+52. What a command does when there is nothing to act on · app.ts
+53. Start-up order in app.ts · app.ts
+54. Stylesheet order, tokens and icons added in phase 2 · index.html, styles/tokens.css, ui/icons.ts
+55. 509 new strings in part01.json · i18n/keys/part01.json
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -231,3 +249,55 @@ Keyboard Shortcuts lists `commands.catalogue()` grouped in menu order (File thro
 ## 42. Updates go through two shell commands · _v0.2.0 (ui/updates.ts, src-tauri/src/main.rs, build.rs, capabilities)
 
 The window has no `@tauri-apps/plugin-updater`; `updates.ts` uses formvis's contract, `invoke('check_for_update')` returning `{ status, version, message, notes }` with status current, available, unconfigured or failed, and `invoke('install_update')`. At integration both commands were ported into main.rs (registered in `generate_handler`, `build.rs` APP_COMMANDS and the capability), and both refuse while the updater public key is empty, which is the case until the first release. The shell's own start-up check and its dialog were removed, so the window's `checkUpdatesAtStart` is the only automatic check, and it runs only when the Network switch is on and the window is in Tauri. A manual Help, Check for Updates runs even when the switch is off, because the person asked. Skip this version stores `formchem.skippedUpdate` and keeps the start-up check silent for that version. In a browser the dialog says updates are checked by the desktop app and offers Downloads. The Rust was parse-checked with rustfmt only; no cargo build was run.
+
+## 43. Agents and MCP dialog · _v0.2.0 (ui/agents-dialog.ts)
+
+formdeck's dialog with tabs All at once, Claude Code, Codex, Cursor and Claude Desktop. The MCP URL is `http://127.0.0.1:<port>/mcp`, where the port is `location.port` when the engine serves the window (desktop) and 8220 otherwise, then corrected from `port` in GET /api/capabilities. The install line is `./formchem agents install`, and Claude Desktop uses `./formchem mcp` over stdio. The starter-prompt button is dropped because there is no drawing to describe yet. The seal notice shows when GET /api/settings reports `sealBroken`. The Claude Code status line reads GET /api/agent/claude/status and says the engine did not answer when the route is missing, so that route and its `{ installed, path, version, binNote }` shape must stay.
+
+## 44. Home is an overlay that patches its lists · _v0.2.0 (ui/home.ts, ui/home-cards.ts, styles/home.css)
+
+Home has Start, Recent, Templates, Databases and Trash views, opened from the brand and by Alt+Mod+H, and it is open at start because no document exists. It fetches its own lists: `refresh()` runs on every `open()`, guarded by a sequence number so a slow reply never overwrites a newer one. If the engine is unreachable the empty states show; they start as `is-loading` (same box, transparent text) so nothing jumps. Grids are patched with `patchList` keyed by item id, so the same card node survives a refresh (checked with a probe); Start shows the first 8 recent and databases, the pages show all. Empty-state boxes sit beside the grid so `patchList` never touches them. A card preview is 4:3 because structures are not slide-shaped; a `thumb` URL shows an image swapped with `swapMedia`, otherwise a dashed blank with the kind icon shows. The eight template category chips are toggles shared by Start and Templates with the search box. The hero is FormPortal's `section.family` look: two columns, a dashed line and three washes over the surface. Dropping a file on the hero uses an enter and leave depth counter so child elements do not flicker the glow, only drags carrying Files react, and a drop elsewhere on Home is prevented so the webview never navigates to a file. The nav width is `--fc-home-nav-w` (180 to 420 px, dragging under 120 hides it, arrows on the separator), stored as `formchem.homeNav` and `formchem.homeNavHidden`. Under the macOS overlay title bar the nav gets a 24 px spacer for the lights and the main column a 24 px drag strip. Below 720 px the nav becomes a horizontal strip. The brand stacks "FormChem" over "by nodemode.ai" because one line was cut at 232 px. Icons not in the set (`home`, `molecule`, `flask`, `database`) were moved into icons.ts at integration. Native file drops may be intercepted by Tauri before the webview; if so the shell must forward them to `openFiles`.
+
+## 45. Home does not use data-cmd and stacks above the shell · _v0.2.0 (ui/home.ts, styles/base.css, app.ts)
+
+The Home host is inside `#app`, and app.ts runs any `[data-cmd]` click inside it, so Home buttons use `data-a` and call hooks (`HomeHooks`) instead; the paste button carries `data-run` for `runCommand`. Home sits at `--z-home`, above `#overlay-root`, so dialogs, menus and toasts opened from Home would be hidden. base.css already had formdeck's `body.nm-home` rules; they now key on `body.fc-home-open`, which Home sets while shown, and raise `#overlay-root` and `#toast-root` to `--z-home-modal`. CSS for generic class names (`.fc-chip`, `.fc-badge`, `.fc-card`, the search box) is scoped under `.fc-home`. While Home is shown the document title is FormChem.
+
+## 46. The dock module is vendored whole · _v0.2.0 (frontend/src/dock/, backend/app/services/agent_lookup.py)
+
+`frontend/src/dock/` is formdeck's shared module at 2.2.1, copied byte for byte with `cp`: `MANIFEST.json`, `CONTRACT.md` and 15 module files. All 15 SHA-256 values in the manifest match, and `setup/agents.py sync --check` verifies them. Nothing in it is edited, so a family fix is a re-copy. FormChem's differences live in the adapter, never in the module.
+
+## 47. The dock adapter holds FormChem's words and consent · _v0.2.0 (dock-adapter.ts)
+
+`DOCK_KEY` is `formchem.dock` with no legacy keys, matching the index.html pre-paint script, which reads only that key. `KINDS` are shell, claude, codex, cursor and antigravity. `formchemDock(host, dock)` makes every `DockHost` field optional: the chat pane mounts `ChatPanel`, `layerOpen` looks for a dialog in `#overlay-root` or a non-empty Home host (integration also counts the palette), and `allowed` and `choose` post `agentsAllowed` or `agentsBlocked` to /api/settings, where the engine seals them. `reserveDock()` reserves the dock's grid space before first paint. The second argument returns the Dock so the chat pane can open Claude Code with a resume id. On the window side of consent, `watchConsent()` answers live `tool` messages named `consent` (a `toolResult` with `{allowed, once?}` or an error when withdrawn) and `consentGone`; `outsideAgents.answer()` also sends `consentAnswer`. The window tool dispatcher must skip the name `consent` and not answer it as unknown (see entry 51). Docked terminals sit in a fourth grid row, so the three-row grid of entry 6 became four rows at the bottom and a second column on the right.
+
+## 48. The chat pane · _v0.2.0 (ui/chat-panel.ts, styles/terminal.css)
+
+formdeck's pane with `fc-` names and `t()` throughout. The "From Claude Code..." picker is an inline select in the chat settings, because formdeck's was a deck dialog. Copy prompt and Copy MCP command work without hooks (the port comes from /api/capabilities, falling back to 8220). The conversation id is `general` until documents exist. terminal.css holds the dock grid rows, the chat pane and chat styles together (formdeck kept chat in chat.css), plus scoped `.ft-dock` rules for inputs and notes; formdeck's palette rules were not carried because the palette has its own sheet.
+
+## 49. The extensions host · _v0.2.0 (extensions/host.ts, extensions/host-bridge.ts, styles/extensions.css)
+
+`host-bridge.ts` is formdeck's kit copied byte for byte and never edited. formvis carries a newer revision of the same kit (it rejects pending calls with CANCELLED on a second `host.hello` and limits `broadcast` to frames with a granted `document` permission); if the family moves to it, re-copy it whole. `host.ts` is the class `FormchemExtensions`, a singleton through `mountExtensions(wiring)` and `extensions()`. It does not register `ext-panel`, `ext-reload` and `ext-manage`; it exposes `baseCommands()`, `togglePanel()`, `panelOpen()`, `reload()` and `manage()`, and it registers and unregisters the dynamic `ext:<id>:<command>` ids itself, skipping an id that already exists. `menuItems()` returns the dynamic ids, a separator and the three base ids. The list is polled through GET /api/extensions/stamp (two file times) every 2 s while the window has focus, and the full list is fetched only when the stamp changed. The pane is built once, hidden, appended to the workspace in grid column 3 after the Analysis panel (`.fc-workspace.has-ext-pane` sets three columns), and rows and tabs are patched with `patchList`. A small local `Modal` in `#overlay-root` serves the consent question, `dialog` panels and the downloads-name prompt, so the host does not depend on `ui/dialogs.ts`. `ext.theme` is re-sent on the shared theme event with formdeck's token map. `extensions.css` is imported only by index.html, not by host.ts, or it would load twice. In Tauri, `files.save` calls `invoke('plugin:dialog|save')` directly, because `@tauri-apps/plugin-dialog` is not a dependency; it needs `dialog:allow-save`, which the capability already carries.
+
+## 50. Extension commands, documents and undo · _v0.2.0 (extensions/host.ts)
+
+`document.read` answers `{ product: 'formchem', page: null, writable: false, mode: 'view', what }` and `document.apply` refuses with -32004 and "the document is not writable", as form.md says for a read-only host; the bridge's own -32602 check on `ops` runs first. `app.run` goes through `commands.call(id, args)` and refuses unknown ids, ids starting `ext:` or `ext-`, risky commands, disabled commands and a call that did not run. Arguments are checked against the command's `params` (unknown key, required, type, enum, min and max) and answer -32602; formdeck used a catalogue module FormChem does not have. `wiring.step(label, run)` wraps a mutating command run by an extension so phase 3 can make each change one undo step; without it the command just runs. `emit` sends `document.changed`, `selection.changed` and `document.opened` (the first two debounced 120 ms), and nothing calls it until documents exist.
+
+## 51. The window answers engine tool calls · _v0.2.0 (app/window-tools.ts, app/catalogue.ts, app/handoffs.ts)
+
+`answerWindowTools(registry, live)` answers `{t:'tool'}` messages: `run_command` through `commands.call`, the extension tools through `extensions().agent`, nothing for the name `consent`, and a refusal for a call past its `until`. `mirrorCatalogue` posts the catalogue to the engine 600 ms after registration and after every registry change, again on reconnect and every 2 minutes, with `missing` listing menu ids that are not registered; the integration run mirrored 110 commands in 12 groups with none missing. `showHandoffs` shows an agent's handoff as a toast and a 6 s status hint (`<agent> is ready for you: <note>`), asks `{t:'handoffs'}` on every connect, shows up to 3 stored ones and dedupes by agent, state, time and note, so a note posted while no window was open still appears.
+
+## 52. What a command does when there is nothing to act on · _v0.2.0 (app.ts)
+
+There are no documents in 0.2.0, so: `new-document` closes Home and shows the empty editor; `open` picks files with a browser file input and toasts "Opening drawings arrives in 0.3.0 with documents"; `open-recent` with a path, Home file drops and recent cards toast the same. `new-window` uses Tauri `open_window` or `window.open`, `close-window` closes the Tauri window or calls `window.close()`, and `next-window` cycles Tauri windows (a toast in a browser). `show-grid` toggles `.fc-stage.is-gridless` and stores `formchem.showGrid`. Open Recent: app.ts registers `recent:<id>` for the first 10 library items whenever Home reports a new library, and rebuilds the native menus. The Home card menu registers `home-card-open` (off until 0.3.0) and `home-card-forget` ("Remove from Recent") only while the menu is open and unregisters them a tick after it closes, because the menu closes before it runs the row; this keeps them out of the palette.
+
+## 53. Start-up order in app.ts · _v0.2.0 (app.ts startApp)
+
+The order is: `watchErrors`, theme, shell hosts, click and key delegation, grid state, `reserveDock` and the Dock (mounted before the status bar; `layerOpen` is a dialog, the palette or Home), the extensions host and its base commands, `registerShellCommands`, the title bar tools, the Analysis panel, the status bar, the palette, the menus (in-window bar always, native menus when wanted), Home opened, window tools, the catalogue mirror, handoffs, `live.connect`, `revealApp`, and finally `checkUpdatesAtStart` in a timeout after the reveal. Commands are registered before the menus are built so rows resolve, and the reveal comes last so the window is never shown half built. In the integration run at 4x CPU and 1280x720 the body was app-ready 824 ms after load, the status read "Engine ready" at 900 ms, and no console errors appeared.
+
+## 54. Stylesheet order, tokens and icons added in phase 2 · _v0.2.0 (index.html, styles/tokens.css, ui/icons.ts)
+
+index.html loads tokens, base, shell, menu, dialogs, prefs, home, titlebar, palette, panel, extensions, light-mode, scrollbars, responsive, dock-tokens, dock/dock.css and terminal, in that order. menu.css comes before responsive.css so the coarse-pointer row height still wins, and the dock sheets come after responsive.css as in formdeck. Tokens added: `--fc-panel-w: 296px` and `--fc-ext-w: 340px`; no new z-index layer was needed (the palette uses `--z-modal`, Home uses the existing `--z-home` and `--z-home-modal`). shell.css lost its duplicate `.has-native-menus .fc-menubar` rule, since menu.css keeps it. Icons added to icons.ts: home, molecule, flask, database, pfDrawing, pfChemistry, pf3d and pfNetwork. No new dependency came in with phase 2; package.json and Cargo.lock are unchanged, so the notices file did not change either. NOTICE.md gained rows for the Form Extension Contract kit, the dock module 2.2.1 and the agent program finder 1.1.0.
+
+## 55. 509 new strings in part01.json · _v0.2.0 (i18n/keys/part01.json, setup/i18n_tool.py)
+
+Every phase 2 string goes through `t()`, and 509 new English strings live in `i18n/keys/part01.json`. The other 25 languages are not translated yet: `./formchem i18n check` reports only missing translations (13025 gaps) and exits 1 for that reason alone. Brand and program names (FormChem, Codex, Cursor, Antigravity, file paths, code) carry `translate="no"` or stay untranslated. The scanner change that kept junk keys out of the list is in the backend log.
