@@ -1,0 +1,526 @@
+import type { Atom, Bond, DerivedFragment, DocObject, FormChemDocument, Fragment, Id, Page, Style, TextObject, CaptionObject } from '../../engine/model';
+import { resolveStyle } from '../../engine/model';
+import { applyOps, touched } from '../../engine/ops';
+import type { Hit, RenderState, Renderer, Viewport } from '../types';
+import { atomColour, atomView, type AtomView } from './atom';
+import { bondView, circleView, type BondCtx } from './bond';
+import { fmt, union, type Box, type V } from './geom';
+import type { Neighbour } from './label';
+import { measure } from './measure';
+import { MarkLayer, type Geometry, type Mark } from './overlay';
+import { perceive, type Topology } from './rings';
+import { Keyed, setAttrs, svgEl } from './svg';
+import { textView } from './text';
+import { implicitHydrogens } from './valence';
+
+interface AtomRec { ref: Atom; h: number; view: AtomView }
+
+interface FragRec {
+  frag: Fragment | null;
+  styleRefs: unknown[];
+  style: Style;
+  styleKey: string;
+  colour: string;
+  epoch: number;
+  topo: Topology;
+  derived: DerivedFragment | undefined;
+  derivedFor: Fragment | null;
+  atoms: Map<Id, AtomRec>;
+  bonds: Map<Id, Bond>;
+  gBonds: SVGGElement;
+  gAtoms: SVGGElement;
+  bondNodes: Keyed;
+  atomNodes: Keyed;
+  circleNodes: Keyed;
+}
+
+interface TextRec { ref: DocObject; styleKey: string; epoch: number; box: Box; node: SVGGElement }
+
+type TextLike = TextObject | CaptionObject;
+
+export interface RenderStats { fragments: number; atoms: number; bonds: number; patched: number; ms: number }
+
+export interface FormChemRenderer extends Renderer {
+  setPage(id: Id | null): void;
+  stats(): RenderStats;
+}
+
+const LAYERS = ['page', 'bonds', 'atoms', 'text', 'selection', 'hover', 'warnings', 'preview'] as const;
+type LayerName = (typeof LAYERS)[number];
+
+function effectiveDoc(state: RenderState): FormChemDocument {
+  if (!state.preview?.length) return state.doc;
+  try {
+    return applyOps(state.doc, state.preview).doc;
+  } catch {
+    return state.doc;
+  }
+}
+
+function flatten(doc: FormChemDocument, ids: readonly Id[], out: Id[] = [], seen = new Set<Id>()): Id[] {
+  for (const id of ids) {
+    const o = doc.objects[id];
+    if (!o || o.hidden || seen.has(id)) continue;
+    seen.add(id);
+    if (o.kind === 'group') flatten(doc, o.children, out, seen);
+    else out.push(id);
+  }
+  return out;
+}
+
+const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+
+export function createRenderer(): FormChemRenderer {
+  let svg: SVGSVGElement | null = null;
+  let root: SVGGElement | null = null;
+  const layers = {} as Record<LayerName, SVGGElement>;
+  let pageRect: SVGRectElement | null = null;
+  let pageId: Id | null = null;
+  let last: RenderState | null = null;
+  let doc: FormChemDocument | null = null;
+  let order: Id[] = [];
+  const frags = new Map<Id, FragRec>();
+  const texts = new Map<Id, TextRec>();
+  let textNodes: Keyed | null = null;
+  let selection: MarkLayer | null = null;
+  let hover: MarkLayer | null = null;
+  let warnings: MarkLayer | null = null;
+  let preview: MarkLayer | null = null;
+  let overlayInputs: unknown[] = [];
+  let stats: RenderStats = { fragments: 0, atoms: 0, bonds: 0, patched: 0, ms: 0 };
+  let fontWatch: (() => void) | null = null;
+
+  const styleFor = (d: FormChemDocument, obj: DocObject, prev: { styleRefs: unknown[]; style: Style; styleKey: string } | undefined): { styleRefs: unknown[]; style: Style; styleKey: string } => {
+    const refs = [d.style, d.presets, obj.style];
+    if (prev && sameList(prev.styleRefs, refs)) return prev;
+    const style = resolveStyle(d, obj);
+    const styleKey = JSON.stringify(style);
+    if (prev && prev.styleKey === styleKey) return { styleRefs: refs, style: prev.style, styleKey };
+    return { styleRefs: refs, style, styleKey };
+  };
+
+  function newFrag(id: Id): FragRec {
+    const gBonds = svgEl('g', { class: 'fc-frag-bonds', 'data-id': id });
+    const gAtoms = svgEl('g', { class: 'fc-frag-atoms', 'data-id': id });
+    layers.bonds.appendChild(gBonds);
+    layers.atoms.appendChild(gAtoms);
+    const circles = svgEl('g', { class: 'fc-circles' });
+    gBonds.appendChild(circles);
+    return {
+      frag: null, styleRefs: [], style: resolveStyle(doc!), styleKey: '', colour: '', epoch: -1,
+      topo: { adj: new Map(), rings: [], bondRings: new Map(), atomRings: new Map() },
+      derived: undefined, derivedFor: null,
+      atoms: new Map(), bonds: new Map(), gBonds, gAtoms,
+      bondNodes: new Keyed(gBonds, (bid) => svgEl('g', { class: 'fc-bond', 'data-id': bid })),
+      atomNodes: new Keyed(gAtoms, (aid) => svgEl('g', { class: 'fc-atom', 'data-id': aid })),
+      circleNodes: new Keyed(circles, (k) => svgEl('g', { class: 'fc-ring', 'data-ring': k })),
+    };
+  }
+
+  function neighbours(rec: FragRec, frag: Fragment, atom: Id): Neighbour[] {
+    const out: Neighbour[] = [];
+    for (const n of rec.topo.adj.get(atom) ?? []) {
+      const a = frag.atoms[n.atom];
+      const b = frag.bonds[n.bond];
+      if (a && b) out.push({ atom: a, bond: b });
+    }
+    return out;
+  }
+
+  function syncFragment(id: Id, frag: Fragment, derived: DerivedFragment | undefined): number {
+    let rec = frags.get(id);
+    if (!rec) {
+      rec = newFrag(id);
+      frags.set(id, rec);
+    }
+    const st = styleFor(doc!, frag, rec);
+    const styleChanged = st.styleKey !== rec.styleKey;
+    const epochChanged = rec.epoch !== measure.epoch;
+    const derivedChanged = derived !== rec.derived;
+    if (rec.frag === frag && !styleChanged && !epochChanged && !derivedChanged) return 0;
+
+    const prevFrag = rec.frag;
+    const full = !prevFrag || styleChanged || epochChanged;
+    rec.styleRefs = st.styleRefs;
+    rec.style = st.style;
+    rec.styleKey = st.styleKey;
+    rec.epoch = measure.epoch;
+    const colour = frag.color ?? rec.style.foreground;
+    const colourChanged = colour !== rec.colour;
+    rec.colour = colour;
+    if (styleChanged) {
+      const lw = `--fc-lw:${fmt(rec.style.line_width)}px`;
+      rec.gBonds.setAttribute('style', lw);
+      rec.gAtoms.setAttribute('style', lw);
+    }
+
+    const d0 = new Set<Id>();
+    let topoChanged = !prevFrag;
+    const oldTopo = rec.topo;
+    if (prevFrag && prevFrag.bonds !== frag.bonds) {
+      for (const [bid, b] of Object.entries(frag.bonds)) {
+        const old = rec.bonds.get(bid);
+        if (old === b) continue;
+        d0.add(b.a);
+        d0.add(b.b);
+        if (!old || old.a !== b.a || old.b !== b.b) topoChanged = true;
+        if (old) {
+          d0.add(old.a);
+          d0.add(old.b);
+        }
+      }
+      for (const [bid, old] of rec.bonds) {
+        if (frag.bonds[bid]) continue;
+        topoChanged = true;
+        d0.add(old.a);
+        d0.add(old.b);
+      }
+    }
+    if (prevFrag && prevFrag.atoms !== frag.atoms) {
+      for (const [aid, a] of Object.entries(frag.atoms)) if (rec.atoms.get(aid)?.ref !== a) d0.add(aid);
+      for (const aid of rec.atoms.keys()) if (!frag.atoms[aid]) d0.add(aid);
+    }
+    if (topoChanged || full) rec.topo = perceive(frag);
+
+    if (derivedChanged) {
+      rec.derived = derived;
+      rec.derivedFor = frag;
+      const imp = derived?.implicit_h;
+      if (imp) for (const [aid, r] of rec.atoms) if (imp[aid] !== undefined && imp[aid] !== r.h && !frag.atoms[aid]?.hydrogens) d0.add(aid);
+    }
+
+    const labelDirty = new Set<Id>();
+    const bondDirty = new Set<Id>();
+    if (full || colourChanged) {
+      for (const aid of Object.keys(frag.atoms)) labelDirty.add(aid);
+      for (const bid of Object.keys(frag.bonds)) bondDirty.add(bid);
+    } else {
+      for (const aid of d0) {
+        labelDirty.add(aid);
+        for (const n of rec.topo.adj.get(aid) ?? []) labelDirty.add(n.atom);
+        for (const n of oldTopo.adj.get(aid) ?? []) labelDirty.add(n.atom);
+      }
+      for (const aid of labelDirty) for (const n of rec.topo.adj.get(aid) ?? []) bondDirty.add(n.bond);
+      for (const topo of topoChanged ? [rec.topo, oldTopo] : [rec.topo]) {
+        for (const aid of d0) for (const ri of topo.atomRings.get(aid) ?? []) for (const bid of topo.rings[ri].bonds) bondDirty.add(bid);
+      }
+      for (const [bid, b] of Object.entries(frag.bonds)) if (rec.bonds.get(bid) !== b) bondDirty.add(bid);
+    }
+
+    const useDerived = rec.derivedFor === frag ? rec.derived?.implicit_h : undefined;
+    let patched = 0;
+    for (const aid of labelDirty) {
+      const atom = frag.atoms[aid];
+      if (!atom) {
+        rec.atoms.delete(aid);
+        rec.atomNodes.drop(aid);
+        continue;
+      }
+      const nbrs = neighbours(rec, frag, aid);
+      const h = atom.hydrogens ?? useDerived?.[aid] ?? implicitHydrogens(atom, nbrs.map((n) => n.bond));
+      const view = atomView(atom, nbrs, rec.style, h, atomColour(atom, rec.style, frag.color));
+      rec.atoms.set(aid, { ref: atom, h, view });
+      if (!view.specs.length) rec.atomNodes.drop(aid);
+      else if (rec.atomNodes.patch(aid, view.specs)) patched++;
+    }
+
+    const circled = new Set<number>();
+    if (rec.style.aromatic_circle) {
+      rec.topo.rings.forEach((r, i) => {
+        if (r.bonds.length >= 5 && r.bonds.every((bid) => frag.bonds[bid]?.order === 1.5)) circled.add(i);
+      });
+    }
+    const ctx: BondCtx = {
+      frag, style: rec.style, topo: rec.topo, circled, colour,
+      view: (aid) => rec!.atoms.get(aid)?.view,
+    };
+    let zMoved = false;
+    for (const bid of bondDirty) {
+      const bond = frag.bonds[bid];
+      if (!bond) {
+        rec.bondNodes.drop(bid);
+        continue;
+      }
+      if ((bond.z ?? 0) !== (rec.bonds.get(bid)?.z ?? 0)) zMoved = true;
+      const specs = bondView(bond, { ...ctx, colour: bond.color ?? colour });
+      if (!specs.length) rec.bondNodes.drop(bid);
+      else if (rec.bondNodes.patch(bid, specs)) patched++;
+    }
+    for (const bid of rec.bonds.keys()) if (!frag.bonds[bid]) rec.bondNodes.drop(bid);
+    if (prevFrag?.bonds !== frag.bonds) rec.bonds = new Map(Object.entries(frag.bonds));
+    if (zMoved) {
+      const sorted = Object.values(frag.bonds).sort((p, q) => (p.z ?? 0) - (q.z ?? 0));
+      for (const b of sorted) {
+        const node = rec.bondNodes.nodes.get(b.id)?.node;
+        if (node) rec.gBonds.appendChild(node);
+      }
+    }
+
+    const ringKeys = new Set<string>();
+    for (const ri of circled) {
+      const ring = rec.topo.rings[ri];
+      ringKeys.add(ring.key);
+      rec.circleNodes.patch(ring.key, circleView(frag, rec.topo, ri, rec.style, colour));
+    }
+    rec.circleNodes.keep(ringKeys);
+    rec.frag = frag;
+    return patched;
+  }
+
+  function dropFragment(id: Id): void {
+    const rec = frags.get(id);
+    if (!rec) return;
+    rec.gBonds.remove();
+    rec.gAtoms.remove();
+    frags.delete(id);
+  }
+
+  function syncText(id: Id, obj: TextLike): number {
+    const prev = texts.get(id);
+    const st = styleFor(doc!, obj, undefined);
+    if (prev && prev.ref === obj && prev.styleKey === st.styleKey && prev.epoch === measure.epoch) return 0;
+    const view = textView(obj, st.style, obj.color ?? st.style.foreground);
+    const node = textNodes!.get(id);
+    texts.set(id, { ref: obj, styleKey: st.styleKey, epoch: measure.epoch, box: view.box, node });
+    return textNodes!.patch(id, view.specs) ? 1 : 0;
+  }
+
+  function contentBounds(d: FormChemDocument, ids: readonly Id[]): Box | null {
+    const boxes: Box[] = [];
+    for (const id of ids) {
+      const b = geometry.objectBox(id);
+      if (b) boxes.push(b);
+    }
+    void d;
+    return union(boxes);
+  }
+
+  function syncPage(d: FormChemDocument, page: Page): void {
+    if (!pageRect) return;
+    const style = resolveStyle(d);
+    let box: Box;
+    if (page.size === 'auto') {
+      const m = page.margins ?? 36;
+      const c = contentBounds(d, order) ?? { x: 0, y: 0, w: 0, h: 0 };
+      box = { x: c.x - m, y: c.y - m, w: c.w + 2 * m, h: c.h + 2 * m };
+    } else {
+      box = { x: 0, y: 0, w: page.size.w, h: page.size.h };
+    }
+    const fill = page.background === null ? style.background : page.background ?? style.background;
+    setAttrs(pageRect, { x: fmt(box.x), y: fmt(box.y), width: fmt(box.w), height: fmt(box.h), fill, class: page.background === null ? 'fc-page fc-page-clear' : 'fc-page' });
+  }
+
+  const geometry: Geometry = {
+    bondLength: (f) => frags.get(f)?.style.bond_length ?? 14.4,
+    atomPos(f, a) {
+      const atom = frags.get(f)?.frag?.atoms[a];
+      return atom ? [atom.x, atom.y] : null;
+    },
+    atomBox: (f, a) => frags.get(f)?.atoms.get(a)?.view.box ?? null,
+    bondEnds(f, b) {
+      const frag = frags.get(f)?.frag;
+      const bond = frag?.bonds[b];
+      if (!frag || !bond) return null;
+      const p = frag.atoms[bond.a], q = frag.atoms[bond.b];
+      return p && q ? [[p.x, p.y] as V, [q.x, q.y] as V] : null;
+    },
+    objectBox(id) {
+      const t = texts.get(id);
+      if (t) return t.box;
+      const rec = frags.get(id);
+      if (rec?.frag) {
+        const boxes: Box[] = [];
+        for (const a of Object.values(rec.frag.atoms)) {
+          const lb = rec.atoms.get(a.id)?.view.box;
+          boxes.push(lb ?? { x: a.x, y: a.y, w: 0, h: 0 });
+        }
+        return union(boxes);
+      }
+      const o = doc?.objects[id];
+      if (o?.kind === 'group') {
+        const kids = flatten(doc!, o.children).map((k) => geometry.objectBox(k)).filter((b): b is Box => !!b);
+        return union(kids);
+      }
+      return null;
+    },
+  };
+
+  function splitKey(k: string): [Id, Id] | null {
+    const i = k.indexOf('/');
+    return i > 0 ? [k.slice(0, i), k.slice(i + 1)] : null;
+  }
+
+  function hoverMarks(h: Hit): Mark[] {
+    if (h.kind === 'atom') return [{ kind: 'atom', frag: h.frag, id: h.atom }];
+    if (h.kind === 'bond') return [{ kind: 'bond', frag: h.frag, id: h.bond }];
+    if (h.kind === 'object') return [{ kind: 'object', id: h.object }];
+    return [];
+  }
+
+  function syncOverlays(state: RenderState, d: FormChemDocument): void {
+    const inputs = [d, state.selection, state.hover, state.derived, state.preview];
+    if (sameList(inputs, overlayInputs)) return;
+    overlayInputs = inputs;
+    const sel: Mark[] = [];
+    for (const k of state.selection.atoms) {
+      const s = splitKey(k);
+      if (s) sel.push({ kind: 'atom', frag: s[0], id: s[1] });
+    }
+    for (const k of state.selection.bonds) {
+      const s = splitKey(k);
+      if (s) sel.push({ kind: 'bond', frag: s[0], id: s[1] });
+    }
+    for (const id of state.selection.objects) sel.push({ kind: 'object', id });
+    selection!.sync(sel, geometry);
+    hover!.sync(hoverMarks(state.hover), geometry);
+
+    const warn: Mark[] = [];
+    if (state.derived) {
+      for (const [fid, df] of Object.entries(state.derived.fragments)) {
+        const frag = frags.get(fid)?.frag;
+        if (!frag) continue;
+        for (const e of df.valence_errors ?? []) {
+          const atom = frag.atoms[e.atom];
+          if (atom && !atom.ignore_warnings) warn.push({ kind: 'atom', frag: fid, id: e.atom });
+        }
+      }
+    }
+    warnings!.sync(warn, geometry);
+
+    const pv: Mark[] = [];
+    if (state.preview?.length) {
+      const t = touched(state.preview);
+      for (const [oid, r] of t.objects) {
+        if (!frags.has(oid) && !texts.has(oid)) continue;
+        if (r.whole && !r.atoms.size && !r.bonds.size) pv.push({ kind: 'object', id: oid });
+        for (const a of r.atoms) if (d.objects[oid] && (d.objects[oid] as Fragment).atoms?.[a]) pv.push({ kind: 'atom', frag: oid, id: a });
+        for (const b of r.bonds) if (d.objects[oid] && (d.objects[oid] as Fragment).bonds?.[b]) pv.push({ kind: 'bond', frag: oid, id: b });
+      }
+    }
+    preview!.sync(pv, geometry);
+  }
+
+  function render(state: RenderState): void {
+    if (!svg) return;
+    const t0 = performance.now();
+    const d = effectiveDoc(state);
+    doc = d;
+    const page = d.pages.find((p) => p.id === pageId) ?? d.pages[0];
+    const ids = page ? flatten(d, page.order) : [];
+    let patched = 0;
+    const live = new Set<Id>();
+    let atoms = 0, bonds = 0;
+    for (const id of ids) {
+      const o = d.objects[id];
+      live.add(id);
+      if (o.kind === 'fragment') {
+        patched += syncFragment(id, o, state.derived?.fragments[id]);
+        atoms += Object.keys(o.atoms).length;
+        bonds += Object.keys(o.bonds).length;
+      } else if (o.kind === 'text' || o.kind === 'caption') {
+        patched += syncText(id, o);
+      }
+    }
+    for (const id of [...frags.keys()]) if (!live.has(id) || d.objects[id]?.kind !== 'fragment') dropFragment(id);
+    for (const id of [...texts.keys()]) {
+      const k = d.objects[id]?.kind;
+      if (!live.has(id) || (k !== 'text' && k !== 'caption')) {
+        texts.delete(id);
+        textNodes!.drop(id);
+      }
+    }
+    if (!sameList(ids, order)) {
+      order = ids;
+      for (const id of ids) {
+        const f = frags.get(id);
+        if (f) {
+          layers.bonds.appendChild(f.gBonds);
+          layers.atoms.appendChild(f.gAtoms);
+        }
+        const t = textNodes!.nodes.get(id);
+        if (t) layers.text.appendChild(t.node);
+      }
+    }
+    if (page) syncPage(d, page);
+    syncOverlays(state, d);
+    stats = { fragments: frags.size, atoms, bonds, patched, ms: performance.now() - t0 };
+  }
+
+  function watchFonts(): void {
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    if (!fonts) return;
+    const relayout = (): void => {
+      measure.reset();
+      if (last) render(last);
+    };
+    const onDone = (): void => relayout();
+    fonts.addEventListener('loadingdone', onDone);
+    fontWatch = () => fonts.removeEventListener('loadingdone', onDone);
+    void Promise.all([fonts.load('10px "Arimo"'), fonts.load('bold 10px "Arimo"'), fonts.load('10px "Tinos"')]).then(
+      (faces) => {
+        if (faces.some((f) => f.length)) relayout();
+      },
+      () => undefined,
+    );
+  }
+
+  return {
+    mount(el: SVGSVGElement): void {
+      svg = el;
+      svg.classList.add('fc-canvas');
+      root = svgEl('g', { class: 'fc-root' });
+      for (const name of LAYERS) {
+        const g = svgEl('g', { class: `fc-layer fc-layer-${name}` });
+        layers[name] = g;
+        root.appendChild(g);
+      }
+      pageRect = svgEl('rect', { class: 'fc-page' });
+      layers.page.appendChild(pageRect);
+      textNodes = new Keyed(layers.text, (id) => svgEl('g', { class: 'fc-text-obj', 'data-id': id }));
+      selection = new MarkLayer(layers.selection, 'fc-sel');
+      hover = new MarkLayer(layers.hover, 'fc-hover');
+      warnings = new MarkLayer(layers.warnings, 'fc-warn', 1.25);
+      preview = new MarkLayer(layers.preview, 'fc-preview', 0.8);
+      svg.appendChild(root);
+      watchFonts();
+      if (last) render(last);
+    },
+    update(state: RenderState): void {
+      last = state;
+      render(state);
+    },
+    setViewport(v: Viewport): void {
+      if (!root || !svg) return;
+      const tf = `translate(${fmt(v.x)} ${fmt(v.y)}) scale(${v.zoom})`;
+      if (root.getAttribute('transform') !== tf) root.setAttribute('transform', tf);
+      svg.style.setProperty('--fc-zoom', String(v.zoom * (window.devicePixelRatio || 1)));
+    },
+    labelBox(frag: Id, atom: Id) {
+      const b = frags.get(frag)?.atoms.get(atom)?.view.box;
+      return b ? { x: b.x, y: b.y, w: b.w, h: b.h } : null;
+    },
+    setPage(id: Id | null): void {
+      if (id === pageId) return;
+      pageId = id;
+      if (last) render(last);
+    },
+    stats: () => stats,
+    destroy(): void {
+      fontWatch?.();
+      fontWatch = null;
+      root?.remove();
+      svg?.classList.remove('fc-canvas');
+      svg?.style.removeProperty('--fc-zoom');
+      frags.clear();
+      texts.clear();
+      order = [];
+      overlayInputs = [];
+      svg = null;
+      root = null;
+      pageRect = null;
+      textNodes = null;
+      last = null;
+      doc = null;
+    },
+  };
+}
