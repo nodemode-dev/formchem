@@ -62,7 +62,8 @@ async def recover(doc_id: str) -> dict:
 async def new_document(body: dict = Body(default={})) -> dict:
     title = body.get("title") if isinstance(body.get("title"), str) else None
     preset = body.get("preset") if isinstance(body.get("preset"), str) else "journal-1996"
-    return await STORE.new(title, preset)
+    style = body.get("style") if isinstance(body.get("style"), dict) else None
+    return await STORE.new(title, preset, style)
 
 
 @router.post("/api/documents/open", dependencies=GUARD)

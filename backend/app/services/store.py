@@ -42,6 +42,31 @@ class StoreError(ValueError):
     pass
 
 
+STYLE_NUMBERS = {"bond_length": (4.0, 72.0), "line_width": (0.1, 8.0), "bold_width": (0.5, 16.0)}
+LABEL_SIZE = (4.0, 48.0)
+
+
+def _number(value: object, low: float, high: float) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return None
+    return round(min(high, max(low, float(value))), 3)
+
+
+def _style_on_top(base: dict, given: dict | None) -> dict:
+    if not isinstance(given, dict):
+        return base
+    out = dict(base)
+    for key, (low, high) in STYLE_NUMBERS.items():
+        found = _number(given.get(key), low, high)
+        if found is not None:
+            out[key] = found
+    label = given.get("label_font")
+    size = _number(label.get("size"), *LABEL_SIZE) if isinstance(label, dict) else None
+    if size is not None and isinstance(out.get("label_font"), dict):
+        out["label_font"] = {**out["label_font"], "size": size}
+    return out
+
+
 @dataclass
 class Session:
     doc: dict
@@ -130,8 +155,9 @@ class Store:
             self.sessions[s.id] = s
         return s
 
-    async def new(self, title: str | None = None, preset: str = "journal-1996") -> dict:
+    async def new(self, title: str | None = None, preset: str = "journal-1996", style: dict | None = None) -> dict:
         doc = model.empty_document(title or "Untitled", _locale(), f"formchem {__version__}", preset)
+        doc["style"] = _style_on_top(doc["style"], style)
         s = self.add(doc, dirty=False)
         await self._announce("opened", s)
         return self.info(s)
