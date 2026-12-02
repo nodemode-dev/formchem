@@ -169,34 +169,42 @@ export class DocumentActions {
   async undo(): Promise<void> { await session.active?.undo(); }
   async redo(): Promise<void> { await session.active?.redo(); }
 
-  async insertSmiles(): Promise<void> {
-    const text = await promptName(t('Structure from SMILES'), '', t('Insert'), t('SMILES'));
-    if (!text) return;
+  async insertSmiles(given?: string): Promise<string | undefined> {
+    const fromAgent = typeof given === 'string';
+    const refuse = (text: string): undefined => {
+      toast(text, 'error');
+      if (fromAgent) throw new Error(text);
+      return undefined;
+    };
+    const text = fromAgent ? given.trim() : await promptName(t('Structure from SMILES'), '', t('Insert'), t('SMILES'));
+    if (!text) return fromAgent ? refuse(`${t('Could not read the SMILES')}: ${t('it holds no structure')}`) : undefined;
     const had = session.active;
     let answer: ParseAnswer;
     try {
       answer = await post<ParseAnswer>(PARSE_URL, { text, ...(had ? { bond_length: resolveStyle(had.doc).bond_length } : {}) });
     } catch (e) {
-      toast(`${t('Could not read the SMILES')}: ${errText(e)}`, 'error');
-      return;
+      return refuse(`${t('Could not read the SMILES')}: ${errText(e)}`);
     }
     const frags = (answer.fragments ?? []).filter((f) => isFragment(f) && Object.keys(f.atoms).length > 0);
-    if (!frags.length) {
-      toast(`${t('Could not read the SMILES')}: ${answer.warnings?.find((w) => w?.text)?.text ?? t('it holds no structure')}`, 'error');
-      return;
-    }
-    const c = session.active ?? await session.create(this.createOpts()).catch((e: unknown) => { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); return null; });
-    if (!c) return;
+    if (!frags.length) return refuse(`${t('Could not read the SMILES')}: ${answer.warnings?.find((w) => w?.text)?.text ?? t('it holds no structure')}`);
+    let created = '';
+    const c = session.active ?? await session.create(this.createOpts()).catch((e: unknown) => { created = errText(e); return null; });
+    if (!c) return refuse(`${t('Could not create a drawing')}: ${created}`);
     const ops = this.placeOps(c, frags);
-    if (!ops) return;
+    if (!ops) {
+      if (fromAgent) throw new Error(t('The drawing has no page to insert into.'));
+      return undefined;
+    }
     let errors: string[] = [];
     const offReject = c.on((e) => { if (e.type === 'rejected') errors = e.errors; });
     const tx = c.commit(t('Insert Structure from SMILES'), ops);
     offReject();
-    if (!tx) { toast(`${t('Could not insert the structure')}: ${errors[0] ?? ''}`, 'error'); return; }
+    if (!tx) return refuse(`${t('Could not insert the structure')}: ${errors[0] ?? ''}`);
     this.hooks.inserted?.(c, frags);
     const note = answer.warnings?.find((w) => w?.text)?.text;
     if (note) toast(note);
+    const count = frags.length === 1 ? '1 fragment' : `${frags.length} fragments`;
+    return `Inserted ${count} (${frags.map((f) => f.id).join(', ')}) into "${c.title || 'Untitled'}" (${c.id}) as one undo step${note ? `; note: ${note}` : ''}`;
   }
 
   private placeOps(c: EngineDocumentClient, frags: Fragment[]): Op[] | null {
