@@ -46,6 +46,7 @@ export interface ToolPointer {
 
 export interface ToolContext {
   client: DocumentClient;
+  page(): Id;
   style(): Style;
   hitTest(p: Point, opts?: { ignoreAtoms?: ReadonlySet<string> }): Hit;
   selection(): Selection;

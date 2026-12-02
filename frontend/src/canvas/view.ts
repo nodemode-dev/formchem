@@ -209,6 +209,7 @@ export class CanvasView {
     this.ctx = {
       view,
       get client(): DocumentClient { return view.requireClient(); },
+      page: () => view.page()?.id ?? view.requireClient().view.pages[0].id,
       style: () => view.style(),
       hitTest: (p, o) => view.hitTest(p, o),
       selection: () => view.sel,
