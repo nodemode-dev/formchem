@@ -1,7 +1,7 @@
 import { get, post } from '../io/api';
 import { live as sharedLive, type LiveClient, type LiveMessage } from '../io/live';
 import { DOCUMENTS, EngineDocumentClient, type DocumentInfo } from './client';
-import type { Id } from './model';
+import type { Id, StyleOverride } from './model';
 
 export interface RecentItem {
   id: string;
@@ -84,7 +84,7 @@ export class Session {
     return client;
   }
 
-  async create(opts: { title?: string; preset?: string } = {}): Promise<EngineDocumentClient> {
+  async create(opts: { title?: string; preset?: string; style?: StyleOverride } = {}): Promise<EngineDocumentClient> {
     const info = await post<DocumentInfo>(`${DOCUMENTS}/new`, opts);
     const client = await this.attach(info.id);
     this.activate(client.id);

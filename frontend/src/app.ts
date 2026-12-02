@@ -230,6 +230,7 @@ export function startApp(): ShellHosts {
     placement: (c) => canvas.placement(c),
     inserted: (c, frags) => canvas.inserted(c, frags),
     preset: () => canvas.preset(),
+    style: () => canvas.style(),
   });
   const openItem = (item: LibraryItem): void => {
     if (item.path) void docs.openPath(item.path);

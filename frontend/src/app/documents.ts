@@ -1,5 +1,5 @@
 import type { EngineDocumentClient } from '../engine/client';
-import { fragmentBounds, isFragment, pageSizeFor, resolveStyle, type Fragment, type Id, type Point } from '../engine/model';
+import { fragmentBounds, isFragment, pageSizeFor, resolveStyle, type Fragment, type Id, type Point, type StyleOverride } from '../engine/model';
 import type { Op } from '../engine/ops';
 import { session } from '../engine/session';
 import { t } from '../i18n';
@@ -19,6 +19,7 @@ export interface DocumentHooks {
   changed?(client: EngineDocumentClient, kind: 'opened' | 'changed'): void;
   placement?(client: EngineDocumentClient): { page: Id; at: Point } | null;
   preset?(): string | undefined;
+  style?(): StyleOverride | undefined;
   inserted?(client: EngineDocumentClient, fragments: Fragment[]): void;
 }
 
@@ -68,9 +69,10 @@ export class DocumentActions {
     try { await session.create(this.createOpts()); } catch (e) { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); }
   }
 
-  private createOpts(): { preset?: string } {
+  private createOpts(): { preset?: string; style?: StyleOverride } {
     const preset = this.hooks.preset?.();
-    return preset ? { preset } : {};
+    const style = this.hooks.style?.();
+    return { ...(preset ? { preset } : {}), ...(style ? { style } : {}) };
   }
 
   async openPath(path: string): Promise<EngineDocumentClient | null> {

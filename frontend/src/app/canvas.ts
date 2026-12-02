@@ -5,10 +5,10 @@ import type { RenderDisplay } from '../canvas/types';
 import { CanvasView } from '../canvas/view';
 import { commands } from '../commands/registry';
 import type { EngineDocumentClient } from '../engine/client';
-import type { Fragment, Id, Point } from '../engine/model';
+import type { Fragment, Id, Point, StyleOverride } from '../engine/model';
 import { session } from '../engine/session';
 import { setAnalysisScope } from '../ui/analysis-panel';
-import { loadSettings, pref, PREFS_EVENT } from '../ui/prefs/store';
+import { drawStyleOverride, drawStylePreset, loadSettings, pref, PREFS_EVENT } from '../ui/prefs/store';
 import { mountToolRail, type ToolRail } from '../ui/tool-rail';
 import { registerCanvasCommands } from './canvas-commands';
 import { commandStateChanged } from './commands-shell';
@@ -21,14 +21,8 @@ export interface MountedCanvas {
   placement(client: EngineDocumentClient): { page: Id; at: Point } | null;
   inserted(client: EngineDocumentClient, fragments: Fragment[]): void;
   preset(): string | undefined;
+  style(): StyleOverride;
 }
-
-const PRESET_FOR: Record<string, string> = {
-  journal1996: 'journal-1996',
-  journalCompact: 'journal-b',
-  presentation: 'large-screen',
-  largePrint: 'new-document',
-};
 
 function display(): RenderDisplay {
   const carbons = pref('carbonLabels');
@@ -87,7 +81,10 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
       view.setSelection(sel);
     },
     preset() {
-      return PRESET_FOR[pref('drawStyle')];
+      return drawStylePreset(pref('drawStyle'));
+    },
+    style() {
+      return drawStyleOverride();
     },
   };
 }
