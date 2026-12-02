@@ -69,10 +69,12 @@ export function loadSettings(fresh = false): Promise<Settings> {
 
 export function settingsNow(): Settings { return cache; }
 
-export function pref<K extends PrefKey>(key: K): (typeof ENGINE_DEFAULTS)[K] {
+type Widen<T> = T extends boolean ? boolean : T extends number ? number : T extends string ? string : T;
+
+export function pref<K extends PrefKey>(key: K): Widen<(typeof ENGINE_DEFAULTS)[K]> {
   const v = cache[key];
   const d = ENGINE_DEFAULTS[key];
-  return (typeof v === typeof d ? v : d) as (typeof ENGINE_DEFAULTS)[K];
+  return (typeof v === typeof d ? v : d) as Widen<(typeof ENGINE_DEFAULTS)[K]>;
 }
 
 function announce(keys: string[]): void {
