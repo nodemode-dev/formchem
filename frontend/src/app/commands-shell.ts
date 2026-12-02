@@ -35,6 +35,12 @@ export interface ShellCommandDeps {
   selectAll(): unknown;
   showGrid(): unknown;
   helpGithub(): unknown;
+  saveDocument(): unknown;
+  saveAs(): unknown;
+  saveCopy(): unknown;
+  closeDocument(): unknown;
+  insertSmiles(): unknown;
+  hasDocument(): boolean;
   canUndo?(): boolean;
   canRedo?(): boolean;
   gridOn?(): boolean;
@@ -87,6 +93,16 @@ function fieldEdit(kind: 'cut' | 'copy' | 'paste'): boolean {
   return true;
 }
 
+export const FIELD_NATIVE = new Set(['undo', 'redo', 'cut', 'copy', 'paste', 'select-all']);
+const NO_DRAWING = 'Open or create a drawing first';
+
+function fieldHistory(kind: 'undo' | 'redo'): boolean {
+  const f = focusedField();
+  if (!f) return false;
+  document.execCommand(kind);
+  return true;
+}
+
 function fieldSelectAll(): boolean {
   const f = focusedField();
   if (!f) return false;
@@ -127,9 +143,9 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'open-recent', label: () => t('Open Recent'), group: 'File', icon: 'history', description: 'Opens a drawing from the Home library; without a path it shows Home.', params: { path: { type: 'string', description: 'Path of the drawing to open' } }, run: openRecent },
     { id: 'new-window', label: () => t('New Window'), group: 'File', icon: 'newWindow', run: () => deps.newWindow() },
     { id: 'close-window', label: () => t('Close Window'), group: 'File', run: () => deps.closeWindow() },
-    later('save', 'Save', 'File', '0.3.0', 'save'),
-    later('save-as', 'Save As...', 'File', '0.3.0'),
-    later('save-copy', 'Save a Copy...', 'File', '0.3.0'),
+    { id: 'save', label: () => t('Save'), group: 'File', keys: ['Mod+S'], icon: 'save', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveDocument() },
+    { id: 'save-as', label: () => t('Save As...'), group: 'File', keys: ['Shift+Mod+S'], when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveAs() },
+    { id: 'save-copy', label: () => t('Save a Copy...'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveCopy() },
     later('import', 'Import...', 'File', '0.7.0', 'upload'),
     later('export-png', 'Export as PNG...', 'File', '0.7.0', 'fileImage'),
     later('export-svg', 'Export as SVG...', 'File', '0.7.0'),
@@ -139,10 +155,10 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('export-smiles', 'Export as SMILES...', 'File', '0.7.0'),
     later('print', 'Print...', 'File', '0.7.0'),
     { id: 'preferences', label: preferencesLabel, group: 'File', keys: ['Mod+,'], icon: 'settings', run: () => deps.preferences() },
-    later('close-document', 'Close Drawing', 'File', '0.3.0'),
+    { id: 'close-document', label: () => t('Close Drawing'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.closeDocument() },
 
-    { id: 'undo', label: () => t('Undo'), group: 'Edit', icon: 'undo', enabled: () => deps.canUndo?.() ?? false, run: () => deps.undo() },
-    { id: 'redo', label: () => t('Redo'), group: 'Edit', icon: 'redo', enabled: () => deps.canRedo?.() ?? false, run: () => deps.redo() },
+    { id: 'undo', label: () => t('Undo'), group: 'Edit', keys: ['Mod+Z'], icon: 'undo', mutates: true, enabled: () => !!focusedField() || (deps.canUndo?.() ?? false), run: () => (fieldHistory('undo') ? undefined : deps.undo()) },
+    { id: 'redo', label: () => t('Redo'), group: 'Edit', keys: ['Shift+Mod+Z', 'Mod+Y'], icon: 'redo', mutates: true, enabled: () => !!focusedField() || (deps.canRedo?.() ?? false), run: () => (fieldHistory('redo') ? undefined : deps.redo()) },
     { id: 'cut', label: () => t('Cut'), group: 'Edit', icon: 'cut', when: 'A text field has focus', enabled: () => { const f = focusedField(); return !!f && hasSelection(f); }, run: fieldOr('cut', deps.cut) },
     { id: 'copy', label: () => t('Copy'), group: 'Edit', icon: 'copy', when: 'A text field has focus', enabled: () => { const f = focusedField(); return !!f && hasSelection(f); }, run: fieldOr('copy', deps.copy) },
     later('copy-smiles', 'Copy as SMILES', 'Edit', '0.7.0'),
@@ -169,7 +185,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'command-palette', label: () => t('Find a Command...'), group: 'View', keys: ['Shift+Mod+P'], icon: 'commandPalette', run: () => deps.palette() },
     { id: 'menus-in-window', label: () => t('Menus in Window'), group: 'View', when: 'macOS desktop only', enabled: () => inTauri() && IS_MAC, checked: menusInWindowOn, run: () => deps.menusInWindow() },
 
-    later('insert-smiles', 'Structure from SMILES...', 'Insert', '0.4.0'),
+    { id: 'insert-smiles', label: () => t('Structure from SMILES...'), group: 'Insert', mutates: true, description: 'Asks for a SMILES string and adds the structure to the middle of the first page as one undo step.', run: () => deps.insertSmiles() },
     later('insert-name', 'Structure from Name...', 'Insert', '0.9.0'),
     later('insert-template', 'Template...', 'Insert', '0.4.0', 'template'),
     later('insert-text', 'Text', 'Insert', '0.4.0', 'textBox'),

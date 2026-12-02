@@ -1,5 +1,7 @@
 import { mirrorCatalogue } from './app/catalogue';
-import { commandStateChanged, registerShellCommands } from './app/commands-shell';
+import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
+import { DocumentActions } from './app/documents';
+import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
 import { answerWindowTools } from './app/window-tools';
@@ -17,7 +19,7 @@ import { openContextMenu } from './ui/context-menu';
 import { anyDialogOpen } from './ui/dialogs';
 import { inTauri, isMac, mountOnce, q, revealApp, setClass } from './ui/dom';
 import { aboutDialog, helpDialog, openGitHub, reportIssueDialog, shortcutsDialog, systemInfoDialog, watchErrors, whatsNewDialog } from './ui/help-dialogs';
-import { chooseStructureFiles, Home, type Library, type LibraryItem, type ListKind } from './ui/home';
+import { Home, type Library, type LibraryItem, type ListKind } from './ui/home';
 import { MenuBar } from './ui/menu';
 import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
 import { preferencesDialog } from './ui/prefs';
@@ -92,10 +94,6 @@ const errText = (e: unknown): string => (e instanceof Error ? e.message : String
 const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
 const tauriWindow = (): Promise<typeof import('@tauri-apps/api/window')> => import('@tauri-apps/api/window');
 
-function openingLater(): void {
-  toast(t('Opening drawings arrives in 0.3.0 with documents.'));
-}
-
 async function openWindow(): Promise<void> {
   const url = new URL(location.pathname, location.origin).toString();
   if (inTauri()) { await (await tauriCore()).invoke('open_window', { url }); return; }
@@ -134,11 +132,11 @@ function recentCommands(lib: Library, open: (item: LibraryItem) => void): { ids:
 
 let cardOff: (() => void) | null = null;
 
-function cardMenu(kind: ListKind, item: LibraryItem, at: { x: number; y: number }, forget: (ids: string[]) => unknown): void {
+function cardMenu(kind: ListKind, item: LibraryItem, at: { x: number; y: number }, forget: (ids: string[]) => unknown, openItem: (item: LibraryItem) => unknown): void {
   const open = 'home-card-open', drop = 'home-card-forget';
   cardOff?.();
   const off = commands.register(
-    { id: open, label: () => t('Open'), group: 'Home', icon: 'folderOpen', when: 'Arrives in 0.3.0 with documents', enabled: () => false, run: () => undefined },
+    { id: open, label: () => t('Open'), group: 'Home', icon: 'folderOpen', when: 'The file is missing', enabled: () => kind === 'recent' && !!item.path && item.exists !== false, run: () => openItem(item) },
     { id: drop, label: () => t('Remove from Recent'), group: 'Home', icon: 'delete', run: () => forget([item.id]) },
   );
   const done = (): void => { if (cardOff === done) cardOff = null; off(); };
@@ -191,7 +189,11 @@ export function startApp(): ShellHosts {
 
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
-    if (isTyping(e.target) && !(isMac ? e.metaKey : e.ctrlKey)) return;
+    if (isTyping(e.target)) {
+      if (!(isMac ? e.metaKey : e.ctrlKey)) return;
+      const cmd = commands.forEvent(e);
+      if (cmd && FIELD_NATIVE.has(cmd.id)) return;
+    }
     commands.dispatch(e);
   });
 
@@ -206,7 +208,7 @@ export function startApp(): ShellHosts {
 
   reserveDock();
   const dock: Dock<'antigravity'> = new Dock(formchemDock({
-    context: () => 'FormChem window: no drawing open',
+    context: () => (session.active ? `FormChem window: drawing "${session.active.title}" open (document id ${session.active.id})` : 'FormChem window: no drawing open'),
     openSettings: () => commands.run('agents'),
     layerOpen: () => anyDialogOpen() || paletteOpen() || !!home?.isOpen(),
   }, () => dock));
@@ -217,13 +219,29 @@ export function startApp(): ShellHosts {
   const ext = mountExtensions({ host: h.workspace, commands, changed: rebuildNative });
   commands.register(...ext.baseCommands());
 
-  const chooseAndOpen = (): void => { void chooseStructureFiles().then((files) => { if (files.length) openingLater(); }); };
   const failed = (what: string) => (e: unknown): void => { toast(`${what}: ${errText(e)}`, 'error'); };
+  const docs = new DocumentActions({
+    showHome: () => home?.open('start'),
+    hideHome: leaveHome,
+    titleInput: h.docTitle,
+  });
+  const openItem = (item: LibraryItem): void => {
+    if (item.path) void docs.openPath(item.path);
+    else toast(t('This drawing has no file to open.'), 'error');
+  };
 
   registerShellCommands({
     home: () => home?.open('start'),
-    newDocument: leaveHome,
-    openFile: (path?: string) => { if (path) openingLater(); else chooseAndOpen(); },
+    newDocument: () => void docs.newDocument(),
+    openFile: (path?: string) => void (path ? docs.openPath(path) : docs.choose()),
+    saveDocument: () => void docs.save(),
+    saveAs: () => void docs.saveAs(),
+    saveCopy: () => void docs.saveCopy(),
+    closeDocument: () => void docs.close(),
+    insertSmiles: () => void docs.insertSmiles(),
+    hasDocument: () => docs.hasDocument(),
+    canUndo: () => docs.canUndo(),
+    canRedo: () => docs.canRedo(),
     preferences: () => preferencesDialog(),
     palette: openPalette,
     toggleAnalysis,
@@ -254,8 +272,8 @@ export function startApp(): ShellHosts {
       const opened = openContextMenu(r.left, r.bottom + 6, EXPORT_ITEMS, { onClose: () => { exportClosedAt = performance.now(); tools.setExportMenuOpen(false); } });
       tools.setExportMenuOpen(opened);
     },
-    undo: () => undefined,
-    redo: () => undefined,
+    undo: () => docs.undo(),
+    redo: () => docs.redo(),
     cut: () => undefined,
     copy: () => undefined,
     paste: () => undefined,
@@ -290,21 +308,25 @@ export function startApp(): ShellHosts {
   home = new Home(h.homeHost, {
     newDocument: () => commands.run('new-document'),
     openFile: () => commands.run('open'),
-    openFiles: () => openingLater(),
-    openRecent: () => openingLater(),
+    openFiles: (files) => void docs.openFiles(files),
+    openRecent: (id) => {
+      const item = home?.library().recent.find((it) => it.id === id);
+      if (item) openItem(item);
+    },
     preferences: () => commands.run('preferences'),
     agents: () => commands.run('agents'),
     runCommand: (id) => commands.run(id),
-    moreMenu: (kind, item, at) => cardMenu(kind, item, at, (ids) => home?.forget(ids)),
+    moreMenu: (kind, item, at) => cardMenu(kind, item, at, (ids) => home?.forget(ids), openItem),
     onLibrary: (lib) => {
       recentOff();
-      const next = recentCommands(lib, () => openingLater());
+      const next = recentCommands(lib, openItem);
       recentIds = next.ids;
       recentOff = next.off;
       rebuildNative();
     },
   });
-  home.open('start');
+  home.setPasteEnabled(true);
+  if (!session.active) home.open('start');
 
   answerWindowTools(commands, live);
   mirrorCatalogue(commands, live, () => menus);
