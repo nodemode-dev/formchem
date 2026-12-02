@@ -1,0 +1,46 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: var(--font-ui);
+  font-size: var(--fc-12);
+  line-height: 1.35;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+button, [role="button"], .ns-no-select { user-select: none; }
+input, textarea, select { user-select: text; font-family: inherit; }
+button { font-family: inherit; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+.icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.icon svg { width: 100%; height: 100%; }
+.icon.spin svg { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+body.animations-disabled * { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+#app { height: 100%; }
+#overlay-root { position: fixed; inset: 0; z-index: var(--z-menu); pointer-events: none; }
+#overlay-root > * { pointer-events: auto; }
+#toast-root { position: fixed; left: 50%; bottom: calc(var(--fc-status-h) + var(--space-3)); width: 0; height: 0; z-index: var(--z-toast); pointer-events: none; }
+#toast-root > * { position: absolute; left: 0; bottom: 0; width: max-content; transform: translate(-50%, var(--toast-y, 0px)); transition: transform 160ms ease; }
+body.nm-home #overlay-root { z-index: var(--z-home-modal); }
+body.nm-home #toast-root { z-index: var(--z-home-preview); }
+
+.fc-toast { max-width: 380px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font-size: var(--fc-12); box-shadow: var(--shadow-lg); pointer-events: auto; }
+.fc-toast.is-error { border-color: var(--danger-fill); color: var(--danger-text); }
+.fc-toast-undo { display: flex; align-items: center; gap: var(--space-3); }
+.fc-toast-undo > .fc-toast-text { flex: 1 1 auto; min-width: 0; }
+
+.fc-menu, .fc-dd-pop, .fc-flyout, .fc-search-pop, .fc-pop {
+  background: var(--glass-bg) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow) !important;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
