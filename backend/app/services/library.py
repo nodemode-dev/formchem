@@ -8,6 +8,7 @@ from pathlib import Path
 from app.core import config
 
 LISTS = ("recent", "templates", "databases", "trash")
+RECENT_CAP = 50
 _LOCK = threading.RLock()
 
 
@@ -108,6 +109,20 @@ def summary() -> dict:
 def recent() -> list[dict]:
     with _LOCK:
         return _lists(_read())["recent"]
+
+
+def remember(path: str | Path, name: str | None = None) -> dict:
+    p = Path(path).expanduser().resolve()
+    entry = {"path": str(p), "name": name or p.name, "opened": time.time()}
+    with _LOCK:
+        data = _read()
+        stored = data.get("recent") if isinstance(data.get("recent"), list) else []
+        key = item_id(str(p))
+        rest = [raw for raw in stored if (it := _recent_item(raw)) and it["id"] != key]
+        data["recent"] = [entry, *rest][:RECENT_CAP]
+        data["updated"] = time.time()
+        _write(data)
+    return _recent_item(entry) or entry
 
 
 def forget(ids: list[str] | None = None, paths: list[str] | None = None, everything: bool = False) -> dict:
