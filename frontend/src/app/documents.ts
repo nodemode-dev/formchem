@@ -1,5 +1,5 @@
 import type { EngineDocumentClient } from '../engine/client';
-import { fragmentBounds, isFragment, pageSizeFor, resolveStyle, type Fragment } from '../engine/model';
+import { fragmentBounds, isFragment, pageSizeFor, resolveStyle, type Fragment, type Id, type Point } from '../engine/model';
 import type { Op } from '../engine/ops';
 import { session } from '../engine/session';
 import { t } from '../i18n';
@@ -17,6 +17,8 @@ export interface DocumentHooks {
   hideHome(): void;
   titleInput: HTMLInputElement;
   changed?(client: EngineDocumentClient, kind: 'opened' | 'changed'): void;
+  placement?(client: EngineDocumentClient): { page: Id; at: Point } | null;
+  inserted?(client: EngineDocumentClient, fragments: Fragment[]): void;
 }
 
 interface ParseAnswer { fragments?: Fragment[]; warnings?: { text?: string }[] }
@@ -186,18 +188,21 @@ export class DocumentActions {
     const tx = c.commit(t('Insert Structure from SMILES'), ops);
     offReject();
     if (!tx) { toast(`${t('Could not insert the structure')}: ${errors[0] ?? ''}`, 'error'); return; }
+    this.hooks.inserted?.(c, frags);
     const note = answer.warnings?.find((w) => w?.text)?.text;
     if (note) toast(note);
   }
 
   private placeOps(c: EngineDocumentClient, frags: Fragment[]): Op[] | null {
-    const page = c.doc.pages[0];
+    const spot = this.hooks.placement?.(c) ?? null;
+    const page = c.doc.pages.find((p) => p.id === spot?.page) ?? c.doc.pages[0];
     if (!page) { toast(t('The drawing has no page to insert into.'), 'error'); return null; }
     const size = page.size === 'auto' ? pageSizeFor() : page.size;
+    const centre: Point = spot && spot.page === page.id ? spot.at : [size.w / 2, size.h / 2];
     const boxes = frags.map(fragmentBounds).filter((b): b is NonNullable<typeof b> => !!b);
     const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
     const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
-    const dx = size.w / 2 - (x0 + x1) / 2, dy = size.h / 2 - (y0 + y1) / 2;
+    const dx = centre[0] - (x0 + x1) / 2, dy = centre[1] - (y0 + y1) / 2;
     const ops: Op[] = [];
     for (const f of frags) {
       const atoms = Object.fromEntries(Object.entries(f.atoms).map(([id, a]) => [id, { ...a, x: +(a.x + dx).toFixed(3), y: +(a.y + dy).toFixed(3) }]));
