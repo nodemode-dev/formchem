@@ -101,6 +101,14 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 66. Rings are an exact minimum cycle basis · chem/rings.ts
 67. Where the second line of a double bond goes · chem/rings.ts
 68. The quick formula and the element palette · chem/formula.ts, chem/elements.ts
+69. DocumentActions is the one place documents are opened, saved and closed · app/documents.ts
+70. Saving with a name renames the drawing · app/documents.ts
+71. Insert SMILES is one transaction, placed on the page · app/documents.ts
+72. Save changes has three answers · ui/dialogs.ts askSaveChanges
+73. The title bar shows the drawing, its dirty mark and a rename field · ui/titlebar.ts, styles/titlebar.css
+74. The Analysis panel reads the derived cache · ui/analysis-panel.ts, ui/status.ts
+75. Edit commands leave text fields alone · app/commands-shell.ts, app.ts
+76. Extensions read and change the active drawing · extensions/host.ts
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -373,3 +381,35 @@ An explicit `double` position wins. Ring bonds go toward the centroid of the rin
 ## 68. The quick formula and the element palette · _v0.3.0 (chem/formula.ts, chem/elements.ts)
 
 `quickFormula` is a Hill formula (C, H, then alphabetical; alphabetical with no carbon) that counts isotopes under their element, skips `*` and `R#`, and counts superatoms through their expansion with the external bonds attached to the `attach` atoms. It is shown dimmed in the status bar until the engine's formula for the same revision arrives, so the bar is never empty and never wrong for long. The element palette is our own: two shades per element (light page, dark canvas), carbon returns null so it takes the text colour, and unlisted metals, noble gases and others fall back to three category colours.
+
+## 69. DocumentActions is the one place documents are opened, saved and closed · _v0.3.0 (app/documents.ts, app/commands-shell.ts, ui/home.ts)
+
+Home's New drawing, Open file, recent cards, the card menu, the hero drop and Paste SMILES, and the File menu all call `DocumentActions`: new, open by path, open by the Tauri dialog or a browser file input (an upload), save, Save As (Tauri save dialog with a `.fchem` filter; in a browser, a name prompt then a save by name), Save a Copy, close, undo, redo and insert SMILES. Having one place means a person cannot reach a different behaviour through a different door. It follows `session.onActive`: Home hides when a drawing becomes active and shows again when the last one closes (not at start), the title and dirty mark follow, `commandStateChanged()` runs on every document event, and the Analysis panel is fed. Save, Save As, Save a Copy and Close are enabled only while a drawing is open ("Open or create a drawing first" otherwise); Insert SMILES is always enabled. A close that is cancelled from the save question keeps the drawing open. `session.onRecent` refreshes Home's library, because a drawing saved while Home was closed was missing from File > Open Recent (0 rows before the fix, 1 after).
+
+## 70. Saving with a name renames the drawing · _v0.3.0 (app/documents.ts)
+
+A save that carries a name first commits one "Rename Drawing" transaction, so the title, the window title and the file name always agree. In a browser there is no file path to choose, so the name is the whole Save As. A drawing that has a saved path saves silently on the next Ctrl+S.
+
+## 71. Insert SMILES is one transaction, placed on the page · _v0.3.0 (app/documents.ts insertSmiles)
+
+The window asks the engine to parse (`POST /api/chem/parse`, at the drawing's style bond length) and refuses with the parser's own warning when nothing came back, and only after a successful parse is a drawing created (so Paste SMILES never leaves an empty one behind). Then one transaction, "Insert Structure from SMILES": `set objects[fid]` plus `ins pages[{id}].order` for each fragment, with all fragments shifted together so their joint box is centred on the page (its size, or `pageSizeFor()` for auto). One transaction means one undo step. From 0.4.0 the placement uses the visible centre of the view instead (see the wiring entries).
+
+## 72. Save changes has three answers · _v0.3.0 (ui/dialogs.ts askSaveChanges)
+
+`confirmAction` can give only two answers, and closing a dirty drawing needs three, so `askSaveChanges(name)` returns `save`, `discard` or `cancel` (Save, Don't Save, Cancel). It reuses the one Dialog base with its focus trap.
+
+## 73. The title bar shows the drawing, its dirty mark and a rename field · _v0.3.0 (ui/titlebar.ts setDocTitle, styles/titlebar.css)
+
+`setDocTitle(text, dirty)` sets `.fc-doc-slot.is-dirty`, which shows an accent dot; the space is reserved with a transparent `::after`, so there is no jump when the mark appears. The window title is `* Name - FormChem`. Renaming in the field commits one "Rename Drawing" transaction on Enter or blur, and Escape restores the old name; the field is never overwritten while it has focus. Process note: the two dirty-dot rules at the end of titlebar.css were appended with a shell heredoc and not with the Edit tool (commit 5861f92); the content is what an Edit would have written.
+
+## 74. The Analysis panel reads the derived cache · _v0.3.0 (ui/analysis-panel.ts, ui/status.ts, app.ts)
+
+`setAnalysisSource(client | null)`, `setAnalysisScope(fragmentIds | null)` and `refreshAnalysis()`. A null scope means the first page, with group children included. Values are patched with `setText` in a microtask after a tx, reset or derived event, never rebuilt. The derived cache must match `client.rev` and cover every fragment in scope; otherwise only the status bar shows the quick formula, dimmed (`setStatusFormula(text, pending)` fills `.fc-st-formula`, hidden when empty). One fragment shows its derived formula, mass (2 decimals), exact mass (4), m/z when charged, and elemental analysis. Several fragments sum the masses, take the formula from `documentCounts` with the derived hydrogens, weight the analysis by mass and compute m/z as summed exact mass over |total charge|. Measured: panel formula C9H8O4 and mass 180.16 within 0.07 to 0.107 s of inserting aspirin, and back to dashes within 0.04 s of an undo. `elemental_analysis` is read from the derived cache (backend entry 59).
+
+## 75. Edit commands leave text fields alone · _v0.3.0 (app/commands-shell.ts FIELD_NATIVE, app.ts)
+
+Undo (Mod+Z), redo (Shift+Mod+Z and Mod+Y), cut, copy, paste and select all are in `FIELD_NATIVE`: the window's keydown handler does not dispatch them while a text field has focus, because the registry's dispatch would call `preventDefault` and break the browser's own field undo and clipboard. Run from a menu with a field focused, undo and redo call `execCommand` on the field. Checked in the title field: typing then Ctrl+Z undid the typing only. Not checked: native menu accelerators in the Tauri shell.
+
+## 76. Extensions read and change the active drawing · _v0.3.0 (extensions/host.ts)
+
+The host is wired with `document: () => session.active`. `document.read` supports `all` (document plus derived when fresh), `page`, `selection` (empty lists until the canvas exists) and `json`; the head carries id, title, rev, dirty, path, page, `writable: true`, mode `edit`, format and format_version. `document.apply` has to fit the vendored bridge, which insists on `{command, args}`: `command` is `set`, `ins`, `del` or `move` with the op's fields in `args`, or `op` carries the whole op; the result is committed as one transaction with the given label, and a validation refusal is error -32004 with the first message. `document.opened` and `document.changed` carry `{id, title, rev, dirty}`. Undo grouping for mutating `app.run` commands is not wired: a mutating command already commits one transaction per run. Not run: any real extension.
