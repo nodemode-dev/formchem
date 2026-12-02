@@ -28,18 +28,23 @@
 
 ## Features
 
-FormChem starts from the FormAI family shell, so it looks and behaves like the other apps before the first bond is drawn.
+FormChem 0.2.0 is the FormAI family shell on a local engine: it looks and behaves like the other apps before the first bond is drawn.
 
 <table>
   <tr>
-    <td width="33%" valign="top"><h3>Home</h3>Start, Recent, Templates, Databases and Trash in one overlay, opened from the brand in the title bar.</td>
-    <td width="33%" valign="top"><h3>Preferences</h3>One dialog with a section rail and foldable sections, kept by the engine between launches.</td>
-    <td width="33%" valign="top"><h3>Menus and commands</h3>Menus that stay inside the window, right-click menus, and Find a Command over one command catalogue.</td>
+    <td width="33%" valign="top"><h3>Home</h3>Start, Recent, Templates, Databases and Trash in one overlay, opened from the brand in the title bar, with a hero you can drop a structure file on.</td>
+    <td width="33%" valign="top"><h3>Preferences</h3>One dialog with a section rail for General, Interface, Drawing, Chemistry, 3D, Files, Network and Plugins, kept by the engine between launches.</td>
+    <td width="33%" valign="top"><h3>Menus</h3>Twelve menus in the window with full keyboard use and right-click menus, or on macOS the native menu bar with a Menus in Window switch.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><h3>Terminal and agent dock</h3>Shell, Claude Code, Codex, Cursor and Antigravity tabs and a chat pane, with a question before an outside agent changes anything.</td>
-    <td width="33%" valign="top"><h3>Extensions</h3>Form extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel.</td>
-    <td width="33%" valign="top"><h3>Help and updates</h3>About, System Info, Report an Issue and Check for Updates, with the choice to skip a version.</td>
+    <td width="33%" valign="top"><h3>Find a Command</h3>One palette over the single command catalogue that also feeds the menus, the keyboard map and the agents. Commands for later versions show as off.</td>
+    <td width="33%" valign="top"><h3>Terminal and agent dock</h3>Shell, Claude Code, Codex, Cursor and Antigravity tabs and a Chat pane, with a question before an outside agent changes anything.</td>
+    <td width="33%" valign="top"><h3>Form extensions</h3>Extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel, and ask before they read a document.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><h3>MCP server</h3>Six tools over HTTP and stdio let Claude Code, Codex, Cursor and Antigravity read the window's commands and run them as you would.</td>
+    <td width="33%" valign="top"><h3>26 interface languages</h3>The window follows your language across English and 25 others; a string not yet translated shows in English.</td>
+    <td width="33%" valign="top"><h3>Help and updates</h3>About, Keyboard Shortcuts, System Info, Report an Issue and Check for Updates, with the choice to skip a version.</td>
   </tr>
 </table>
 
@@ -56,7 +61,7 @@ FormChem starts from the FormAI family shell, so it looks and behaves like the o
 
 ## Built for agents
 
-The engine's MCP server drives the same command catalogue as the window. The family tools come first (`get_context`, `extensions_list`, `extension_command`, `handoff`); the chemistry tools arrive with the chemistry.
+The engine's MCP server drives the same command catalogue as the window through six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`. Reading is always open; the window asks before an outside agent changes anything. The chemistry tools arrive with the chemistry.
 
 ```sh
 ./formchem agents install    # writes .mcp.json, .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
