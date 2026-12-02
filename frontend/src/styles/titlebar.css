@@ -1,0 +1,39 @@
+.fc-title-tools > .fc-icon-btn { color: var(--text-secondary); }
+.fc-title-tools > .fc-icon-btn:disabled:hover { background: transparent; color: var(--text-secondary); }
+.fc-tt-btn:disabled:hover { background: var(--surface-1); color: var(--text-secondary); }
+
+.fc-tt-label { display: inline-flex; align-items: center; gap: 6px; flex: none; height: var(--ctl-md); padding: 0 12px 0 10px; border: 1px solid var(--line-3); border-radius: var(--radius-md); background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fc-13); white-space: nowrap; cursor: pointer; transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast); }
+.fc-tt-label:hover { background: var(--surface-raised); }
+.fc-tt-label.is-on, .fc-tt-label[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+.fc-tt-label:disabled { opacity: 0.45; cursor: default; }
+
+.fc-export-btn { display: inline-flex; align-items: stretch; flex: none; height: var(--ctl-md); border-radius: var(--radius-md); background: var(--cta-bg); box-shadow: 0 0 22px rgba(255, 255, 255, 0.09); }
+.fc-export-btn > button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--cta-text); font: inherit; font-size: var(--fc-13); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.fc-export-btn > button:hover:not(:disabled) { background: var(--cta-bg-hover); }
+.fc-export-btn > button:disabled { cursor: default; }
+.fc-export-btn > .fc-export-main { padding: 0 12px 0 10px; border-radius: var(--radius-md) 0 0 var(--radius-md); }
+.fc-export-btn > .fc-export-main:disabled { color: color-mix(in srgb, var(--cta-text) 50%, var(--cta-bg)); }
+.fc-export-btn > .fc-export-more { justify-content: center; width: 26px; padding: 0; border-left: 1px solid color-mix(in srgb, var(--cta-text) 14%, transparent); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.fc-export-btn > .fc-export-more .icon { transition: transform var(--transition-fast); }
+.fc-export-btn > .fc-export-more[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.fc-export-btn > .fc-export-more:disabled { opacity: 0.5; }
+:where(.fc-tt-label, .fc-export-btn > button):focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+body.theme-light .fc-export-btn, .fc-export-btn.is-half-off { box-shadow: none; }
+
+@media (pointer: coarse) {
+  .fc-tt-label, .fc-export-btn { height: 40px; }
+}
+
+@media (max-width: 1099px) {
+  .fc-tt-label > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .fc-tt-label { width: var(--ctl-md); padding: 0; justify-content: center; }
+}
+
+@media (max-width: 899px) {
+  .fc-title-tools > [data-cmd="undo"], .fc-title-tools > [data-cmd="redo"], .fc-title-tools > .fc-sep { display: none; }
+  .fc-export-btn > .fc-export-main > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+@media (max-width: 599px) {
+  .fc-title-tools > [data-cmd="agent-chat"], .fc-title-tools > [data-cmd="agents"] { display: none; }
+}
