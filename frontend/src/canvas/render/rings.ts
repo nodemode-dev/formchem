@@ -1,4 +1,4 @@
-import type { Bond, Fragment, Id } from '../../engine/model';
+import type { Fragment, Id } from '../../engine/model';
 
 export interface Ring {
   key: string;
@@ -7,8 +7,7 @@ export interface Ring {
 }
 
 export interface Topology {
-  bondsRef: Fragment['bonds'];
-  adj: Map<Id, { atom: Id; bond: Bond }[]>;
+  adj: Map<Id, { atom: Id; bond: Id }[]>;
   rings: Ring[];
   bondRings: Map<Id, number[]>;
   atomRings: Map<Id, number[]>;
@@ -24,7 +23,7 @@ function shortestPath(adj: Topology['adj'], from: Id, to: Id, skip: Id): Id[] | 
     const next: Id[] = [];
     for (const u of frontier) {
       for (const { atom: w, bond } of adj.get(u) ?? []) {
-        if (bond.id === skip || prev.has(w)) continue;
+        if (bond === skip || prev.has(w)) continue;
         prev.set(w, u);
         if (w === to) {
           const path = [to];
@@ -49,14 +48,14 @@ export function perceive(frag: Fragment): Topology {
   for (const id of Object.keys(frag.atoms)) adj.set(id, []);
   for (const b of Object.values(frag.bonds)) {
     if (!adj.has(b.a) || !adj.has(b.b)) continue;
-    adj.get(b.a)!.push({ atom: b.b, bond: b });
-    adj.get(b.b)!.push({ atom: b.a, bond: b });
+    adj.get(b.a)!.push({ atom: b.b, bond: b.id });
+    adj.get(b.b)!.push({ atom: b.a, bond: b.id });
   }
   const rings: Ring[] = [];
   const seen = new Map<string, number>();
   const bondRings = new Map<Id, number[]>();
   const atomRings = new Map<Id, number[]>();
-  const bondFor = (x: Id, y: Id): Id | undefined => adj.get(x)?.find((n) => n.atom === y)?.bond.id;
+  const bondFor = (x: Id, y: Id): Id | undefined => adj.get(x)?.find((n) => n.atom === y)?.bond;
 
   for (const b of Object.values(frag.bonds)) {
     if ((adj.get(b.a)?.length ?? 0) < 2 || (adj.get(b.b)?.length ?? 0) < 2) continue;
@@ -77,7 +76,7 @@ export function perceive(frag: Fragment): Topology {
     for (const id of r.bonds) bondRings.set(id, [...(bondRings.get(id) ?? []), i]);
     for (const id of r.atoms) atomRings.set(id, [...(atomRings.get(id) ?? []), i]);
   });
-  return { bondsRef: frag.bonds, adj, rings, bondRings, atomRings };
+  return { adj, rings, bondRings, atomRings };
 }
 
 export function ringCentre(frag: Fragment, ring: Ring): [number, number] {
