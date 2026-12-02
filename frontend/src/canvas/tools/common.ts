@@ -21,6 +21,8 @@ export function splitKey(key: string): { frag: Id; id: Id } {
 
 export function draftFor(ctx: ToolContext, near: Iterable<Id> = []): Draft {
   const doc = ctx.client.doc;
+  const shown = ctx.page();
+  if (doc.pages.some((p) => p.id === shown)) return new Draft(doc, shown);
   const hint = [...near, ...ctx.selection().objects, ...[...ctx.selection().atoms].map((k) => splitKey(k).frag)];
   return new Draft(doc, currentPage(doc, hint));
 }
