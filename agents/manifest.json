@@ -1,0 +1,71 @@
+{
+  "format": "form-agent-manifest",
+  "version": 1,
+  "app": "formchem",
+  "mcp": {
+    "tools": [
+      "get_context",
+      "list_commands",
+      "run_command",
+      "extensions_list",
+      "extension_command",
+      "handoff"
+    ],
+    "read_only": [
+      "get_context",
+      "list_commands",
+      "extensions_list"
+    ],
+    "approval_gated": [
+      "run_command",
+      "extension_command",
+      "handoff"
+    ],
+    "transports": [
+      "stdio",
+      "http"
+    ]
+  },
+  "skills": [
+    {
+      "name": "formchem-harness",
+      "sub_skills": [
+        "handoff",
+        "session-and-connection",
+        "visual-qa"
+      ]
+    },
+    {
+      "name": "formchem-skillset",
+      "sub_skills": [
+        "agents",
+        "clean-room",
+        "desktop",
+        "dock",
+        "engine",
+        "extensions",
+        "menus",
+        "release",
+        "window-shell"
+      ]
+    }
+  ],
+  "dock": {
+    "present": true,
+    "positions": [
+      "right",
+      "bottom"
+    ],
+    "tabs": [
+      "chat",
+      "terminal",
+      "claude",
+      "codex",
+      "cursor",
+      "antigravity"
+    ]
+  },
+  "extensions": {
+    "host_api": "1"
+  }
+}
