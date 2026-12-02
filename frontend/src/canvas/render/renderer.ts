@@ -87,10 +87,14 @@ function crossingsOf(frag: Fragment, b: Bond): Set<Id> {
   const out = new Set<Id>();
   const s = segOf(frag, b);
   if (!s) return out;
-  for (const o of Object.values(frag.bonds)) {
-    if (o.id === b.id) continue;
-    const t = segOf(frag, o);
-    if (t && crosses(s, t)) out.add(o.id);
+  const atoms = frag.atoms;
+  for (const id in frag.bonds) {
+    const o = frag.bonds[id];
+    if (o.a === s.a || o.a === s.b || o.b === s.a || o.b === s.b) continue;
+    const p = atoms[o.a], q = atoms[o.b];
+    if (!p || !q) continue;
+    if ((p.x < s.x0 && q.x < s.x0) || (p.x > s.x1 && q.x > s.x1) || (p.y < s.y0 && q.y < s.y0) || (p.y > s.y1 && q.y > s.y1)) continue;
+    if (segmentsCross(s.p, s.q, [p.x, p.y], [q.x, q.y])) out.add(id);
   }
   return out;
 }
@@ -223,7 +227,7 @@ export function createRenderer(): FormChemRenderer {
       }
     }
     if (prevFrag && prevFrag.atoms !== frag.atoms) {
-      for (const [aid, a] of Object.entries(frag.atoms)) if (rec.atoms.get(aid)?.ref !== a) d0.add(aid);
+      for (const aid in frag.atoms) if (rec.atoms.get(aid)?.ref !== frag.atoms[aid]) d0.add(aid);
       for (const aid of rec.atoms.keys()) if (!frag.atoms[aid]) d0.add(aid);
     }
     if (topoChanged || full) rec.topo = perceive(frag);
@@ -250,7 +254,7 @@ export function createRenderer(): FormChemRenderer {
       for (const topo of topoChanged ? [rec.topo, oldTopo] : [rec.topo]) {
         for (const aid of d0) for (const ri of topo.atomRings.get(aid) ?? []) for (const bid of topo.rings[ri].bonds) bondDirty.add(bid);
       }
-      for (const [bid, b] of Object.entries(frag.bonds)) if (rec.bonds.get(bid) !== b) bondDirty.add(bid);
+      if (prevFrag?.bonds !== frag.bonds) for (const bid in frag.bonds) if (rec.bonds.get(bid) !== frag.bonds[bid]) bondDirty.add(bid);
     }
 
     const useDerived = rec.derivedFor === frag ? rec.derived?.implicit_h : undefined;
@@ -493,14 +497,11 @@ export function createRenderer(): FormChemRenderer {
     const ids = page ? flatten(d, page.order) : [];
     let patched = 0;
     const live = new Set<Id>();
-    let atoms = 0, bonds = 0;
     for (const id of ids) {
       const o = d.objects[id];
       live.add(id);
       if (o.kind === 'fragment') {
         patched += syncFragment(id, o, state.derived?.fragments[id]);
-        atoms += Object.keys(o.atoms).length;
-        bonds += Object.keys(o.bonds).length;
       } else if (o.kind === 'text' || o.kind === 'caption') {
         patched += syncText(id, o);
       }
@@ -527,7 +528,7 @@ export function createRenderer(): FormChemRenderer {
     }
     if (page) syncPage(d, page);
     syncOverlays(state, d);
-    stats = { fragments: frags.size, atoms, bonds, patched, ms: performance.now() - t0 };
+    stats = { fragments: frags.size, atoms: 0, bonds: 0, patched, ms: performance.now() - t0 };
   }
 
   function watchFonts(): void {
@@ -588,7 +589,14 @@ export function createRenderer(): FormChemRenderer {
       pageId = id;
       if (last) render(last);
     },
-    stats: () => stats,
+    stats(): RenderStats {
+      let atoms = 0, bonds = 0;
+      for (const rec of frags.values()) {
+        atoms += rec.atoms.size;
+        bonds += rec.bonds.size;
+      }
+      return { ...stats, atoms, bonds };
+    },
     destroy(): void {
       fontWatch?.();
       fontWatch = null;
