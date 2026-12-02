@@ -1,14 +1,19 @@
 import asyncio
+from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from starlette.datastructures import UploadFile as StarletteUpload
 
-from app.core import window_key
+from app.core import config, files, window_key
 from app.routers.live import HANDLERS
+from app.services import importers, package
 from app.services import ops as opsmod
 from app.services.hub import Client
 from app.services.store import STORE, StoreError
 
 router = APIRouter()
+IMPORTS = "Imports"
+UPLOAD_LIMIT = 50 * 1024 * 1024
 
 
 def _guard(request: Request) -> None:
@@ -69,6 +74,31 @@ async def open_document(body: dict = Body(...)) -> dict:
         return await STORE.open(path.strip())
     except StoreError as exc:
         raise HTTPException(400, str(exc))
+
+
+@router.post("/api/documents/upload", dependencies=GUARD)
+async def upload_document(request: Request) -> dict:
+    form = await request.form()
+    found = [v for key in ("file", "files") for v in form.getlist(key) if isinstance(v, StarletteUpload)]
+    if not found:
+        raise HTTPException(400, "Send the drawing as a multipart field named file.")
+    upload = found[0]
+    name = files.safe_name(Path(upload.filename or "").name, "Imported")
+    suffix = Path(name).suffix.lower()
+    if suffix != package.EXT and not importers.can_import(name):
+        raise HTTPException(400, f"FormChem cannot open {suffix or 'this kind of'} files.")
+    data = await upload.read(UPLOAD_LIMIT + 1)
+    if len(data) > UPLOAD_LIMIT:
+        raise HTTPException(413, f"{name} is larger than {UPLOAD_LIMIT // (1024 * 1024)} MB.")
+    folder = config.data_dir() / IMPORTS
+    target = files.free_name(folder, name)
+    await asyncio.to_thread(files.write_atomic, target, data)
+    try:
+        info = await STORE.open(str(target))
+    except StoreError as exc:
+        files.remove_quietly(target)
+        raise HTTPException(400, str(exc))
+    return {**info, "uploaded": str(target)}
 
 
 @router.get("/api/documents/{doc_id}")
