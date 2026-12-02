@@ -10,6 +10,7 @@ import { measure } from './measure';
 import { MarkLayer, type Geometry, type Mark } from './overlay';
 import { perceive, type Topology } from './rings';
 import { Keyed, setAttrs, svgEl } from './svg';
+import { stereoMarks } from './stereo';
 import { textView } from './text';
 import { implicitHydrogens } from './valence';
 
@@ -46,7 +47,7 @@ export interface FormChemRenderer extends Renderer {
   stats(): RenderStats;
 }
 
-const LAYERS = ['page', 'bonds', 'atoms', 'text', 'selection', 'hover', 'warnings', 'preview'] as const;
+const LAYERS = ['page', 'bonds', 'atoms', 'text', 'stereo', 'selection', 'hover', 'warnings', 'preview'] as const;
 type LayerName = (typeof LAYERS)[number];
 
 function effectiveDoc(state: RenderState): FormChemDocument {
@@ -151,6 +152,8 @@ export function createRenderer(): FormChemRenderer {
   let stats: RenderStats = { fragments: 0, atoms: 0, bonds: 0, patched: 0, ms: 0 };
   let fontWatch: (() => void) | null = null;
   let display: RenderDisplay | undefined;
+  let stereoNodes: Keyed | null = null;
+  let stereoInputs: unknown[] = [];
 
   const styleFor = (d: FormChemDocument, obj: DocObject, prev: { styleRefs: unknown[]; style: Style; styleKey: string } | undefined): { styleRefs: unknown[]; style: Style; styleKey: string } => {
     const refs = [d.style, d.presets, obj.style, display];
@@ -500,6 +503,24 @@ export function createRenderer(): FormChemRenderer {
     preview!.sync(pv, geometry);
   }
 
+  function syncStereo(state: RenderState, d: FormChemDocument): void {
+    const inputs = [d, state.derived, state.display, measure.epoch];
+    if (!stereoNodes || sameList(inputs, stereoInputs)) return;
+    stereoInputs = inputs;
+    const keep = new Set<string>();
+    for (const [fid, rec] of frags) {
+      const frag = rec.frag;
+      const cip = frag && rec.derivedFor === frag ? rec.derived?.cip : undefined;
+      if (!frag || !cip || rec.style.stereo_labels === 'none') continue;
+      const marks = stereoMarks(fid, frag, cip, rec.style, rec.colour, (aid) => rec.atoms.get(aid)?.view.box ?? null);
+      for (const m of marks) {
+        keep.add(m.key);
+        stereoNodes.patch(m.key, m.specs);
+      }
+    }
+    stereoNodes.keep(keep);
+  }
+
   function render(state: RenderState): void {
     if (!svg) return;
     const t0 = performance.now();
@@ -542,6 +563,7 @@ export function createRenderer(): FormChemRenderer {
     }
     if (page) syncPage(d, page);
     syncOverlays(state, d);
+    syncStereo(state, d);
     stats = { fragments: frags.size, atoms: 0, bonds: 0, patched, ms: performance.now() - t0 };
   }
 
@@ -576,6 +598,7 @@ export function createRenderer(): FormChemRenderer {
       pageRect = svgEl('rect', { class: 'fc-page' });
       layers.page.appendChild(pageRect);
       textNodes = new Keyed(layers.text, (id) => svgEl('g', { class: 'fc-text-obj', 'data-id': id }));
+      stereoNodes = new Keyed(layers.stereo, (id) => svgEl('g', { class: 'fc-stereo-mark', 'data-id': id }));
       selection = new MarkLayer(layers.selection, 'fc-sel');
       hover = new MarkLayer(layers.hover, 'fc-hover');
       warnings = new MarkLayer(layers.warnings, 'fc-warn', 1.25);
@@ -621,6 +644,8 @@ export function createRenderer(): FormChemRenderer {
       texts.clear();
       order = [];
       overlayInputs = [];
+      stereoInputs = [];
+      stereoNodes = null;
       svg = null;
       root = null;
       pageRect = null;
