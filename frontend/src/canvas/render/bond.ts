@@ -118,21 +118,51 @@ function centredEnd(at: V, toward: V, start: V, dir: V, side: number, s: number,
   return t === null ? 0 : Math.max(-s * 2, Math.min(t, s * 2));
 }
 
-interface LineOpts { dash?: string; cap?: string }
+interface LineOpts { dash?: string; cap?: string; solid?: boolean }
+
+export interface Cut { o: V; u: V; half: number }
+
+function gaps(p: V, q: V, cuts: readonly Cut[]): [number, number][] {
+  const d = sub(q, p);
+  const len = Math.hypot(d[0], d[1]);
+  if (!cuts.length || len < 1e-6) return [[0, 1]];
+  const holes: [number, number][] = [];
+  for (const c of cuts) {
+    const t = intersectLines(p, d, c.o, c.u);
+    if (t === null || t <= 0 || t >= 1) continue;
+    const sin = Math.abs(d[0] * c.u[1] - d[1] * c.u[0]) / len;
+    const g = Math.min(c.half / Math.max(sin, 0.2), c.half * 5) / len;
+    holes.push([t - g, t + g]);
+  }
+  holes.sort((x, y) => x[0] - y[0]);
+  const out: [number, number][] = [];
+  let at = 0;
+  for (const [a, b] of holes) {
+    if (a > at) out.push([at, Math.min(a, 1)]);
+    at = Math.max(at, b);
+  }
+  if (at < 1) out.push([at, 1]);
+  return out.filter(([a, b]) => b - a > 1e-3);
+}
 
 export class BondPainter {
   private specs: NodeSpec[] = [];
-  constructor(private ctx: BondCtx) {}
+  constructor(private ctx: BondCtx, private cuts: readonly Cut[] = []) {}
 
   private get lw(): number { return this.ctx.style.line_width; }
 
   line(p: V, q: V, o: LineOpts = {}): void {
-    const a: Record<string, string> = {
-      x1: fmt(p[0]), y1: fmt(p[1]), x2: fmt(q[0]), y2: fmt(q[1]),
-      stroke: this.ctx.colour, 'stroke-width': fmt(this.lw), 'stroke-linecap': o.cap ?? 'round', class: 'fc-ln',
-    };
-    if (o.dash) a['stroke-dasharray'] = o.dash;
-    this.specs.push({ tag: 'line', a });
+    const parts = o.solid ? [[0, 1] as [number, number]] : gaps(p, q, this.cuts);
+    for (const [t0, t1] of parts) {
+      const a0 = t0 === 0 ? p : add(p, mul(sub(q, p), t0));
+      const a1 = t1 === 1 ? q : add(p, mul(sub(q, p), t1));
+      const a: Record<string, string> = {
+        x1: fmt(a0[0]), y1: fmt(a0[1]), x2: fmt(a1[0]), y2: fmt(a1[1]),
+        stroke: this.ctx.colour, 'stroke-width': fmt(this.lw), 'stroke-linecap': t0 > 0 || t1 < 1 ? 'butt' : o.cap ?? 'round', class: 'fc-ln',
+      };
+      if (o.dash) a['stroke-dasharray'] = o.dash;
+      this.specs.push({ tag: 'line', a });
+    }
   }
 
   poly(list: readonly V[], filled = true): void {
@@ -208,17 +238,36 @@ function hashes(painter: BondPainter, p: V, q: V, n: V, start: number, end: numb
     if (t < 0) break;
     const w = (start + (end - start) * (t / len)) / 2;
     const c = add(p, mul(d, t));
-    painter.line(add(c, mul(n, w)), sub(c, mul(n, w)), { cap: 'butt' });
+    painter.line(add(c, mul(n, w)), sub(c, mul(n, w)), { cap: 'butt', solid: true });
   }
 }
 
-export function bondView(bond: Bond, ctx: BondCtx): NodeSpec[] {
+export function bondHalfWidth(bond: Bond, style: Style): number {
+  const stereo = bond.stereo ?? 'none';
+  if (bond.bold || bond.hashed) return style.bold_width / 2;
+  if ((bond.order ?? 1) === 1 && (stereo === 'wedge' || stereo === 'hash' || stereo === 'hollow')) return (style.bold_width * 1.5) / 2;
+  if (bond.order === 2 || bond.order === 1.5) return bondSpacing(style) / 2 + style.line_width / 2;
+  if (bond.order === 3) return bondSpacing(style) + style.line_width / 2;
+  return style.line_width / 2;
+}
+
+export function segmentsCross(p1: V, p2: V, q1: V, q2: V): boolean {
+  const d = sub(p2, p1), e = sub(q2, q1);
+  const den = d[0] * e[1] - d[1] * e[0];
+  if (Math.abs(den) < 1e-9) return false;
+  const w = sub(q1, p1);
+  const t = (w[0] * e[1] - w[1] * e[0]) / den;
+  const u = (w[0] * d[1] - w[1] * d[0]) / den;
+  return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6;
+}
+
+export function bondView(bond: Bond, ctx: BondCtx, cuts: readonly Cut[] = []): NodeSpec[] {
   const e = ends(bond, ctx);
   if (!e) return [];
   const st = ctx.style;
   const lw = st.line_width;
   const s = bondSpacing(st);
-  const g = new BondPainter(ctx);
+  const g = new BondPainter(ctx, cuts);
   const order = bond.order ?? 1;
   const stereo = bond.stereo ?? 'none';
   const wide = st.bold_width * 1.5;
