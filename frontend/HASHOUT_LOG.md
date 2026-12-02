@@ -94,6 +94,13 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 59. Rejects, gaps and reconnects · engine/client.ts resync
 60. Derived data is adopted only at its revision · engine/client.ts
 61. The session owns the open documents · engine/session.ts
+62. The window computes what it draws without the engine · chem/
+63. Hydrogens are the smallest allowed valence · chem/valence.ts
+64. Charges shift valence within the period · chem/elements.ts, chem/valence.ts
+65. Which carbons show a label, and which side the text reads from · chem/valence.ts, chem/label-text.ts
+66. Rings are an exact minimum cycle basis · chem/rings.ts
+67. Where the second line of a double bond goes · chem/rings.ts
+68. The quick formula and the element palette · chem/formula.ts, chem/elements.ts
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -338,3 +345,31 @@ A derived message older than `rev` is ignored, a newer one is held (up to 8 revi
 ## 61. The session owns the open documents · _v0.3.0 (engine/session.ts)
 
 `session.create()`, `open(path)`, `attach(id)`, `activate(id)` and `close(id)` are the only way the window opens documents; `onActive(fn)` fires at once with the current value, so a late subscriber (the canvas, the Analysis panel) needs no special first call. A live `closed` message drops the document, disposes its client and activates the most recently used other one. `opened` and `saved` refresh the recent list through `GET /api/library/recent`, debounced 250 ms, so File > Open Recent follows saves made in any window. New and Open return the document info without the document, so the session follows with a GET.
+
+## 62. The window computes what it draws without the engine · _v0.3.0 (chem/)
+
+Plan revision: no WebAssembly RDKit this turn. The window has plain TypeScript for what it must draw at once, on every pointer move, with no round trip: implicit hydrogens from a default valence table, ring perception for double bond placement, and label text and sides. The engine's RDKit service stays the authority for everything else (valence errors, aromaticity, identifiers, masses, layout, parsing), and its answer replaces the window's guess when it arrives. The folder is DOM-free and `graph.ts` caches the adjacency per fragment object in a WeakMap, so an edit that creates a new fragment object is the only thing that invalidates it. The i18n scanner skips `frontend/src/engine` and `frontend/src/chem`, since they never call `t()` and the scan had made 180 junk keys out of element symbols, font names and validation messages.
+
+## 63. Hydrogens are the smallest allowed valence · _v0.3.0 (chem/valence.ts)
+
+An atom gets the smallest allowed valence at or above (bond orders plus radical electrons), and the hydrogens are the difference. Aromatic bonds count n + 1 for n aromatic bonds (one of them is the double), or n when the atom already has a double bond; that is the spec's "1.5 rounded per perception" for two and three aromatic bonds. A pyrrole type [nH] therefore needs `hydrogens: 1`, and the engine's answer replaces the guess anyway. String orders (dative, zero, hydrogen, ionic) count 0. Hypervalent allowances (N 5, Cl 3, 5, 7, Br 3, 5) are accepted with `hypervalent: true` and no hydrogens; above them `error: true`.
+
+## 64. Charges shift valence within the period · _v0.3.0 (chem/elements.ts valenceRule, chem/valence.ts)
+
+Charge shifting is isoelectronic: for the p block, group minus charge picks the neighbour's allowed list (N+ like C, O- like F, S+ like P, B- like C); the s block drops by |charge|; d and f block elements get no implicit hydrogens and no errors (`allowed: null`), the same choice the engine makes for metals. The engine's list and the window's list must agree, or a label would change when the derived cache arrives.
+
+## 65. Which carbons show a label, and which side the text reads from · _v0.3.0 (chem/valence.ts, chem/label-text.ts)
+
+A carbon shows its label for: show carbon set to always, a typed label, a query, an isotope, a radical, a charge (option `chargedCarbon`, default true; the spec makes it a style option), no bonds (CH4), two bonds collinear within 10 degrees, and terminal methyls when `terminal_carbon` is `ch3` or `me`. The label reverses (HO, H2N) when every neighbour is more than 0.1 bond lengths to the right; an isolated O, S, Se, Te or halogen also reads hydride first (H2O, HCl), which is my own choice because the spec says nothing about isolated atoms. Typed labels reverse by tokens (CO2Me to MeO2C, NHBoc to BocHN) and a single token such as Boc stays; a label with an isotope prefix is never reversed. A trailing charge in a typed label takes one digit as the magnitude only when the rest is a single element (Fe2+) or the digit follows another digit (SO42-); otherwise the digit is a subscript (SO3-). The charge text is ASCII `-`; the renderer may draw a true minus.
+
+## 66. Rings are an exact minimum cycle basis · _v0.3.0 (chem/rings.ts)
+
+Horton candidates (a BFS tree per root, an edge, disjoint paths) over the ring core (degree one atoms pruned), sorted by size, then GF(2) elimination on bond bitsets until the cyclomatic number is reached. That is exact for fused, bridged and cage systems of any size: cubane gives five four-rings and norbornane two five-rings. The result is cached per fragment object. A simpler shortest-path-per-bond search was enough for the renderer's own copy (see the renderer entries), but this one is what the window's chemistry uses.
+
+## 67. Where the second line of a double bond goes · _v0.3.0 (chem/rings.ts doubleBondSide)
+
+An explicit `double` position wins. Ring bonds go toward the centroid of the ring with the most double bonds, then the smaller ring, then the nearer centroid. A chain bond with either end terminal is centred; a bond whose two ends are both labelled (non-carbon, or a labelled carbon, overridable) is centred; otherwise the side with more substituents, ties to the first substituent's side. Order 1.5 gets a side too, for its dashed inner line. Left and right are as seen walking from `a` to `b` on screen (y down), and `sideNormal(a, b, side)` gives the unit offset. Checked on benzene, naphthalene (Kekule and aromatic), cyclohexene, acetic acid and trans-2-butene: every ring double falls inside its ring.
+
+## 68. The quick formula and the element palette · _v0.3.0 (chem/formula.ts, chem/elements.ts)
+
+`quickFormula` is a Hill formula (C, H, then alphabetical; alphabetical with no carbon) that counts isotopes under their element, skips `*` and `R#`, and counts superatoms through their expansion with the external bonds attached to the `attach` atoms. It is shown dimmed in the status bar until the engine's formula for the same revision arrives, so the bar is never empty and never wrong for long. The element palette is our own: two shades per element (light page, dark canvas), carbon returns null so it takes the text colour, and unlisted metals, noble gases and others fall back to three category colours.
