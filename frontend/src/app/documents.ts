@@ -164,17 +164,21 @@ export class DocumentActions {
   async insertSmiles(): Promise<void> {
     const text = await promptName(t('Structure from SMILES'), '', t('Insert'), t('SMILES'));
     if (!text) return;
-    const c = session.active ?? await session.create().catch((e: unknown) => { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); return null; });
-    if (!c) return;
+    const had = session.active;
     let answer: ParseAnswer;
     try {
-      answer = await post<ParseAnswer>(PARSE_URL, { text, bond_length: resolveStyle(c.doc).bond_length });
+      answer = await post<ParseAnswer>(PARSE_URL, { text, ...(had ? { bond_length: resolveStyle(had.doc).bond_length } : {}) });
     } catch (e) {
       toast(`${t('Could not read the SMILES')}: ${errText(e)}`, 'error');
       return;
     }
     const frags = (answer.fragments ?? []).filter((f) => isFragment(f) && Object.keys(f.atoms).length > 0);
-    if (!frags.length) { toast(t('The SMILES held no structure to insert.'), 'error'); return; }
+    if (!frags.length) {
+      toast(`${t('Could not read the SMILES')}: ${answer.warnings?.find((w) => w?.text)?.text ?? t('it holds no structure')}`, 'error');
+      return;
+    }
+    const c = session.active ?? await session.create().catch((e: unknown) => { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); return null; });
+    if (!c) return;
     const ops = this.placeOps(c, frags);
     if (!ops) return;
     let errors: string[] = [];
