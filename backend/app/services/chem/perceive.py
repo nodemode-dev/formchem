@@ -174,6 +174,21 @@ def _geometry(p: Perception, frag: dict) -> None:
         grid.setdefault((gx, gy), []).append(aid)
     if close:
         p.warnings.append(warning("overlapping_atoms", "Atoms closer than a tenth of a bond length.", close))
+    standard = convert.median_bond_length(frag)
+    short, long_ = [], []
+    for bid, b in sorted((frag.get("bonds") or {}).items()):
+        pa, pb = atoms.get(b.get("a")), atoms.get(b.get("b"))
+        if not pa or not pb:
+            continue
+        d = ((pa["x"] - pb["x"]) ** 2 + (pa["y"] - pb["y"]) ** 2) ** 0.5
+        if d < 0.5 * standard:
+            short.append(bid)
+        elif d > 2 * standard:
+            long_.append(bid)
+    if short:
+        p.warnings.append(warning("short_bond", "Bonds shorter than half the usual bond length.", bonds=short))
+    if long_:
+        p.warnings.append(warning("long_bond", "Bonds longer than twice the usual bond length.", bonds=long_))
 
 
 def _misc(p: Perception) -> None:
