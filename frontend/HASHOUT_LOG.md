@@ -128,6 +128,18 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 93. Keyboard drawing and the live region · canvas/view.ts
 94. Context menus register short-lived commands · canvas/context.ts
 95. The tool rail groups tools and cycles with Shift · ui/tool-rail.ts, styles/tool-rail.css
+96. Four additions to the canvas contract · canvas/types.ts
+97. One viewport convention for tools, view and renderer · canvas/tools/view.ts
+98. The renderer adopts derived data only at the settled revision · canvas/view.ts settledRev, canvas/render/renderer.ts
+99. Display preferences are folded into the style · canvas/render/renderer.ts shownStyle, canvas/render/stereo.ts
+100. The rotate handle belongs to the view · canvas/view.ts, canvas/tools/select.ts
+101. Tool keys and icons were corrected at wiring · canvas/tools/index.ts, ui/icons.ts
+102. mountCanvas and the canvas commands · app/canvas.ts, app/canvas-commands.ts
+103. Clean Up and Lay Out use the engine's layout route · app/canvas-commands.ts
+104. Check Structure lists what the engine found · app/canvas-commands.ts, styles/dialogs.css
+105. New drawings take the default style preset · app/documents.ts
+106. The live view hides the renderer's page · styles/canvas-view.css
+107. 150 new strings in part03.json · i18n/keys/part03.json
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -507,4 +519,56 @@ PopupMenu items are command ids only, so the atom and bond rows register `canvas
 
 ## 95. The tool rail groups tools and cycles with Shift · _v0.4.0 (ui/tool-rail.ts, styles/tool-rail.css)
 
-`mountToolRail(host, view)` prepends the rail to `.fc-stage-col` and adds `has-rail`. Tools are grouped (select, bond, chain, ring, atom, text, eraser, hand, zoom; aliases are accepted and unknown groups get a button after the known ones). A group's key picks among the group's tools that have no key of their own, so V means select even after L picked the lasso, and Shift plus the key cycles the group. Flyouts open on a 350 ms hold, a right-click or ArrowRight, and the rail uses a roving tabindex with Up, Down, Home and End. `ToolDef.keys` means tool-switch shortcuts only; hover hotkeys belong in `Tool.key`. The rail's commands (`tool-select`, `tool-bond` and so on, `tool-<group>-next`, and `tool:<id>`) are registered by the canvas wiring, in the group Tools. The view agent added no tokens and no icons of its own.
+`mountToolRail(host, view)` prepends the rail to `.fc-stage-col` and adds `has-rail`. Tools are grouped (select, bond, chain, ring, atom, text, eraser, hand, zoom; aliases are accepted and unknown groups get a button after the known ones). A group's key picks among the group's tools that have no key of their own, so V means select even after L picked the lasso, and Shift plus the key cycles the group. Flyouts open on a 350 ms hold, a right-click or ArrowRight, and the rail uses a roving tabindex with Up, Down, Home and End. `ToolDef.keys` means tool-switch shortcuts only; hover hotkeys belong in `Tool.key`. The rail's commands (`tool-select`, `tool-bond` and so on, `tool-<group>-next`, and `tool:<id>`) are registered by the canvas wiring, in the group Tools. The rail added no tokens and no icons of its own.
+
+## 96. Four additions to the canvas contract · _v0.4.0 (canvas/types.ts)
+
+The contract owner changed canvas/types.ts when the pieces met. `ToolContext.page(): Id` (the view answers with its active page; `draftFor` falls back to `currentPage` only when that page is gone). `RenderState.rev` and `RenderState.display` (`colorByElement`, `carbonLabels` none, terminal or all, `aromaticCircle`, `valenceWarnings`, `stereoLabels`). The `Band` type moved here, with an optional `ToolContext.band?(b)` that the view implements. And `Tool.handle?(ctx): Point | null`, which the view draws in its overlay (the select tool returns `rotateHandle()`). Each was a workaround in a note until then: the renderer's freshness test for derived data, `setPage`, preview-only marquee objects and the handle position.
+
+## 97. One viewport convention for tools, view and renderer · _v0.4.0 (canvas/tools/view.ts)
+
+The tools were written for screen = (doc minus (x, y)) times zoom, while the view and renderer use screen = doc times zoom plus (x, y). Left alone, panning and the zoom tool would have drifted, because `TOOLS` carries `hand` and `zoom` and the view then prefers those to its own built-ins. `zoomAbout` and `HandTool` now follow the view's convention; the view's own hand and zoom stay as the fallback when the injected tools lack those ids. Checked by zooming with Ctrl and wheel from 4.000 to 5.733 px per pt: the document point under the pointer drifted 0.083 pt.
+
+## 98. The renderer adopts derived data only at the settled revision · _v0.4.0 (canvas/view.ts settledRev, canvas/render/renderer.ts)
+
+The renderer had no document revision, so it guessed freshness from "derived arrived while this fragment object was current". `RenderState.rev` makes it exact: `settledRev()` sends `client.rev` only when the client has no unconfirmed transaction and no preview, and otherwise -1. The renderer takes a fragment's derived data only when `derived.rev === state.rev` (and no preview is showing), and then uses its implicit H while the fragment object is unchanged. A pending edit therefore never shows stale hydrogens, and fragments the edit did not touch keep the engine's.
+
+## 99. Display preferences are folded into the style · _v0.4.0 (canvas/render/renderer.ts shownStyle, canvas/render/stereo.ts)
+
+The Preferences display switches reach the renderer as `RenderState.display`. `shownStyle()` folds them into the resolved style: colour by element ORs the style flag, aromatic circle ORs, terminal carbons switch `line` to `ch3`, `all` adds an internal `all_carbons` flag that `carbonDisplay` reads in label.ts, and stereo labels switch `none` to `cip`. `display` is part of the style cache key, so a change re-lays out once and then patches only the nodes that differ, with no flash. `valenceWarnings: false` hides the warning marks. Stereo labels are in render/stereo.ts: italic (R) and (S) 0.45 bond lengths from the atom's bonds (or outside its label), (E) and (Z) half a bond length off the bond's middle away from the fragment centre, at 70 percent of the label size, in a keyed `stereo` layer between text and selection. They are drawn only for fragments whose derived cache was adopted, so there are no stale labels. Checked: (S) for L-alanine, N blue #2f4fd8, O red #d01c1c, and zero stereo labels after switching off.
+
+## 100. The rotate handle belongs to the view · _v0.4.0 (canvas/view.ts, canvas/tools/select.ts)
+
+The select tool returns the handle position (`rotateHandle`, 24 screen px above the selection's top centre, grabbed within 8 px), and the view draws it in screen space (`.fc-canvas-handle`, a 4.5 px circle with a stem down to the selection) so it never scales with the page and never enters the document. It is re-placed on every frame that redraws, after every tool gesture and on tool change, hidden during marquee and lasso, and follows the previewed drawing while moving or rotating. Checked: a rotation by the handle gave 45.0 degrees (15 degree snap) in one transaction. The handle uses the panel background as fill, so its look on dark pages is not checked.
+
+## 101. Tool keys and icons were corrected at wiring · _v0.4.0 (canvas/tools/index.ts, ui/icons.ts)
+
+Two mismatches were found when the tools met the rail. The tools' keys were lower case but the command registry's combos are upper case, so V, B and R never matched; and label, chain, eraser, hand and zoom sat in groups the rail does not know. Now select is V, lasso L, bond-single B, chain C, benzene R, label A (group atom), text T, eraser E, hand H and zoom Z, and the keys B C R A E H Z L V produce the right tools in the running window. The chemistry tool icons live in ui/icons.ts under the names the tools use (lasso, hand, bondSingle, bondDouble, bondTriple, bondWedge, bondHash, bondWavy, bondBold, bondDashed, bondDative, bondAromatic, chain, ring3 to ring8, ringBenzene, atomLabel); the rail's private icon map is gone and `chemIcon()` is a thin wrapper over `icon()` with an alias table. All are inline SVG with currentColor, as the rules require.
+
+## 102. mountCanvas and the canvas commands · _v0.4.0 (app/canvas.ts, app/canvas-commands.ts, app/commands-shell.ts)
+
+`mountCanvas(h, homeOpen)` builds the renderer and `CanvasView` in `.fc-stage` with `TOOLS` and `select` as the default, mounts the rail in `.fc-stage-col`, wraps the rail's commands with `enabled: a drawing is open and Home is closed`, follows `session.onActive(c => view.setClient(c))`, turns the selection into `setAnalysisScope(fragment ids or null)` plus `commandStateChanged()`, and sends the Preferences event to `view.setDisplay`. The commands now registered, replacing the disabled `later()` placeholders: zoom-in (Mod+=), zoom-out (Mod+-), zoom-fit (Mod+0), zoom-100 (Mod+1), duplicate (Mod+D), delete (Delete and Backspace), flip-horizontal and flip-vertical, rotate-90, align-left to align-bottom, distribute-h and distribute-v, clean-structure, layout-structure, check-structure, show-analysis and insert-text; Select All got Mod+A and stays native in text fields. Zoom Fit is the whole page, because fitting the content blew a small structure up to 800 percent. Duplicate is `duplicateSelection` plus a 10 pt shift in one transaction and selects the copy. Delete uses the tools' `deleteSelection`, which also removes bare carbons. Aspirin was drawn with the mouse and hover keys only (benzene template, bond tool clicks, hover O, hover 2): 14 transactions, and its InChIKey BSYNRYMUTXBXSQ-UHFFFAOYSA-N matches RDKit's for the same SMILES.
+
+## 103. Clean Up and Lay Out use the engine's layout route · _v0.4.0 (app/canvas-commands.ts)
+
+`clean-structure` posts to `/api/chem/layout` with `clean: true` and the selected atom ids per fragment (every page fragment when nothing is selected); `layout-structure` is the same route without `clean`, on the whole fragments the selection touches. The returned coordinates and any wedge swaps are applied in ONE transaction, so a re-layout can never leave a wedge meaning the opposite. If the drawing changed while the request was out, the result is thrown away, because the coordinates would belong to an older document. Checked: after dragging one atom so a bond was 17.37 pt, Clean Up made all ten bonds 14.4 pt in one transaction and kept the InChIKey. Not checked: a result that carries wedge swaps (the route and op path ran only with none).
+
+## 104. Check Structure lists what the engine found · _v0.4.0 (app/canvas-commands.ts, styles/dialogs.css)
+
+The dialog lists valence errors and derived warnings with a Select link per row (`.fc-check-list`, `.fc-check-row`, `.fc-check-text`), and says "not finished" when the derived cache is stale instead of showing an old answer. An oxygen with three bonds gave "O: valence 3, allowed 2" and a warning mark on the canvas, and the link selects exactly that atom.
+
+## 105. New drawings take the default style preset · _v0.4.0 (app/documents.ts)
+
+DocumentActions gained `placement(client)` (the page and the visible centre in points), `inserted(client, frags)` (selects the inserted fragments) and `preset()`. Insert SMILES now centres on the visible centre of the view (0.0 pt off in the check) and selects what it inserted. The Drawing preference maps to a preset: journal1996 to `journal-1996`, journalCompact to `journal-b`, presentation to `large-screen`, largePrint to `new-document`; the preference values are not preset ids, so the map is explicit. The numeric Drawing preferences (bond length, widths, label size) are not applied to new drawings yet, only the preset is. Choosing Presentation and then New Drawing gave preset `large-screen` with bond length 30.
+
+## 106. The live view hides the renderer's page · _v0.4.0 (styles/canvas-view.css)
+
+The renderer draws a page rectangle for export, and in the live view it painted over the view's own paper and hid the grid, so Show Grid did nothing. canvas-view.css hides that layer in the view only; export still draws it.
+
+## 107. 150 new strings in part03.json · _v0.4.0 (i18n/keys/part03.json)
+
+`./formchem i18n scan --write` wrote part03.json for the canvas, tool, menu and command strings (part02.json holds the 23 document and Analysis strings of 0.3.0). The locales still need the translations for part02 and part03; none were written by hand here.
+
+## Not verified at 0.4.0
+
+The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
