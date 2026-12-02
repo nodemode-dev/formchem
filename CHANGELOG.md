@@ -2,6 +2,27 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.2.0 · 2026-12-02
+
+FormChem now has the full FormAI family shell. Drawing arrives in 0.3.0, so the chemistry menus are shown but greyed out.
+
+### New
+
+- Home opens at start: a greeting, a "Start from a structure" card you can drop a structure file on, and your recent drawings, templates and databases, with a side bar you can resize or hide.
+- Twelve menus (File, Edit, View, Insert, Structure, Reaction, Arrange, Analysis, 3D, Window, Extensions, Help). A long menu stays under the menu bar, takes at most three quarters of the window, scrolls, and shows a small pill at its bottom while more rows are below.
+- On macOS the menus live in the system menu bar; View > Menus in Window brings them back into the window.
+- The top-right buttons of the family: Undo, Redo, Settings, Find a Command, Chat with Claude, Terminal and Claude Code, Agents, Analysis and Export.
+- Preferences with General, Interface, Drawing, Chemistry, 3D, Files, Network and Plugins. The Network page lists everything that could go online, and all of it is off until you turn it on.
+- The terminal and agent dock: a shell, Claude Code, Codex, Cursor and Antigravity tabs, and a Chat tab. An outside agent asks once in the window before it changes anything.
+- Agents can connect over MCP at `http://127.0.0.1:8220/mcp` or with `./formchem mcp`; `./formchem agents install` sets up Claude Code, Codex, Cursor and Antigravity.
+- Form extensions installed from FormPortal show in the Extensions menu and panel.
+- Help, Keyboard Shortcuts, What's New, System Info, Report an Issue and About FormChem.
+- The interface is translated into 25 languages besides English.
+
+### Under the hood
+
+- Two skill packs teach agents to drive FormChem and to work on its code; both pass the god-tier-skill-creator checks.
+
 ## 0.1.0 · 2026-12-02
 
 The first version of FormChem. It starts, shows its window and connects to its engine, but it does not draw anything yet.
