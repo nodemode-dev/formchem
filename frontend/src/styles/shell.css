@@ -63,7 +63,7 @@
 .fc-status-left { display: flex; align-items: center; gap: var(--space-4); flex: 1 1 auto; min-width: 0; overflow: hidden; }
 .fc-status-right { display: flex; align-items: center; gap: var(--space-3); flex: none; }
 .fc-st { display: inline-flex; align-items: center; gap: 6px; flex: none; font-variant-numeric: tabular-nums; }
-.fc-st-engine { box-sizing: border-box; width: calc(18ch + 12px); }
+.fc-st-engine { box-sizing: border-box; width: calc(26ch + 12px); }
 .fc-st-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fc-st-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fc-st-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
