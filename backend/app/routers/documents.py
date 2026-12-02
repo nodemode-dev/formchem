@@ -119,8 +119,11 @@ async def redo(doc_id: str, body: dict = Body(default={})) -> dict:
 async def save(doc_id: str, body: dict = Body(default={})) -> dict:
     _session(doc_id)
     path = body.get("path") if isinstance(body.get("path"), str) and body.get("path").strip() else None
+    name = body.get("name") if isinstance(body.get("name"), str) and body.get("name").strip() else None
     try:
-        return await STORE.save(doc_id, path.strip() if path else None)
+        if body.get("copy") is True:
+            return await STORE.save_copy(doc_id, path.strip() if path else None, name.strip() if name else None)
+        return await STORE.save(doc_id, path.strip() if path else None, name.strip() if name else None)
     except StoreError as exc:
         raise HTTPException(400, str(exc))
 

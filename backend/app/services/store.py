@@ -13,6 +13,7 @@ from app.services import ops as opsmod
 from app.services.hub import HUB
 
 HISTORY_LIMIT = 500
+DRAWINGS = "Drawings"
 LABEL_LIMIT = 120
 OUTSIDE_ORIGINS = ("user", "agent", "system")
 log = logging.getLogger("formchem.store")
@@ -209,11 +210,37 @@ class Store:
         result = await self.apply(doc_id, {"label": "Restore version", "ops": ops}, "user")
         return {**result, "version": version}
 
-    async def save(self, doc_id: str, path: str | Path | None = None) -> dict:
+    def default_target(self, s: Session, name: str | None = None) -> Path:
+        folder = config.data_dir() / DRAWINGS
+        base = files.safe_name(name or s.doc.get("title") or "Untitled") + package.EXT
+        target = folder / base
+        if target.exists() and (s.path is None or target.resolve() != s.path):
+            target = files.free_name(folder, base)
+        return target
+
+    async def save_copy(self, doc_id: str, path: str | Path | None = None, name: str | None = None) -> dict:
         s = self.get(doc_id)
-        target = Path(path).expanduser() if path else s.path
-        if target is None:
-            raise StoreError("This drawing has not been saved yet; choose where to save it.")
+        target = files.with_suffix(Path(path).expanduser(), package.EXT) if path else self.default_target(s, name)
+        if not target.is_absolute():
+            raise StoreError("Give the absolute path to save to.")
+        if s.path is not None and target.resolve() == s.path:
+            raise StoreError("A copy needs another name than the drawing itself.")
+        with s.lock:
+            rev = s.rev
+            doc = copy.deepcopy(s.doc)
+            doc["modified"] = model.now_iso()
+            doc["id"] = model.new_id("d")
+            media = dict(s.media)
+        try:
+            written, data = await asyncio.to_thread(package.write, target, doc, media)
+        except OSError as exc:
+            raise StoreError(f"Could not write {target}: {exc.strerror or exc}.") from exc
+        _remember(written.resolve())
+        return {"saved": str(written.resolve()), "rev": rev, "bytes": len(data), "copy": True, "modified": doc["modified"]}
+
+    async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None) -> dict:
+        s = self.get(doc_id)
+        target = Path(path).expanduser() if path else s.path if s.path is not None and not name else self.default_target(s, name)
         if not target.is_absolute():
             raise StoreError("Give the absolute path to save to.")
         target = files.with_suffix(target, package.EXT)
