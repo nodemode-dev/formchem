@@ -145,6 +145,9 @@ class Store:
         found = self.find_path(p)
         if found is not None:
             return self.info(found)
+        recovered = history.is_autosave(p)
+        if recovered is not None:
+            return await self.recover(recovered)
         if p.suffix.lower() != package.EXT:
             raise StoreError(f"FormChem cannot open {p.suffix or 'this kind of'} files.")
         doc, media = await asyncio.to_thread(package.read, p)
@@ -152,6 +155,47 @@ class Store:
         _remember(p)
         await self._announce("opened", s)
         return self.info(s)
+
+    async def recover(self, doc_id: str) -> dict:
+        if doc_id in self.sessions:
+            return self.info(self.sessions[doc_id])
+        try:
+            doc, media, original = await asyncio.to_thread(history.load_recovery, doc_id)
+        except FileNotFoundError as exc:
+            raise StoreError(f"There is nothing to recover for {doc_id}.") from exc
+        path = Path(original).expanduser() if original else None
+        if path is not None and self.find_path(path) is not None:
+            path = None
+        s = self.add(doc, media, path, dirty=True)
+        if s.id != doc_id:
+            await asyncio.to_thread(history.clear_autosave, doc_id)
+        await self._announce("opened", s)
+        return {**self.info(s), "recovered": True}
+
+    def versions(self, doc_id: str) -> list[dict]:
+        self.get(doc_id)
+        return history.list_versions(doc_id)
+
+    def recovery(self) -> list[dict]:
+        return history.list_recovery(set(self.sessions))
+
+    async def restore(self, doc_id: str, version: str) -> dict:
+        s = self.get(doc_id)
+        try:
+            doc, media = await asyncio.to_thread(history.load_version, doc_id, version)
+        except (FileNotFoundError, ValueError) as exc:
+            raise StoreError(str(exc)) from exc
+        with s.lock:
+            ops: list[dict] = []
+            for key in sorted((set(s.doc) | set(doc)) - set(opsmod.PROTECTED_ROOTS)):
+                if key not in doc:
+                    ops.append({"op": "set", "path": [key]})
+                elif key not in s.doc or not opsmod.same_value(s.doc[key], doc[key]):
+                    ops.append({"op": "set", "path": [key], "value": doc[key]})
+            for mid, raw in media.items():
+                s.media.setdefault(mid, raw)
+        result = await self.apply(doc_id, {"label": "Restore version", "ops": ops}, "user")
+        return {**result, "version": version}
 
     async def save(self, doc_id: str, path: str | Path | None = None) -> dict:
         s = self.get(doc_id)
