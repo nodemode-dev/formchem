@@ -46,9 +46,9 @@ function iface(): string {
 }
 
 function drawing(): string {
-  return grp('Style', pick('drawStyle', 'Default style', [['journal1996', '1996 journal style'], ['journalCompact', 'Compact journal style'], ['presentation', 'Presentation'], ['largePrint', 'Large print']])
+  return grp('Style', pick('drawStyle', 'Default style', [['journal1996', 'Journal standard (1996)'], ['journalCompact', 'Journal variant B'], ['presentation', 'Large screen'], ['largePrint', 'New document']])
     + num('bondLength', 'Bond length', 'pt', 4, 72, 0.1) + num('lineWidth', 'Line width', 'pt', 0.1, 8, 0.05) + num('boldWidth', 'Bold width', 'pt', 0.5, 16, 0.1) + num('labelSize', 'Label font size', 'pt', 4, 48, 0.5)
-    + note('New drawings start from these values.'))
+    + note('New drawings start from the default style with these values on top. Choosing a style fills them in from it.'))
     + grp('Atoms', check('colorAtoms', 'Colour atoms by element') + pick('carbonLabels', 'Show carbon labels', [['none', 'None'], ['terminal', 'Terminal carbons'], ['all', 'All carbons']]));
 }
 
