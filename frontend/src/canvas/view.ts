@@ -929,7 +929,7 @@ export class CanvasView {
       if (off > 90) continue;
       const sep = used.length ? Math.min(...used.map((u) => angDiff(u, ang))) : 180;
       if (sep < 60) continue;
-      const s = off + (used.length === 1 ? Math.abs(sep - 120) * 0.5 : 0);
+      const s = off + (used.length === 1 ? Math.abs(sep - 120) * 1.5 : 0);
       if (s < score) { score = s; best = ang; }
     }
     if (best === null) {
