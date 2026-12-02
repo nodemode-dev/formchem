@@ -7,9 +7,9 @@ export const ZOOM_STEP = 1.25;
 
 export const clampZoom = (z: number): number => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 
-export function zoomAbout(v: Viewport, docPoint: Point, screen: Point, zoom: number): Viewport {
+export function zoomAbout(_v: Viewport, docPoint: Point, screen: Point, zoom: number): Viewport {
   const z = clampZoom(zoom);
-  return { x: docPoint[0] - screen[0] / z, y: docPoint[1] - screen[1] / z, zoom: z };
+  return { x: screen[0] - docPoint[0] * z, y: screen[1] - docPoint[1] * z, zoom: z };
 }
 
 export class HandTool implements Tool {
@@ -25,8 +25,8 @@ export class HandTool implements Tool {
   move(ctx: ToolContext, p: ToolPointer): void {
     const s = this.start;
     if (!s) return;
-    const z = s.v.zoom;
-    ctx.setViewport({ x: s.v.x - (p.screen[0] - s.screen[0]) / z, y: s.v.y - (p.screen[1] - s.screen[1]) / z, zoom: z });
+    if (p.button < 0) return;
+    ctx.setViewport({ x: s.v.x + p.screen[0] - s.screen[0], y: s.v.y + p.screen[1] - s.screen[1], zoom: s.v.zoom });
   }
 
   up(ctx: ToolContext): void {
