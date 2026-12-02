@@ -53,8 +53,8 @@ export class Dialog {
     openCount += 1;
     setClass(document.documentElement, 'fc-modal-open', true);
     const preferred = focus ?? this.scrim.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, .fc-btn-primary:not(:disabled)');
-    preferred?.focus();
-    if (!this.scrim.contains(document.activeElement)) this.frame.focus();
+    preferred?.focus({ preventScroll: true });
+    if (!this.scrim.contains(document.activeElement)) this.frame.focus({ preventScroll: true });
   }
 
   close(): void {
