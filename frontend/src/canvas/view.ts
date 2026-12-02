@@ -791,7 +791,7 @@ export class CanvasView {
 
   private ours(): boolean {
     if (!this.root.isConnected || !this.root.getClientRects().length) return false;
-    if (modalOpen() || contextMenuOpen()) return false;
+    if (modalOpen() || contextMenuOpen() || document.body.classList.contains('fc-home-open')) return false;
     const a = document.activeElement;
     return this.inside || this.root.contains(a) || a === document.body || a === null;
   }
