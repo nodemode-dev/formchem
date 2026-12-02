@@ -21,6 +21,7 @@ const GRID_PT = 7.2;
 const WHEEL_ZOOM = 0.006;
 const CLICK_MS = 420;
 const CLICK_PX = 5;
+const HANDLE_STEM = 24;
 
 export type { Band };
 
@@ -149,6 +150,7 @@ export class CanvasView {
   private readonly overlay: SVGSVGElement;
   private readonly bandPath: SVGPathElement;
   private readonly cursorPath: SVGPathElement;
+  private readonly handlePath: SVGPathElement;
   private readonly live: HTMLElement;
   private kcursor: Hit | null = null;
   private growArmed = false;
@@ -198,7 +200,9 @@ export class CanvasView {
     this.bandPath.setAttribute('class', 'fc-canvas-band');
     this.cursorPath = document.createElementNS(SVG_NS, 'path');
     this.cursorPath.setAttribute('class', 'fc-canvas-keycursor');
-    this.overlay.append(this.cursorPath, this.bandPath);
+    this.handlePath = document.createElementNS(SVG_NS, 'path');
+    this.handlePath.setAttribute('class', 'fc-canvas-handle');
+    this.overlay.append(this.cursorPath, this.handlePath, this.bandPath);
     this.live = el('<div class="fc-canvas-live" aria-live="polite" aria-atomic="true"></div>');
     this.root.append(this.svg, this.overlay, this.live);
     host.classList.add('has-canvas');
@@ -535,6 +539,7 @@ export class CanvasView {
     this.root.dataset.tool = id;
     this.setCursor(tool.cursor);
     this.activate();
+    this.placeHandle();
     this.emit('tool');
     return true;
   }
@@ -563,6 +568,7 @@ export class CanvasView {
 
   private frame(): void {
     this.raf = 0;
+    const handle = this.viewDirty || this.renderDirty;
     if (this.viewDirty) {
       this.viewDirty = false;
       this.renderer.setViewport({ ...this.vp });
@@ -571,10 +577,22 @@ export class CanvasView {
       this.placeKeyCursor();
       this.emit('viewport');
     }
+    if (handle) this.placeHandle();
     if (this.renderDirty) {
       this.renderDirty = false;
       this.renderer.update({ doc: this.doc, rev: this.settledRev(), derived: this.doc_?.derived ?? null, selection: this.sel, hover: this.hov, preview: null });
     }
+  }
+
+  private placeHandle(): void {
+    const at = this.doc_ && this.activated && this.tool_?.handle ? this.tool_.handle(this.ctx) : null;
+    let d = '';
+    if (at) {
+      const [x, y] = this.toScreen(at);
+      const r = 4.5;
+      d = `M${x.toFixed(1)} ${(y + r).toFixed(1)}V${(y + HANDLE_STEM).toFixed(1)}M${(x + r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x - r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x + r).toFixed(1)} ${y.toFixed(1)}Z`;
+    }
+    if (this.handlePath.getAttribute('d') !== d) this.handlePath.setAttribute('d', d);
   }
 
   private settledRev(): number {

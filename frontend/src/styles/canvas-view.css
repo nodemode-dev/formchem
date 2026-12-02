@@ -15,6 +15,7 @@
 .fc-canvas-overlay { z-index: var(--z-local-4); pointer-events: none; }
 .fc-canvas-band { fill: color-mix(in srgb, var(--fc-sel) 10%, transparent); stroke: var(--fc-sel); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .fc-canvas:not(.has-band) .fc-canvas-band { display: none; }
+.fc-canvas-handle { fill: var(--bg-secondary); stroke: var(--fc-sel); stroke-width: 1.4; }
 .fc-canvas.is-space, .fc-canvas.is-space * { cursor: grab; }
 .fc-canvas.is-space:active, .fc-canvas.is-space:active * { cursor: grabbing; }
 .fc-canvas-svg text { cursor: inherit; }

@@ -73,6 +73,7 @@ export interface Tool {
   move?(ctx: ToolContext, p: ToolPointer): void;
   up?(ctx: ToolContext, p: ToolPointer): void;
   key?(ctx: ToolContext, e: KeyboardEvent, hover: Hit): boolean;
+  handle?(ctx: ToolContext): Point | null;
 }
 
 export interface ToolDef {
