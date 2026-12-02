@@ -1,0 +1,29 @@
+.fc-stage.has-canvas { background-image: none; }
+.fc-canvas { position: absolute; inset: 0; overflow: hidden; contain: strict; outline: none; cursor: default; touch-action: none; user-select: none; -webkit-user-select: none; }
+.fc-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-line); }
+.fc-canvas-paper { position: absolute; left: 0; top: 0; z-index: var(--z-base); width: 0; height: 0; transform-origin: 0 0; background-color: #ffffff; box-shadow: 0 0 0 1px var(--line-0), var(--shadow-md); pointer-events: none; will-change: transform; }
+.fc-canvas-paper[hidden] { display: none; }
+.fc-stage:not(.is-gridless) .fc-canvas-paper {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--grid-color) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--grid-color) 30%, transparent) 1px, transparent 1px);
+  background-size: var(--fc-grid-step, 9.6px) var(--fc-grid-step, 9.6px);
+  background-position: -0.5px -0.5px;
+}
+.fc-canvas-svg, .fc-canvas-overlay { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.fc-canvas-svg { z-index: var(--z-local-2); }
+.fc-canvas-overlay { z-index: var(--z-local-4); pointer-events: none; }
+.fc-canvas-band { fill: color-mix(in srgb, var(--fc-sel) 10%, transparent); stroke: var(--fc-sel); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.fc-canvas:not(.has-band) .fc-canvas-band { display: none; }
+.fc-canvas.is-space, .fc-canvas.is-space * { cursor: grab; }
+.fc-canvas.is-space:active, .fc-canvas.is-space:active * { cursor: grabbing; }
+.fc-canvas-svg text { cursor: inherit; }
+
+.fc-text-edit { position: fixed; left: 0; top: 0; z-index: var(--z-raised); min-width: 1ch; max-width: 60vw; padding: 1px 3px; border: 1px solid var(--fc-sel); border-radius: var(--radius-xs); background: #ffffff; color: #000000; box-shadow: var(--shadow-sm); font-size: 13px; line-height: 1.15; white-space: pre; outline: none; caret-color: var(--fc-sel); transform: translate(0, -50%); user-select: text; -webkit-user-select: text; }
+.fc-text-edit.is-centre { transform: translate(-50%, -50%); text-align: center; }
+.fc-text-edit.is-multiline { transform: none; white-space: pre-wrap; text-align: left; }
+.fc-text-edit[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-canvas-paper { will-change: auto; }
+}
