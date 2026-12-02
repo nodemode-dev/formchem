@@ -262,6 +262,14 @@ export class PopupMenu {
 
   showMore(instant = false): void { moreHint(this.panel, this.list, instant, this.root().floor !== null); }
 
+  update(items?: MenuItem[]): void {
+    if (items) this.setItems(items);
+    if (!this.isOpen) return;
+    this.refresh();
+    this.showMore();
+    this.openSub?.update();
+  }
+
   private refresh(): void {
     for (const r of this.rows) {
       const cmd = this.commands.get(r.id);
@@ -328,6 +336,13 @@ export class MenuBar {
     window.addEventListener('resize', () => this.close());
     document.addEventListener('keydown', (e) => this.key(e), true);
     document.addEventListener('keyup', (e) => this.altUp(e), true);
+    commands.onChange(() => this.update());
+  }
+
+  update(): void {
+    if (this.openIndex < 0) return;
+    const b = this.bars[this.openIndex];
+    b.menu.update(itemsOf(b.def));
   }
 
   get isOpen(): boolean { return this.openIndex >= 0; }
