@@ -2,6 +2,26 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.3.0 · 2026-12-02
+
+Drawings are real documents now, with a chemistry engine behind them. The drawing canvas itself arrives in 0.4.0.
+
+### New
+
+- New, Open, Save, Save As, Save a Copy, Close and Open Recent work. A drawing is saved as a `.fchem` file, and a new drawing goes to the Drawings folder unless you choose another place.
+- Open `.mol`, `.sdf`, `.rxn`, `.smi`, `.cml` and `.cdxml` files from File > Open or by dropping them on Home; each opens as a new drawing.
+- Insert > Structure from SMILES adds a structure to the drawing.
+- The Analysis panel shows the formula, exact mass, molecular weight, m/z and elemental analysis of the drawing, and the status bar shows its formula.
+- Undo and redo for every change, one step per action, shared by the window and connected agents.
+- Autosave every 60 seconds by default, the last 20 saved versions of each drawing kept, and drawings left open by a crash offered for recovery.
+- FormChem asks whether to save changes before a drawing closes, and marks a drawing with unsaved changes in the title bar.
+- Extensions can now read the open drawing and change it, each change one undo step.
+
+### Under the hood
+
+- The engine checks every structure with RDKit: hydrogens, valence problems, aromatic rings, R and S, E and Z, canonical SMILES, InChI and InChIKey, masses and isotope patterns. 2D layout uses CoordGen.
+- The `.fchem` format is documented in `docs/FORMAT.md`.
+
 ## 0.2.0 · 2026-12-02
 
 FormChem now has the full FormAI family shell. Drawing arrives in 0.3.0, so the chemistry menus are shown but greyed out.
