@@ -3,7 +3,7 @@ import { resolveStyle } from '../../engine/model';
 import { applyOps, touched } from '../../engine/ops';
 import type { Hit, RenderState, Renderer, Viewport } from '../types';
 import { atomColour, atomView, type AtomView } from './atom';
-import { bondView, circleView, type BondCtx } from './bond';
+import { bondHalfWidth, bondView, circleView, segmentsCross, type BondCtx, type Cut } from './bond';
 import { fmt, union, type Box, type V } from './geom';
 import type { Neighbour } from './label';
 import { measure } from './measure';
@@ -27,6 +27,7 @@ interface FragRec {
   derivedFor: Fragment | null;
   atoms: Map<Id, AtomRec>;
   bonds: Map<Id, Bond>;
+  cross: Map<Id, Set<Id>>;
   gBonds: SVGGElement;
   gAtoms: SVGGElement;
   bondNodes: Keyed;
@@ -68,7 +69,52 @@ function flatten(doc: FormChemDocument, ids: readonly Id[], out: Id[] = [], seen
   return out;
 }
 
-const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+type Seg = { id: Id; a: Id; b: Id; p: V; q: V; x0: number; x1: number; y0: number; y1: number };
+
+function segOf(frag: Fragment, b: Bond): Seg | null {
+  const p = frag.atoms[b.a], q = frag.atoms[b.b];
+  if (!p || !q) return null;
+  return { id: b.id, a: b.a, b: b.b, p: [p.x, p.y], q: [q.x, q.y], x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), y0: Math.min(p.y, q.y), y1: Math.max(p.y, q.y) };
+}
+
+function crosses(s: Seg, t: Seg): boolean {
+  if (s.a === t.a || s.a === t.b || s.b === t.a || s.b === t.b) return false;
+  if (s.x1 < t.x0 || t.x1 < s.x0 || s.y1 < t.y0 || t.y1 < s.y0) return false;
+  return segmentsCross(s.p, s.q, t.p, t.q);
+}
+
+function crossingsOf(frag: Fragment, b: Bond): Set<Id> {
+  const out = new Set<Id>();
+  const s = segOf(frag, b);
+  if (!s) return out;
+  for (const o of Object.values(frag.bonds)) {
+    if (o.id === b.id) continue;
+    const t = segOf(frag, o);
+    if (t && crosses(s, t)) out.add(o.id);
+  }
+  return out;
+}
+
+function allCrossings(frag: Fragment): Map<Id, Set<Id>> {
+  const segs = Object.values(frag.bonds).map((b) => segOf(frag, b)).filter((s): s is Seg => !!s).sort((p, q) => p.x0 - q.x0);
+  const out = new Map<Id, Set<Id>>();
+  const link = (x: Id, y: Id): void => {
+    let s = out.get(x);
+    if (!s) out.set(x, (s = new Set()));
+    s.add(y);
+  };
+  for (let i = 0; i < segs.length; i++) {
+    for (let j = i + 1; j < segs.length && segs[j].x0 <= segs[i].x1; j++) {
+      if (crosses(segs[i], segs[j])) {
+        link(segs[i].id, segs[j].id);
+        link(segs[j].id, segs[i].id);
+      }
+    }
+  }
+  return out;
+}
+
+const sameList =(a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export function createRenderer(): FormChemRenderer {
   let svg: SVGSVGElement | null = null;
@@ -110,7 +156,7 @@ export function createRenderer(): FormChemRenderer {
       frag: null, styleRefs: [], style: resolveStyle(doc!), styleKey: '', colour: '', epoch: -1,
       topo: { adj: new Map(), rings: [], bondRings: new Map(), atomRings: new Map() },
       derived: undefined, derivedFor: null,
-      atoms: new Map(), bonds: new Map(), gBonds, gAtoms,
+      atoms: new Map(), bonds: new Map(), cross: new Map(), gBonds, gAtoms,
       bondNodes: new Keyed(gBonds, (bid) => svgEl('g', { class: 'fc-bond', 'data-id': bid })),
       atomNodes: new Keyed(gAtoms, (aid) => svgEl('g', { class: 'fc-atom', 'data-id': aid })),
       circleNodes: new Keyed(circles, (k) => svgEl('g', { class: 'fc-ring', 'data-ring': k })),
@@ -234,6 +280,44 @@ export function createRenderer(): FormChemRenderer {
       frag, style: rec.style, topo: rec.topo, circled, colour,
       view: (aid) => rec!.atoms.get(aid)?.view,
     };
+    if (full || colourChanged) {
+      rec.cross = allCrossings(frag);
+    } else {
+      const extra: Id[] = [];
+      for (const bid of bondDirty) {
+        const old = rec.cross.get(bid);
+        const b = frag.bonds[bid];
+        const now = b ? crossingsOf(frag, b) : new Set<Id>();
+        if (old) for (const x of old) if (!now.has(x)) {
+          rec.cross.get(x)?.delete(bid);
+          extra.push(x);
+        }
+        for (const x of now) {
+          extra.push(x);
+          let set = rec.cross.get(x);
+          if (!set) rec.cross.set(x, (set = new Set()));
+          set.add(bid);
+        }
+        if (now.size) rec.cross.set(bid, now);
+        else rec.cross.delete(bid);
+      }
+      for (const x of extra) bondDirty.add(x);
+    }
+    const cutsFor = (bond: Bond): Cut[] => {
+      const out: Cut[] = [];
+      const z = bond.z ?? 0;
+      for (const x of rec!.cross.get(bond.id) ?? []) {
+        const o = frag.bonds[x];
+        if (!o) continue;
+        const oz = o.z ?? 0;
+        if (oz < z || (oz === z && o.id < bond.id)) continue;
+        const p = frag.atoms[o.a], q = frag.atoms[o.b];
+        const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+        out.push({ o: [p.x, p.y], u: [(q.x - p.x) / len, (q.y - p.y) / len], half: rec!.style.margin_width + bondHalfWidth(o, rec!.style) });
+      }
+      return out;
+    };
+
     let zMoved = false;
     for (const bid of bondDirty) {
       const bond = frag.bonds[bid];
@@ -242,7 +326,7 @@ export function createRenderer(): FormChemRenderer {
         continue;
       }
       if ((bond.z ?? 0) !== (rec.bonds.get(bid)?.z ?? 0)) zMoved = true;
-      const specs = bondView(bond, { ...ctx, colour: bond.color ?? colour });
+      const specs = bondView(bond, { ...ctx, colour: bond.color ?? colour }, cutsFor(bond));
       if (!specs.length) rec.bondNodes.drop(bid);
       else if (rec.bondNodes.patch(bid, specs)) patched++;
     }
