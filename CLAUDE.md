@@ -4,7 +4,7 @@ Two jobs happen in this repo: drawing chemistry with FormChem, and developing Fo
 
 ## Drawing with FormChem
 
-The FormChem MCP server arrives in 0.2.0 at http://127.0.0.1:8220/mcp, configured in .mcp.json. Start the app with `./formchem` so changes appear live in the window. It starts with the family tools: `get_context`, `extensions_list`, `extension_command` and `handoff` (with `question` when you need the person's input). The chemistry tools (drawing, reading and writing structures, analysis) arrive with the chemistry phases; until then there is no document to draw in.
+The FormChem MCP server runs at http://127.0.0.1:8220/mcp, configured in .mcp.json. Start the app with `./formchem` so changes appear live in the window. It has six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff` (with `question` when you need the person's input). Changing tools (`run_command`, `extension_command`, `handoff`) make the window ask the person unless you were started from FormChem's own dock. The chemistry tools (drawing, reading and writing structures, analysis) arrive with the chemistry phases; until then there is no document to draw in, and commands of later versions are listed as off.
 
 Load the skill `.claude/skills/formchem-harness` for using the app. For work on the codebase itself, load `.claude/skills/formchem-skillset`. The document format will be `docs/FORMAT.md` from 0.3.0.
 
@@ -15,6 +15,7 @@ Load the skill `.claude/skills/formchem-harness` for using the app. For work on 
 - No tests unless the owner asks for them in words.
 - No emoji, no em dashes in markdown, icons are inline currentColor SVG in ui/icons.ts, z-index only from tokens.css.
 - Zero DOM flash: patch nodes, never rebuild a live container; verify under 4x CPU and network throttling.
+- Skills: every skill or sub-skill under `.claude/skills` or `.agents/skills` is authored and repaired through the god-tier-skill-creator pipeline, and its validator (`scripts/validate_skill.py`) must report zero FAIL before a hand-back. After any edit to a skill or to `TOOLS` in `backend/app/routers/mcp.py`, run `./formchem agents sync` and commit the mirror.
 - Commits: Conventional Commits `type(scope): summary (x.y.z)` with a body, version bump commit last. Identity `nodemode-ai <mackin@nodemode.ai>`, with no attribution lines of any kind.
 
 ## Clean-room rule
