@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>ai.nodemode.formchem</id>
+  <name>FormChem</name>
+  <summary>Chemical structure drawing</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="ai.nodemode">
+    <name>NodeAgentc, Inc.</name>
+  </developer>
+  <description>
+    <p>FormChem is the structure drawing suite of the FormAI family: draw molecules and reactions, keep them in its own .fchem documents, and open common chemistry files such as MOL, SDF, RXN, ChemDraw CDXML and CDX, and SMILES.</p>
+  </description>
+  <launchable type="desktop-id">ai.nodemode.formchem.desktop</launchable>
+  <url type="homepage">https://formai.tools/download/?utm_source=github</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-02"/>
+  </releases>
+</component>
