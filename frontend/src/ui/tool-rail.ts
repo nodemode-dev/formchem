@@ -40,75 +40,14 @@ export const railGroupOf = (def: ToolDef): string => {
   return GROUP_ALIASES[g] ?? g;
 };
 
-const S = (body: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-const FILL = 'fill="currentColor" stroke="none"';
-
-function polygon(n: number, r = 8.2, cx = 12, cy = 12.4): [number, number][] {
-  const out: [number, number][] = [];
-  const start = Math.PI / 2 + Math.PI / n;
-  for (let k = 0; k < n; k++) {
-    const a = start + (2 * Math.PI * k) / n;
-    out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-  }
-  return out;
-}
-
-const pts = (p: [number, number][]): string => p.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' ');
-
-function ringIcon(n: number): string {
-  return S(`<polygon points="${pts(polygon(n))}"/>`);
-}
-
-function benzeneIcon(): string {
-  const outer = polygon(6), cx = 12, cy = 12.4;
-  const inner: string[] = [];
-  for (const k of [0, 2, 4]) {
-    const [a, b] = [outer[k], outer[(k + 1) % 6]];
-    const pull = (p: [number, number]): [number, number] => [cx + (p[0] - cx) * 0.7, cy + (p[1] - cy) * 0.7];
-    const [p, q] = [pull(a), pull(b)];
-    const sx = (q[0] - p[0]) * 0.14, sy = (q[1] - p[1]) * 0.14;
-    inner.push(`M${(p[0] + sx).toFixed(2)} ${(p[1] + sy).toFixed(2)}L${(q[0] - sx).toFixed(2)} ${(q[1] - sy).toFixed(2)}`);
-  }
-  return S(`<polygon points="${pts(outer)}"/><path d="${inner.join('')}"/>`);
-}
-
-const CHEM_ICONS: Record<string, string> = {
-  select: S('<path d="M6 3.5v14.6l3.8-3.7 2.7 6 2.6-1.2-2.7-5.9h5.4z"/>'),
-  lasso: S('<path d="M12 4.5c-4.7 0-8.5 2.4-8.5 5.4s3.8 5.4 8.5 5.4 8.5-2.4 8.5-5.4-3.8-5.4-8.5-5.4z" stroke-dasharray="2.6 2.2"/><path d="M7.2 14.6c-1 1.7-.5 3.6 1.4 4.9"/>'),
-  hand: S('<path d="M8 13V6.4a1.4 1.4 0 0 1 2.8 0v5M10.8 11V5a1.4 1.4 0 0 1 2.8 0v6M13.6 11V6a1.4 1.4 0 0 1 2.8 0v6M16.4 12V8.6a1.4 1.4 0 0 1 2.8 0V14c0 3.6-2.6 6.5-6.2 6.5h-1.1c-2.1 0-3.6-.9-4.8-2.5l-3-4.3a1.4 1.4 0 0 1 2.2-1.7L8 14"/>'),
-  zoom: S('<circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2L20 20M8 10.5h5M10.5 8v5"/>'),
-  single: S('<path d="M5 19L19 5"/>'),
-  double: S('<path d="M3.8 17.2L17.2 3.8M6.8 20.2L20.2 6.8"/>'),
-  triple: S('<path d="M3.2 15.6L15.6 3.2M5.5 18.5L18.5 5.5M8.4 20.8L20.8 8.4"/>'),
-  wedge: S(`<path d="M4.6 19.6L17.1 4.1l2.8 2.8z" ${FILL}/>`),
-  hash: S('<path d="M5.83 17.03l1.14 1.14M8.21 13.81l1.98 1.98M10.59 10.59l2.82 2.82M12.96 7.36l3.68 3.68M15.34 4.14l4.52 4.52"/>'),
-  wavy: S('<path d="M4 20q2.5-.1 2.6-2.6t2.6-2.6 2.6-2.6 2.6-2.6 2.6-2.6 2.6-2.6"/>'),
-  chain: S('<path d="M2.8 15.5l4.6-6.5 4.6 6.5 4.6-6.5 4.6 6.5"/>'),
-  ring3: ringIcon(3),
-  ring4: ringIcon(4),
-  ring5: ringIcon(5),
-  ring6: ringIcon(6),
-  ring7: ringIcon(7),
-  ring8: ringIcon(8),
-  benzene: benzeneIcon(),
-  atom: S('<path d="M3.5 19.5l4.8-4.8"/><path d="M10.5 17.5V6.5l7 11V6.5"/>'),
-  text: S('<path d="M5 6.5V4.5h14v2M12 4.5v15M9.2 19.5h5.6"/>'),
-  eraser: S('<path d="M9 19.5h10.5"/><path d="M4.6 14.4l8.9-8.9a2 2 0 0 1 2.8 0l2.4 2.4a2 2 0 0 1 0 2.8l-7.4 7.4a2 2 0 0 1-1.4.6H8.2a2 2 0 0 1-1.4-.6l-2.2-2.2a1 1 0 0 1 0-1.5z"/><path d="M9.4 9.6l5.2 5.2"/>'),
-};
-
 const ICON_ALIASES: Record<string, string> = {
-  pointer: 'select', marquee: 'select', arrowselect: 'select', cursor: 'select', pan: 'hand', magnify: 'zoom', zoomin: 'zoom',
-  bond: 'single', bondsingle: 'single', bonddouble: 'double', bondtriple: 'triple', bondwedge: 'wedge', bondhash: 'hash', bondhashed: 'hash',
-  hashed: 'hash', hashedwedge: 'hash', wedgehash: 'hash', bondwavy: 'wavy', wavybond: 'wavy', bondchain: 'chain',
-  cyclopropane: 'ring3', cyclobutane: 'ring4', cyclopentane: 'ring5', cyclohexane: 'ring6', cycloheptane: 'ring7', cyclooctane: 'ring8',
-  ring: 'ring6', aromatic: 'benzene', benzenering: 'benzene', atomlabel: 'atom', label: 'atom', element: 'atom', textbox: 'text', erase: 'eraser',
+  select: 'cursor', pointer: 'cursor', marquee: 'cursor', pan: 'hand', zoom: 'zoomIn', magnify: 'zoomIn',
+  single: 'bondSingle', double: 'bondDouble', triple: 'bondTriple', wedge: 'bondWedge', hash: 'bondHash', wavy: 'bondWavy',
+  benzene: 'ringBenzene', cyclohexane: 'ring6', atom: 'atomLabel', label: 'atomLabel', text: 'textBox',
 };
 
 export function chemIcon(name: string, size = 18): string {
-  const c = canon(name);
-  const key = c in CHEM_ICONS ? c : ICON_ALIASES[c] ?? (c.replace(/^(tool|bond|ring)/, '') in CHEM_ICONS ? c.replace(/^(tool|bond|ring)/, '') : '');
-  if (key) return `<span class="icon" style="width:${size}px;height:${size}px" aria-hidden="true">${CHEM_ICONS[key]}</span>`;
-  return icon(hasIcon(name) ? name : 'cursor', size);
+  return icon(hasIcon(name) ? name : ICON_ALIASES[name] ?? 'cursor', size);
 }
 
 interface Slot { group: RailGroup; node: HTMLButtonElement; sep: HTMLElement; tools: ToolDef[] }

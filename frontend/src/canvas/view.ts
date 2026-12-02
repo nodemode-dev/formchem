@@ -123,7 +123,7 @@ class ZoomTool implements Tool {
 export function viewTools(): ToolDef[] {
   return [
     { id: 'hand', label: 'Hand', icon: 'hand', group: 'hand', keys: ['H'], create: () => new HandTool() },
-    { id: 'zoom', label: 'Zoom', icon: 'zoom', group: 'zoom', keys: ['Z'], create: () => new ZoomTool() },
+    { id: 'zoom', label: 'Zoom', icon: 'zoomIn', group: 'zoom', keys: ['Z'], create: () => new ZoomTool() },
   ];
 }
 
