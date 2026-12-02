@@ -7,9 +7,12 @@ from pathlib import Path
 from app import __version__
 from app.core import config
 from app.services import model, package
+from app.services import ops as opsmod
 from app.services.hub import HUB
 
 HISTORY_LIMIT = 500
+LABEL_LIMIT = 120
+OUTSIDE_ORIGINS = ("user", "agent", "system")
 
 
 class StoreError(ValueError):
@@ -127,6 +130,99 @@ class Store:
 
     async def _announce(self, kind: str, s: Session) -> None:
         await HUB.broadcast_all({"t": kind, "doc": s.id, "info": self.info(s)})
+
+    @staticmethod
+    def _prepare(tx: object, origin: str) -> dict:
+        if not isinstance(tx, dict):
+            raise opsmod.OpError("a transaction must be an object")
+        if not isinstance(tx.get("ops"), list):
+            raise opsmod.OpError("ops must be a list")
+        tid = tx.get("id")
+        label = tx.get("label")
+        at = tx.get("at")
+        try:
+            model.parse_iso(at if isinstance(at, str) else "")
+        except (TypeError, ValueError, AttributeError):
+            at = model.now_iso()
+        out = {
+            "id": tid if isinstance(tid, str) and model.ID_PATTERN.fullmatch(tid) else model.new_id("x"),
+            "label": label.strip()[:LABEL_LIMIT] if isinstance(label, str) and label.strip() else "Edit",
+            "origin": origin,
+            "ops": tx["ops"],
+            "at": at,
+        }
+        key = tx.get("coalesce")
+        if isinstance(key, str) and key:
+            out["coalesce"] = key[:LABEL_LIMIT]
+        return out
+
+    def apply_now(self, doc_id: str, tx: object, origin: str) -> dict:
+        if origin not in OUTSIDE_ORIGINS:
+            raise opsmod.OpError(f"origin {origin} cannot send a transaction")
+        s = self.get(doc_id)
+        with s.lock:
+            done = opsmod.apply_transaction(s.doc, self._prepare(tx, origin))
+            if not done["ops"]:
+                return {"tx": done, "rev": s.rev, "changed": False, "merged": None}
+            s.rev += 1
+            s.dirty = True
+            top = s.undo[-1] if s.chain and s.undo else None
+            merged = opsmod.coalesce(top, done) if top is not None else None
+            if merged is None:
+                s.undo.append(done)
+                del s.undo[:-HISTORY_LIMIT]
+            elif merged["ops"]:
+                s.undo[-1] = merged
+            else:
+                s.undo.pop()
+            s.redo.clear()
+            s.chain = True
+            return {"tx": done, "rev": s.rev, "changed": True, "merged": merged["id"] if merged else None}
+
+    def travel_now(self, doc_id: str, back: bool) -> dict | None:
+        s = self.get(doc_id)
+        with s.lock:
+            source, target = (s.undo, s.redo) if back else (s.redo, s.undo)
+            if not source:
+                return None
+            entry = source[-1]
+            step = opsmod.undo_of(entry) if back else opsmod.redo_of(entry)
+            done = opsmod.apply_transaction(s.doc, step)
+            source.pop()
+            target.append(entry)
+            s.rev += 1
+            s.dirty = True
+            s.chain = False
+            return {"tx": done, "rev": s.rev, "changed": True, "merged": None}
+
+    async def apply(self, doc_id: str, tx: object, origin: str = "user", agent: str | None = None, client: str | None = None) -> dict:
+        result = self.apply_now(doc_id, tx, origin)
+        if result["changed"]:
+            await self._applied(doc_id, result, client, agent)
+        return {"tx": result["tx"], "rev": result["rev"], "merged": result["merged"]}
+
+    async def undo(self, doc_id: str, client: str | None = None) -> dict | None:
+        result = self.travel_now(doc_id, True)
+        if result is not None:
+            await self._applied(doc_id, result, client, None)
+        return result
+
+    async def redo(self, doc_id: str, client: str | None = None) -> dict | None:
+        result = self.travel_now(doc_id, False)
+        if result is not None:
+            await self._applied(doc_id, result, client, None)
+        return result
+
+    async def _applied(self, doc_id: str, result: dict, client: str | None, agent: str | None) -> None:
+        s = self.get(doc_id)
+        with s.lock:
+            message = {"t": "tx", "doc": doc_id, "rev": result["rev"], "tx": result["tx"], "client": client,
+                       "dirty": s.dirty, "canUndo": bool(s.undo), "canRedo": bool(s.redo)}
+            if result.get("merged"):
+                message["merged"] = result["merged"]
+            if agent:
+                message["agent"] = agent
+        await HUB.broadcast_all(message)
 
 
 STORE = Store()
