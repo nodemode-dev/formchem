@@ -336,6 +336,7 @@ What the engine computes from a fragment is engine output, never user data. It i
 | `inchi`, `inchikey` | standard InChI and InChIKey; empty when the fragment cannot be expressed |
 | `formula` | Hill order with charge |
 | `mw`, `exact_mass`, `mz` | average mass (2 decimals shown), monoisotopic mass (4 decimals shown), m/z for charged species |
+| `elemental_analysis` | map of element symbol to mass percent, two decimals |
 | `implicit_h` | map of atom id to implicit hydrogen count |
 | `valence_errors` | `[ { "atom": "a...", "valence": 5, "allowed": [4] } ]` |
 | `aromatic_rings` | lists of atom ids, one per aromatic ring |

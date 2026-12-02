@@ -133,7 +133,7 @@ function combinedAnalysis(frags: DerivedFragment[], formula: string, charge: num
   const mz = frags.length === 1 ? frags[0].mz : charge ? exact / Math.abs(charge) : undefined;
   const ea: Record<string, number> = {};
   for (const f of frags) {
-    const part = (f as DerivedFragment & { elemental_analysis?: Record<string, number> }).elemental_analysis ?? {};
+    const part = f.elemental_analysis ?? {};
     for (const [el, pct] of Object.entries(part)) ea[el] = (ea[el] ?? 0) + (pct * (f.mw ?? 0)) / (mw || 1);
   }
   return {

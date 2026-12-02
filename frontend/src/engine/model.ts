@@ -346,6 +346,7 @@ export interface DerivedFragment {
   mw?: number;
   exact_mass?: number;
   mz?: number;
+  elemental_analysis?: Record<string, number>;
   implicit_h?: Record<Id, number>;
   valence_errors?: ValenceError[];
   aromatic_rings?: Id[][];
