@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+[ -f "$FORMCHEM_ROOT/frontend/dist/index.html" ] || "$FORMCHEM_ROOT/setup/build_frontend"
+fc_venv
+cd "$FORMCHEM_ROOT/backend"
+export FORMCHEM_DIST="$FORMCHEM_ROOT/frontend/dist"
+fc_say "serving http://${FORMCHEM_HOST:-127.0.0.1}:${FORMCHEM_PORT:-8220}"
+exec uvicorn app.main:app --host "${FORMCHEM_HOST:-127.0.0.1}" --port "${FORMCHEM_PORT:-8220}"
