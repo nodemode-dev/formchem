@@ -8,7 +8,7 @@ from pathlib import Path
 
 from app import __version__
 from app.core import config, files
-from app.services import history, library, model, package
+from app.services import history, importers, library, model, package
 from app.services import ops as opsmod
 from app.services.hub import HUB
 
@@ -148,9 +148,21 @@ class Store:
         recovered = history.is_autosave(p)
         if recovered is not None:
             return await self.recover(recovered)
+        if importers.can_import(p):
+            try:
+                doc, warnings = await asyncio.to_thread(importers.import_file, p)
+            except importers.ImportFailed as exc:
+                raise StoreError(str(exc)) from exc
+            s = self.add(doc, dirty=True)
+            _remember(p)
+            await self._announce("opened", s)
+            return {**self.info(s), "imported": str(p), "warnings": warnings}
         if p.suffix.lower() != package.EXT:
             raise StoreError(f"FormChem cannot open {p.suffix or 'this kind of'} files.")
-        doc, media = await asyncio.to_thread(package.read, p)
+        try:
+            doc, media = await asyncio.to_thread(package.read, p)
+        except package.PackageError as exc:
+            raise StoreError(str(exc)) from exc
         s = self.add(doc, media, p)
         _remember(p)
         await self._announce("opened", s)
