@@ -1,11 +1,11 @@
 import type { Atom, Bond, DerivedFragment, DocObject, FormChemDocument, Fragment, Id, Page, Style, TextObject, CaptionObject } from '../../engine/model';
 import { resolveStyle } from '../../engine/model';
 import { applyOps, touched } from '../../engine/ops';
-import type { Hit, RenderState, Renderer, Viewport } from '../types';
+import type { Hit, RenderDisplay, RenderState, Renderer, Viewport } from '../types';
 import { atomColour, atomView, type AtomView } from './atom';
 import { bondHalfWidth, bondView, circleView, segmentsCross, type BondCtx, type Cut } from './bond';
 import { fmt, union, type Box, type V } from './geom';
-import type { Neighbour } from './label';
+import type { Neighbour, ShownStyle } from './label';
 import { measure } from './measure';
 import { MarkLayer, type Geometry, type Mark } from './overlay';
 import { perceive, type Topology } from './rings';
@@ -120,6 +120,17 @@ function allCrossings(frag: Fragment): Map<Id, Set<Id>> {
 
 const sameList =(a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
+export function shownStyle(style: Style, d: RenderDisplay | undefined): ShownStyle {
+  if (!d) return style;
+  const out: ShownStyle = { ...style };
+  if (d.colorByElement) out.color_by_element = true;
+  if (d.aromaticCircle) out.aromatic_circle = true;
+  if (d.carbonLabels === 'terminal' && out.terminal_carbon === 'line') out.terminal_carbon = 'ch3';
+  if (d.carbonLabels === 'all') out.all_carbons = true;
+  if (d.stereoLabels && out.stereo_labels === 'none') out.stereo_labels = 'cip';
+  return out;
+}
+
 export function createRenderer(): FormChemRenderer {
   let svg: SVGSVGElement | null = null;
   let root: SVGGElement | null = null;
@@ -139,11 +150,12 @@ export function createRenderer(): FormChemRenderer {
   let overlayInputs: unknown[] = [];
   let stats: RenderStats = { fragments: 0, atoms: 0, bonds: 0, patched: 0, ms: 0 };
   let fontWatch: (() => void) | null = null;
+  let display: RenderDisplay | undefined;
 
   const styleFor = (d: FormChemDocument, obj: DocObject, prev: { styleRefs: unknown[]; style: Style; styleKey: string } | undefined): { styleRefs: unknown[]; style: Style; styleKey: string } => {
-    const refs = [d.style, d.presets, obj.style];
+    const refs = [d.style, d.presets, obj.style, display];
     if (prev && sameList(prev.styleRefs, refs)) return prev;
-    const style = resolveStyle(d, obj);
+    const style = shownStyle(resolveStyle(d, obj), display);
     const styleKey = JSON.stringify(style);
     if (prev && prev.styleKey === styleKey) return { styleRefs: refs, style: prev.style, styleKey };
     return { styleRefs: refs, style, styleKey };
@@ -446,7 +458,7 @@ export function createRenderer(): FormChemRenderer {
   }
 
   function syncOverlays(state: RenderState, d: FormChemDocument): void {
-    const inputs = [d, state.selection, state.hover, state.derived, state.preview];
+    const inputs = [d, state.selection, state.hover, state.derived, state.preview, state.display];
     if (sameList(inputs, overlayInputs)) return;
     overlayInputs = inputs;
     const sel: Mark[] = [];
@@ -463,7 +475,7 @@ export function createRenderer(): FormChemRenderer {
     hover!.sync(hoverMarks(state.hover), geometry);
 
     const warn: Mark[] = [];
-    if (state.derived) {
+    if (state.derived && (state.display?.valenceWarnings ?? true)) {
       for (const [fid, df] of Object.entries(state.derived.fragments)) {
         const frag = frags.get(fid)?.frag;
         if (!frag) continue;
@@ -493,6 +505,7 @@ export function createRenderer(): FormChemRenderer {
     const t0 = performance.now();
     const d = effectiveDoc(state);
     doc = d;
+    display = state.display;
     const page = d.pages.find((p) => p.id === pageId) ?? d.pages[0];
     const ids = page ? flatten(d, page.order) : [];
     let patched = 0;

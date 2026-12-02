@@ -49,9 +49,12 @@ function collinear(atom: Atom, nbrs: readonly Neighbour[]): boolean {
 
 export type CarbonDisplay = 'hidden' | 'symbol' | 'methane' | 'ch3' | 'me';
 
-export function carbonDisplay(atom: Atom, nbrs: readonly Neighbour[], style: Style, h: number): CarbonDisplay {
+export type ShownStyle = Style & { all_carbons?: boolean };
+
+export function carbonDisplay(atom: Atom, nbrs: readonly Neighbour[], style: ShownStyle, h: number): CarbonDisplay {
   if (!nbrs.length) return 'methane';
   if (atom.show_carbon === 'always' || atom.isotope !== undefined || (atom.radical ?? 'none') !== 'none' || atom.query) return 'symbol';
+  if (style.all_carbons) return 'symbol';
   if (collinear(atom, nbrs)) return 'symbol';
   if (nbrs.length === 1 && h === 3 && !atom.charge && style.terminal_carbon !== 'line') return style.terminal_carbon;
   return 'hidden';

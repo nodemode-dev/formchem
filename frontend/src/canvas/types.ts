@@ -18,9 +18,18 @@ export const selectionKey = (frag: Id, id: Id): string => `${frag}/${id}`;
 
 export interface Viewport { x: number; y: number; zoom: number }
 
+export interface RenderDisplay {
+  colorByElement: boolean;
+  carbonLabels: 'none' | 'terminal' | 'all';
+  aromaticCircle: boolean;
+  valenceWarnings: boolean;
+  stereoLabels: boolean;
+}
+
 export interface RenderState {
   doc: FormChemDocument;
   rev: number;
+  display?: RenderDisplay;
   derived: Derived | null;
   selection: Selection;
   hover: Hit;
