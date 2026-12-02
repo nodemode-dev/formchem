@@ -1,0 +1,79 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FormChem",
+  "version": "0.1.0",
+  "identifier": "ai.nodemode.formchem",
+  "build": {
+    "frontendDist": "../frontend/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "splash",
+        "title": "FormChem",
+        "url": "splash.html",
+        "width": 360,
+        "height": 200,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "center": true,
+        "visible": false
+      }
+    ],
+    "macOSPrivateApi": true,
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "Chemical structure drawing",
+    "longDescription": "FormChem is the structure drawing suite of the FormAI family: draw molecules and reactions, keep them in its own .fchem documents, and open common chemistry files such as MOL, SDF, RXN, ChemDraw CDXML and CDX, and SMILES.",
+    "publisher": "NodeAgentc, Inc.",
+    "copyright": "Copyright 2026 NodeAgentc, Inc. Apache-2.0",
+    "license": "Apache-2.0",
+    "licenseFile": "../LICENSE",
+    "externalBin": ["binaries/formchem-engine"],
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../NOTICE.md": "NOTICE.md",
+      "../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
+    },
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": {
+      "minimumSystemVersion": "12.0",
+      "hardenedRuntime": true,
+      "entitlements": "entitlements.plist"
+    },
+    "linux": {
+      "deb": {
+        "section": "science"
+      },
+      "rpm": {},
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "fileAssociations": [
+      { "ext": ["fchem"], "name": "FormChem Document", "description": "FormChem structure document", "role": "Editor", "mimeType": "application/x-formchem" },
+      { "ext": ["mol"], "name": "MDL Molfile", "description": "MDL molfile", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-molfile" },
+      { "ext": ["sdf"], "name": "Structure Data File", "description": "MDL structure data file", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-sdfile" },
+      { "ext": ["rxn"], "name": "MDL Reaction File", "description": "MDL reaction file", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-rxnfile" },
+      { "ext": ["cdxml"], "name": "ChemDraw XML", "description": "ChemDraw XML document", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-cdxml" },
+      { "ext": ["cdx"], "name": "ChemDraw Document", "description": "ChemDraw binary document", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-cdx" },
+      { "ext": ["smi"], "name": "SMILES", "description": "SMILES line notation", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-daylight-smiles" }
+    ],
+    "createUpdaterArtifacts": false
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://dl.formai.studio/formchem/updates/latest.json"]
+    }
+  }
+}
