@@ -10,7 +10,6 @@
 .fc-menubar { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .fc-menu-btn { height: var(--ctl-md); padding: 0 var(--space-2); border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font-size: var(--fc-12); cursor: default; }
 .fc-menu-btn:hover, .fc-menu-btn.is-open { background: var(--bg-tertiary); color: var(--text-primary); }
-.has-native-menus .fc-menubar { display: none; }
 .has-native-menus .fc-titlebar { grid-template-columns: auto minmax(0, 1fr) auto; }
 
 .fc-doc-slot { display: flex; align-items: center; justify-content: center; min-width: 0; height: 100%; }
