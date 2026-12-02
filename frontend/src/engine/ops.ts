@@ -241,7 +241,72 @@ export function redoOf(tx: Transaction, at: string = nowIso()): Transaction {
   return { id: newId('x'), label: `Redo ${tx.label}`, origin: 'history', ops: tx.ops, inverse: tx.inverse, at };
 }
 
-export const objectPath = (oid: Id, ...rest: PathKey[]): Path => ['objects', oid, ...rest];
+export const COALESCE_WINDOW_MS = 1000;
+
+const keyEqual = (a: PathKey, b: PathKey): boolean => (isIdStep(a) && isIdStep(b) ? a.id === b.id : a === b);
+const listKey = (k: PathKey): boolean => isIndex(k) || isIdStep(k);
+
+export const pathEqual = (p: Path, q: Path): boolean => p.length === q.length && p.every((k, i) => keyEqual(k, q[i]));
+
+export function mayOverlap(p: Path, q: Path): boolean {
+  const n = Math.min(p.length, q.length);
+  for (let i = 0; i < n; i++) {
+    if (keyEqual(p[i], q[i])) continue;
+    if (listKey(p[i]) && listKey(q[i])) continue;
+    return false;
+  }
+  return true;
+}
+
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => sameValue(x, b[i]));
+  if (isRec(a) && isRec(b)) {
+    const ka = Object.keys(a);
+    if (ka.length !== Object.keys(b).length) return false;
+    return ka.every((k) => has(b, k) && sameValue(a[k], b[k]));
+  }
+  return false;
+}
+
+export function compactOps(ops: Op[]): Op[] {
+  const out: Op[] = [];
+  for (const original of ops) {
+    let op = original;
+    if (op.op === 'set') {
+      for (let j = out.length - 1; j >= 0; j--) {
+        const prev = out[j];
+        if (prev.op === 'set' && pathEqual(prev.path, op.path)) {
+          const merged: SetOp = { op: 'set', path: op.path };
+          if (op.value !== undefined) merged.value = op.value;
+          if (prev.old !== undefined) merged.old = prev.old;
+          out.splice(j, 1);
+          op = merged;
+          break;
+        }
+        if (mayOverlap(prev.path, op.path)) break;
+      }
+      if (op.value === undefined ? op.old === undefined : op.old !== undefined && sameValue(op.value, op.old)) continue;
+    }
+    out.push(op);
+  }
+  return out;
+}
+
+export function canCoalesce(prev: Transaction, next: Transaction): boolean {
+  if (!prev.coalesce || prev.coalesce !== next.coalesce) return false;
+  if (prev.origin !== next.origin || prev.origin === 'history') return false;
+  const dt = Date.parse(next.at) - Date.parse(prev.at);
+  return Number.isFinite(dt) && dt >= 0 && dt <= COALESCE_WINDOW_MS;
+}
+
+export function coalesce(prev: Transaction, next: Transaction): Transaction | null {
+  if (!canCoalesce(prev, next)) return null;
+  const ops = compactOps([...prev.ops, ...next.ops]);
+  return { id: prev.id, label: prev.label, origin: prev.origin, ops, inverse: inverseOf(ops), at: next.at, coalesce: prev.coalesce };
+}
+
+export const objectPath =(oid: Id, ...rest: PathKey[]): Path => ['objects', oid, ...rest];
 export const atomPath = (fid: Id, aid: Id, ...rest: PathKey[]): Path => ['objects', fid, 'atoms', aid, ...rest];
 export const bondPath = (fid: Id, bid: Id, ...rest: PathKey[]): Path => ['objects', fid, 'bonds', bid, ...rest];
 export const pagePath = (pid: Id, ...rest: PathKey[]): Path => ['pages', { id: pid }, ...rest];
