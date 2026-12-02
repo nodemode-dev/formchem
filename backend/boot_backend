@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")"
+act=venv/bin/activate
+[ -f "$act" ] || act=venv/Scripts/activate
+[ -f "$act" ] || { echo "[formchem] backend venv missing, run ./formchem install" >&2; exit 1; }
+source "$act"
+exec uvicorn app.main:app --reload --host "${FORMCHEM_HOST:-127.0.0.1}" --port "${FORMCHEM_PORT:-8220}"
