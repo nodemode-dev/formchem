@@ -1,5 +1,6 @@
 import { bondSpacing, isFragment, resolveStyle, type Bond, type Bounds, type DocObject, type FormChemDocument, type Fragment, type Id, type Page, type Point, type Run, type Style } from '../engine/model';
-import { selectionKey, type Hit } from './types';
+import { makeSelection } from './selection';
+import { selectionKey, type Hit, type Selection } from './types';
 
 export type Box = { x: number; y: number; w: number; h: number };
 
@@ -221,6 +222,97 @@ export function hitTest(doc: FormChemDocument, page: Page, p: Point, opts: HitOp
     if (d <= tol) return { kind: 'object', object: o.id, d };
   }
   return NO_HIT;
+}
+
+export type Region = { kind: 'rect'; box: Box } | { kind: 'lasso'; points: Point[] };
+
+export function rectFrom(a: Point, b: Point): Box {
+  return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) };
+}
+
+function inPolygon(p: Point, poly: readonly Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
+  const cross = (o: Point, p: Point, q: Point): number => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
+  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+}
+
+const boxPolygon = (b: Box): Point[] => [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
+
+export function regionPolygon(r: Region): Point[] {
+  return r.kind === 'rect' ? boxPolygon(r.box) : r.points;
+}
+
+export function inRegion(p: Point, r: Region): boolean {
+  return r.kind === 'rect' ? inBox(p, r.box) : r.points.length > 2 && inPolygon(p, r.points);
+}
+
+function segmentTouches(a: Point, b: Point, r: Region): boolean {
+  if (inRegion(a, r) || inRegion(b, r)) return true;
+  const poly = regionPolygon(r);
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (segmentsCross(a, b, poly[j], poly[i])) return true;
+  return false;
+}
+
+function boxTouches(b: Box, r: Region): boolean {
+  const poly = boxPolygon(b);
+  if (poly.some((p) => inRegion(p, r))) return true;
+  const shape = regionPolygon(r);
+  if (shape.some((p) => inBox(p, b))) return true;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (segmentTouches(poly[j], poly[i], r)) return true;
+  return false;
+}
+
+export interface RegionOptions {
+  partial?: boolean;
+  objectBox?: (id: Id) => Box | null;
+}
+
+export interface RegionResult { atoms: string[]; bonds: string[]; objects: Id[] }
+
+export function regionHits(doc: FormChemDocument, page: Page, region: Region, opts: RegionOptions = {}): RegionResult {
+  const out: RegionResult = { atoms: [], bonds: [], objects: [] };
+  for (const id of visibleOrder(doc, page)) {
+    const o = doc.objects[id];
+    if (o.locked) continue;
+    if (isFragment(o)) {
+      const inside = new Set<Id>();
+      for (const a of Object.values(o.atoms)) if (inRegion([a.x, a.y], region)) inside.add(a.id);
+      const touched = new Set(inside);
+      for (const b of Object.values(o.bonds)) {
+        const a1 = o.atoms[b.a], a2 = o.atoms[b.b];
+        if (!a1 || !a2) continue;
+        const both = inside.has(b.a) && inside.has(b.b);
+        if (both || (opts.partial && segmentTouches([a1.x, a1.y], [a2.x, a2.y], region))) {
+          out.bonds.push(selectionKey(id, b.id));
+          touched.add(b.a);
+          touched.add(b.b);
+        }
+      }
+      for (const a of touched) out.atoms.push(selectionKey(id, a));
+      const n = Object.keys(o.atoms).length;
+      if (n && (inside.size === n || (opts.partial && touched.size === n))) out.objects.push(id);
+      continue;
+    }
+    const b = objectBounds(doc, id, opts.objectBox);
+    if (!b) continue;
+    const full = boxPolygon(b).every((p) => inRegion(p, region));
+    if (full || (opts.partial && boxTouches(b, region))) out.objects.push(id);
+  }
+  return out;
+}
+
+export function regionSelect(doc: FormChemDocument, page: Page, region: Region, opts: RegionOptions = {}): Selection {
+  const r = regionHits(doc, page, region, opts);
+  return makeSelection(r.atoms, r.bonds, r.objects);
 }
 
 export function sameHit(a: Hit, b: Hit): boolean {
