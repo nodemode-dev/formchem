@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+triple="$(fc_target_triple)" || fc_die "rustc not found; run ./formchem install-desktop"
+[ -x "$FORMCHEM_ROOT/src-tauri/binaries/formchem-engine-${triple}$(fc_exe)" ] || "$FORMCHEM_ROOT/setup/freeze_backend"
+cd "$FORMCHEM_ROOT"
+exec frontend/node_modules/.bin/tauri dev "$@"
