@@ -1,0 +1,434 @@
+# FormChem formats
+
+The contract every part of FormChem reads and writes: the document model (`document.json`), the style sheet, the `.fchem` package, the derived chemistry cache, and the ops and transactions that change a document. The engine (`backend/app/services/model.py`, `backend/app/services/ops.py`) and the window (`frontend/src/engine/model.ts`, `frontend/src/engine/ops.ts`) implement exactly this file. When code disagrees with it, this file wins and the code is the bug. A format change updates this file, the window model and the engine model in the same change.
+
+## Contents
+
+- Units and identifiers
+- document.json
+- The style sheet
+- Pages
+- Objects
+- Fragments: atoms and bonds
+- Abbreviation expansions
+- Text, captions and the other kinds
+- Reactions on a page
+- The derived cache
+- The .fchem package
+- Ops and transactions
+- Validation
+- Coalescing
+
+## Units and identifiers
+
+- Lengths are typographic points (1/72 inch), stored as double-precision numbers. Nothing on screen is ever rounded back into the model.
+- Coordinates are page coordinates: origin at the top-left corner of the page, x to the right, y down. Atom positions are absolute page coordinates, not relative to their fragment.
+- Angles are degrees, counter-clockwise from +x as the person sees the page. Because y points down, a direction of angle `t` is the vector `(cos t, -sin t)`. A bond drawn "30 degrees up and to the right" goes from `(x, y)` to `(x + 12.47, y - 7.2)` at the default bond length.
+- Colours are `"#rrggbb"` or `"#rrggbbaa"` (lower case is written, either case is read). An absent colour inherits (from the style's `foreground`).
+- Times are ISO 8601 UTC with milliseconds and a `Z`: `"2026-12-02T22:30:00.000Z"`.
+- Percentages are numbers from 0 to 100 unless a field says it is a fraction (0 to 1).
+
+### Identifiers
+
+Ids are short random strings: a one-letter kind prefix and 8 characters from `[a-z0-9]`, for example `a3k9x0m2q`. They are unique across the whole document (pages, objects, atoms, bonds, lanes, spots and every other record that carries an `id`), stable for the life of the record, and never reused for another record in the same document. Extensions, agents and the renderer address everything by id, never by position.
+
+| Prefix | Record |
+| --- | --- |
+| `d` | document |
+| `p` | page |
+| `f` | fragment object |
+| `o` | any other object (text, arrow, plus, bracket, shape, line, table, image, group, tlc, orbital, caption) |
+| `a` | atom |
+| `b` | bond |
+| `e` | abbreviation expansion |
+| `m` | media file |
+| `r` | reaction and reaction step |
+| `l` | TLC lane and other list items that need an id (spots, table rows) |
+| `x` | transaction |
+
+The prefix is a hint for people reading the JSON. Readers never parse it and accept any id matching `^[A-Za-z0-9_-]{1,64}$` (imported files bring their own). Writers never renumber ids. Built-in style preset ids are fixed names (below) and are not document records.
+
+In a map (a JSON object keyed by id, such as `objects`, `atoms`, `bonds`), the key equals the record's `id` field.
+
+## document.json
+
+```json
+{ "format": "formchem", "format_version": 1, "id": "d4n2k8q0z",
+  "title": "Aspirin", "created": "2026-12-02T22:30:00.000Z", "modified": "2026-12-02T22:41:10.512Z",
+  "style": { "preset": "journal-1996", "bond_length": 14.4 },
+  "pages": [ { "id": "p0a8c1x2m", "size": { "w": 595.28, "h": 841.89 }, "order": ["f7h2m0q1c"] } ],
+  "objects": { "f7h2m0q1c": { "id": "f7h2m0q1c", "kind": "fragment", "atoms": {}, "bonds": {} } },
+  "meta": { "app": "formchem 0.3.0" } }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `format` | always `"formchem"` |
+| `format_version` | integer, `1` for this file. A reader refuses a larger number with a clear message and never guesses |
+| `id` | the document id, prefix `d` |
+| `title` | the document title shown in the title bar and on Home. Default `"Untitled"` |
+| `created`, `modified` | times. The engine sets `modified` when it saves; ops never write `created` or `modified` |
+| `style` | the document's active style sheet (next section) |
+| `presets` | optional map of user style presets by id, each a full style sheet plus `name` |
+| `pages` | the ordered list of pages, at least one |
+| `objects` | the map of every object in the document by id, on every page |
+| `expansions` | optional map of abbreviation expansions by id (built from 0.6.0) |
+| `media` | optional map of media files by id: `{ "name": "tlc.png", "mime": "image/png", "bytes": 48211, "w": 800, "h": 600, "sha256": "..." }`. The bytes live in the package, never in document.json |
+| `meta` | free metadata: `author`, `app` (the writer and its version), `locale`, `notes`, and `data` (free key-value pairs for agents and lab notebooks). Readers keep keys they do not know |
+
+Readers keep top-level keys they do not know and write them back unchanged. A document never contains `derived` (see The derived cache); a reader that finds one drops it.
+
+## The style sheet
+
+The document has exactly one active style. Every field is optional in the file; an absent field takes the value of the preset named by `preset`, and an absent `preset` means `journal-1996`. Objects may override individual fields with their own `style` object of the same shape (only the fields they change). Overrides survive a style change unless the person applies a style with "discard overrides".
+
+| Field | Unit | Journal 1996 default | Meaning |
+| --- | --- | --- | --- |
+| `preset` | id | `"journal-1996"` | the preset this style came from |
+| `chain_angle` | degrees | 120 | angle between consecutive bonds in chains and around sp3 atoms |
+| `bond_length` | pt | 14.4 | fixed bond length (0.508 cm) |
+| `line_width` | pt | 0.6 | bond and graphics stroke |
+| `bold_width` | pt | 2.0 | bold bonds; a wedge's wide end is 1.5 times this (3.0 pt) |
+| `bond_spacing` | percent of `bond_length` | 18 | offset of the second line of a double bond (2.592 pt at 14.4 pt) |
+| `bond_spacing_abs` | pt | absent | when present, an absolute spacing that wins over `bond_spacing` |
+| `hash_spacing` | pt | 2.5 | centre to centre distance of hashed wedge strokes |
+| `margin_width` | pt | 1.6 | gap between a label and the end of a bond, and around crossing bonds |
+| `label_font` | font | `{ "family": "Arimo", "size": 10 }` | atom labels |
+| `caption_font` | font | `{ "family": "Arimo", "size": 10 }` | captions and free text |
+| `foreground` | colour | `"#000000"` | default drawing colour |
+| `background` | colour | `"#ffffff"` | page colour when a page sets none |
+| `units` | enum | `"pt"` | lengths shown to the person: `pt`, `mm`, `cm`, `in` (storage is always points) |
+| `show_hetero_h` | boolean | true | show implicit hydrogens on heteroatoms (OH, NH2) |
+| `terminal_carbon` | enum | `"line"` | terminal methyls as bare line ends, `"ch3"` or `"me"` |
+| `aromatic_circle` | boolean | false | draw rings whose bonds are all aromatic as a circle instead of a dashed inner line |
+| `charge_circle` | boolean | false | circled charge signs |
+| `lone_pair` | enum | `"dots"` | `"dots"` or `"bar"` |
+| `color_by_element` | boolean | false | CPK-like colours for labels |
+| `stereo_labels` | enum | `"none"` | `"none"`, `"cip"` (R, S, E, Z) or `"cip_enhanced"` (also abs, and, or groups). Built from 0.6.0 |
+
+A font is `{ "family": "Arimo", "size": 10, "bold": false, "italic": false }` (size in points). Arimo stands in for Arial and Helvetica and Tinos for Times; a reader that meets `Arial`, `Helvetica`, `Times` or `Times New Roman` in an imported file maps them to these families when the originals are missing, so output measures the same on every system.
+
+Values derived from the style and never stored: the wedge wide end (1.5 x `bold_width`), sub- and superscript size (75 percent of the font size, baseline shift down 25 percent or up 40 percent), default arrow length (4 x `bond_length`), plus sign size (0.6 x `bond_length`), charge and radical distance from an unlabelled atom (0.4 x `bond_length`), lone pair distance (0.33 x `bond_length`), atom and map number text (70 percent of the label size).
+
+### Built-in presets
+
+Built-in presets are referenced by these fixed ids. User presets live in `presets` with their own ids (prefix `s` is customary) and a `name`.
+
+| Id | Name | Bond length | Line | Bold | Margin | Hash | Spacing % | Labels | Captions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `journal-1996` | Journal standard (1996) | 14.4 | 0.6 | 2.0 | 1.6 | 2.5 | 18 | Arimo 10 | Arimo 10 |
+| `journal-1996-serif` | Journal standard (1996), serif | 14.4 | 0.6 | 2.0 | 1.6 | 2.5 | 18 | Tinos 10 | Tinos 10 |
+| `large-screen` | Large screen | 30 | 1.6 | 4.0 | 2.0 | 2.7 | 15 | Arimo 12 | Arimo 16 |
+| `new-document` | New document | 30 | 1.0 | 2.0 | 2.0 | 2.7 | 12 | Arimo 10 | Arimo 12 |
+| `journal-a` | Journal variant A | 17 | 1.0 | 2.0 | 1.6 | 2.5 | 18 | Arimo 10 | Tinos 12 |
+| `journal-b` | Journal variant B | 17 | 0.54 | 2.9 | 2.0 | 2.0 | 14 | Arimo 10 | Arimo 12 |
+| `journal-c` | Journal variant C | 18 | 1.0 | 2.5 | 2.0 | 2.5 | 20 | Arimo 12 | Arimo 12 |
+| `journal-d` | Journal variant D | 20 | 1.0 | 1.33 | 1.25 | 3.0 | 8 | Arimo 12 | Arimo 12 |
+| `journal-e` | Journal variant E | 17 | 0.8 | 2.0 | 1.3 | 2.5 | 18 | Arimo 10 | Arimo 10 |
+
+Every preset uses a chain angle of 120 degrees and the defaults above for the fields the table does not list.
+
+## Pages
+
+```json
+{ "id": "p0a8c1x2m", "name": "Scheme 1", "size": { "w": 612, "h": 792 }, "margins": 36,
+  "background": null, "order": ["f7h2m0q1c", "o2k1m9d0a"] }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | page id |
+| `name` | optional page name |
+| `size` | `{ "w": 595.28, "h": 841.89 }` in points (up to 5000 x 5000; orientation follows from w and h), or the string `"auto"` for an auto-grow canvas that is always the content bounds plus `margins` on each side |
+| `margins` | points on every side, default 36 |
+| `background` | a colour, `null` for transparent (screen shows the style's `background`, export is transparent), absent for the style's `background` |
+| `order` | the ids of the page's top-level objects, back to front. Z-order is a `move` in this list |
+| `header`, `footer` | optional text with the fields `{page}`, `{pages}`, `{file}`, `{date}` |
+| `reactions` | optional reaction records (see Reactions on a page, built from 0.5.0) |
+
+A new document has one page: US Letter (612 x 792) when the locale is `en-US`, A4 (595.28 x 841.89) otherwise, portrait, 36 pt margins.
+
+## Objects
+
+Every object lives in the document's `objects` map and appears exactly once: either in one page's `order` or in one group's `children`. Every object has:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | object id |
+| `kind` | one of the kinds below |
+| `name` | optional name shown in lists and to agents |
+| `hidden` | optional boolean: not drawn on screen or in export |
+| `locked` | optional boolean: cannot be selected or moved |
+| `color` | optional colour override for the whole object |
+| `style` | optional partial style sheet overriding the document style for this object |
+| `data` | optional free key-value pairs for agents and lab notebooks |
+
+Readers keep objects of a kind they do not know, draw nothing for them, and write them back unchanged. Kinds marked "built from" a later version are specified now so the format does not change shape when they arrive; a writer of an earlier version never creates them.
+
+| Kind | Built from | Summary |
+| --- | --- | --- |
+| `fragment` | 0.3.0 | a molecular graph: atoms and bonds |
+| `text` | 0.4.0 | free text in runs |
+| `group` | 0.4.0 | a container of objects |
+| `caption` | 0.5.0 | text attached to a structure, with compound numbering |
+| `arrow` | 0.5.0 | reaction and electron-pushing arrows |
+| `plus` | 0.5.0 | plus sign and other reaction symbols |
+| `bracket` | 0.5.0 | brackets and polymer repeat units |
+| `shape` | 0.5.0 | rectangle, ellipse, polygon, path |
+| `line` | 0.5.0 | a polyline without heads |
+| `table` | 0.5.0 | rows and columns of text or structures |
+| `image` | 0.5.0 | an embedded picture |
+| `tlc` | 0.5.0 | a TLC plate with lanes and spots |
+| `orbital` | 0.5.0 | s, p, d and hybrid orbital lobes |
+
+## Fragments: atoms and bonds
+
+```json
+{ "id": "f7h2m0q1c", "kind": "fragment",
+  "atoms": { "a1": { "id": "a1", "element": "C", "x": 100, "y": 200 },
+             "a2": { "id": "a2", "element": "O", "x": 112.47, "y": 192.8, "charge": -1 } },
+  "bonds": { "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1 } } }
+```
+
+A fragment may hold several disconnected pieces (a salt is one fragment). Fields at their default may be omitted; readers treat an absent field as its default, and writers may write either.
+
+| Fragment field | Meaning |
+| --- | --- |
+| `atoms` | map of atoms by id |
+| `bonds` | map of bonds by id |
+| `chiral` | optional whole-molecule stereo flag: `"absolute"`, `"relative"` or `"racemic"` (built from 0.6.0) |
+| `stereo_groups` | optional enhanced stereo groups `[ { "kind": "abs" }, { "kind": "and", "n": 1, "atoms": ["a4", "a9"] } ]`, kind `abs`, `and` or `or` (built from 0.6.0) |
+| `rgroups` | optional R-group definitions keyed by number as a string: `{ "1": { "members": ["f..."], "occurrence": ">0", "rest_h": false, "if_then": 2 } }`, `members` naming fragment objects that hold one member each with an attachment atom (built from 0.6.0) |
+
+### Atoms
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `id` | | atom id |
+| `element` | | an element symbol (`"C"`, `"Na"`, any of the 118), `"*"` (any atom, attachment point, pseudo-atom or generic label) or `"R#"` (an R-group, number in `rgroup`) |
+| `x`, `y` | | page coordinates in points |
+| `charge` | 0 | formal charge, an integer from -15 to 15 |
+| `isotope` | absent | mass number; absent is natural abundance. Deuterium is `"H"` with isotope 2 and label `"D"` |
+| `radical` | `"none"` | `"none"`, `"doublet"` (one dot), `"singlet"` or `"triplet"` (two dots) |
+| `hydrogens` | absent | explicit hydrogen count override (0 to 12), set when a label such as NH or CH2 names them; absent means computed from the valence model |
+| `label` | absent | the text the person typed (`"OH"`, `"CO2Me"`, `"D"`, `"Ar"`); absent shows the element by the carbon and hydrogen rules |
+| `expansion` | absent | id of the abbreviation expansion this atom stands for (built from 0.6.0). An atom with an expansion is a superatom: chemistry uses the expansion |
+| `generic` | absent | declared class of a generic label on a `"*"` atom: `"R"`, `"Ar"`, `"Alk"`, `"Het"`, `"Hal"`, `"M"`, `"G"`, `"X"` (built from 0.6.0) |
+| `rgroup` | absent | R-group number 1 to 32, present exactly when `element` is `"R#"` |
+| `label_side` | `"auto"` | `"auto"`, `"left"`, `"right"`, `"centre"`, `"above"`, `"below"`: where the label's hydrogens and following characters go |
+| `show_carbon` | `"auto"` | `"auto"` (implicit carbon rules) or `"always"` (draw the C) |
+| `map` | absent | atom-atom map number, an integer from 1 |
+| `lone_pairs` | 0 | lone pairs drawn, 0 to 4 |
+| `charge_angle` | absent | degrees around the atom where the person dragged the charge and radical marks; absent places them automatically |
+| `query` | absent | query features (built from 0.6.0): `list` (element symbols, `["C", "N", "O"]`), `not` (true makes `list` a not-list), `generic` (`"A"`, `"AH"`, `"Q"`, `"QH"`, `"X"`, `"XH"`, `"M"`, `"MH"`), `ring_bonds`, `subst` (integers, or `-2` for "as drawn"), `unsat` (boolean), `h_min` (integer), `aromatic` (boolean) |
+| `note` | absent | a short atom note |
+| `ignore_warnings` | false | suppress valence and check warnings on this atom |
+| `color` | absent | colour override for the label and the atom's marks |
+| `data` | absent | free key-value pairs, kept through every round trip |
+
+### Bonds
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `id` | | bond id |
+| `a`, `b` | | the begin and end atom ids, in the same fragment, different. A wedge's narrow end is at `a`; a dative bond points from donor `a` to acceptor `b`. Reversing a wedge swaps `a` and `b` |
+| `order` | 1 | `1`, `2`, `3`, `4`, `1.5` (aromatic), `"dative"`, `"zero"`, `"hydrogen"`, `"ionic"`. Numeric orders count their value toward valence; string orders count 0 |
+| `stereo` | `"none"` | `"none"`, `"wedge"` (solid, up), `"hash"` (hashed wedge, down), `"hollow"` (hollow wedge), `"wavy"` (unknown configuration), `"either"` (crossed double bond, unknown E/Z) |
+| `double` | `"auto"` | placement of a double bond's second line: `"auto"`, `"left"`, `"right"`, `"centre"` (left and right relative to the direction from `a` to `b`) |
+| `bold` | false | drawn as a bold bar; order is unchanged |
+| `dashed` | false | drawn as an evenly dashed line; order is unchanged |
+| `hashed` | false | drawn as constant-width hashes (plain hashed bond); order is unchanged |
+| `query` | absent | `"any"`, `"single_or_double"`, `"single_or_aromatic"`, `"double_or_aromatic"` (built from 0.6.0) |
+| `topology` | absent | query topology: `"ring"` or `"chain"` (built from 0.6.0) |
+| `reacting` | absent | reaction centre mark: `"broken"`, `"formed"`, `"order"`, `"stereo"`, `"unchanged"`, `"centre"` (built from 0.5.0) |
+| `z` | 0 | stacking among the fragment's bonds at crossings; higher is in front. Bring to front sets it above the current maximum |
+| `color` | absent | colour override |
+| `data` | absent | free key-value pairs |
+
+Order and display are orthogonal: a bold bond is still single; a dashed bond is single for display unless its order is `"hydrogen"`.
+
+## Abbreviation expansions
+
+Built from 0.6.0. An abbreviation atom (`label` `"OTs"`, `expansion` `"e5k2..."`) keeps its full structure in the document so every reader can compute the chemistry without a library.
+
+```json
+"expansions": { "e5k20a9qz": { "id": "e5k20a9qz", "label": "OTs", "reversed": "TsO", "atoms": {}, "bonds": {}, "attach": ["a..."] } }
+```
+
+`atoms` and `bonds` have the fragment shapes; their coordinates are in points relative to the first attachment atom at (0, 0) with the outgoing attachment bond along +x. `attach` lists the attachment atoms in order: the abbreviation atom's bonds attach to them in the order of the atom's bonds by `z`, then id. `reversed` is the label shown when the label is drawn on the left. Expanding replaces the abbreviation atom by these atoms laid out on the page; contracting creates an expansion and an abbreviation atom.
+
+## Text, captions and the other kinds
+
+### text (built from 0.4.0)
+
+```json
+{ "id": "o2k1m9d0a", "kind": "text", "x": 80, "y": 260, "align": "c",
+  "runs": [ { "t": "H" }, { "t": "2", "sub": true }, { "t": "SO" }, { "t": "4", "sub": true } ] }
+```
+
+`x`, `y` are the top-left of the text box; `w` is the wrap width (absent: no wrapping); `rot` degrees; `align` `"l"`, `"c"`, `"r"`, `"j"`; `line_spacing` `"auto"` (1.2 x size) or points; `formula` true applies automatic chemical subscripting to the whole block. A run has `t` (text; `"\n"` breaks a line), and optional `b`, `i`, `u` (bold, italic, underline), `sub`, `sup`, `font` (family), `size` (points), `color`. A run without `font` or `size` uses the style's `caption_font`.
+
+### caption (built from 0.5.0)
+
+A text object (same fields) attached to a structure: `target` (a fragment or group id it moves with), `offset` (`[dx, dy]` from the target's bounds' bottom centre to the caption's top centre), and `number` for compound numbering: `{ "auto": true, "value": "1a" }`. Renumber compounds rewrites `value` in document order.
+
+### arrow (built from 0.5.0)
+
+`type`: `forward`, `equilibrium`, `equilibrium_unbalanced`, `reversible`, `resonance`, `retro`, `nogo_cross`, `nogo_slash`, `dashed`, `curved`, `fishhook`, `arc`, `plain`, `fragmentation`, `dissociation`. Geometry: `x1`, `y1` (tail), `x2`, `y2` (head), `bend` (signed arc sweep in degrees, 0 straight, positive bulges to the left of tail to head; `arc` sweeps 15 to 345). Heads: `head` and `tail` each `"full"`, `"half_left"`, `"half_right"`, `"open"`, `"hollow"`, `"none"`; optional `head_length`, `head_width` (points; defaults 6 and 2.5 times the line width), `shorter` (fraction for the unbalanced equilibrium, default 0.6), `line_width`, `dashed`. Anchors: `anchors.tail` and `anchors.head`, each `{ "object": "f...", "atom": "a..." }`, `{ "object": "f...", "bond": "b..." }`, `{ "object": "f...", "atom": "a...", "lone_pair": 0 }` or `{ "object": "f...", "between": ["a...", "a..."] }`; anchored ends follow the chemistry and stop 0.15 bond lengths short.
+
+### plus (built from 0.5.0)
+
+`x`, `y` (centre), `symbol` (`"plus"`, `"equals"`, `"dot"`, `"bullet"`), optional `size` (points, default 0.6 bond lengths).
+
+### bracket (built from 0.5.0)
+
+`shape` (`"square"`, `"round"`, `"curly"`), `sides` (`"both"`, `"left"`, `"right"`), `x`, `y`, `w`, `h`, `rot`. Optional semantics: `semantic` (`"sru"`, `"copolymer"`, `"alt"`, `"ran"`, `"blk"`, `"mon"`, `"mer"`, `"xl"`, `"grf"`, `"mod"`, `"mix"`, `"f"`, `"c"`, `"multiple"`, `"gen"`, `"any"`, `"data"`), `fragment` and `atoms` (the enclosed atoms), `label` (`"n"`, `"2-4"`, `"3"`), `connect` (`"ht"`, `"hh"`, `"eu"`), `charge_label`, `avg_mass` (target average mass; the count is derived), `repeat` (multiple group count).
+
+### shape (built from 0.5.0)
+
+`geom` (`"rect"`, `"round_rect"`, `"ellipse"`, `"polygon"`, `"path"`), `x`, `y`, `w`, `h`, `rot`, `radius` (round rect, default 10 percent of the shorter side), `sides` (polygon, 3 to 12), `path` (SVG path data in the box's own 0..w, 0..h space), `stroke` (`{ "color": "#000000", "width": 0.6, "dash": "solid" }`, dash `solid`, `dash`, `dot`, `dash_dot`, or `null` for none), `fill` (`null` for none, `{ "type": "solid", "color": "#..." }` or `{ "type": "linear", "angle": 90, "stops": [ { "pos": 0, "color": "#..." }, { "pos": 1, "color": "#..." } ] }`), `opacity` (0 to 1), `shadow` (`{ "dx": 2, "dy": 2, "color": "#00000040" }`).
+
+### line (built from 0.5.0)
+
+`points` (`[[x, y], ...]`, at least two), `stroke` as for shapes, `smooth` (true draws a Bezier through the points).
+
+### table (built from 0.5.0)
+
+`x`, `y`, `cols` (column widths), `rows` (`[ { "id": "l...", "h": 18, "cells": [ { "runs": [...] }, { "object": "f..." } ] } ]`; a cell holds runs or names a fragment object that it owns), `padding` (default 3), `header` (true styles the first row), `borders` (`"all"`, `"outer"`, `"none"`), `auto_grow`.
+
+### image (built from 0.5.0)
+
+`media` (a media id), `x`, `y`, `w`, `h`, `rot`, `crop` (`{ "l": 0, "t": 0, "r": 0, "b": 0 }` as fractions), `opacity`.
+
+### group (built from 0.4.0)
+
+`children` (object ids, back to front; at least one), `integral` (true: members cannot be selected one by one). A group's members are not in any page `order`.
+
+### tlc (built from 0.5.0)
+
+`x`, `y`, `w`, `h`, `origin` and `front` (fractions of the height from the bottom and from the top, default 0.1 each), `lanes` (`[ { "id": "l...", "label": "SM", "spots": [ { "id": "l...", "rf": 0.5, "rx": 2, "ry": 1.5, "shape": "circle", "fill": "filled", "color": "#..." } ] } ]`), `show_rf`. A spot stores its Rf, so resizing the plate never changes an Rf. Spot `shape` is `circle`, `ellipse` or `smear`; `fill` is `outline`, `filled` or `hatched`.
+
+### orbital (built from 0.5.0)
+
+`type` (`"s"`, `"p"`, `"d"`, `"dz2"`, `"sp"`, `"sigma"`, `"pi"`), `x`, `y`, `size` (points), `rot`, `fill` (`"filled"`, `"hollow"`, `"shaded"`), `phase` (true swaps which lobe is filled), `atom` (`{ "object": "f...", "atom": "a..." }` when attached).
+
+## Reactions on a page
+
+Built from 0.5.0. `page.reactions` lists reactions; each is `{ "id": "r...", "steps": [ ... ] }` and each step is:
+
+```json
+{ "id": "r9b2...", "arrow": "o3...", "reactants": ["f1..."], "products": ["f2..."], "agents": ["f3..."], "conditions": ["o4..."],
+  "explicit": false, "coefficients": { "f1...": 2 } }
+```
+
+`arrow` is the arrow object the step is bound to. Roles are object ids on the same page. With `explicit` false the roles were inferred from geometry (left of the tail: reactants; right of the head: products; in the arrow's band above or below: agents, and text there: conditions) and are recomputed when objects move; with `explicit` true the person or an agent set them and they are kept. Plus signs carry no role. Products of one step may be reactants of the next.
+
+## The derived cache
+
+What the engine computes from a fragment is engine output, never user data. It is not part of document.json and is never written into a `.fchem` package; it is rebuilt after load and broadcast after every transaction, keyed by fragment id and the document revision it was computed at.
+
+| Field | Meaning |
+| --- | --- |
+| `rev` | document revision the values belong to |
+| `smiles`, `cxsmiles` | canonical SMILES and CXSMILES (with the canonical form version) |
+| `inchi`, `inchikey` | standard InChI and InChIKey; empty when the fragment cannot be expressed |
+| `formula` | Hill order with charge |
+| `mw`, `exact_mass`, `mz` | average mass (2 decimals shown), monoisotopic mass (4 decimals shown), m/z for charged species |
+| `implicit_h` | map of atom id to implicit hydrogen count |
+| `valence_errors` | `[ { "atom": "a...", "valence": 5, "allowed": [4] } ]` |
+| `aromatic_rings` | lists of atom ids, one per aromatic ring |
+| `cip` | map of atom or bond id to `R`, `S`, `r`, `s`, `E`, `Z`, `M`, `P` (built from 0.6.0) |
+| `warnings` | `[ { "code": "...", "atoms": [], "bonds": [], "text": "..." } ]` |
+
+The window draws immediately from its own default-valence table and ring perception, and replaces its guesses with the engine's values when they arrive for the current revision.
+
+## The .fchem package
+
+A zip with:
+
+| Entry | Content |
+| --- | --- |
+| `mimetype` | `application/x-formchem`, written first and stored uncompressed |
+| `document.json` | the document, UTF-8 without a byte order mark |
+| `media/[id].[ext]` | every file named in `media`, by media id and the extension of its mime type |
+| `thumbs/page-[n].png` | optional page thumbnails, `n` counting from 1, 512 px on the longer side |
+
+Readers ignore entries they do not know and accept a package whose `mimetype` is missing as long as `document.json` parses. Writers write `mimetype` first, deflate everything else, write the package to a temporary file in the same folder, flush it to disk and rename it over the target, so a crash never leaves half a file.
+
+## Ops and transactions
+
+Every change to a document is a transaction: a list of ops applied in order, all or nothing.
+
+### Paths
+
+A path is an array of keys into document.json:
+
+- a string steps into an object by key (`"objects"`, `"f7h2m0q1c"`, `"atoms"`, `"x"`)
+- an integer steps into a list by index, counting from 0 (negative indexes are refused)
+- `{ "id": "p0a8c1x2m" }` steps into a list to the first item whose `id` equals it, or to the first string item equal to it
+
+A string key never steps into a list and an integer or id step never steps into an object; a step that finds nothing fails the op. Booleans are never indexes.
+
+Maps (`objects`, `atoms`, `bonds`, `presets`, `expansions`, `media`, `meta`) are addressed by key, so most paths need no id step: `["objects", "f7h2m0q1c", "atoms", "a1", "x"]`. Lists (`pages`, a page's `order`, `children`, `runs`, `lanes`) are addressed by index or id step.
+
+### Ops
+
+```json
+{ "op": "set", "path": ["objects", "f1", "atoms", "a1", "x"], "value": 120, "old": 100 }
+{ "op": "ins", "path": ["pages", { "id": "p1" }, "order"], "index": 1, "value": "f2" }
+{ "op": "del", "path": ["pages", { "id": "p1" }, "order"], "index": 1, "value": "f2" }
+{ "op": "move", "path": ["pages", { "id": "p1" }, "order"], "from": 0, "to": 1 }
+```
+
+| Op | Effect | Carries for its inverse | Inverse |
+| --- | --- | --- | --- |
+| `set` | in a map, sets the key (creating it), or deletes it when `value` is absent; in a list, replaces the item at the index or id step (`value` required) | `old`: the previous value, absent when the key did not exist | `set` with `value` and `old` swapped |
+| `ins` | inserts `value` into the list at `index` (0 to length; absent appends) | `index` | `del` with the same `path`, `index` and `value` |
+| `del` | removes the item at `index` (or the item matching `id`) | `index` and `value`: the removed item | `ins` with the same `path`, `index` and `value` |
+| `move` | removes the item at `from` (or matching `id`) and inserts it at `to` (0 to length minus 1) | `from` | `move` with `from` and `to` swapped |
+
+An op as a person, a window or an agent writes it may leave out what it carries for its inverse (`old`, `index`, `del`'s `value`, `from`) and may name a list item by `id` instead of an index. Normalising an op fills these in from the document it applies to, replaces `id` by the index it found, and replaces whatever the sender put in those fields. The engine normalises every op it receives; every op inside a stored or broadcast transaction is normalised, so it can be inverted without the document.
+
+Ops never touch the root keys `format`, `format_version`, `id`, `created`, `modified` or `derived`, and a `set` whose last key is `"id"` is refused: ids are stable for life. A `set` that replaces a list item through an id step must keep that item's `id`.
+
+### Transactions
+
+```json
+{ "id": "x8f2k0a1m", "label": "Add bond", "origin": "user", "at": "2026-12-02T22:41:10.512Z",
+  "ops": [ ... ], "inverse": [ ... ], "coalesce": "drag:g12" }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | transaction id, prefix `x` |
+| `label` | what the person sees in Undo and the activity log ("Add bond", "Move", "Set element") |
+| `origin` | `"user"`, `"agent"`, `"history"` (undo and redo) or `"system"` (import, migration) |
+| `ops` | the normalised ops, in order |
+| `inverse` | the inverses of `ops` in reverse order: applying `inverse` after `ops` restores the document exactly |
+| `at` | when it was made |
+| `coalesce` | optional coalescing key (see Coalescing) |
+
+Undo applies `inverse` as a new transaction with origin `"history"`, label `"Undo [label]"`, and `ops` and `inverse` swapped; redo does the same again. One transaction is one undo step: one per gesture, per command and per agent call. The engine keeps undo per document, raises the document's revision by one per applied transaction, and broadcasts each applied transaction to every window and agent. Undo history is not part of document.json.
+
+## Validation
+
+The engine checks the document after applying a transaction and rejects the whole transaction (rolling every op back) when any rule fails. The window checks the same rules before it sends.
+
+1. The root has `format` `"formchem"`, `format_version` 1, a string `id`, a `style` object, an `objects` map and a non-empty `pages` list.
+2. Every page, object, atom and bond id matches `^[A-Za-z0-9_-]{1,64}$`; in every map the key equals the record's `id`; and no id appears twice anywhere among pages, objects, atoms and bonds.
+3. Every id in a page `order` or a group's `children` names an object in `objects`; every object appears exactly once among all of them; every object is reachable from a page (no group cycles); every group has at least one child.
+4. Every atom has a valid `element` (one of the 118 symbols, `"*"` or `"R#"`) and finite `x` and `y`; `charge` is an integer from -15 to 15; `isotope` is an integer from 1 to 300; `hydrogens` an integer from 0 to 12; `lone_pairs` 0 to 4; `map` an integer from 1; `rgroup` 1 to 32 and present exactly when `element` is `"R#"`; `radical`, `label_side` and `show_carbon` are among their values.
+5. Every bond's `a` and `b` name atoms of the same fragment and differ; no two bonds of a fragment join the same pair of atoms (in either direction); `order`, `stereo`, `double`, `query` and `topology` are among their values.
+
+Rule 5 means deleting an atom must delete its bonds in the same transaction; a transaction that leaves a bond pointing at a missing atom is rejected. Valence problems are never validation errors: they are warnings in the derived cache.
+
+## Coalescing
+
+The window shows a drag as a local preview and commits one transaction when the gesture ends, so a drag is one undo step. Changes that arrive as a stream (arrow-key nudges, a slider in the style panel, typing into a label, an agent that moves atoms in several calls) carry a `coalesce` key, and the engine merges a transaction into the previous one on the same document when:
+
+- both carry the same non-empty `coalesce` key,
+- both have the same `origin`, which is not `"history"`,
+- the new one's `at` is at most 1000 ms after the previous one's `at`,
+- no other transaction was applied to the document in between, and the previous one has not been undone.
+
+The merged transaction keeps the previous `id` and `label`, takes the new `at`, and has the previous ops followed by the new ops, compacted: a `set` is dropped when a later `set` in the list has the same path and no op between them has a path that may overlap it, and the later `set` takes the dropped one's `old` (a set whose `value` then equals its `old`, both present or both absent, is dropped). Two paths may overlap when one is as long as or longer than the other and, key by key over the shorter length, the keys are equal or both are an integer or an id step. The merged `inverse` is computed from the merged `ops` as usual. Keys name the stream: `"nudge"`, `"drag:[gesture id]"`, `"style:[field]"`, `"label:[atom id]"`.
