@@ -65,8 +65,8 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      - name: Engine dependencies
-        run: pip install -r backend/requirements.txt
+      - name: Engine dependencies and the notices generator's requirement parser
+        run: pip install -r backend/requirements.txt packaging
       - name: Third-party notices cover what ships
         run: python setup/notices.py --check
 
