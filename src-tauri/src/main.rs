@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_updater::UpdaterExt;
@@ -110,32 +110,74 @@ fn hand_over(handle: &AppHandle, paths: Vec<String>) {
     }
 }
 
-fn check_for_updates(handle: AppHandle) {
-    let configured = handle
+struct FoundUpdate(Mutex<Option<tauri_plugin_updater::Update>>);
+
+#[derive(serde::Serialize)]
+struct UpdateReport {
+    status: &'static str,
+    version: Option<String>,
+    message: String,
+    notes: Option<String>,
+}
+
+fn updater_configured(handle: &AppHandle) -> bool {
+    handle
         .config()
         .plugins
         .0
         .get("updater")
         .and_then(|updater| updater.get("pubkey"))
         .and_then(|key| key.as_str())
-        .map_or(false, |key| !key.is_empty());
-    if !configured {
-        return;
+        .is_some_and(|key| !key.is_empty())
+}
+
+fn update_report(status: &'static str, version: Option<String>, message: String) -> UpdateReport {
+    UpdateReport { status, version, message, notes: None }
+}
+
+#[tauri::command]
+async fn check_for_update(app: AppHandle) -> UpdateReport {
+    if !updater_configured(&app) {
+        return update_report("unconfigured", None, "This build has no update key configured, so it cannot check for updates.".into());
     }
-    tauri::async_runtime::spawn(async move {
-        let Ok(updater) = handle.updater() else { return };
-        let Ok(Some(update)) = updater.check().await else { return };
-        let install = handle
-            .dialog()
-            .message(format!("{TITLE} {} is available. Install it and restart?", update.version))
-            .title("Update available")
-            .buttons(MessageDialogButtons::OkCancel)
-            .blocking_show();
-        if install && update.download_and_install(|_, _| {}, || {}).await.is_ok() {
-            kill_backend(&handle);
-            handle.restart();
+    let updater = match app.updater() {
+        Ok(updater) => updater,
+        Err(err) => return update_report("failed", None, format!("Could not start the update check: {err}")),
+    };
+    match updater.check().await {
+        Ok(Some(update)) => {
+            let version = update.version.clone();
+            let notes = update.body.clone().filter(|text| !text.trim().is_empty());
+            if let Ok(mut slot) = app.state::<FoundUpdate>().0.lock() {
+                *slot = Some(update);
+            }
+            let mut report = update_report("available", Some(version.clone()), format!("Version {version} is available."));
+            report.notes = notes;
+            report
         }
-    });
+        Ok(None) => update_report("current", None, format!("{TITLE} is up to date.")),
+        Err(err) => update_report("failed", None, format!("Could not check for updates: {err}")),
+    }
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    if !updater_configured(&app) {
+        return Err("This build has no update key configured, so it cannot install updates.".into());
+    }
+    let update = app
+        .state::<FoundUpdate>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+        .ok_or_else(|| "No update is waiting; check for updates again.".to_string())?;
+    let bytes = update.download(|_, _| {}, || {}).await.map_err(|err| format!("Could not install the update: {err}"))?;
+    #[cfg(windows)]
+    kill_backend(&app);
+    update.install(bytes).map_err(|err| format!("Could not install the update: {err}"))?;
+    kill_backend(&app);
+    app.restart()
 }
 
 fn loopback_url(raw: &str) -> Result<tauri::Url, String> {
@@ -242,7 +284,6 @@ fn open_main(handle: &AppHandle, port: u16, key_script: String) {
             let _ = focus.set_focus();
         }
     });
-    check_for_updates(handle.clone());
 }
 
 fn main() {
@@ -265,7 +306,15 @@ fn main() {
                 let _ = window.set_focus();
             }
         }))
-        .invoke_handler(tauri::generate_handler![system_fonts, open_window, print_window, traffic_lights::set_window_title, reveal::app_ready])
+        .invoke_handler(tauri::generate_handler![
+            system_fonts,
+            open_window,
+            print_window,
+            check_for_update,
+            install_update,
+            traffic_lights::set_window_title,
+            reveal::app_ready
+        ])
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -281,6 +330,7 @@ fn main() {
         })
         .manage(Backend(Mutex::new(None)))
         .manage(Pending(Mutex::new(Vec::new())))
+        .manage(FoundUpdate(Mutex::new(None)))
         .manage(KeyScript(Mutex::new(String::new())))
         .setup(|app| {
             let handle = app.handle().clone();
