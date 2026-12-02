@@ -333,6 +333,7 @@ export function startApp(): ShellHosts {
   mirrorCatalogue(commands, live, () => menus);
   showHandoffs(live);
   live.onStatus((s) => { if (s === 'open' && home?.isOpen()) void home.refresh(); });
+  session.onRecent(() => { void home?.refresh(); });
   live.connect();
   revealApp();
   window.setTimeout(() => { void checkUpdatesAtStart(); }, 0);
