@@ -7,6 +7,8 @@ CANONICAL_FORM = ENGINE
 CX_FLAGS = int(Chem.CXSmilesFields.CX_ALL_BUT_COORDS) ^ int(Chem.CXSmilesFields.CX_ATOM_PROPS)
 PRIVATE_PROPS = (convert.ID_PROP, convert.OWNER_PROP)
 H_ISOTOPES = {2: "D", 3: "T"}
+INCHI_BONDS = (Chem.BondType.SINGLE, Chem.BondType.DOUBLE, Chem.BondType.TRIPLE, Chem.BondType.AROMATIC)
+INCHI_ROUTINE = {"Proton(s) added/removed", "Charges were rearranged", "Salt was disconnected", "Metal was disconnected"}
 
 
 def identifier_mol(mol: Chem.Mol) -> Chem.Mol:
@@ -42,6 +44,16 @@ def cxsmiles(mol: Chem.Mol) -> str:
 def inchi(mol: Chem.Mol) -> tuple[str, str, list[dict]]:
     if any(a.GetAtomicNum() == 0 for a in mol.GetAtoms()):
         return "", "", [warning("inchi_unavailable", "InChI cannot express labels, R-groups or any-atoms.")]
+    unusual = [b for b in mol.GetBonds() if b.GetBondType() not in INCHI_BONDS]
+    if unusual:
+        plain = Chem.RWMol(mol)
+        for b in unusual:
+            plain.RemoveBond(b.GetBeginAtomIdx(), b.GetEndAtomIdx())
+        mol = plain.GetMol()
+        try:
+            mol.UpdatePropertyCache(strict=False)
+        except Exception:
+            pass
     try:
         text, code, message, _log, _aux = rdinchi.MolToInchi(mol, "")
     except Exception as exc:
@@ -49,8 +61,9 @@ def inchi(mol: Chem.Mol) -> tuple[str, str, list[dict]]:
     if not text or code not in (0, 1):
         return "", "", [warning("inchi_failed", f"InChI failed: {message or 'no output'}")]
     notes = []
-    if code == 1 and message and message.strip() not in ("Proton(s) added/removed", "Charges were rearranged"):
-        notes.append(warning("inchi_warning", f"InChI: {message.strip()}"))
+    remarks = [m.strip() for m in (message or "").split(";") if m.strip() and m.strip() not in INCHI_ROUTINE]
+    if code == 1 and remarks:
+        notes.append(warning("inchi_warning", f"InChI: {'; '.join(remarks)}"))
     try:
         key = Chem.InchiToInchiKey(text) or ""
     except Exception:
