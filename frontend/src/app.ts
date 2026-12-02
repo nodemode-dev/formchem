@@ -1,3 +1,4 @@
+import { mountCanvas } from './app/canvas';
 import { mirrorCatalogue } from './app/catalogue';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
 import { DocumentActions } from './app/documents';
@@ -199,6 +200,7 @@ export function startApp(): ShellHosts {
 
   syncGrid(h.stage);
   let home: Home | null = null;
+  const canvas = mountCanvas(h, () => !!home?.isOpen());
   let native: NativeMenus | null = null;
   let recentIds: string[] = [];
   let recentOff: () => void = () => undefined;
@@ -225,6 +227,9 @@ export function startApp(): ShellHosts {
     hideHome: leaveHome,
     titleInput: h.docTitle,
     changed: (c, kind) => ext.emit(kind === 'opened' ? 'document.opened' : 'document.changed', { id: c.id, title: c.title, rev: c.rev, dirty: c.dirty }),
+    placement: (c) => canvas.placement(c),
+    inserted: (c, frags) => canvas.inserted(c, frags),
+    preset: () => canvas.preset(),
   });
   const openItem = (item: LibraryItem): void => {
     if (item.path) void docs.openPath(item.path);
@@ -278,7 +283,7 @@ export function startApp(): ShellHosts {
     cut: () => undefined,
     copy: () => undefined,
     paste: () => undefined,
-    selectAll: () => undefined,
+    selectAll: () => { if (canvas.view.client && !home?.isOpen()) canvas.view.selectAll(); },
     showGrid: () => {
       try { localStorage.setItem(GRID_KEY, gridOn() ? '0' : '1'); } catch { return; }
       syncGrid(h.stage);
