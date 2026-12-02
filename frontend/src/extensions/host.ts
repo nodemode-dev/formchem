@@ -7,7 +7,6 @@ import { SETTINGS_EVENT } from '../ui/themes';
 import { toast } from '../ui/toast';
 import { VERSION } from '../version';
 import { ERR, ExtensionHost, HostError, PERMISSION_WORDS, type CommandDef, type ExtensionRecord, type Frame, type PanelDef, type Permission, type Theme } from './host-bridge';
-import '../styles/extensions.css';
 
 export interface ToolResult { content: Array<{ type: 'text'; text: string }>; structuredContent?: Record<string, unknown>; isError?: boolean }
 export type ExtEventName = 'document.changed' | 'selection.changed' | 'document.opened';
