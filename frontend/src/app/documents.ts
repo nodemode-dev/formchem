@@ -1,0 +1,252 @@
+import type { EngineDocumentClient } from '../engine/client';
+import { fragmentBounds, isFragment, pageSizeFor, resolveStyle, type Fragment } from '../engine/model';
+import type { Op } from '../engine/ops';
+import { session } from '../engine/session';
+import { t } from '../i18n';
+import { post, upload } from '../io/api';
+import { setAnalysisSource } from '../ui/analysis-panel';
+import { askSaveChanges, promptName } from '../ui/dialogs';
+import { inTauri } from '../ui/dom';
+import { chooseStructureFiles } from '../ui/home';
+import { setDocTitle } from '../ui/titlebar';
+import { toast } from '../ui/toast';
+import { commandStateChanged } from './commands-shell';
+
+export interface DocumentHooks {
+  showHome(): void;
+  hideHome(): void;
+  titleInput: HTMLInputElement;
+  changed?(client: EngineDocumentClient, kind: 'opened' | 'changed'): void;
+}
+
+interface ParseAnswer { fragments?: Fragment[]; warnings?: { text?: string }[] }
+
+const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'inchi', 'cml', 'cdxml', 'cdx'];
+const UPLOAD_URL = '/api/documents/upload';
+const PARSE_URL = '/api/chem/parse';
+
+const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const stem = (path: string): string => (path.split(/[\\/]/).pop() ?? path).replace(/\.fchem$/i, '');
+const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
+
+async function dialogOpen(): Promise<string | null> {
+  const { invoke } = await tauriCore();
+  const found = await invoke<string | string[] | null>('plugin:dialog|open', {
+    options: { multiple: false, directory: false, filters: [{ name: t('Drawings and structures'), extensions: OPEN_EXTENSIONS }] },
+  });
+  return Array.isArray(found) ? found[0] ?? null : found;
+}
+
+async function dialogSave(defaultPath: string): Promise<string | null> {
+  const { invoke } = await tauriCore();
+  return invoke<string | null>('plugin:dialog|save', { options: { defaultPath, filters: [{ name: t('FormChem drawing'), extensions: ['fchem'] }] } });
+}
+
+export class DocumentActions {
+  private shown: EngineDocumentClient | null = null;
+  private off: (() => void) | null = null;
+  private hadDocument = false;
+
+  constructor(private readonly hooks: DocumentHooks) {
+    session.onActive((c) => this.follow(c));
+    hooks.titleInput.addEventListener('change', () => this.rename(hooks.titleInput.value));
+    hooks.titleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); hooks.titleInput.blur(); }
+      if (e.key === 'Escape') { hooks.titleInput.value = this.shown?.title ?? ''; hooks.titleInput.blur(); }
+    });
+  }
+
+  get active(): EngineDocumentClient | null { return session.active; }
+  hasDocument(): boolean { return !!session.active; }
+  canUndo(): boolean { return session.active?.canUndo() ?? false; }
+  canRedo(): boolean { return session.active?.canRedo() ?? false; }
+
+  async newDocument(): Promise<void> {
+    try { await session.create(); } catch (e) { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); }
+  }
+
+  async openPath(path: string): Promise<EngineDocumentClient | null> {
+    try {
+      return await session.open(path);
+    } catch (e) {
+      toast(`${t('Could not open')} ${stem(path)}: ${errText(e)}`, 'error');
+      return null;
+    }
+  }
+
+  async openFiles(files: File[]): Promise<void> {
+    for (const file of files) {
+      try {
+        const info = await upload<{ id: string; warnings?: unknown[] }>(UPLOAD_URL, [file], 'file');
+        const client = await session.attach(info.id);
+        session.activate(client.id);
+        if (Array.isArray(info.warnings) && info.warnings.length) toast(`${file.name}: ${String(info.warnings[0])}`);
+      } catch (e) {
+        toast(`${t('Could not open')} ${file.name}: ${errText(e)}`, 'error');
+      }
+    }
+  }
+
+  async choose(): Promise<void> {
+    if (inTauri()) {
+      try {
+        const path = await dialogOpen();
+        if (path) await this.openPath(path);
+      } catch (e) {
+        toast(`${t('Could not open')}: ${errText(e)}`, 'error');
+      }
+      return;
+    }
+    const files = await chooseStructureFiles(true);
+    if (files.length) await this.openFiles(files);
+  }
+
+  async save(): Promise<boolean> {
+    const c = session.active;
+    if (!c) return false;
+    if (c.path) return this.run(() => c.save(), t('Could not save'));
+    return this.saveAs();
+  }
+
+  async saveAs(): Promise<boolean> {
+    const c = session.active;
+    if (!c) return false;
+    if (inTauri()) {
+      const path = await dialogSave(c.path ?? `${c.title || 'Untitled'}.fchem`).catch(() => null);
+      if (!path) return false;
+      this.rename(stem(path));
+      return this.run(() => c.save(path), t('Could not save'));
+    }
+    const name = await promptName(t('Save Drawing'), c.title || t('Untitled'), t('Save'), t('Name'));
+    if (!name) return false;
+    this.rename(name);
+    return this.run(() => c.save(undefined, name), t('Could not save'));
+  }
+
+  async saveCopy(): Promise<boolean> {
+    const c = session.active;
+    if (!c) return false;
+    const base = `${c.title || t('Untitled')} ${t('copy')}`;
+    let where: string | null;
+    if (inTauri()) {
+      const path = await dialogSave(`${base}.fchem`).catch(() => null);
+      if (!path) return false;
+      where = await this.attempt(() => c.saveCopy(path), t('Could not save a copy'));
+    } else {
+      const name = await promptName(t('Save a Copy'), base, t('Save'), t('Name'));
+      if (!name) return false;
+      where = await this.attempt(() => c.saveCopy(undefined, name), t('Could not save a copy'));
+    }
+    if (where) toast(`${t('Saved a copy as')} ${stem(where)}`);
+    return !!where;
+  }
+
+  async close(): Promise<boolean> {
+    const c = session.active;
+    if (!c) return false;
+    if (c.dirty) {
+      const answer = await askSaveChanges(c.title || t('Untitled'));
+      if (answer === 'cancel') return false;
+      if (answer === 'save' && !(await this.save())) return false;
+    }
+    try {
+      await session.close(c.id);
+      return true;
+    } catch (e) {
+      toast(`${t('Could not close the drawing')}: ${errText(e)}`, 'error');
+      return false;
+    }
+  }
+
+  async undo(): Promise<void> { await session.active?.undo(); }
+  async redo(): Promise<void> { await session.active?.redo(); }
+
+  async insertSmiles(): Promise<void> {
+    const text = await promptName(t('Structure from SMILES'), '', t('Insert'), t('SMILES'));
+    if (!text) return;
+    const c = session.active ?? await session.create().catch((e: unknown) => { toast(`${t('Could not create a drawing')}: ${errText(e)}`, 'error'); return null; });
+    if (!c) return;
+    let answer: ParseAnswer;
+    try {
+      answer = await post<ParseAnswer>(PARSE_URL, { text, bond_length: resolveStyle(c.doc).bond_length });
+    } catch (e) {
+      toast(`${t('Could not read the SMILES')}: ${errText(e)}`, 'error');
+      return;
+    }
+    const frags = (answer.fragments ?? []).filter((f) => isFragment(f) && Object.keys(f.atoms).length > 0);
+    if (!frags.length) { toast(t('The SMILES held no structure to insert.'), 'error'); return; }
+    const ops = this.placeOps(c, frags);
+    if (!ops) return;
+    let errors: string[] = [];
+    const offReject = c.on((e) => { if (e.type === 'rejected') errors = e.errors; });
+    const tx = c.commit(t('Insert Structure from SMILES'), ops);
+    offReject();
+    if (!tx) { toast(`${t('Could not insert the structure')}: ${errors[0] ?? ''}`, 'error'); return; }
+    const note = answer.warnings?.find((w) => w?.text)?.text;
+    if (note) toast(note);
+  }
+
+  private placeOps(c: EngineDocumentClient, frags: Fragment[]): Op[] | null {
+    const page = c.doc.pages[0];
+    if (!page) { toast(t('The drawing has no page to insert into.'), 'error'); return null; }
+    const size = page.size === 'auto' ? pageSizeFor() : page.size;
+    const boxes = frags.map(fragmentBounds).filter((b): b is NonNullable<typeof b> => !!b);
+    const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
+    const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
+    const dx = size.w / 2 - (x0 + x1) / 2, dy = size.h / 2 - (y0 + y1) / 2;
+    const ops: Op[] = [];
+    for (const f of frags) {
+      const atoms = Object.fromEntries(Object.entries(f.atoms).map(([id, a]) => [id, { ...a, x: +(a.x + dx).toFixed(3), y: +(a.y + dy).toFixed(3) }]));
+      ops.push({ op: 'set', path: ['objects', f.id], value: { ...f, atoms } });
+      ops.push({ op: 'ins', path: ['pages', { id: page.id }, 'order'], value: f.id });
+    }
+    return ops;
+  }
+
+  private rename(raw: string): void {
+    const c = session.active;
+    const name = raw.trim();
+    if (!c || !name || name === c.title) { if (c) this.hooks.titleInput.value = c.title; return; }
+    c.commit(t('Rename Drawing'), [{ op: 'set', path: ['title'], value: name }]);
+  }
+
+  private async run(fn: () => Promise<unknown>, what: string): Promise<boolean> {
+    return (await this.attempt(fn, what)) !== null;
+  }
+
+  private async attempt<T>(fn: () => Promise<T>, what: string): Promise<T | null> {
+    try {
+      return await fn();
+    } catch (e) {
+      toast(`${what}: ${errText(e)}`, 'error');
+      return null;
+    }
+  }
+
+  private follow(c: EngineDocumentClient | null): void {
+    if (c === this.shown) return;
+    this.off?.();
+    this.off = null;
+    this.shown = c;
+    setAnalysisSource(c);
+    if (c) {
+      this.hadDocument = true;
+      this.hooks.hideHome();
+      this.off = c.on((e) => {
+        if (e.type === 'preview' || e.type === 'derived') return;
+        this.sync();
+        if (e.type === 'tx' || e.type === 'reset') this.hooks.changed?.(c, 'changed');
+      });
+      this.hooks.changed?.(c, 'opened');
+    } else if (this.hadDocument) {
+      this.hooks.showHome();
+    }
+    this.sync();
+  }
+
+  private sync(): void {
+    const c = this.shown;
+    setDocTitle(c ? c.title || t('Untitled') : '', !!c?.dirty);
+    commandStateChanged();
+  }
+}
