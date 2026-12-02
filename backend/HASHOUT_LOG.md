@@ -1,6 +1,6 @@
 # backend HASHOUT_LOG
 
-Living log for the FormChem engine and its setup scripts, _v0.1.0 and _v0.2.0. It follows the family template (formdeck's engine), so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.4.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, and from 0.3.0 it records the chemistry engine, the document store and the file format, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -10,10 +10,15 @@ backend/app/main.py          app, middleware order, discovery file (engine.json)
 backend/app/core/            config.py (ports, data dirs, settings store), local_guard.py, window_key.py, seal.py,
                              startup.py, runtime.py, ids.py
 backend/app/routers/         system (health, version, capabilities, settings, notices, window key and ticket), live (WebSocket),
-                             library, commands, terminal, chat, extensions, mcp
+                             library, commands, terminal, chat, extensions, mcp, documents (0.3.0), chem (0.3.0)
+backend/app/core/files.py    safe file names and free names for saves and imports (0.3.0)
 backend/app/services/        hub.py (client and agent table), bridge.py (window tools over the live channel), library.py,
                              terminal.py, consent.py, claude_code.py, agent_programs.py, agent_lookup.py (vendored),
                              formext_host.py (vendored), chat/
+                             model.py, ops.py (the format contract and transactions, 0.3.0), store.py (open documents,
+                             undo, derive loop), package.py (.fchem zip), history.py (autosave, versions), importers.py
+backend/app/services/chem/   abbrev, convert, perceive, ids, mass, layout, io, derive (RDKit and Indigo, 0.3.0)
+docs/FORMAT.md               the document format, the single source for both languages (0.3.0)
 backend/requirements*.txt    pins for the engine and for the desktop freeze
 formchem, formchem.bat       one dispatcher for install, boot, serve, build, desktop, doctor, clean
 setup/                       the commands behind the dispatcher, plus notices.py, i18n_tool.py, catalogue.py
@@ -56,6 +61,16 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 32. The notices check needs packaging · setup/notices.py, .github/workflows/ci.yml
 33. The i18n scanner skips values that are not words · setup/i18n_tool.py
 34. Desktop update commands refuse until a key exists · src-tauri/src/main.rs, build.rs
+35. Every object lives in one map keyed by id · docs/FORMAT.md, services/model.py
+36. Ops carry their own inversion · services/ops.py
+37. Python ops mutate and roll back, validation is structural · services/ops.py, services/model.py
+38. Derived data is never stored in the document · docs/FORMAT.md, services/store.py
+39. The store owns every open document · services/store.py
+40. Undo keeps the original transactions · services/store.py
+41. A package is a zip with the mimetype first · services/package.py
+42. Autosave, versions and recovery · services/history.py
+43. Importers scale and lay out foreign coordinates · services/importers.py
+44. The documents router and the live transaction messages · routers/documents.py
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -192,3 +207,43 @@ The scanner that finds new strings treated some code-like values as text, which 
 ## 34. Desktop update commands refuse until a key exists · _v0.2.0 (src-tauri/src/main.rs check_for_update, install_update, build.rs APP_COMMANDS, capabilities)
 
 Ported from formvis: `check_for_update` returns an `UpdateReport` (`status`, `version`, `message`, `notes`) and keeps the found update in a `FoundUpdate` state; `install_update` installs it. Both refuse while the updater public key in tauri.conf.json is empty, which it is until the first release, so a browser-built or unsigned app can never be told to download code. They are registered in `generate_handler`, in `build.rs` and in the capability (`allow-check-for-update`, `allow-install-update`). The shell's own start-up check and its dialog are gone, so the window's Network switch is the only automatic check. `rustfmt --emit stdout` parses main.rs, but no cargo build was run, so this is uncompiled.
+
+## 35. Every object lives in one map keyed by id · _v0.3.0 (docs/FORMAT.md, services/model.py)
+
+The document is one JSON file and the contract for it is docs/FORMAT.md, shared word for word with the window's model.ts. All objects (fragments, text, arrows and the rest) sit in a top-level `objects` map keyed by id; pages hold `order` (ids, back to front) and groups hold `children`. Atoms and bonds are maps inside a fragment too. The reason is paths: nearly every edit address is plain map keys such as `["objects", fid, "atoms", aid, "x"]`, so no op has to search a list for an id, and z-order is a single `move` in `order`. Bond crossings use an explicit bond `z`, because map order carries no meaning and an undo can put a restored key last. Ids are short random strings, stable for life, and any `set` whose last key is `id` is refused. Bond `bold`, `dashed` and `hashed` are display flags apart from `order`, and a reversed wedge is a swap of `a` and `b` (the narrow end is always `a`), so there is no "reversed" stereo value. TLC spots store `rf`, not y, so resizing a plate never changes an Rf. Label fonts: Arimo for Arial and Helvetica, Tinos for Times.
+
+## 36. Ops carry their own inversion · _v0.3.0 (services/ops.py)
+
+A change is a transaction `{id, label, origin, ops, inverse}` and each op is `set`, `ins`, `del` or `move` on a path (docs/FORMAT.md). The engine normalises every incoming op and stores that form: `set.old`, `ins.index`, `del.index` plus `del.value`, `move.from`. With that, `invert(op)` needs no document, so undo, redo, the window's rollback of a rejected edit and the renderer's patch list all work from the transaction alone. An absent `old` means the key did not exist and JSON `null` is a real value. A path step `{id: x}` matches an object with that id or a string item equal to it, so page `order` and group `children` (lists of id strings) are addressable by id. Coalescing needs the same non-empty `coalesce` key, the same non-history origin and `at` within 1000 ms; the store adds the two conditions only it can see (see 40). Compaction merges sets on one path unless an op in between may overlap, then drops no-op sets.
+
+## 37. Python ops mutate and roll back, validation is structural · _v0.3.0 (services/ops.py, services/model.py)
+
+`apply_transaction` mutates the engine's document in place and, on any failure, rolls back with the inverses and raises `OpError` (`.errors`). The window's TypeScript ops are pure and share structure; the engine's are not, because it holds one document per drawing and copying it per edit would cost more than the rollback. Validation runs on the whole document after each transaction in both languages: ids, containment, bond ends, duplicate bonds, enum values and integer ranges. It is O(atoms + bonds + objects) and only structural. Valence is never a validation error, because a drawing with a pentavalent carbon is still a drawing. The root keys `format`, `format_version`, `id`, `created`, `modified` and `derived` are refused by ops; the store sets `modified` on save. `_is_int` accepts floats with an integral value (as JavaScript's `Number.isInteger` does) and never accepts booleans. The error strings are identical in both languages, which a random fuzz of 400 ops confirmed with zero differences.
+
+## 38. Derived data is never stored in the document · _v0.3.0 (docs/FORMAT.md, services/store.py)
+
+SMILES, InChI, implicit hydrogens, valence errors, CIP labels and masses are a derived cache. It is broadcast on the live socket after each transaction and never written to document.json or the package, and readers drop a `derived` key if they find one. The reason is that the cache is a function of the document and the engine version, so storing it would only let a file disagree with its own structure and make files differ between RDKit releases.
+
+## 39. The store owns every open document · _v0.3.0 (services/store.py)
+
+`Store.apply(doc_id, tx, origin, agent, client)` is async because it broadcasts; the synchronous core is `apply_now`. Origin `history` is refused from outside, because only undo and redo make it. MCP and agents call `await STORE.apply(doc_id, tx, "agent", agent=name)` and catch `OpError`. An empty transaction is accepted without a revision bump or broadcast, and a coalesced merge that compacts to nothing drops its undo step. `dirty` is true after any applied change and false after a save at the same revision; undoing back to the saved state still counts as dirty, which is the safe side. Opening a package whose document id is already open gives the second copy a fresh `d` id, since the store is keyed by id; the file is not touched until saved. One derive loop per document runs in a thread on a deep copy and repeats until it has caught up with the latest revision. The chemistry module is imported lazily on each derive, so a failed import is retried and starts working as soon as it exists.
+
+## 40. Undo keeps the original transactions · _v0.3.0 (services/store.py)
+
+The stacks hold the original transactions (limit 500 per document) and undo applies `ops.undo_of` through `apply_transaction`, so the inverse is validated and a failing inverse leaves the stacks as they were. One undo step is one gesture, one command or one agent call. The `Session.chain` flag is the store's half of the coalescing rule: an edit joins the previous step only when nothing else was applied in between and the previous step was not undone. Undo and redo clear it. Restoring a version is one undoable user transaction that sets every non-protected root key to the version's value (or removes it) and merges the version's media bytes into the session.
+
+## 41. A package is a zip with the mimetype first · _v0.3.0 (services/package.py)
+
+`.fchem` is a zip: `mimetype` first and stored (so a file sniffer reads it at offset 30, as with other document zips), `document.json` as compact UTF-8 JSON deflated, `media/<id><ext>` (images stored, others deflated) and `thumbs/page-<n>.png` only when given (none this turn). The reader refuses a wrong mimetype, a newer `format_version`, a non-FormChem `format` and any validation error, each with a sentence a person can read; it accepts a missing mimetype, ignores unknown entries and wraps zip and zlib damage in `PackageError`. Only the standard library is used (zipfile, zlib).
+
+## 42. Autosave, versions and recovery · _v0.3.0 (services/history.py)
+
+The Preferences dialog stores `autosaveInterval`, while the brief named `autosaveSeconds`; `autosave_settings` reads `autosaveSeconds` first, then `autosaveInterval`, default 60 seconds, clamped to 10..3600, and `autosave: false` turns it off. The loop ticks every 5 seconds and writes only dirty documents whose revision changed; an agent transaction autosaves at once, so an agent's work is on disk before the person looks. Autosave writes `<data dir>/Autosave/<doc id>.fchem` and a `.json` with the original path, so recovery can reopen at that path marked dirty. Save and close delete both; quitting with unsaved work leaves them and they show in recovery next start. Every save copies the package bytes to `<data dir>/Versions/<doc id>/<UTC stamp>.fchem` and keeps 20.
+
+## 43. Importers scale and lay out foreign coordinates · _v0.3.0 (services/importers.py)
+
+An import becomes a new unsaved drawing titled by the file stem, with `meta.imported = {name, format}`, and the source goes to Recent. Missing or clashing ids are replaced, and bonds to missing atoms or duplicate pairs are dropped with a warning. If the median bond length is outside 0.8 to 1.25 of the style's bond length the whole import is scaled to it, which catches Angstrom coordinates. Several fragments are laid out in rows from the top-left margin, two bond lengths apart, each row centred vertically. The parser must hand over coordinates already in page orientation (y down), so the molfile flip is in `chem/convert.py` and not here.
+
+## 44. The documents router and the live transaction messages · _v0.3.0 (routers/documents.py)
+
+Importing the router registers the live handler `HANDLERS["tx"]`, so one include line wires REST and the socket together. A window sends `{t:'tx', doc, tx}` and is always origin `user`; a non-window hub client is origin `agent` with its name. Every client gets `{t:'tx', doc, rev, tx, client, dirty, canUndo, canRedo, merged?, agent?}` where `tx` is the normalised transaction just applied (for a coalesced edit, the new delta and not the merged step), and the sender gets it before its `txAck`, so a window skips a `tx` carrying its own client id. A refusal is `txReject` with the OpError list; over REST it is a 409 with `{detail: {message, errors}}`, and nothing changed. `derived` goes out as its own message, `{t:'derived', doc, rev, derived}`, with every fragment's `rev` set to the document revision, so a window can tell a fresh cache from a stale one. Changing routes need the window key, like every other router.
