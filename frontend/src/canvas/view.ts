@@ -163,6 +163,7 @@ export class CanvasView {
   private doc_: DocumentClient | null = null;
   private offClient: (() => void) | null = null;
   private pageId: Id | null = null;
+  private drawnPage: Id | null | undefined = undefined;
   private vp: Viewport = { x: 0, y: 0, zoom: PT_PX };
   private size = { w: 0, h: 0 };
   private fitted = false;
@@ -580,6 +581,11 @@ export class CanvasView {
     if (handle) this.placeHandle();
     if (this.renderDirty) {
       this.renderDirty = false;
+      const pid = this.doc_ ? this.page()?.id ?? null : null;
+      if (pid !== this.drawnPage) {
+        this.drawnPage = pid;
+        (this.renderer as Renderer & { setPage?: (id: Id | null) => void }).setPage?.(pid);
+      }
       this.renderer.update({ doc: this.doc, rev: this.settledRev(), derived: this.doc_?.derived ?? null, selection: this.sel, hover: this.hov, preview: null });
     }
   }
