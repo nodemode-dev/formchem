@@ -1,0 +1,44 @@
+---
+name: agents
+description: "FormChem's agent surface: the MCP server in the engine (Streamable HTTP at /mcp, TOOLS and t_ handlers, the approval gate, in-app trust, the formchem://guide resource), the command catalogue mirror and runner, the stdio relay, ./formchem agents install and sync, agents/manifest.json, the client configs and the two skill packs. Use when adding or changing an MCP tool, when an agent is refused or trusted wrongly, when the catalogue is empty, when sync --check fails, or when editing the harness or skillset packs."
+---
+
+# Agents
+
+## Purpose
+
+Give agents a small, honest tool surface that only describes what FormChem can do now, gates every change on the person's consent, and stays in step with its skills and manifest.
+
+## File map
+
+| Path | Role |
+| --- | --- |
+| `backend/app/routers/mcp.py` | `VERSIONS`, `LEGACY`, `SERVER`, `INSTRUCTIONS`, `GUIDE` (`formchem://guide`), `TOOLS` (`_tool(...)` entries), `MUTATING`, `_mutating`, `_gate`, `_inapp`, `t_<name>` handlers collected into `HANDLERS`, `HANDOFFS`, `POST/GET/DELETE /mcp` |
+| `backend/app/routers/commands.py` | `/api/commands`: `POST /catalogue` (from the window), `GET ""`, `GET /{id}`, `POST /run`, `POST /batch`, `POST /{id}`; `find`, `search`, `execute` (through `bridge.window_call("run_command")`) |
+| `backend/app/services/consent.py` | `async def ask(agent_name, summary) -> bool`: asks the person in the window |
+| `setup/mcp_stdio.py` | stdio relay to the HTTP server; starts the engine if needed; `DEFAULT_PORT = 8220`; forwards `FORMCHEM_INAPP_TOKEN` as the in-app header |
+| `setup/agents.py` | `install [--dry-run]`, `sync [--check]`; `SKILLS`, `DOCK`, `DOCK_MODULE`, `LOOKUP_HASHES`; generates the harness `references/tools.md` from `TOOLS`; writes `agents/manifest.json` |
+| `setup/catalogue.py` | `./formchem cli`: the catalogue and runner from a terminal, as the outside agent `formchem-cli` |
+| `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` | Repo configs (portable paths); `install` writes the same entries for the home and caller folders and Antigravity's `~/.gemini/config/mcp_config.json` |
+| `.claude/skills/formchem-harness`, `formchem-skillset` | The packs; `.agents/skills` is a mirror written by sync |
+
+## Adding a tool
+
+1. Add one `_tool(name, description, props, required, read=..., destructive=...)` to `TOOLS`. Props are literal dicts or module-level names, so `agents.py` can read them without running the server.
+2. Add `async def t_<name>(a, args) -> dict` returning `_ok(text, data)` or raising `ToolError` with a sentence that names the next step.
+3. If it changes anything the person sees, add it to `MUTATING`, or to `_mutating` as `if name == "<name>": return ...` when only some arguments change things. Never skip the gate for outside agents.
+4. Describe only what works now. A tool for a later phase lands in that phase.
+5. Run `./formchem agents sync`, then `sync --check`, and commit `mcp.py` with the regenerated `references/tools.md`, the `.agents/skills` mirror and `agents/manifest.json`.
+
+## Rules
+
+- Agents in FormChem's own tabs send a live tab token in `x-formchem-inapp` and are never asked; everyone else goes through `consent.ask`. A refusal returns a sentence, never an exception.
+- Window-only abilities are window tools over `/api/live` through `bridge.window_call`; the engine never fakes a window answer.
+- The `handoff` live message is `{t: "handoff", agent, state, note, at}`; a window asks for the current list with `{t: "handoffs"}`.
+- The manifest is generated, never edited by hand.
+
+## Gate
+
+- [ ] `backend/venv/bin/python -m compileall -q backend/app setup` is clean.
+- [ ] `python3 setup/agents.py sync --check` prints "agents: in step".
+- [ ] A scratch FastAPI app with the router answers `initialize` and `tools/list`, and the new tool returns its text.
