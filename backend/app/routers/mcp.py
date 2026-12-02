@@ -13,18 +13,20 @@ from app.services.hub import HUB, Client
 router = APIRouter()
 VERSIONS = ["2026-07-28", "2025-11-25"]
 LEGACY = ["2025-06-18", "2025-03-26", "2024-11-05"]
-DRAWING_FROM = "0.3.0"
+DRAWING_FROM = "0.8.0"
 HANDOFF_STATES = ("working", "ready", "question", "clear")
 SERVER = {"name": "formchem", "title": "FormChem", "version": config.VERSION}
 CAPS = {"tools": {}, "resources": {}}
 LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
 INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, running on this computer; the person watches it in the FormChem window. "
-                f"This version is the family shell: there are no documents and no drawing tools until {DRAWING_FROM}, so do not offer to draw, read or convert structures yet. "
+                "Drawings exist: get_context lists the documents open in the window (id, title, path, unsaved changes, revision, fragments, formula). "
+                f"Change them through run_command with the window's own commands (list_commands first; insert-smiles {{smiles}} adds a structure, clean-structure, align and the rest act on the person's selection) "
+                f"and through Form extensions; dedicated drawing tools for agents arrive in {DRAWING_FROM}. "
                 "Workflow: get_context first; list_commands and run_command reach the window's menu commands; extensions_list and extension_command reach Form extensions; "
                 "handoff {state: ready or question, note} tells the person where your work stands in the window. Commands, extensions and a handoff change what the person sees, "
                 "so the first one asks the person in the window to allow agents. Details: resource formchem://guide.")
 WORKFLOW = [
-    "1. get_context -> window open or not, agents allowed or not, catalogue size, your last handoff",
+    "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
     "2. list_commands {text} -> command ids; run_command {id} runs one in the window as the person's click would",
     "3. extensions_list -> Form extensions and their commands; extension_command {id, command} runs one in the window",
     "4. handoff {state: ready, note} when you are done; state question when you need the person's input",
@@ -34,10 +36,15 @@ GUIDE = f"""# FormChem agent guide
 FormChem is a chemical structure drawing suite and a member of the FormAI family. The engine on this computer serves this MCP server; the person works in the FormChem window and sees every change there.
 
 ## What exists in this version
-This version is the family shell: Home, the menus and title bar, Preferences, the command palette, the terminal and agent dock, Form extensions, Help and updates. There is no document model and no drawing yet. The chemistry tools (drawing structures and reactions, reading and writing structure files, rendering, validation and analysis) arrive from {DRAWING_FROM}. Until then, say so plainly instead of offering to draw.
+FormChem {config.VERSION} draws. Drawings are documents the engine owns (docs/FORMAT.md): the person opens them in the window, draws on the canvas with the tool rail and hover keys, and the engine's chemistry (RDKit) works out SMILES, InChIKey, formula, masses and elemental analysis after every change, shown in the Analysis panel. Files in molfile, SDF, RXN, SMILES, CML and CDXML open as new drawings.
+
+How an agent changes a drawing today:
+- run_command with the window's own commands, the same ones the menus run. Call list_commands first: it gives each id, its params and whether it is on right now. insert-smiles {{"smiles": "c1ccccc1O"}} adds a structure to the active drawing (or a new one) and selects it; new-document, open-recent {{"path"}}, save, undo, redo, select-all, delete, duplicate, flip-horizontal, flip-vertical, rotate-90, align-*, distribute-*, clean-structure, layout-structure, check-structure and the zoom commands act on the active drawing and the person's selection. Each command is one undo step.
+- Form extensions, through extension_command: an extension may read the drawing and apply transactions to it.
+Dedicated drawing tools for agents (adding atoms and bonds by id, reading the document directly) arrive in {DRAWING_FROM}. Until then, say plainly what you can do with the commands above.
 
 ## Tools
-- get_context: app, version, whether a window is open, whether agents are allowed, the size of the command catalogue and your last handoff. Call it first.
+- get_context: app, version, whether a window is open, whether agents are allowed, the documents open in the window (id, title, path, unsaved changes, revision, fragment count, formula), the size of the command catalogue and your last handoff. Call it first.
 - list_commands {{text?, group?, id?, limit?}}: the window's command catalogue (the same commands as the menus, the title bar and the palette): id, label, group, what it does. Commands that arrive in a later version are listed as off.
 - run_command {{id, params?, confirm?}}: runs one command in the open window, exactly as the person's click would. A command marked risky needs confirm true.
 - extensions_list: the Form extensions FormChem found (installed by FormPortal or run from a folder by form.ext), their state and their commands.
@@ -75,7 +82,8 @@ def _tool(name: str, description: str, props: dict, required: list[str] | None =
 
 _S = {"type": "string"}
 TOOLS = [
-    _tool("get_context", f"FormChem's version, whether a window is open, whether agents are allowed, the command catalogue size and your last handoff. No drawing tools exist until {DRAWING_FROM}.", {}, read=True),
+    _tool("get_context", "FormChem's version, whether a window is open, whether agents are allowed, the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula), "
+          f"the command catalogue size and your last handoff. Change drawings with run_command and the window's commands; dedicated drawing tools arrive in {DRAWING_FROM}.", {}, read=True),
     _tool("list_commands", "The window's command catalogue, the same commands as the menus, title bar and palette: id, label, group and what it does; commands of a later version are listed as off. "
           "text narrows by words (all must match), group by one group; id returns one command in full.",
           {"text": _S, "group": _S, "id": _S, "limit": {"type": "integer", "description": "Most rows to return (default 60)"}}, read=True),
@@ -175,6 +183,26 @@ def _handoff_line(h: dict) -> str:
     return f"{h['agent']}: {h['state']}" + (f" ({_clip(h['note'], 80)})" if h.get("note") else "") + f" at {h['at'][11:16]}"
 
 
+def _documents() -> list[dict]:
+    from app.services.store import STORE
+    out = []
+    for s in sorted(list(STORE.sessions.values()), key=lambda x: x.opened):
+        with s.lock:
+            frags = [k for k, o in (s.doc.get("objects") or {}).items() if isinstance(o, dict) and o.get("kind") == "fragment"]
+            derived = s.derived if s.derived is not None and s.derived.get("rev") == s.rev else None
+            found = (derived or {}).get("fragments") or {}
+            formulas = [found[k].get("formula") for k in frags if isinstance(found.get(k), dict) and found[k].get("formula")]
+            out.append({"id": s.id, "title": s.doc.get("title") or "Untitled", "path": str(s.path) if s.path else None, "dirty": s.dirty, "rev": s.rev,
+                        "fragments": len(frags), "formula": " + ".join(formulas) if derived is not None else None})
+    return out
+
+
+def _document_line(d: dict) -> str:
+    formula = d["formula"] if d["formula"] is not None else "still being worked out"
+    return (f"- {d['id']} \"{_clip(d['title'], 60)}\"" + (" (unsaved changes)" if d["dirty"] else "") + f" · rev {d['rev']} · {d['fragments']} fragment"
+            + ("" if d["fragments"] == 1 else "s") + (f" · {formula}" if d["fragments"] else "") + f" · {d['path'] or 'not saved yet'}")
+
+
 async def t_get_context(a: Agent, args: dict) -> dict:
     from app.routers import commands as cat
     s = config.read_settings()
@@ -191,7 +219,12 @@ async def t_get_context(a: Agent, args: dict) -> dict:
         lines.append("Agents: you run in FormChem's own tab, so you are never asked for permission")
     else:
         lines.append("Agents: " + ("blocked by the person (Preferences)" if blocked else "allowed" if allowed else "not yet allowed (your first change asks the person in the window)"))
-    lines.append(f"Documents: none. FormChem {config.VERSION} is the family shell; drawing, reading and analysing structures arrive from {DRAWING_FROM}, so do not offer them yet.")
+    docs = _documents()
+    if docs:
+        lines.append(f"Documents: {len(docs)} open in the window (change them with run_command and the window's commands; dedicated drawing tools arrive in {DRAWING_FROM})")
+        lines.extend(_document_line(d) for d in docs)
+    else:
+        lines.append("Documents: none open (run_command new-document, insert-smiles {smiles} or open-recent {path} opens one)")
     count = cat.size()
     lines.append(f"Commands: {count} in the catalogue (list_commands)" if count else "Commands: the catalogue is empty until a window has opened (list_commands)")
     mine = HANDOFFS.get(a.name)
@@ -200,7 +233,7 @@ async def t_get_context(a: Agent, args: dict) -> dict:
     lines.append("Workflow:")
     lines.extend(WORKFLOW)
     return _ok("\n".join(lines), {"app": config.APP_NAME, "version": config.VERSION, "window": bool(wins), "windows": len(wins), "agentsAllowed": allowed, "agentsBlocked": blocked,
-                                  "inapp": a.inapp, "documents": [], "drawingTools": False, "drawingFrom": DRAWING_FROM, "commands": count, "handoff": mine})
+                                  "inapp": a.inapp, "documents": docs, "drawingTools": False, "drawingFrom": DRAWING_FROM, "commands": count, "handoff": mine})
 
 
 def _param_line(c: dict) -> str:
