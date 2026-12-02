@@ -1,0 +1,93 @@
+import { LANGUAGES, t } from '../../i18n';
+import { escapeHtml } from '../dom';
+import { icon } from '../icons';
+import { ACCENTS, readChoice, themeSwatchesHtml } from '../themes';
+
+export interface SectionDef { id: string; label: string; icon: string }
+
+export const SECTIONS: SectionDef[] = [
+  { id: 'general', label: 'General', icon: 'pfGeneral' },
+  { id: 'interface', label: 'Interface', icon: 'pfInterface' },
+  { id: 'drawing', label: 'Drawing', icon: 'pfDrawing' },
+  { id: 'chemistry', label: 'Chemistry', icon: 'pfChemistry' },
+  { id: '3d', label: '3D', icon: 'pf3d' },
+  { id: 'files', label: 'Files', icon: 'pfFile' },
+  { id: 'network', label: 'Network', icon: 'pfNetwork' },
+  { id: 'plugins', label: 'Plugins', icon: 'pfPlugins' },
+];
+
+const h = (s: string): string => escapeHtml(t(s));
+const grp = (label: string, rows: string): string => `<section class="fc-prefs-group"><h3 class="fc-prefs-label">${h(label)}</h3>${rows}</section>`;
+const note = (text: string): string => `<p class="fc-note fc-prefs-note">${h(text)}</p>`;
+const check = (key: string, label: string, attr = 'data-pref'): string => `<label class="fc-field fc-prefs-check"><span>${h(label)}</span><input type="checkbox" ${attr}="${key}"></label>`;
+const optIn = (key: string, label: string, leaves: string): string => `<div class="fc-prefs-optin">${check(key, label)}${note(leaves)}</div>`;
+const num = (key: string, label: string, unit: string, min: number, max: number, step: number): string =>
+  `<label class="fc-field"><span>${h(label)}</span><span class="fc-prefs-num"><input class="fc-input" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" data-pref="${key}" data-num><span class="fc-prefs-unit">${h(unit)}</span></span></label>`;
+const pick = (key: string, label: string, options: Array<[string, string]>): string =>
+  `<label class="fc-field"><span>${h(label)}</span><select class="fc-input" data-pref="${key}">${options.map(([v, l]) => `<option value="${v}">${h(l)}</option>`).join('')}</select></label>`;
+const path = (attr: string, key: string, label: string, placeholder: string, brand = false): string =>
+  `<label class="fc-field"><span${brand ? ' translate="no"' : ''}>${brand ? escapeHtml(label) : h(label)}</span><input class="fc-input" type="text" spellcheck="false" ${attr}="${key}" placeholder="${h(placeholder)}"></label>`;
+
+function general(): string {
+  return grp('Saving', check('autosave', 'Save drawings automatically') + num('autosaveInterval', 'Every', 'seconds', 10, 3600, 5)
+    + note('FormChem keeps these choices for when drawings are saved to the library.'))
+    + grp('Reset', `<div class="fc-field fc-prefs-run"><span>${h('Every preference kept in this window and in the engine goes back to how FormChem comes. Drawings, the library and the theme shared with the other Form apps are kept.')}</span><button class="fc-btn fc-btn-danger" type="button" data-reset>${h('Reset All Preferences...')}</button></div>`);
+}
+
+function iface(): string {
+  const c = readChoice();
+  const accents = ACCENTS.map((a) => `<button class="fc-swatch" type="button" data-accent="${a}" style="--swatch:${a}" aria-label="${h('Accent')} ${a}" title="${a}"></button>`).join('');
+  return grp('Theme', `<div class="fc-field is-top"><span>${h('Theme')}</span><div><div class="nm-theme-grid fc-prefs-themes">${themeSwatchesHtml(c.theme, c.accentColor)}</div><div class="fc-note fc-prefs-theme-name"></div></div></div>
+<div class="fc-field"><span>${h('Accent')}</span><div class="fc-prefs-accents">${accents}<label class="fc-prefs-color" title="${h('Custom accent')}">${icon('palette', 14)}<input type="color" aria-label="${h('Custom accent colour')}"></label></div></div>`
+    + note('Theme and accent are shared with the other Form apps on this device.'))
+    + grp('Language and Density', `<label class="fc-field"><span>${h('Language')}</span><select class="fc-input fc-prefs-lang" aria-label="${h('Language')}" translate="no">${LANGUAGES.map(([code, name]) => `<option value="${code}">${escapeHtml(name)}</option>`).join('')}</select></label>
+<div class="fc-field"><span>${h('Density')}</span><div class="fc-seg" data-seg="density"><button type="button" data-v="compact">${h('Compact')}</button><button type="button" data-v="standard">${h('Standard')}</button><button type="button" data-v="comfortable">${h('Comfortable')}</button></div></div>`)
+    + `<section class="fc-prefs-group" data-mac-only><h3 class="fc-prefs-label">${h('Menus')}</h3>${check('menus', 'Menus in the window', 'data-local')}${note('On the macOS desktop app the menus sit in the system menu bar. On, they show in the window instead, from the next start.')}</section>`;
+}
+
+function drawing(): string {
+  return grp('Style', pick('drawStyle', 'Default style', [['journal1996', '1996 journal style'], ['journalCompact', 'Compact journal style'], ['presentation', 'Presentation'], ['largePrint', 'Large print']])
+    + num('bondLength', 'Bond length', 'pt', 4, 72, 0.1) + num('lineWidth', 'Line width', 'pt', 0.1, 8, 0.05) + num('boldWidth', 'Bold width', 'pt', 0.5, 16, 0.1) + num('labelSize', 'Label font size', 'pt', 4, 48, 0.5)
+    + note('New drawings start from these values.'))
+    + grp('Atoms', check('colorAtoms', 'Colour atoms by element') + pick('carbonLabels', 'Show carbon labels', [['none', 'None'], ['terminal', 'Terminal carbons'], ['all', 'All carbons']]));
+}
+
+function chemistry(): string {
+  return grp('Checks and Labels', check('valenceWarnings', 'Show valence warnings') + check('implicitHydrogens', 'Show implicit hydrogens') + check('stereoLabels', 'Show stereo labels (R/S and E/Z)'))
+    + grp('Rings and Abbreviations', pick('aromaticStyle', 'Aromatic rings drawn as', [['alternating', 'Alternating bonds'], ['circle', 'Circle']]) + check('expandAbbreviations', 'Expand abbreviations on paste'));
+}
+
+function threeD(): string {
+  return grp('Viewer and Geometry', pick('display3d', 'Default display', [['stick', 'Stick'], ['ballStick', 'Ball and stick'], ['spaceFill', 'Space filling'], ['wire', 'Wire']])
+    + pick('forceField', 'Force field', [['MMFF94', 'MMFF94'], ['UFF', 'UFF']]) + pick('quality3d', 'Quality', [['draft', 'Draft'], ['standard', 'Standard'], ['high', 'High']]));
+}
+
+function files(): string {
+  return grp('Export', num('exportDpi', 'Default resolution', 'dpi', 72, 2400, 1) + check('embedEditable', 'Embed editable data in exported images') + check('transparentBackground', 'Transparent background')
+    + note('Images with editable data open again in FormChem as drawings.'));
+}
+
+function network(): string {
+  return grp('What leaves this computer', note('FormChem sends nothing unless you turn something on here.')
+    + optIn('lookupNames', 'Look up names online', 'Sends the name you type to a public compound database.')
+    + optIn('checkUpdates', 'Check for updates at start', 'Asks dl.formai.studio for the newest version.')
+    + optIn('fetchTools', 'Fetch optional tools on first use', 'Downloads helper programs from GitHub releases with checksums.'));
+}
+
+function plugins(): string {
+  const auto = 'Found automatically; or the full path to the program';
+  return grp('Outside Agents', check('agents', 'Let Claude Code, Codex, Cursor and Antigravity read and edit drawings', 'data-agents')
+    + note('Only this window can change this. Agents connect to the engine on this computer.')
+    + `<p class="fc-note fc-prefs-seal" hidden>${h('The saved agent permission was changed outside FormChem, so it is off again.')}</p>`)
+    + grp('Extensions', `<div class="fc-field fc-prefs-run" data-row="ext-manage"><span>${h('Manage Extensions')}</span><button class="fc-btn fc-btn-ghost" type="button" data-run="ext-manage">${h('Open...')}</button></div>`
+    + note('Extensions are found, installed and updated through FormPortal, the FormAI family hub.'))
+    + grp('Claude Code', `<div class="fc-field"><span>${h('Found')}</span><span class="fc-note fc-prefs-claude" translate="no"></span></div>`
+    + path('data-c', 'bin', 'Program', 'Found automatically; or the full path to claude')
+    + path('data-c', 'folder', 'Folder', 'Where Claude Code starts; the FormChem Agent folder by default'))
+    + grp('Other Agent Programs', path('data-p', 'codexBin', 'Codex', auto, true) + path('data-p', 'cursorBin', 'Cursor', auto, true) + path('data-p', 'antigravityBin', 'Antigravity', auto, true))
+    + grp('Updates', check('checkUpdates', 'Check for a new version at start') + note('The same switch as in Network. Help > Check for Updates works either way.'));
+}
+
+export function sectionBodies(): Record<string, string> {
+  return { general: general(), interface: iface(), drawing: drawing(), chemistry: chemistry(), '3d': threeD(), files: files(), network: network(), plugins: plugins() };
+}
