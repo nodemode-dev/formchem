@@ -29,8 +29,8 @@ body.animations-disabled * { transition: none !important; animation: none !impor
 #overlay-root > * { pointer-events: auto; }
 #toast-root { position: fixed; left: 50%; bottom: calc(var(--fc-status-h) + var(--space-3)); width: 0; height: 0; z-index: var(--z-toast); pointer-events: none; }
 #toast-root > * { position: absolute; left: 0; bottom: 0; width: max-content; transform: translate(-50%, var(--toast-y, 0px)); transition: transform 160ms ease; }
-body.nm-home #overlay-root { z-index: var(--z-home-modal); }
-body.nm-home #toast-root { z-index: var(--z-home-preview); }
+body.fc-home-open #overlay-root { z-index: var(--z-home-modal); }
+body.fc-home-open #toast-root { z-index: var(--z-home-modal); }
 
 .fc-toast { max-width: 380px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font-size: var(--fc-12); box-shadow: var(--shadow-lg); pointer-events: auto; }
 .fc-toast.is-error { border-color: var(--danger-fill); color: var(--danger-text); }
