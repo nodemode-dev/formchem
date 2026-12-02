@@ -37,3 +37,6 @@ body.theme-light .fc-export-btn, .fc-export-btn.is-half-off { box-shadow: none; 
 @media (max-width: 599px) {
   .fc-title-tools > [data-cmd="agent-chat"], .fc-title-tools > [data-cmd="agents"] { display: none; }
 }
+
+.fc-doc-slot::after { content: ''; flex: none; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: transparent; transition: background-color var(--transition-fast); }
+.fc-doc-slot.is-dirty::after { background: var(--accent-color); }

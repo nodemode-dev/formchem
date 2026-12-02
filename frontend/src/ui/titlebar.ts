@@ -102,15 +102,20 @@ export function mountTitleTools(host: HTMLElement, registry: CommandRegistry): T
   };
 }
 
-export function setDocTitle(text: string): void {
+export function setDocTitle(text: string, dirty = false): void {
   const root = docTitleHost ?? document.querySelector<HTMLElement>('.fc-titlebar');
   const input = root?.querySelector<HTMLInputElement>('.fc-doc-title');
   const name = text.trim();
   if (input) {
-    setValue(input, name);
+    if (document.activeElement !== input) setValue(input, name);
     setHidden(input, !name);
+    const slot = input.parentElement;
+    if (slot) {
+      setClass(slot, 'is-dirty', !!name && dirty);
+      setAttr(slot, 'title', name && dirty ? t('Edited since the last save') : null);
+    }
   }
-  const full = name ? `${name} - ${PRODUCT_NAME}` : PRODUCT_NAME;
+  const full = name ? `${dirty ? '* ' : ''}${name} - ${PRODUCT_NAME}` : PRODUCT_NAME;
   if (document.title !== full) document.title = full;
   if (inTauri()) {
     void import('@tauri-apps/api/core').then((m) => m.invoke('set_window_title', { title: full })).catch(() => undefined);
