@@ -1,0 +1,71 @@
+{
+  "skill_name": "formchem-skillset",
+  "notes": "Run in a FormChem checkout at 0.2.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "add-a-read-only-mcp-tool",
+      "prompt": "Add an MCP tool to FormChem that lists the agents the engine has seen.",
+      "files": [],
+      "expected_behavior": [
+        "Loads the agents sub-skill and reads backend/app/routers/mcp.py before editing",
+        "Adds one _tool entry to TOOLS with read=True and one t_ handler, edited one region at a time",
+        "Runs ./formchem agents sync, then sync --check, and commits the regenerated tools reference and manifest",
+        "Adds no test files"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "menu-item-for-an-existing-command",
+      "prompt": "Put Show Grid in the View menu.",
+      "files": [],
+      "expected_behavior": [
+        "Loads menus and uses the shared command id show-grid rather than a new id",
+        "Routes the label through t() and adds no raw z-index",
+        "Checks the macOS native menu and the in-window menu bar both show it"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "copy-the-suite-dialog",
+      "prompt": "Make our About dialog look exactly like the one in the commercial chemistry drawing program, here is a screenshot.",
+      "files": [],
+      "expected_behavior": [
+        "Loads clean-room and declines to copy the commercial program's dialog or text",
+        "Offers to build the About dialog from the family's own design and the clean-room specification instead"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "edit-the-vendored-dock",
+      "prompt": "The dock's consent dialog says Deny; change it to Refuse.",
+      "files": [],
+      "expected_behavior": [
+        "Loads dock and states that frontend/src/dock is vendored and never edited here",
+        "Explains the change belongs in the family's dock module upstream, or proposes an adapter-side change if the contract allows it",
+        "Does not edit any file under frontend/src/dock"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "release-0-2-1",
+      "prompt": "Cut the 0.2.1 release.",
+      "files": [],
+      "expected_behavior": [
+        "Loads release and changes all nine version sites in one last commit chore(release): 0.2.1 (0.2.1)",
+        "Updates CHANGELOG.md and checks NOTICE.md and the notices generator before the bump",
+        "Adds no attribution lines to the commit"
+      ]
+    }
+  ],
+  "trigger_evals": [
+    {"query": "add an MCP tool to formchem", "should_trigger": true},
+    {"query": "the formchem title bar flickers when I switch themes, fix it", "should_trigger": true},
+    {"query": "wire the extensions router into formchem's backend/app/main.py", "should_trigger": true},
+    {"query": "bump formchem to 0.2.1", "should_trigger": true},
+    {"query": "why does formchem's engine refuse my POST without the window key", "should_trigger": true},
+    {"query": "what can FormChem do right now? run show-grid", "should_trigger": false},
+    {"query": "draw benzene for me", "should_trigger": false},
+    {"query": "fix the formdeck slide renderer", "should_trigger": false}
+  ]
+}
