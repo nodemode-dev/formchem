@@ -8,11 +8,18 @@ from app.services import model
 
 FORMATS = {
     ".mol": "MDL molfile",
+    ".mdl": "MDL molfile",
     ".sdf": "SD file",
+    ".sd": "SD file",
     ".rxn": "MDL reaction file",
     ".smi": "SMILES",
+    ".smiles": "SMILES",
+    ".cxsmi": "CXSMILES",
+    ".cxsmiles": "CXSMILES",
+    ".inchi": "InChI",
     ".cml": "Chemical Markup Language",
     ".cdxml": "CDXML",
+    ".cdx": "ChemDraw binary",
 }
 GAP_BONDS = 2.0
 PAD_BONDS = 0.5
@@ -29,10 +36,16 @@ def can_import(path: str | Path) -> bool:
 
 def _parser():
     try:
-        from app.services.chem.io import parse_file
+        from app.services.chem.io import read_file
     except Exception as exc:
         raise ImportFailed(f"The chemistry service is not available, so FormChem cannot read this file yet ({exc}).") from exc
-    return parse_file
+    return read_file
+
+
+def _warning_text(w: object) -> str:
+    if isinstance(w, dict):
+        return str(w.get("text") or w.get("code") or "")
+    return str(w)
 
 
 def _locale() -> str | None:
@@ -161,23 +174,25 @@ def import_file(path: str | Path) -> tuple[dict, list[str]]:
     p = Path(path).expanduser()
     if not can_import(p):
         raise ImportFailed(f"FormChem cannot import {p.suffix or 'this kind of'} files.")
-    parse_file = _parser()
+    read_file = _parser()
+    doc = model.empty_document(p.stem or "Untitled", _locale(), f"formchem {__version__}")
+    bond_length = float(model.resolve_style(doc).get("bond_length", 14.4))
     try:
-        parsed = parse_file(str(p))
+        result = read_file(str(p), bond_length=bond_length)
     except ImportFailed:
         raise
     except Exception as exc:
         raise ImportFailed(f"Could not read {p.name} as {FORMATS[p.suffix.lower()]}: {exc}") from exc
+    parsed = getattr(result, "fragments", None)
     if not isinstance(parsed, list):
         raise ImportFailed(f"Could not read {p.name}: the chemistry service returned no structures.")
-    doc = model.empty_document(p.stem or "Untitled", _locale(), f"formchem {__version__}")
     page = doc["pages"][0]
     ids = _Ids({doc["id"], page["id"]})
-    warnings: list[str] = []
+    warnings: list[str] = [t for t in (_warning_text(w) for w in getattr(result, "warnings", None) or []) if t]
     frags = [f for f in (normalise_fragment(raw, ids, warnings) for raw in parsed if isinstance(raw, dict)) if f is not None]
     if not frags:
         raise ImportFailed(f"{p.name} holds no structures FormChem can draw.")
-    place(frags, page, float(model.resolve_style(doc).get("bond_length", 14.4)))
+    place(frags, page, bond_length)
     for f in frags:
         doc["objects"][f["id"]] = f
         page["order"].append(f["id"])
