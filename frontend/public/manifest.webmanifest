@@ -1,0 +1,15 @@
+{
+  "name": "FormChem",
+  "short_name": "FormChem",
+  "description": "Chemical structure drawing in the FormAI family",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0a",
+  "theme_color": "#111111",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
