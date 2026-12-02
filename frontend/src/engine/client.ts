@@ -155,13 +155,20 @@ export class EngineDocumentClient implements DocumentClient {
   canUndo(): boolean { return this.pending.length > 0 || this.engineUndo; }
   canRedo(): boolean { return this.pending.length === 0 && this.engineRedo; }
 
-  async save(path?: string): Promise<string | null> {
+  async save(path?: string, name?: string): Promise<string | null> {
     if (this.closed) return null;
     await this.settle();
-    const res = await post<{ saved?: string; rev?: number }>(docUrl(this.id, 'save'), path ? { path } : {});
+    const res = await post<{ saved?: string; rev?: number }>(docUrl(this.id, 'save'), path ? { path } : name ? { name } : {});
     const rev = typeof res.rev === 'number' ? res.rev : this.confirmedRev;
     this.noteSaved(res.saved ?? path ?? this.filePath, rev, !(rev === this.confirmedRev && !this.pending.length));
     return this.filePath;
+  }
+
+  async saveCopy(path?: string, name?: string): Promise<string | null> {
+    if (this.closed) return null;
+    await this.settle();
+    const res = await post<{ saved?: string }>(docUrl(this.id, 'save'), { copy: true, ...(path ? { path } : name ? { name } : {}) });
+    return res.saved ?? null;
   }
 
   async close(): Promise<void> {
