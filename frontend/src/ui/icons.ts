@@ -9,6 +9,33 @@ const BACK_TL = '<path d="M9.5 14.5H5A1.5 1.5 0 0 1 3.5 13V5A1.5 1.5 0 0 1 5 3.5
 const BACK_BR = 'M14.5 9.5H19a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 9.5 19v-4.5';
 const LIST_LINES = '<path d="M9.5 6H20M9.5 12H20M9.5 18H20"/>';
 
+type Pt = [number, number];
+
+function polygon(n: number, r = 8.2, cx = 12, cy = 12.4): Pt[] {
+  const out: Pt[] = [];
+  const start = Math.PI / 2 + Math.PI / n;
+  for (let k = 0; k < n; k++) {
+    const a = start + (2 * Math.PI * k) / n;
+    out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+  }
+  return out;
+}
+
+const pts = (p: Pt[]): string => p.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' ');
+
+const ringIcon = (n: number): string => L(`<polygon points="${pts(polygon(n))}"/>`);
+
+function benzeneIcon(): string {
+  const outer = polygon(6), cx = 12, cy = 12.4;
+  const pull = (p: Pt): Pt => [cx + (p[0] - cx) * 0.7, cy + (p[1] - cy) * 0.7];
+  const inner = [0, 2, 4].map((k) => {
+    const p = pull(outer[k]), q = pull(outer[(k + 1) % 6]);
+    const sx = (q[0] - p[0]) * 0.14, sy = (q[1] - p[1]) * 0.14;
+    return `M${(p[0] + sx).toFixed(2)} ${(p[1] + sy).toFixed(2)}L${(q[0] - sx).toFixed(2)} ${(q[1] - sy).toFixed(2)}`;
+  });
+  return L(`<polygon points="${pts(outer)}"/><path d="${inner.join('')}"/>`);
+}
+
 export const ICONS: Record<string, string> = {
   cursor: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2l12 11.2-5.8.5 3.3 7.3-2.2 1-3.2-7.4L7 18.5V2z"/></svg>`,
   zoomIn: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm.5-7H9v2H7v1h2v2h1v-2h2V9h-2z"/></svg>`,
@@ -229,6 +256,27 @@ export const ICONS: Record<string, string> = {
   pfChemistry: L('<path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 18a1.6 1.6 0 0 0 1.4 2.5h10.8a1.6 1.6 0 0 0 1.4-2.5l-5.3-9.3V3.5"/><path d="M7.4 14.5h9.2"/>'),
   pf3d: L('<path d="M12 3.5l7.5 4.25v8.5L12 20.5l-7.5-4.25v-8.5z"/><path d="M4.5 7.75L12 12l7.5-4.25M12 12v8.5"/>'),
   pfNetwork: L('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/>'),
+  lasso: L('<path d="M12 4.5c-4.7 0-8.5 2.4-8.5 5.4s3.8 5.4 8.5 5.4 8.5-2.4 8.5-5.4-3.8-5.4-8.5-5.4z" stroke-dasharray="2.6 2.2"/><path d="M7.2 14.6c-1 1.7-.5 3.6 1.4 4.9"/>'),
+  hand: L('<path d="M8 13V6.4a1.4 1.4 0 0 1 2.8 0v5M10.8 11V5a1.4 1.4 0 0 1 2.8 0v6M13.6 11V6a1.4 1.4 0 0 1 2.8 0v6M16.4 12V8.6a1.4 1.4 0 0 1 2.8 0V14c0 3.6-2.6 6.5-6.2 6.5h-1.1c-2.1 0-3.6-.9-4.8-2.5l-3-4.3a1.4 1.4 0 0 1 2.2-1.7L8 14"/>'),
+  bondSingle: L('<path d="M5 19L19 5"/>'),
+  bondDouble: L('<path d="M3.8 17.2L17.2 3.8M6.8 20.2L20.2 6.8"/>'),
+  bondTriple: L('<path d="M3.2 15.6L15.6 3.2M5.5 18.5L18.5 5.5M8.4 20.8L20.8 8.4"/>'),
+  bondWedge: L(`<path d="M4.6 19.6L17.1 4.1l2.8 2.8z" ${F}/>`),
+  bondHash: L('<path d="M5.83 17.03l1.14 1.14M8.21 13.81l1.98 1.98M10.59 10.59l2.82 2.82M12.96 7.36l3.68 3.68M15.34 4.14l4.52 4.52"/>'),
+  bondWavy: L('<path d="M4 20q2.5-.1 2.6-2.6t2.6-2.6 2.6-2.6 2.6-2.6 2.6-2.6 2.6-2.6"/>'),
+  bondBold: L('<path d="M5 19L19 5" stroke-width="3.6"/>'),
+  bondDashed: L('<path d="M5 19L19 5" stroke-dasharray="2.4 2.4"/>'),
+  bondDative: L(`<path d="M4.5 19.5L16 8"/><path d="M19.5 4.5l-7.2 2.6 4.6 4.6z" ${F}/>`),
+  bondAromatic: L('<path d="M3.8 17.2L17.2 3.8"/><path d="M6.8 20.2L20.2 6.8" stroke-dasharray="2.2 2"/>'),
+  chain: L('<path d="M2.8 15.5l4.6-6.5 4.6 6.5 4.6-6.5 4.6 6.5"/>'),
+  ring3: ringIcon(3),
+  ring4: ringIcon(4),
+  ring5: ringIcon(5),
+  ring6: ringIcon(6),
+  ring7: ringIcon(7),
+  ring8: ringIcon(8),
+  ringBenzene: benzeneIcon(),
+  atomLabel: L('<path d="M3.5 19.5l4.8-4.8"/><path d="M10.5 17.5V6.5l7 11V6.5"/>'),
 };
 
 export function icon(name: string, size = 16): string {
