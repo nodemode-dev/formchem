@@ -35,6 +35,9 @@ class Conversion:
     problems: list[dict] = field(default_factory=list)
     scale: float = MOL_BOND_LENGTH / DEFAULT_BOND_LENGTH
     sanitized: bool = False
+    wedged: list[int] = field(default_factory=list)
+    wavy: list[int] = field(default_factory=list)
+    either: list[int] = field(default_factory=list)
 
     def atom_id(self, idx: int) -> str:
         return self.owner[idx]
@@ -202,6 +205,7 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
             conv.mol.GetAtomWithIdx(ib).SetIsAromatic(True)
         if b.get("query") or b.get("topology"):
             conv.warnings.append(warning("query_ignored", "Bond query features are not used for chemistry yet.", bonds=[bid]))
+        _set_bond_stereo(conv, rb, bid, b.get("stereo") or "none")
         conv.bond_ids.append(bid)
 
     conf = Chem.Conformer(conv.mol.GetNumAtoms())
@@ -210,6 +214,113 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
     conf.Set3D(False)
     conv.mol.AddConformer(conf, assignId=True)
     return conv
+
+
+WEDGE_DIRS = {"wedge": Chem.BondDir.BEGINWEDGE, "hollow": Chem.BondDir.BEGINWEDGE, "hash": Chem.BondDir.BEGINDASH}
+
+
+def _set_bond_stereo(conv: Conversion, rb: Chem.Bond, bid: str, stereo: str) -> None:
+    if stereo == "none":
+        return
+    single = rb.GetBondType() == BT.SINGLE
+    if stereo in WEDGE_DIRS and single:
+        rb.SetBondDir(WEDGE_DIRS[stereo])
+        conv.wedged.append(rb.GetIdx())
+    elif stereo == "wavy" and single:
+        rb.SetBondDir(Chem.BondDir.UNKNOWN)
+        conv.wavy.append(rb.GetIdx())
+    elif stereo == "either" and rb.GetBondType() == BT.DOUBLE:
+        rb.SetBondDir(Chem.BondDir.EITHERDOUBLE)
+        conv.either.append(rb.GetIdx())
+    else:
+        conv.warnings.append(warning("stereo_ignored", f"A {stereo} mark on a bond of order {RDKIT_TO_ORDER.get(rb.GetBondType())} carries no stereochemistry.", bonds=[bid]))
+
+
+def _tag_from(mol: Chem.Mol, bond_idx: int, centre: int) -> Chem.ChiralType:
+    probe = Chem.RWMol(mol)
+    for b in probe.GetBonds():
+        if b.GetIdx() != bond_idx and b.GetBondDir() in (Chem.BondDir.BEGINWEDGE, Chem.BondDir.BEGINDASH):
+            b.SetBondDir(Chem.BondDir.NONE)
+    Chem.AssignChiralTypesFromBondDirs(probe, probe.GetConformer().GetId(), True)
+    return probe.GetAtomWithIdx(centre).GetChiralTag()
+
+
+def assign_stereo(conv: Conversion) -> None:
+    mol = conv.mol
+    if not mol.GetNumConformers():
+        return
+    cid = mol.GetConformer().GetId()
+    by_centre: dict[int, list[int]] = {}
+    for bi in conv.wedged:
+        by_centre.setdefault(mol.GetBondWithIdx(bi).GetBeginAtomIdx(), []).append(bi)
+    try:
+        Chem.AssignChiralTypesFromBondDirs(mol, cid, True)
+    except Exception as exc:
+        conv.problems.append({"code": "stereo_failed", "text": str(exc)})
+        return
+    for centre, wedges in by_centre.items():
+        if len(wedges) < 2:
+            continue
+        tags = {_tag_from(mol, bi, centre) for bi in wedges} - {Chem.ChiralType.CHI_UNSPECIFIED}
+        if len(tags) > 1:
+            conv.warnings.append(warning("conflicting_wedges", "Wedges on this centre imply opposite configurations.",
+                                         [conv.owner[centre]], [conv.bond_ids[bi] for bi in wedges]))
+    wavy_atoms = set()
+    for bi in conv.wavy:
+        b = mol.GetBondWithIdx(bi)
+        wavy_atoms.update((b.GetBeginAtomIdx(), b.GetEndAtomIdx()))
+    try:
+        Chem.DetectBondStereochemistry(mol, cid)
+        Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
+    except Exception as exc:
+        conv.problems.append({"code": "stereo_failed", "text": str(exc)})
+        return
+    unknown_ez: list[int] = list(conv.either)
+    for b in mol.GetBonds():
+        if b.GetBondType() == BT.DOUBLE and b.GetIdx() not in unknown_ez and wavy_atoms & {b.GetBeginAtomIdx(), b.GetEndAtomIdx()}:
+            unknown_ez.append(b.GetIdx())
+    for bi in unknown_ez:
+        b = mol.GetBondWithIdx(bi)
+        b.SetStereo(Chem.BondStereo.STEREOANY)
+        for nb in (b.GetBeginAtom(), b.GetEndAtom()):
+            for other in nb.GetBonds():
+                if other.GetBondType() == BT.SINGLE and other.GetBondDir() in (Chem.BondDir.ENDUPRIGHT, Chem.BondDir.ENDDOWNRIGHT):
+                    other.SetBondDir(Chem.BondDir.NONE)
+        if conv.bond_ids[bi]:
+            conv.warnings.append(warning("unknown_ez", "Double bond with unknown E/Z configuration.", bonds=[conv.bond_ids[bi]]))
+    for bi in conv.wedged:
+        b = mol.GetBondWithIdx(bi)
+        centre = b.GetBeginAtom()
+        if centre.GetChiralTag() == Chem.ChiralType.CHI_UNSPECIFIED and conv.bond_ids[bi]:
+            conv.warnings.append(warning("misplaced_wedge", "The narrow end of this wedge is not at a stereocentre.",
+                                         [conv.owner[centre.GetIdx()]], [conv.bond_ids[bi]]))
+
+
+def _wedges_from_mol(mol: Chem.Mol) -> dict[int, tuple[str, int]]:
+    out: dict[int, tuple[str, int]] = {}
+    if any(b.HasProp("_MolFileBondStereo") for b in mol.GetBonds()):
+        try:
+            Chem.ReapplyMolBlockWedging(mol)
+        except Exception:
+            pass
+    has_dirs = any(b.GetBondDir() in (Chem.BondDir.BEGINWEDGE, Chem.BondDir.BEGINDASH) for b in mol.GetBonds())
+    chiral = any(a.GetChiralTag() in (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW) for a in mol.GetAtoms())
+    if chiral and not has_dirs and mol.GetNumConformers():
+        try:
+            Chem.WedgeMolBonds(mol, mol.GetConformer())
+        except Exception:
+            pass
+    for b in mol.GetBonds():
+        d = b.GetBondDir()
+        if d == Chem.BondDir.BEGINWEDGE:
+            out[b.GetIdx()] = ("wedge", b.GetBeginAtomIdx())
+        elif d == Chem.BondDir.BEGINDASH:
+            out[b.GetIdx()] = ("hash", b.GetBeginAtomIdx())
+        elif d == Chem.BondDir.UNKNOWN and b.GetBondType() == BT.SINGLE:
+            out[b.GetIdx()] = ("wavy", b.GetBeginAtomIdx())
+        elif b.GetBondType() == BT.DOUBLE and (d == Chem.BondDir.EITHERDOUBLE or b.GetStereo() == Chem.BondStereo.STEREOANY):
+            out[b.GetIdx()] = ("either", b.GetBeginAtomIdx())
+    return out
 
 
 def _radical_name(n: int) -> str:
@@ -257,6 +368,7 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
         mol.UpdatePropertyCache(strict=False)
     except Exception:
         pass
+    wedges = _wedges_from_mol(mol)
     try:
         Chem.Kekulize(mol, clearAromaticFlags=True)
     except Exception:
@@ -305,9 +417,14 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
     for b in mol.GetBonds():
         bid = fresh("b")
         i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
+        stereo = wedges.get(b.GetIdx())
+        if stereo and stereo[1] == j:
+            i, j = j, i
         rec = {"id": bid, "a": ids[i], "b": ids[j], "order": RDKIT_TO_ORDER.get(b.GetBondType(), 1)}
         if b.GetBondType() not in RDKIT_TO_ORDER:
             rec["data"] = {"rdkit_bond_type": str(b.GetBondType())}
+        if stereo:
+            rec["stereo"] = stereo[0]
         frag["bonds"][bid] = rec
     _pin_hydrogens(mol, frag, ids)
     return frag
