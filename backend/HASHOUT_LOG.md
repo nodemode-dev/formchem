@@ -81,6 +81,11 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 52. Layout keeps the drawing in place · services/chem/layout.py
 53. Readers and writers for the chemical formats · services/chem/io.py
 54. The chem router is five routes with strict limits · routers/chem.py
+55. The new routers join main.py and the autosave loop starts with the lifespan · app/main.py
+56. Imports read through read_file at the drawing's bond length · services/importers.py
+57. Saving by name and saving a copy · services/store.py, routers/documents.py
+58. Uploads are copied into the data folder first · routers/documents.py
+59. The derived cache carries elemental analysis · services/chem/derive.py
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -297,3 +302,23 @@ SDF uses `SDMolSupplier` (indexed, parsed on demand): a record that fails to san
 ## 54. The chem router is five routes with strict limits · _v0.3.0 (routers/chem.py)
 
 `/api/chem/parse`, `derive`, `layout`, `convert` and `properties` carry full paths, so the router is included without a prefix and sits behind the existing LocalGuard and window key. Bad input is a 422 (fragment shape, bond ends, ids, `bond_length` outside 1 to 500 pt, unknown format or target), text over 20 MB is a 413 and more than 5000 atoms a 422, so a stray paste cannot occupy the engine. Parse accepts an optional `format` and otherwise detects one, and a reaction comes back as `{reactants, products, agents, arrow}` with a suggested arrow. RDKit 2025.9.3 (BSD-3-Clause) and epam.indigo 1.49.0 (Apache-2.0) are the only chemistry libraries and were already pinned in requirements.
+
+## 55. The new routers join main.py and the autosave loop starts with the lifespan · _v0.3.0 (app/main.py)
+
+`documents` and `chem` are included after `library`. The lifespan calls `history.start()` after `terminals.bind(...)` and `await history.stop()` before `_clear_discovery()`; without those lines the loop would start lazily on the first applied transaction, so they only make it start earlier and stop cleanly. The wiring also fixed a call: `store._derive_loop` and `derive_now` now call `derive_document(snap, rev)`, matching the chem signature `derive_document(doc, rev=0, only=None)`. Before that, every fragment came back with revision 0 until `_shape_derived` overwrote it, which hid the mismatch. With `autosaveInterval` set to 10, an edited open drawing had its Autosave files within 17 seconds.
+
+## 56. Imports read through read_file at the drawing's bond length · _v0.3.0 (services/importers.py)
+
+The importer calls `chem.io.read_file(path, bond_length=<style bond length>)` and not `parse_file`. That keeps the reader's warnings (as text) and lays imports out at the drawing's own bond length. `FORMATS` now lists every extension `io.EXTENSIONS` reads (.mdl, .sd, .smiles, .cxsmi, .cxsmiles, .inchi and .cdx were added), so a file the chemistry service can read is never refused by the store's own list. The y axis was already right: `convert.from_mol` negates it, and the atom at the top of a molfile lands at the top of the page.
+
+## 57. Saving by name and saving a copy · _v0.3.0 (services/store.py, routers/documents.py)
+
+With no path and no saved path, or when a `name` is given, a save goes to `<data dir>/Drawings/<safe name or title>.fchem`, using `files.free_name` when that file exists and is not the drawing's own file. A browser has no real path to give, so naming is the only way a browser person can save. `Store.save_copy(doc_id, path=None, name=None)` writes a package under a fresh document id and leaves the path, dirty flag, versions and autosave of the original alone, so a copy can never be mistaken for the drawing. The route is `POST /api/documents/{id}/save` with `{path?, name?, copy?: true}`.
+
+## 58. Uploads are copied into the data folder first · _v0.3.0 (routers/documents.py)
+
+`POST /api/documents/upload` takes a multipart `file` or `files` (window key, 50 MB cap), stores each under `<data dir>/Imports/<safe name>` with a free name, and then opens it with `STORE.open`. A .fchem uploaded from a browser is opened from its Imports copy and saves back there, because the browser never reveals the original path; the desktop shell opens the real path through the Tauri dialog instead. An extension that is not a known chemical or package type is a 400, and a missing window key a 403.
+
+## 59. The derived cache carries elemental analysis · _v0.3.0 (services/chem/derive.py)
+
+Derived fragments now include `elemental_analysis` (`{symbol: percent}` from `mass.elemental_analysis`), so the Analysis panel fills every row from the cache and the window never computes percentages itself. The contract owner added `elemental_analysis?` to `DerivedFragment` in model.ts and to the Derived table of docs/FORMAT.md. The top-level `engine` key that `derive_document` adds beside `doc`, `rev` and `fragments` is still outside FORMAT.md's table.
