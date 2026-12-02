@@ -24,4 +24,4 @@ Vanilla TypeScript, no UI framework. Every colour, space and z-index comes from 
 
 ## Chemistry core
 
-RDKit (structure model, canonical SMILES, InChI, stereo, coordinates) and Indigo (chemical drawing formats) are installed with the engine from 0.1.0; the engine's self-check imports them. The chemistry built on them starts in 0.3.0.
+RDKit (structure model, canonical SMILES, InChI, stereo, coordinates) and Indigo (chemical drawing formats) are pinned in `backend/requirements.txt` and installed with the engine from 0.1.0. The chemistry built on them starts in 0.3.0.
