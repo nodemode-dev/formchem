@@ -63,6 +63,11 @@ function rayBox(o: V, d: V, b: Box): [number, number] | null {
   return t0 <= t1 ? [t0, t1] : null;
 }
 
+export function rayHits(o: V, d: V, b: Box, maxT = Infinity): boolean {
+  const s = rayBox(o, d, b);
+  return !!s && s[1] > 0 && s[0] < maxT;
+}
+
 export function exitParam(o: V, d: V, boxes: readonly Box[]): number {
   const spans: [number, number][] = [];
   for (const b of boxes) {
