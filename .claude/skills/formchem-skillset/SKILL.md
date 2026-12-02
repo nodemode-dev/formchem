@@ -69,6 +69,17 @@ The window reaches the engine only through `frontend/src/io/api.ts` (REST with t
 | Desktop build, sidecar, updater, Tauri commands, title bar overlay | `desktop` |
 | A release, version sites, CHANGELOG, NOTICE, CI | `release` |
 | Any chemistry feature, a file format, a name for a command or panel | `clean-room` first |
+| Use FormChem: draw a molecule, run a menu command, hand off in the window | Not this pack: `formchem-harness` |
+
+## Layout of this pack
+
+```text
+formchem-skillset/
+  SKILL.md                 this router, the subsystem map and the laws in short
+  references/repo-laws.md  each law with its reason and exact format
+  EVALS.json               evaluation prompts and the trigger tests (should and should not load)
+  sub-skills/              engine, window-shell, menus, dock, extensions, agents, desktop, release, clean-room
+```
 
 Paths inside a SUB-SKILL.md resolve against that sub-skill's folder; `references/repo-laws.md` and `EVALS.json` live at this pack's root.
 
