@@ -1,6 +1,6 @@
 # Terminal
 
-From 0.2.0 the window has a terminal and agent dock: shell tabs, Claude Code tabs, Codex, Cursor and Antigravity tabs when the engine finds those programs, and a chat pane. The engine owns every process; the window draws output and sends keys. The dock is the family's shared module, at 2.2.1 here.
+The window has a terminal and agent dock: shell tabs, Claude Code tabs, Codex, Cursor and Antigravity tabs when the engine finds those programs, and a chat pane. The engine owns every process; the window draws output and sends keys. The dock is the family's shared module, at 2.2.1 here.
 
 | Source path | What lives there |
 | --- | --- |

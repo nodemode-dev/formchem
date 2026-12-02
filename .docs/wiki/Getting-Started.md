@@ -22,15 +22,16 @@ Windows: `formchem.bat install`, then `formchem.bat`. One-click installers: `for
 | `./formchem build`, `./formchem serve` | build the frontend, serve it from the engine (preview on 5221) |
 | `./formchem install-desktop`, `./formchem desktop dev`, `./formchem desktop build` | the Tauri desktop app |
 | `./formchem freeze` | freeze the engine into the desktop sidecar |
-| `./formchem i18n` | the interface languages: gaps, export and import |
+| `./formchem i18n check`, `scan`, `export`, `import` | the interface languages: gaps, new strings, CSV out and in |
 | `./formchem counts` | lines of code per language |
 | `./formchem doctor`, `./formchem clean` | checks, cleanup |
-| `./formchem mcp` | the MCP server over stdio (0.2.0) |
-| `./formchem agents install`, `./formchem agents sync` | agent configs and skills (0.2.0) |
-| `./formchem cli list` | the window's command catalogue (0.2.0) |
+| `./formchem mcp` | the MCP server over stdio |
+| `./formchem agents install`, `./formchem agents sync` | agent configs and skills |
+| `./formchem cli list`, `describe`, `run`, `batch` | the window's command catalogue from a terminal; `run` needs the window open |
+| `./formchem claude` | Claude Code in this terminal with FormChem's MCP tools attached |
 
 Each command has a `formchem.bat` twin on Windows.
 
 ## Ports and folders
 
-The engine listens on 127.0.0.1:8220 (`FORMCHEM_PORT`), the Vite app on localhost:5220. The desktop shell starts the engine on a free port and prefers 8221. The data folder is `~/formchem` (`FORMCHEM_DATA_DIR`); it holds `settings.json` and, while the engine runs, `engine.json`.
+The engine listens on 127.0.0.1:8220 (`FORMCHEM_PORT`), the Vite app on localhost:5220. The desktop shell starts the engine on a free port and prefers 8221. The data folder is `~/formchem` (`FORMCHEM_DATA_DIR`); it holds `settings.json`, `library.json` (Home's lists), `commands-catalogue.json` and, while the engine runs, `engine.json`.

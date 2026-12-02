@@ -1,6 +1,6 @@
 # Extensions
 
-From 0.2.0 FormChem is a host of the Form Extension Contract, API 1, the same contract every Form app follows. FormPortal installs extensions, form.ext makes them and runs them in development, formai.studio lists them. The product id is `formchem`, and FormPortal's deep link is `formai://extensions?product=formchem`.
+FormChem is a host of the Form Extension Contract, API 1, the same contract every Form app follows. FormPortal installs extensions, form.ext makes them and runs them in development, formai.studio lists them. The product id is `formchem`, and FormPortal's deep link is `formai://extensions?product=formchem`.
 
 ## How it fits
 
@@ -10,7 +10,9 @@ From 0.2.0 FormChem is a host of the Form Extension Contract, API 1, the same co
 | Routes under `/api/extensions` | `backend/app/routers/extensions.py` |
 | Host bridge (kit, vendored unchanged): sandboxed frames, JSON-RPC, permissions, timeouts | `frontend/src/extensions/host-bridge.ts` |
 | FormChem's side: handlers, commands, panels | `frontend/src/extensions/host.ts` |
-| Agents | MCP `extensions_list`, `extension_command`; `./formchem cli extensions` |
+| Agents | MCP `extensions_list`, `extension_command`; `./formchem cli extensions` and `./formchem cli extension <id> <command>` |
+
+In 0.2.0 an extension sees a read-only document (`writable: false`), because there are no drawings yet; changes arrive with the document in 0.3.0.
 
 FormPortal keeps the installed list in `enabled.json` and the extensions in development in `dev.json`, in its extensions folder for `formchem`; the engine reads both.
 

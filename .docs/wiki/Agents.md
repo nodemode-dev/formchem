@@ -1,6 +1,6 @@
 # Agents
 
-From 0.2.0 FormChem's engine is an MCP server, over HTTP at `http://127.0.0.1:8220/mcp` and over stdio with `./formchem mcp` (`setup/mcp_stdio.py`, which starts the engine when needed). An agent works in the same window you see.
+FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at `http://127.0.0.1:8220/mcp` and over stdio with `./formchem mcp` (`setup/mcp_stdio.py`, which starts the engine when needed). An agent works in the same window you see.
 
 ## Setup
 
@@ -15,7 +15,7 @@ From 0.2.0 FormChem's engine is an MCP server, over HTTP at `http://127.0.0.1:82
 
 ## Tools
 
-The family tools: `get_context`, `extensions_list`, `extension_command` and `handoff`. The chemistry tools arrive with the chemistry phases. One command catalogue feeds the menus, Find a Command, the keyboard map, `./formchem cli list|describe|run|batch` and the MCP tools, so anything a person can click an agent can run.
+Six tools: `get_context` (version, window, agent access, catalogue size, your last handoff), `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff` (working, ready or question, with a note). The first three read; `run_command`, `extension_command` and `handoff` with a state change something and go through the consent question. There is no document to draw in until 0.3.0, and the chemistry tools arrive with the chemistry phases. One command catalogue feeds the menus, Find a Command, the keyboard map, `./formchem cli list|describe|run|batch` and the MCP tools, so anything a person can click an agent can run.
 
 ## Consent
 

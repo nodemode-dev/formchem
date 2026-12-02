@@ -13,6 +13,7 @@ Engine: `backend/` (FastAPI, Python 3.12, venv at `backend/venv`). App: `fronten
 - **z-index** only through the tokens in `frontend/src/styles/tokens.css`. Floating UI goes in `#overlay-root`.
 - **Zero DOM flash.** Mount structure once and patch nodes; never rebuild a live container to change one node. Reserve space for async content. No theme or font flash at first paint.
 - **Throttled verification.** Every UI change is checked in a browser under 4x CPU slowdown and network throttling for flashes, layout shift and focus loss before it lands.
+- **Skills.** Every skill or sub-skill under `.claude/skills` or `.agents/skills` is authored and repaired through the god-tier-skill-creator pipeline, and its validator must report zero FAIL before a hand-back. `./formchem agents sync --check` fails when the mirror, the generated tool list or the vendored dock module drift.
 - **Licences.** Every new dependency gets a `NOTICE.md` row first. GPL outside the bundle, AGPL nowhere, LGPL only as a separate program, non-commercial code or data never.
 
 ## CI

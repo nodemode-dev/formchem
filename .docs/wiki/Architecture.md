@@ -1,8 +1,8 @@
 # Architecture
 
 ```
-frontend/  vanilla TypeScript and Vite: ui/ (shell, menus, Home, Preferences), dock/, extensions/, styles/
-backend/   FastAPI engine: core/ (config, guard, window key, seal), routers/ (system, live, terminal, extensions, mcp), services/
+frontend/  vanilla TypeScript and Vite: app/ (menus, shell commands, window tools), ui/ (shell, menus, Home, Preferences), dock/, extensions/, styles/
+backend/   FastAPI engine: core/ (config, guard, window key, seal), routers/ (system, live, library, commands, terminal, chat, extensions, mcp), services/
 src-tauri/ the desktop shell; the engine runs as a frozen sidecar
 ```
 
@@ -12,7 +12,7 @@ The engine holds every open document. Every change will be a JSON op with an inv
 
 ## The live channel
 
-Windows and agents talk to the engine over a WebSocket hub. In 0.1.0 it carries the connection and the engine's state; documents and ops join it with the format.
+Windows and agents talk to the engine over a WebSocket hub. In 0.2.0 it carries the connection and the engine's state, the window's command catalogue, the tool calls an agent makes through the engine (`run_command`, the extension tools), consent questions and answers, and handoff notes. Documents and ops join it with the format.
 
 ## Guarding the engine
 
