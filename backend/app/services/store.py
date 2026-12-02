@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app import __version__
-from app.core import config
-from app.services import model, package
+from app.core import config, files
+from app.services import history, library, model, package
 from app.services import ops as opsmod
 from app.services.hub import HUB
 
@@ -62,6 +62,15 @@ class Session:
     @property
     def id(self) -> str:
         return self.doc["id"]
+
+
+def _remember(path: Path | None) -> None:
+    if path is None:
+        return
+    try:
+        library.remember(path)
+    except OSError:
+        log.exception("could not add %s to Recent", path)
 
 
 def _locale() -> str | None:
@@ -138,15 +147,55 @@ class Store:
             return self.info(found)
         if p.suffix.lower() != package.EXT:
             raise StoreError(f"FormChem cannot open {p.suffix or 'this kind of'} files.")
-        doc, media = package.read(p)
+        doc, media = await asyncio.to_thread(package.read, p)
         s = self.add(doc, media, p)
+        _remember(p)
         await self._announce("opened", s)
         return self.info(s)
+
+    async def save(self, doc_id: str, path: str | Path | None = None) -> dict:
+        s = self.get(doc_id)
+        target = Path(path).expanduser() if path else s.path
+        if target is None:
+            raise StoreError("This drawing has not been saved yet; choose where to save it.")
+        if not target.is_absolute():
+            raise StoreError("Give the absolute path to save to.")
+        target = files.with_suffix(target, package.EXT)
+        if target.is_dir():
+            raise StoreError(f"{target} is a folder.")
+        other = self.find_path(target.resolve())
+        if other is not None and other is not s:
+            raise StoreError(f"{target.name} is open as another drawing; close it first.")
+        with s.lock:
+            rev = s.rev
+            s.doc["modified"] = model.now_iso()
+            doc = copy.deepcopy(s.doc)
+            media = dict(s.media)
+        try:
+            written, data = await asyncio.to_thread(package.write, target, doc, media)
+        except OSError as exc:
+            raise StoreError(f"Could not write {target}: {exc.strerror or exc}.") from exc
+        with s.lock:
+            s.path = written.resolve()
+            s.saved_rev = rev
+            s.dirty = s.rev != rev
+            clean = not s.dirty
+        version = None
+        try:
+            version = await asyncio.to_thread(history.record_version, s.id, data)
+        except OSError:
+            log.exception("could not keep a version of %s", s.id)
+        if clean:
+            await asyncio.to_thread(history.mark_saved, s)
+        _remember(s.path)
+        await HUB.broadcast_all({"t": "saved", "doc": s.id, "rev": rev, "path": str(s.path), "modified": doc["modified"], "dirty": not clean})
+        return {"saved": str(s.path), "rev": rev, "bytes": len(data), "version": version, "modified": doc["modified"]}
 
     async def close(self, doc_id: str) -> dict:
         s = self.get(doc_id)
         with self._lock:
             self.sessions.pop(doc_id, None)
+        await asyncio.to_thread(history.clear_autosave, doc_id)
         await HUB.broadcast_all({"t": "closed", "doc": doc_id})
         return {"closed": doc_id, "dirty": s.dirty}
 
@@ -248,6 +297,7 @@ class Store:
                 message["agent"] = agent
         await HUB.broadcast_all(message)
         self.schedule_derive(s)
+        history.after_change(s, result["tx"].get("origin", "user"))
 
     def schedule_derive(self, s: Session) -> None:
         if s.deriving:
