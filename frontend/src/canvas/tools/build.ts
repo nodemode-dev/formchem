@@ -83,9 +83,9 @@ export function neighbourAngles(d: Draft, at: AtomRef): number[] {
 
 export const isFull = (d: Draft, at: AtomRef): boolean => bondsOf(d.frag(at.frag), at.atom).length >= MAX_NEIGHBOURS;
 
-export function bondTo(d: Draft, from: AtomRef, end: Point, style: Style, props: Partial<Bond>, opts: { target?: AtomRef | null } = {}): { frag: Id; atom: Id; bond: Id } {
+export function bondTo(d: Draft, from: AtomRef, end: Point, style: Style, props: Partial<Bond>, opts: { target?: AtomRef | null; merge?: boolean } = {}): { frag: Id; atom: Id; bond: Id } {
   let target = opts.target ?? null;
-  if (target === undefined || target === null) {
+  if (!target && opts.merge !== false) {
     const skip = new Set<Id>([from.atom, ...neighbours(d.frag(from.frag), from.atom)]);
     target = d.nearestAtom(end, style.bond_length * MERGE_FRACTION, { frag: from.frag, skip });
   }
@@ -98,9 +98,9 @@ export function bondTo(d: Draft, from: AtomRef, end: Point, style: Style, props:
   return { frag: from.frag, atom: aid, bond: bid };
 }
 
-export function growBond(d: Draft, from: AtomRef, style: Style, props: Partial<Bond>, angle?: number): { frag: Id; atom: Id; bond: Id } {
+export function growBond(d: Draft, from: AtomRef, style: Style, props: Partial<Bond>, angle?: number, merge = true): { frag: Id; atom: Id; bond: Id } {
   const dir = angle ?? nextDirection(d, from, style, props.order);
-  return bondTo(d, from, polar(d.pos(from.frag, from.atom), dir, style.bond_length), style, props);
+  return bondTo(d, from, polar(d.pos(from.frag, from.atom), dir, style.bond_length), style, props, { merge });
 }
 
 export function freeBond(d: Draft, start: Point, angle: number, style: Style, props: Partial<Bond>): { frag: Id; a: Id; b: Id; bond: Id } {
@@ -115,7 +115,7 @@ export function addChain(d: Draft, from: AtomRef, count: number, style: Style): 
   const out: AtomRef[] = [];
   let cur = from;
   for (let k = 0; k < count; k++) {
-    const r = growBond(d, cur, style, { order: 1 });
+    const r = growBond(d, cur, style, { order: 1 }, undefined, false);
     cur = { frag: r.frag, atom: r.atom };
     out.push(cur);
   }
