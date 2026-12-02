@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "formchem": {
+      "type": "http",
+      "url": "http://127.0.0.1:8220/mcp"
+    },
+    "formchem-stdio": {
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/setup/mcp_stdio.py"
+      ]
+    }
+  }
+}
