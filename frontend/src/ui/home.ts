@@ -143,6 +143,8 @@ export class Home {
   private lib: Library = EMPTY_LIBRARY;
   private loaded = false;
   private seq = 0;
+  private category: string | null = null;
+  private query = '';
 
   constructor(host: HTMLElement, private readonly hooks: HomeHooks) {
     this.root = el(markup());
@@ -234,7 +236,8 @@ export class Home {
     this.lib = normalise(raw);
     this.loaded = true;
     for (const k of KINDS) setText(this.root.querySelector(`[data-count="${k}"]`), String(this.lib.counts[k]));
-    for (const k of KINDS) this.renderList(k);
+    for (const k of KINDS) if (k !== 'templates') this.renderList(k);
+    this.filterTemplates(this.category, this.query);
     this.hooks.onLibrary?.(this.lib);
   }
 
@@ -255,7 +258,20 @@ export class Home {
   }
 
   private items(kind: ListKind): LibraryItem[] {
-    return this.lib[kind];
+    const all = this.lib[kind];
+    if (kind !== 'templates' || (!this.category && !this.query)) return all;
+    const q = this.query;
+    return all.filter((i) => (!this.category || i.category === this.category) && (!q || `${i.name} ${i.category ?? ''} ${i.description ?? ''}`.toLowerCase().includes(q)));
+  }
+
+  private filterTemplates(category: string | null, query: string): void {
+    this.category = category;
+    this.query = query;
+    for (const chip of qa(this.root, '.fc-chip[data-cat]')) setAttr(chip, 'aria-pressed', chip.dataset.cat === category ? 'true' : 'false');
+    for (const input of qa<HTMLInputElement>(this.root, '.fc-tpl-search')) if (document.activeElement !== input && input.value.trim().toLowerCase() !== query) input.value = query;
+    const filtered = this.lib.templates.length > 0 && this.items('templates').length === 0;
+    for (const e of qa(this.root, '.fc-home-empty[data-empty="templates"]')) setText(e, filtered ? t('No templates match this filter.') : t(EMPTY_TEMPLATES));
+    this.renderList('templates');
   }
 
   private renderList(kind: ListKind): void {
@@ -302,6 +318,8 @@ export class Home {
         return;
       }
       if (card) { this.activate(card); return; }
+      const cat = target.closest<HTMLElement>('.fc-chip[data-cat]')?.dataset.cat;
+      if (cat) { this.filterTemplates(cat === this.category ? null : cat, this.query); return; }
       const btn = target.closest<HTMLButtonElement>('[data-a]');
       if (!btn || btn.disabled) return;
       const a = btn.dataset.a;
@@ -311,6 +329,10 @@ export class Home {
       else if (a === 'prefs') this.hooks.preferences();
       else if (a === 'agents') this.hooks.agents();
       else if (a === 'local') toast(t('Your drawings, templates and databases stay in your FormChem folder on this computer.'));
+    });
+    this.root.addEventListener('input', (e) => {
+      const input = e.target as HTMLElement;
+      if (input instanceof HTMLInputElement && input.classList.contains('fc-tpl-search')) this.filterTemplates(this.category, input.value.trim().toLowerCase());
     });
     this.root.addEventListener('contextmenu', (e) => {
       const card = (e.target as HTMLElement).closest<HTMLElement>('.fc-card');
