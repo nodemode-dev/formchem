@@ -1,3 +1,4 @@
+import math
 import re
 import statistics
 from dataclasses import dataclass, field
@@ -248,6 +249,38 @@ def _tag_from(mol: Chem.Mol, bond_idx: int, centre: int) -> Chem.ChiralType:
     return probe.GetAtomWithIdx(centre).GetChiralTag()
 
 
+LINE_TOLERANCE = 15.0
+
+
+def _ambiguous(conv: Conversion, centre: int, bond_idx: int) -> bool:
+    atom = conv.mol.GetAtomWithIdx(centre)
+    cx, cy = conv.pos[centre]
+    angle: dict[int, float] = {}
+    for n in atom.GetNeighbors():
+        x, y = conv.pos[n.GetIdx()]
+        if abs(x - cx) + abs(y - cy) < 1e-6:
+            return False
+        angle[n.GetIdx()] = math.degrees(math.atan2(cy - y, x - cx)) % 360
+    nbrs = list(angle)
+    if len(nbrs) < 2:
+        return False
+
+    def off_line(a: float, b: float) -> float:
+        d = abs(a - b) % 180
+        return min(d, 180 - d)
+
+    if all(off_line(angle[n], angle[nbrs[0]]) <= LINE_TOLERANCE for n in nbrs):
+        return True
+    if len(nbrs) == 3:
+        order = sorted(nbrs, key=angle.get)
+        gaps = [(angle[order[(i + 1) % 3]] - angle[order[i]]) % 360 for i in range(3)]
+        i = max(range(3), key=gaps.__getitem__)
+        middle = order[(i + 2) % 3]
+        wedged = conv.mol.GetBondWithIdx(bond_idx).GetOtherAtomIdx(centre)
+        return gaps[i] >= 180 - LINE_TOLERANCE and wedged == middle
+    return False
+
+
 def assign_stereo(conv: Conversion) -> None:
     mol = conv.mol
     if not mol.GetNumConformers():
@@ -262,6 +295,9 @@ def assign_stereo(conv: Conversion) -> None:
         conv.problems.append({"code": "stereo_failed", "text": str(exc)})
         return
     for centre, wedges in by_centre.items():
+        if any(_ambiguous(conv, centre, bi) for bi in wedges):
+            conv.warnings.append(warning("ambiguous_wedge", "The bonds around this centre are too close to a line, or the wedge sits between them, so its configuration is ambiguous.",
+                                         [conv.owner[centre]], [conv.bond_ids[bi] for bi in wedges]))
         if len(wedges) < 2:
             continue
         tags = {_tag_from(mol, bi, centre) for bi in wedges} - {Chem.ChiralType.CHI_UNSPECIFIED}
