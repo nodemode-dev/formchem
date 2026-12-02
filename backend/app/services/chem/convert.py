@@ -1,3 +1,4 @@
+import re
 import statistics
 from dataclasses import dataclass, field
 from typing import Any
@@ -73,12 +74,14 @@ def _new_atom(a: dict, conv: Conversion) -> Chem.Atom:
         atom.SetIsotope(n)
         atom.SetIntProp("_MolFileRLabel", n)
         atom.SetProp("dummyLabel", f"R{n}")
+        atom.SetProp("atomLabel", f"_R{n}")
         conv.generic.append(aid)
     elif el == "*" or el not in ELEMENTS:
         atom = Chem.Atom(0)
         label = a.get("label") or a.get("generic") or ""
         if label:
             atom.SetProp("dummyLabel", label)
+            atom.SetProp("atomLabel", label)
         if a.get("generic") or label in ("R", "R'", "R''", "X", "Ar", "Alk", "Het", "Hal", "M", "G"):
             conv.generic.append(aid)
         else:
@@ -390,9 +393,13 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
         rec: dict = {"id": aid, "element": "C", "x": x, "y": y}
         z = a.GetAtomicNum()
         if z == 0:
+            cx = re.fullmatch(r"_R(\d+)", a.GetProp("atomLabel")) if a.HasProp("atomLabel") else None
             if a.HasProp("_MolFileRLabel") and a.GetIntProp("_MolFileRLabel") > 0:
                 rec["element"] = "R#"
-                rec["rgroup"] = min(32, a.GetIntProp("_MolFileRLabel"))
+                rec["rgroup"] = max(1, min(32, a.GetIntProp("_MolFileRLabel")))
+            elif cx:
+                rec["element"] = "R#"
+                rec["rgroup"] = max(1, min(32, int(cx.group(1))))
             else:
                 rec["element"] = "*"
                 for prop in ("molFileAlias", "dummyLabel", "atomLabel"):
