@@ -1,7 +1,7 @@
 import copy
 from typing import Any
 
-from app.services.model import new_id, now_iso, validate
+from app.services.model import new_id, now_iso, parse_iso, validate
 
 ORIGINS = ("user", "agent", "history", "system")
 PROTECTED_ROOTS = ("format", "format_version", "id", "created", "modified", "derived")
@@ -222,6 +222,94 @@ def undo_of(tx: dict, at: str | None = None) -> dict:
 
 def redo_of(tx: dict, at: str | None = None) -> dict:
     return {"id": new_id("x"), "label": f"Redo {tx['label']}", "origin": "history", "ops": tx["ops"], "inverse": tx["inverse"], "at": at or now_iso()}
+
+
+COALESCE_WINDOW_MS = 1000
+
+
+def _key_equal(a: Any, b: Any) -> bool:
+    if _is_id_step(a) and _is_id_step(b):
+        return a["id"] == b["id"]
+    if _is_id_step(a) or _is_id_step(b) or isinstance(a, bool) or isinstance(b, bool):
+        return False
+    return type(a) is type(b) and a == b
+
+
+def _list_key(k: Any) -> bool:
+    return _is_index(k) or _is_id_step(k)
+
+
+def path_equal(p: list, q: list) -> bool:
+    return len(p) == len(q) and all(_key_equal(a, b) for a, b in zip(p, q))
+
+
+def may_overlap(p: list, q: list) -> bool:
+    for a, b in zip(p, q):
+        if _key_equal(a, b):
+            continue
+        if _list_key(a) and _list_key(b):
+            continue
+        return False
+    return True
+
+
+def same_value(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b
+    if isinstance(a, list):
+        return isinstance(b, list) and len(a) == len(b) and all(same_value(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict):
+        return isinstance(b, dict) and len(a) == len(b) and all(k in b and same_value(v, b[k]) for k, v in a.items())
+    return type(a) is type(b) and a == b
+
+
+def compact_ops(ops: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    for op in ops:
+        if op.get("op") == "set":
+            for j in range(len(out) - 1, -1, -1):
+                prev = out[j]
+                if prev.get("op") == "set" and path_equal(prev["path"], op["path"]):
+                    merged: dict = {"op": "set", "path": op["path"]}
+                    if "value" in op:
+                        merged["value"] = op["value"]
+                    if "old" in prev:
+                        merged["old"] = prev["old"]
+                    del out[j]
+                    op = merged
+                    break
+                if may_overlap(prev["path"], op["path"]):
+                    break
+            if "value" not in op:
+                if "old" not in op:
+                    continue
+            elif "old" in op and same_value(op["value"], op["old"]):
+                continue
+        out.append(op)
+    return out
+
+
+def can_coalesce(prev: dict, nxt: dict) -> bool:
+    key = prev.get("coalesce")
+    if not key or key != nxt.get("coalesce"):
+        return False
+    if prev.get("origin") != nxt.get("origin") or prev.get("origin") == "history":
+        return False
+    try:
+        dt = (parse_iso(nxt["at"]) - parse_iso(prev["at"])).total_seconds() * 1000
+    except (KeyError, TypeError, ValueError):
+        return False
+    return 0 <= dt <= COALESCE_WINDOW_MS
+
+
+def coalesce(prev: dict, nxt: dict) -> dict | None:
+    if not can_coalesce(prev, nxt):
+        return None
+    ops = compact_ops(list(prev["ops"]) + list(nxt["ops"]))
+    return {"id": prev["id"], "label": prev["label"], "origin": prev["origin"], "ops": ops, "inverse": inverse_of(ops),
+            "at": nxt["at"], "coalesce": prev["coalesce"]}
 
 
 def object_path(oid: str, *rest: Any) -> list:
