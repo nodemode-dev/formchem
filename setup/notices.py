@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import importlib.metadata as md
+import importlib.util
 import json
 import os
 import platform
@@ -347,6 +348,9 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="fail when the file does not cover what ships")
     parser.add_argument("--offline", action="store_true", help="pass --offline to cargo metadata")
     args = parser.parse_args()
+    if importlib.util.find_spec("packaging") is None:
+        print("setup/notices.py reads requirement markers with the packaging module: pip install packaging, then run it again", file=sys.stderr)
+        return 2
     if args.check:
         problems = check()
         print("\n".join(problems) or "third-party notices cover everything that ships")
