@@ -136,6 +136,56 @@ async def stop() -> None:
         _TASKS.pop(key, None)
 
 
+def _autosave_info(doc_id: str) -> dict:
+    try:
+        found = json.loads(autosave_info_path(doc_id).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def list_recovery(open_ids: set[str] | None = None) -> list[dict]:
+    out = []
+    for p in autosave_dir().glob(f"*{package.EXT}"):
+        doc_id = p.stem
+        if not model.ID_PATTERN.fullmatch(doc_id) or doc_id in (open_ids or set()):
+            continue
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        info = _autosave_info(doc_id)
+        original = info.get("path") if isinstance(info.get("path"), str) else None
+        out.append({
+            "id": doc_id,
+            "title": info.get("title") if isinstance(info.get("title"), str) else (_title_of(p) or "Untitled"),
+            "path": original,
+            "autosave": str(p),
+            "at": info.get("at") if isinstance(info.get("at"), str) else None,
+            "modified": st.st_mtime,
+            "bytes": st.st_size,
+        })
+    return sorted(out, key=lambda x: -x["modified"])
+
+
+def load_recovery(doc_id: str) -> tuple[dict, dict[str, bytes], str | None]:
+    path = autosave_path(doc_id)
+    if not path.is_file():
+        raise FileNotFoundError(f"no autosave for {doc_id}")
+    doc, media = package.read(path)
+    original = _autosave_info(doc_id).get("path")
+    return doc, media, original if isinstance(original, str) and original else None
+
+
+def is_autosave(path: Path) -> str | None:
+    try:
+        if path.resolve().parent == autosave_dir().resolve() and path.suffix.lower() == package.EXT and model.ID_PATTERN.fullmatch(path.stem):
+            return path.stem
+    except OSError:
+        return None
+    return None
+
+
 def versions_dir(doc_id: str) -> Path:
     d = config.data_dir() / VERSIONS_DIR / _safe_id(doc_id)
     d.mkdir(parents=True, exist_ok=True)
