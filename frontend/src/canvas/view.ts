@@ -1,0 +1,708 @@
+import type { DocEvent, DocumentClient } from '../engine/client-api';
+import { emptyDocument, type FormChemDocument, type Id, type Page, type Point, type Style } from '../engine/model';
+import { t } from '../i18n';
+import { contextMenuOpen } from '../ui/context-menu';
+import { el, isMac, q, setClass, setStyleVar } from '../ui/dom';
+import { modalOpen } from '../ui/menu';
+import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, type Box } from './hit';
+import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
+import { TextEditor, type TextEditOptions } from './text-editor';
+import type { Hit, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
+
+export const PT_PX = 96 / 72;
+export const ZOOM_MIN = 0.05;
+export const ZOOM_MAX = 64;
+const ZOOM_STEPS = [5, 10, 25, 33.3, 50, 66.7, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3200, 4800];
+const FIT_PAD = 28;
+const KEEP_VISIBLE = 48;
+const GRID_PT = 7.2;
+const WHEEL_ZOOM = 0.006;
+const CLICK_MS = 420;
+const CLICK_PX = 5;
+
+export type Band = { kind: 'rect'; a: Point; b: Point } | { kind: 'lasso'; points: Point[] };
+
+export interface ViewToolContext extends ToolContext {
+  readonly view: CanvasView;
+  band(b: Band | null): void;
+}
+
+export interface ViewPointer extends ToolPointer { clicks: number; pointerType: string }
+
+export interface CanvasViewOptions {
+  client?: DocumentClient | null;
+  renderer: Renderer;
+  tools: readonly ToolDef[];
+  defaultTool?: string;
+}
+
+export type ViewEvent = 'viewport' | 'tool' | 'selection' | 'hover' | 'client' | 'page';
+
+interface Gesture {
+  id: number;
+  kind: 'tool' | 'pan';
+  button: number;
+  sx: number;
+  sy: number;
+  vx: number;
+  vy: number;
+}
+
+const isTyping = (n: EventTarget | null): boolean =>
+  n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement || (n instanceof HTMLElement && n.isContentEditable);
+
+const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number.isFinite(z) ? z : 1));
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export class CanvasView {
+  readonly root: HTMLElement;
+  readonly svg: SVGSVGElement;
+  readonly renderer: Renderer;
+  readonly editor: TextEditor;
+  private readonly paper: HTMLElement;
+  private readonly overlay: SVGSVGElement;
+  private readonly bandPath: SVGPathElement;
+  private readonly defs = new Map<string, ToolDef>();
+  private readonly instances = new Map<string, Tool>();
+  private readonly lastInGroup = new Map<string, string>();
+  private readonly listeners = new Map<ViewEvent, Set<() => void>>();
+  private readonly ctx: ViewToolContext;
+  private readonly off: Array<() => void> = [];
+  private doc_: DocumentClient | null = null;
+  private offClient: (() => void) | null = null;
+  private pageId: Id | null = null;
+  private vp: Viewport = { x: 0, y: 0, zoom: PT_PX };
+  private size = { w: 0, h: 0 };
+  private fitted = false;
+  private sel: Selection = EMPTY_SELECTION;
+  private hov: Hit = NO_HIT;
+  private toolId = '';
+  private tool_: Tool | null = null;
+  private activated = false;
+  private gesture: Gesture | null = null;
+  private spaceHeld = false;
+  private inside = false;
+  private toolCursor = 'default';
+  private shownCursor = '';
+  private band_: Band | null = null;
+  private raf = 0;
+  private renderDirty = true;
+  private viewDirty = true;
+  private placed = '';
+  private blank: FormChemDocument | null = null;
+  private lastDown = { t: 0, x: 0, y: 0, n: 0 };
+
+  constructor(host: HTMLElement, opts: CanvasViewOptions) {
+    this.renderer = opts.renderer;
+    this.root = el(`<div class="fc-canvas" tabindex="0" role="application" aria-roledescription="${t('drawing canvas')}" aria-label="${t('Drawing')}"><div class="fc-canvas-paper" aria-hidden="true"></div></div>`);
+    this.paper = q(this.root, '.fc-canvas-paper');
+    this.svg = document.createElementNS(SVG_NS, 'svg');
+    this.svg.setAttribute('class', 'fc-canvas-svg');
+    this.svg.setAttribute('aria-hidden', 'true');
+    this.overlay = document.createElementNS(SVG_NS, 'svg');
+    this.overlay.setAttribute('class', 'fc-canvas-overlay');
+    this.overlay.setAttribute('aria-hidden', 'true');
+    this.bandPath = document.createElementNS(SVG_NS, 'path');
+    this.bandPath.setAttribute('class', 'fc-canvas-band');
+    this.overlay.appendChild(this.bandPath);
+    this.root.append(this.svg, this.overlay);
+    host.classList.add('has-canvas');
+    host.appendChild(this.root);
+    this.renderer.mount(this.svg);
+
+    const view = this;
+    this.ctx = {
+      view,
+      get client(): DocumentClient { return view.requireClient(); },
+      style: () => view.style(),
+      hitTest: (p, o) => view.hitTest(p, o),
+      selection: () => view.sel,
+      setSelection: (s) => view.setSelection(s),
+      setHover: (h) => view.setHover(h),
+      setCursor: (c) => view.setCursor(c),
+      viewport: () => view.viewport(),
+      setViewport: (v) => view.setViewport(v),
+      labelBox: (f, a) => view.renderer.labelBox(f, a),
+      editText: (at, initial, done) => view.editText(at, initial, done),
+      setTool: (id) => { view.setTool(id); },
+      band: (b) => view.setBand(b),
+    };
+
+    this.editor = new TextEditor({
+      toClient: (p) => this.toClient(p),
+      zoom: () => this.vp.zoom,
+      fontSize: () => this.style().label_font.size,
+      fontFamily: () => this.style().label_font.family,
+      onViewport: (fn) => this.on('viewport', fn),
+      restoreFocus: () => this.root.focus({ preventScroll: true }),
+    });
+
+    for (const d of opts.tools) this.defs.set(d.id, d);
+    this.listen();
+    this.setClient(opts.client ?? null);
+    const first = opts.defaultTool && this.defs.has(opts.defaultTool) ? opts.defaultTool : opts.tools[0]?.id;
+    if (first) this.setTool(first);
+  }
+
+  get client(): DocumentClient | null { return this.doc_; }
+
+  private requireClient(): DocumentClient {
+    if (!this.doc_) throw new Error('canvas: no document is open');
+    return this.doc_;
+  }
+
+  get doc(): FormChemDocument {
+    if (this.doc_) return this.doc_.view;
+    return (this.blank ??= emptyDocument());
+  }
+
+  setClient(client: DocumentClient | null): void {
+    if (client === this.doc_) return;
+    this.cancelGesture();
+    this.editor.cancel();
+    if (this.activated) this.tool_?.deactivate?.(this.ctx);
+    this.activated = false;
+    this.offClient?.();
+    this.offClient = null;
+    this.doc_ = client;
+    this.pageId = client?.view.pages[0]?.id ?? null;
+    this.sel = EMPTY_SELECTION;
+    this.hov = NO_HIT;
+    this.fitted = false;
+    if (client) {
+      this.offClient = client.on((e) => this.onDoc(e));
+      this.activate();
+    }
+    this.fitIfReady();
+    this.viewDirty = true;
+    this.invalidate();
+    this.emit('client');
+    this.emit('selection');
+    this.emit('hover');
+  }
+
+  private onDoc(e: DocEvent): void {
+    if (e.type === 'saved' || e.type === 'dirty' || e.type === 'rejected') return;
+    if (e.type === 'tx' || e.type === 'reset') {
+      const doc = this.doc;
+      if (!this.pageId || !doc.pages.some((p) => p.id === this.pageId)) {
+        this.pageId = doc.pages[0]?.id ?? null;
+        this.emit('page');
+      }
+      const s = prune(doc, this.sel);
+      if (s !== this.sel) this.setSelection(s);
+      if (!hitExists(doc, this.hov)) this.setHover(NO_HIT);
+      if (e.type === 'reset') this.fitted = false;
+      this.fitIfReady();
+      this.viewDirty = true;
+    }
+    this.renderDirty = true;
+    this.invalidate();
+  }
+
+  page(): Page | null {
+    const pages = this.doc.pages;
+    return pages.find((p) => p.id === this.pageId) ?? pages[0] ?? null;
+  }
+
+  setPage(id: Id): void {
+    if (id === this.pageId || !this.doc.pages.some((p) => p.id === id)) return;
+    this.cancelGesture();
+    this.pageId = id;
+    this.sel = EMPTY_SELECTION;
+    this.hov = NO_HIT;
+    this.fitted = false;
+    this.fitIfReady();
+    this.renderDirty = this.viewDirty = true;
+    this.invalidate();
+    this.emit('page');
+    this.emit('selection');
+  }
+
+  pageBox(): Box {
+    const p = this.page();
+    if (!p) return { x: 0, y: 0, w: 612, h: 792 };
+    if (p.size !== 'auto') return { x: 0, y: 0, w: p.size.w, h: p.size.h };
+    const margin = p.margins ?? 36;
+    let x1 = 0, y1 = 0;
+    for (const id of p.order) {
+      const b = objectBounds(this.doc, id);
+      if (!b) continue;
+      x1 = Math.max(x1, b.x + b.w);
+      y1 = Math.max(y1, b.y + b.h);
+    }
+    return { x: 0, y: 0, w: Math.max(x1 + margin, 4 * margin), h: Math.max(y1 + margin, 4 * margin) };
+  }
+
+  style(): Style { return styleFor(this.doc); }
+
+  viewport(): Viewport { return { ...this.vp }; }
+
+  setViewport(v: Viewport): void {
+    const zoom = clampZoom(v.zoom);
+    const next = this.keepVisible({ x: Number.isFinite(v.x) ? v.x : this.vp.x, y: Number.isFinite(v.y) ? v.y : this.vp.y, zoom });
+    if (next.x === this.vp.x && next.y === this.vp.y && next.zoom === this.vp.zoom) return;
+    this.vp = next;
+    this.fitted = true;
+    this.viewDirty = true;
+    this.invalidate();
+  }
+
+  private keepVisible(v: Viewport): Viewport {
+    if (!this.size.w || !this.size.h) return v;
+    const b = this.pageBox();
+    const left = v.x + b.x * v.zoom, top = v.y + b.y * v.zoom, w = b.w * v.zoom, h = b.h * v.zoom;
+    const keepX = Math.min(KEEP_VISIBLE, w), keepY = Math.min(KEEP_VISIBLE, h);
+    let x = v.x, y = v.y;
+    if (left + w < keepX) x += keepX - (left + w);
+    if (left > this.size.w - keepX) x -= left - (this.size.w - keepX);
+    if (top + h < keepY) y += keepY - (top + h);
+    if (top > this.size.h - keepY) y -= top - (this.size.h - keepY);
+    return { x, y, zoom: v.zoom };
+  }
+
+  zoomPercent(): number { return (this.vp.zoom / PT_PX) * 100; }
+
+  zoomAt(zoom: number, sx = this.size.w / 2, sy = this.size.h / 2): void {
+    const z = clampZoom(zoom);
+    const dx = (sx - this.vp.x) / this.vp.zoom, dy = (sy - this.vp.y) / this.vp.zoom;
+    this.setViewport({ x: sx - dx * z, y: sy - dy * z, zoom: z });
+  }
+
+  zoomIn(): void {
+    const now = this.zoomPercent() + 0.01;
+    const next = ZOOM_STEPS.find((s) => s > now) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+    this.zoomAt((next / 100) * PT_PX);
+  }
+
+  zoomOut(): void {
+    const now = this.zoomPercent() - 0.01;
+    const prev = [...ZOOM_STEPS].reverse().find((s) => s < now) ?? ZOOM_STEPS[0];
+    this.zoomAt((prev / 100) * PT_PX);
+  }
+
+  zoom100(): void { this.zoomAt(PT_PX); }
+
+  zoomFit(box: Box = this.pageBox()): void {
+    if (!this.size.w || !this.size.h || box.w <= 0 || box.h <= 0) return;
+    const z = clampZoom(Math.min((this.size.w - 2 * FIT_PAD) / box.w, (this.size.h - 2 * FIT_PAD) / box.h, 8 * PT_PX));
+    this.setViewport({ x: (this.size.w - box.w * z) / 2 - box.x * z, y: (this.size.h - box.h * z) / 2 - box.y * z, zoom: z });
+  }
+
+  zoomToContent(): void {
+    const p = this.page();
+    if (!p) return;
+    let box: Box | null = null;
+    for (const id of p.order) {
+      const b = objectBounds(this.doc, id);
+      if (!b) continue;
+      if (!box) box = { ...b };
+      else {
+        const x1 = Math.max(box.x + box.w, b.x + b.w), y1 = Math.max(box.y + box.h, b.y + b.h);
+        box = { x: Math.min(box.x, b.x), y: Math.min(box.y, b.y), w: 0, h: 0 };
+        box.w = x1 - box.x;
+        box.h = y1 - box.y;
+      }
+    }
+    if (!box) { this.zoomFit(); return; }
+    const pad = this.style().bond_length;
+    this.zoomFit({ x: box.x - pad, y: box.y - pad, w: box.w + 2 * pad, h: box.h + 2 * pad });
+  }
+
+  panBy(dx: number, dy: number): void { this.setViewport({ x: this.vp.x + dx, y: this.vp.y + dy, zoom: this.vp.zoom }); }
+
+  private fitIfReady(): void {
+    if (!this.fitted && this.size.w && this.size.h && this.doc_) {
+      this.zoomFit();
+      this.fitted = true;
+    }
+  }
+
+  toDoc(clientX: number, clientY: number): Point {
+    const r = this.root.getBoundingClientRect();
+    return [(clientX - r.left - this.vp.x) / this.vp.zoom, (clientY - r.top - this.vp.y) / this.vp.zoom];
+  }
+
+  toScreen(p: Point): Point { return [p[0] * this.vp.zoom + this.vp.x, p[1] * this.vp.zoom + this.vp.y]; }
+
+  toClient(p: Point): { x: number; y: number } {
+    const r = this.root.getBoundingClientRect();
+    const [x, y] = this.toScreen(p);
+    return { x: r.left + x, y: r.top + y };
+  }
+
+  hitTest(p: Point, opts?: { ignoreAtoms?: ReadonlySet<string> }): Hit {
+    const page = this.page();
+    if (!page || !this.doc_) return NO_HIT;
+    const r = this.renderer as Renderer & { objectBox?: (id: Id) => Box | null };
+    return hitTest(this.doc, page, p, {
+      zoom: this.vp.zoom,
+      ignoreAtoms: opts?.ignoreAtoms,
+      labelBox: (f, a) => this.renderer.labelBox(f, a),
+      objectBox: r.objectBox ? (id) => r.objectBox!(id) : undefined,
+    });
+  }
+
+  selection(): Selection { return this.sel; }
+
+  setSelection(s: Selection): void {
+    if (sameSelection(s, this.sel)) return;
+    this.sel = s;
+    this.renderDirty = true;
+    this.invalidate();
+    this.emit('selection');
+  }
+
+  selectAll(): void {
+    const p = this.page();
+    if (p) this.setSelection(selectAllOnPage(this.doc, p));
+  }
+
+  clearSelection(): void { this.setSelection(EMPTY_SELECTION); }
+
+  hover(): Hit { return this.hov; }
+
+  setHover(h: Hit): void {
+    if (sameHit(h, this.hov)) {
+      this.hov = h;
+      return;
+    }
+    this.hov = h;
+    this.renderDirty = true;
+    this.invalidate();
+    this.emit('hover');
+  }
+
+  setCursor(c: string): void {
+    this.toolCursor = c || 'default';
+    this.syncCursor();
+  }
+
+  private syncCursor(): void {
+    const panning = this.gesture?.kind === 'pan';
+    const c = panning ? 'grabbing' : this.spaceHeld && this.inside ? 'grab' : this.toolCursor;
+    if (c === this.shownCursor) return;
+    this.shownCursor = c;
+    this.root.style.cursor = c;
+  }
+
+  setBand(b: Band | null): void {
+    this.band_ = b;
+    this.placeBand();
+  }
+
+  private placeBand(): void {
+    const b = this.band_;
+    let d = '';
+    if (b?.kind === 'rect') {
+      const [x0, y0] = this.toScreen(b.a), [x1, y1] = this.toScreen(b.b);
+      d = `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z`;
+    } else if (b?.kind === 'lasso' && b.points.length > 1) {
+      d = b.points.map((p, i) => {
+        const [x, y] = this.toScreen(p);
+        return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+      }).join('') + 'Z';
+    }
+    if (this.bandPath.getAttribute('d') !== d) this.bandPath.setAttribute('d', d);
+    setClass(this.root, 'has-band', !!d);
+  }
+
+  editText(at: Point, initial: string, done: (text: string | null) => void, opts?: TextEditOptions): void {
+    this.editor.open(at, initial, done, opts);
+  }
+
+  tools(): ToolDef[] { return [...this.defs.values()]; }
+
+  toolDef(id: string): ToolDef | undefined { return this.defs.get(id); }
+
+  activeTool(): string { return this.toolId; }
+
+  lastToolIn(group: string): string | undefined { return this.lastInGroup.get(group); }
+
+  setTool(id: string): boolean {
+    const def = this.defs.get(id);
+    if (!def) return false;
+    if (id === this.toolId) return true;
+    this.cancelGesture();
+    if (this.activated) this.tool_?.deactivate?.(this.ctx);
+    this.activated = false;
+    let tool = this.instances.get(id);
+    if (!tool) {
+      tool = def.create();
+      this.instances.set(id, tool);
+    }
+    this.toolId = id;
+    this.tool_ = tool;
+    this.lastInGroup.set(def.group, id);
+    this.root.dataset.tool = id;
+    this.setCursor(tool.cursor);
+    this.activate();
+    this.emit('tool');
+    return true;
+  }
+
+  private activate(): void {
+    if (this.activated || !this.tool_ || !this.doc_) return;
+    this.activated = true;
+    this.tool_.activate?.(this.ctx);
+  }
+
+  on(ev: ViewEvent, fn: () => void): () => void {
+    let set = this.listeners.get(ev);
+    if (!set) this.listeners.set(ev, (set = new Set()));
+    set.add(fn);
+    return () => { set!.delete(fn); };
+  }
+
+  private emit(ev: ViewEvent): void {
+    const set = this.listeners.get(ev);
+    if (set) for (const fn of [...set]) fn();
+  }
+
+  invalidate(): void {
+    if (!this.raf) this.raf = requestAnimationFrame(() => this.frame());
+  }
+
+  private frame(): void {
+    this.raf = 0;
+    if (this.viewDirty) {
+      this.viewDirty = false;
+      this.renderer.setViewport({ ...this.vp });
+      this.placePaper();
+      this.placeBand();
+      this.emit('viewport');
+    }
+    if (this.renderDirty) {
+      this.renderDirty = false;
+      this.renderer.update({ doc: this.doc, derived: this.doc_?.derived ?? null, selection: this.sel, hover: this.hov, preview: null });
+    }
+  }
+
+  private placePaper(): void {
+    const b = this.pageBox(), z = this.vp.zoom;
+    const page = this.page();
+    const bg = page?.background ?? this.style().background;
+    const x = Math.round(this.vp.x + b.x * z), y = Math.round(this.vp.y + b.y * z);
+    const w = Math.round(b.w * z), h = Math.round(b.h * z);
+    let step = GRID_PT * z;
+    while (step < 6) step *= 5;
+    const key = `${x},${y},${w},${h},${bg},${step.toFixed(2)},${this.doc_ ? 1 : 0}`;
+    if (key === this.placed) return;
+    this.placed = key;
+    this.paper.style.transform = `translate(${x}px, ${y}px)`;
+    this.paper.style.width = `${w}px`;
+    this.paper.style.height = `${h}px`;
+    this.paper.style.backgroundColor = bg;
+    this.paper.hidden = !this.doc_;
+    setStyleVar(this.paper, '--fc-grid-step', `${step.toFixed(2)}px`);
+  }
+
+  private pointer(e: PointerEvent, button: number): ViewPointer {
+    const r = this.root.getBoundingClientRect();
+    const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    const doc: Point = [(sx - this.vp.x) / this.vp.zoom, (sy - this.vp.y) / this.vp.zoom];
+    return {
+      doc,
+      screen: [sx, sy],
+      hit: this.hitTest(doc),
+      shift: e.shiftKey,
+      alt: e.altKey,
+      mod: isMac ? e.metaKey : e.ctrlKey,
+      button,
+      clicks: this.lastDown.n,
+      pointerType: e.pointerType,
+    };
+  }
+
+  private countClicks(e: PointerEvent): void {
+    const now = performance.now(), last = this.lastDown;
+    const near = Math.hypot(e.clientX - last.x, e.clientY - last.y) <= CLICK_PX;
+    last.n = now - last.t <= CLICK_MS && near ? last.n + 1 : 1;
+    last.t = now;
+    last.x = e.clientX;
+    last.y = e.clientY;
+  }
+
+  private onDown(e: PointerEvent): void {
+    if (this.gesture) return;
+    if (document.activeElement !== this.root && !this.editor.isOpen) this.root.focus({ preventScroll: true });
+    const panButton = e.button === 1 || (e.button === 0 && this.spaceHeld);
+    if (isMac && e.button === 0 && e.ctrlKey && !panButton) return;
+    if (!panButton && e.button !== 0) return;
+    e.preventDefault();
+    this.root.setPointerCapture(e.pointerId);
+    const r = this.root.getBoundingClientRect();
+    this.gesture = { id: e.pointerId, kind: panButton ? 'pan' : 'tool', button: e.button, sx: e.clientX - r.left, sy: e.clientY - r.top, vx: this.vp.x, vy: this.vp.y };
+    if (panButton) { this.syncCursor(); return; }
+    this.countClicks(e);
+    const p = this.pointer(e, e.button);
+    if (!this.doc_ || !this.tool_) return;
+    this.setHover(p.hit);
+    this.tool_.down?.(this.ctx, p);
+  }
+
+  private onMove(e: PointerEvent): void {
+    this.inside = true;
+    const g = this.gesture;
+    if (g && g.id !== e.pointerId) return;
+    if (g?.kind === 'pan') {
+      const r = this.root.getBoundingClientRect();
+      this.setViewport({ x: g.vx + (e.clientX - r.left - g.sx), y: g.vy + (e.clientY - r.top - g.sy), zoom: this.vp.zoom });
+      return;
+    }
+    if (!this.doc_) return;
+    const p = this.pointer(e, g ? g.button : -1);
+    if (!g) this.setHover(p.hit);
+    this.tool_?.move?.(this.ctx, p);
+  }
+
+  private onUp(e: PointerEvent, cancelled: boolean): void {
+    const g = this.gesture;
+    if (!g || g.id !== e.pointerId) return;
+    if (this.root.hasPointerCapture(e.pointerId)) this.root.releasePointerCapture(e.pointerId);
+    if (g.kind === 'pan' || cancelled) {
+      if (cancelled && g.kind === 'tool') { this.cancelGesture(); return; }
+      this.gesture = null;
+      this.syncCursor();
+      return;
+    }
+    this.gesture = null;
+    if (!this.doc_) return;
+    const p = this.pointer(e, g.button);
+    this.tool_?.up?.(this.ctx, p);
+    this.setHover(this.hitTest(p.doc));
+  }
+
+  cancelGesture(): void {
+    const g = this.gesture;
+    if (!g) return;
+    this.gesture = null;
+    if (this.root.hasPointerCapture(g.id)) this.root.releasePointerCapture(g.id);
+    if (g.kind === 'tool') {
+      this.doc_?.preview(null);
+      this.setBand(null);
+      if (this.activated && this.tool_) {
+        this.tool_.deactivate?.(this.ctx);
+        this.tool_.activate?.(this.ctx);
+        this.setCursor(this.tool_.cursor);
+      }
+    }
+    this.syncCursor();
+  }
+
+  get busy(): boolean { return !!this.gesture; }
+
+  private onWheel(e: WheelEvent): void {
+    e.preventDefault();
+    let dx = e.deltaX, dy = e.deltaY;
+    if (e.deltaMode === 1) { dx *= 16; dy *= 16; }
+    else if (e.deltaMode === 2) { dx *= this.size.w; dy *= this.size.h; }
+    if (e.ctrlKey || e.metaKey) {
+      const r = this.root.getBoundingClientRect();
+      const step = Math.max(-60, Math.min(60, dy));
+      this.zoomAt(this.vp.zoom * Math.exp(-step * WHEEL_ZOOM), e.clientX - r.left, e.clientY - r.top);
+      return;
+    }
+    if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+    this.panBy(-dx, -dy);
+  }
+
+  private ours(): boolean {
+    if (!this.root.isConnected || !this.root.getClientRects().length) return false;
+    if (modalOpen() || contextMenuOpen()) return false;
+    const a = document.activeElement;
+    return this.inside || this.root.contains(a) || a === document.body || a === null;
+  }
+
+  private onKeyDown(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.isComposing || isTyping(e.target) || !this.ours()) return;
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (e.code === 'Space' && plain) {
+      e.preventDefault();
+      if (!this.spaceHeld) { this.spaceHeld = true; setClass(this.root, 'is-space', true); this.syncCursor(); }
+      return;
+    }
+    if (!this.doc_ || !this.tool_) return;
+    if (e.key === 'Escape') {
+      const handled = !!this.tool_.key?.(this.ctx, e, this.hov);
+      if (!handled) {
+        if (this.gesture) this.cancelGesture();
+        else if (!isEmpty(this.sel)) this.clearSelection();
+        else return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) return;
+    if (this.tool_.key?.(this.ctx, e, this.hov)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+
+  private onKeyUp(e: KeyboardEvent): void {
+    if (e.code === 'Space' && this.spaceHeld) {
+      this.spaceHeld = false;
+      setClass(this.root, 'is-space', false);
+      this.syncCursor();
+    }
+  }
+
+  private listen(): void {
+    const r = this.root;
+    const add = <K extends keyof HTMLElementEventMap>(t: HTMLElement | Window, ev: K, fn: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions): void => {
+      t.addEventListener(ev, fn as EventListener, o);
+      this.off.push(() => t.removeEventListener(ev, fn as EventListener, o));
+    };
+    add(r, 'pointerdown', (e) => this.onDown(e));
+    add(r, 'pointermove', (e) => this.onMove(e));
+    add(r, 'pointerup', (e) => this.onUp(e, false));
+    add(r, 'pointercancel', (e) => this.onUp(e, true));
+    add(r, 'lostpointercapture', (e) => { if (this.gesture?.id === e.pointerId) this.onUp(e, this.gesture.kind === 'tool'); });
+    add(r, 'pointerenter', () => { this.inside = true; this.syncCursor(); });
+    add(r, 'pointerleave', () => {
+      this.inside = false;
+      if (!this.gesture) this.setHover(NO_HIT);
+      this.syncCursor();
+    });
+    add(r, 'wheel', (e) => this.onWheel(e), { passive: false });
+    add(r, 'auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+    add(window, 'keydown', (e) => this.onKeyDown(e), { capture: true });
+    add(window, 'keyup', (e) => this.onKeyUp(e), { capture: true });
+    add(window, 'blur', () => this.onKeyUp(new KeyboardEvent('keyup', { code: 'Space' })));
+    const ro = new ResizeObserver(() => this.onResize());
+    ro.observe(r);
+    this.off.push(() => ro.disconnect());
+  }
+
+  private onResize(): void {
+    const w = this.root.clientWidth, h = this.root.clientHeight;
+    if (w === this.size.w && h === this.size.h) return;
+    const was = this.size;
+    this.size = { w, h };
+    if (this.fitted && was.w && was.h) {
+      this.vp = { ...this.vp, x: this.vp.x + (w - was.w) / 2, y: this.vp.y + (h - was.h) / 2 };
+    }
+    this.fitIfReady();
+    this.viewDirty = true;
+    this.invalidate();
+  }
+
+  focus(): void { this.root.focus({ preventScroll: true }); }
+
+  destroy(): void {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.cancelGesture();
+    if (this.activated) this.tool_?.deactivate?.(this.ctx);
+    this.activated = false;
+    this.offClient?.();
+    for (const f of this.off.splice(0)) f();
+    this.editor.destroy();
+    this.renderer.destroy();
+    this.root.parentElement?.classList.remove('has-canvas');
+    this.root.remove();
+  }
+}
