@@ -1,6 +1,6 @@
 # backend HASHOUT_LOG
 
-Living log for the FormChem engine and its setup scripts, _v0.1.0. It follows the family template (formdeck's engine), so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem engine and its setup scripts, _v0.1.0 and _v0.2.0. It follows the family template (formdeck's engine), so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -9,8 +9,11 @@ backend/formchem_engine.py   frozen and dev entry: ports, selfcheck, window key 
 backend/app/main.py          app, middleware order, discovery file (engine.json), routers, static dist
 backend/app/core/            config.py (ports, data dirs, settings store), local_guard.py, window_key.py, seal.py,
                              startup.py, runtime.py, ids.py
-backend/app/routers/         system (health, version, capabilities, settings, window key and ticket), live (WebSocket)
-backend/app/services/        hub.py (client and agent table), bridge.py (window tools over the live channel)
+backend/app/routers/         system (health, version, capabilities, settings, notices, window key and ticket), live (WebSocket),
+                             library, commands, terminal, chat, extensions, mcp
+backend/app/services/        hub.py (client and agent table), bridge.py (window tools over the live channel), library.py,
+                             terminal.py, consent.py, claude_code.py, agent_programs.py, agent_lookup.py (vendored),
+                             formext_host.py (vendored), chat/
 backend/requirements*.txt    pins for the engine and for the desktop freeze
 formchem, formchem.bat       one dispatcher for install, boot, serve, build, desktop, doctor, clean
 setup/                       the commands behind the dispatcher, plus notices.py, i18n_tool.py, catalogue.py
@@ -37,6 +40,22 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 16. The notices generator reads installed packages · setup/notices.py, setup/notices_crates.py
 17. i18n_tool paths and the do-not-translate list · setup/i18n_tool.py
 18. The command catalogue client and the Claude launcher · setup/catalogue.py, setup/claude_launch.py
+19. Settings keys have shapes · routers/system.py PREF_SHAPES, _shaped
+20. The library service owns library.json · services/library.py, routers/library.py
+21. The router list and the lifespan · app/main.py
+22. Terminal sessions are code execution · services/terminal.py, routers/terminal.py
+23. The agent finder and program checks are vendored or ported whole · services/agent_lookup.py, agent_programs.py, claude_code.py
+24. Consent is asked in the window and sealed in the engine · services/consent.py
+25. Chat has four providers and no deck features · routers/chat.py, services/chat/
+26. The extensions router and the vendored resolver · routers/extensions.py, services/formext_host.py
+27. The MCP server has six tools · routers/mcp.py
+28. The approval gate fails closed · routers/mcp.py _gate, _inapp
+29. Handoffs live in memory · routers/mcp.py HANDOFFS, live.HANDLERS
+30. The command catalogue endpoints · routers/commands.py
+31. stdio relay, agents sync and the skill packs · setup/mcp_stdio.py, setup/agents.py, .claude/skills
+32. The notices check needs packaging · setup/notices.py, .github/workflows/ci.yml
+33. The i18n scanner skips values that are not words · setup/i18n_tool.py
+34. Desktop update commands refuse until a key exists · src-tauri/src/main.rs, build.rs
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -109,3 +128,67 @@ Keys live in `frontend/src/i18n/keys` and locales in `frontend/src/i18n/locales`
 ## 18. The command catalogue client and the Claude launcher · _v0.1.0 (setup/catalogue.py, setup/claude_launch.py, setup/line_counts.py)
 
 `catalogue.py` uses formdeck's endpoints (`GET /api/commands`, `GET /api/commands/{id}`, `GET /api/extensions/agent`, and MCP `POST /mcp` tools `run_command` and `extension_command`) under the client name `formchem-cli`, reading `FORMCHEM_URL` and `FORMCHEM_PORT` (default 8220). `claude_launch.py` uses the family agent finder in `backend/app/services/agent_lookup.py` when it exists and otherwise `FORMCHEM_CLAUDE_BIN` or `claude` on PATH; its MCP server name is `formchem` with allowed tools `mcp__formchem`. `line_counts.py --check` passes when README.md is missing or has no product-code line, and counts a folder that does not exist as 0, so the check works before the code exists.
+
+## 19. Settings keys have shapes · _v0.2.0 (routers/system.py PREF_SHAPES, SETTINGS_KEYS, _shaped)
+
+Preferences added 22 engine keys, and `PREF_SHAPES` lists each with its type. `SETTINGS_KEYS` is the old set plus every key in `PREF_SHAPES`, and `_shaped()` runs on write: a value of the wrong type or an unknown enum value is dropped, numbers are clamped to the range, ints are rounded and floats are rounded to 2 places. `autosave`, already a key, is now dropped unless it is a bool. A bad value is therefore ignored rather than stored, so a later phase can read a key without checking it again. The keys, with ranges: autosave (bool) and autosaveInterval (10 to 3600 s); drawStyle (journal1996, journalCompact, presentation, largePrint), bondLength (4 to 72 pt), lineWidth (0.1 to 8), boldWidth (0.5 to 16), labelSize (4 to 48), colorAtoms, carbonLabels (none, terminal, all); valenceWarnings, implicitHydrogens, stereoLabels, aromaticStyle (alternating, circle), expandAbbreviations; display3d (stick, ballStick, spaceFill, wire), forceField (MMFF94, UFF), quality3d (draft, standard, high); exportDpi (72 to 2400), embedEditable, transparentBackground; lookupNames, checkUpdates and fetchTools, which default to false because FormChem sends nothing unless the person turns something on. Only `checkUpdates` is used in 0.2.0; the rest are read by later phases through `config.read_settings()`. `agentsAllowed`, `agentsBlocked` and the agent program paths stay sealed and are written by the window only.
+
+## 20. The library service owns library.json · _v0.2.0 (services/library.py, routers/library.py)
+
+Home's lists come from `library.json` in the data folder: `{recent, templates, databases, trash, updated}`. A recent entry is a path string or `{path, name?, opened?}`, and it is refreshed from disk on every read: the name falls back to the file name, `modified` and `size` come from `stat`, and `exists: false` marks a missing file, which the card shows as "File not found". Unknown entries are skipped on read and dropped on the next write. Writes go to a unique temp file in the data folder, are fsynced and then renamed with `os.replace`, under a module RLock, so a crash leaves the old file whole. `item_id(path)` is the first 12 hex digits of the SHA-1 of the expanded path, so a card keeps its id across runs. `remember(path, name=None)` puts a path first, deduplicated, capped at `RECENT_CAP = 50`; phase 3 calls it on open and save. Routes: GET /api/library, GET /api/library/recent, and POST /api/library/forget with `{ids?, paths?, all?}` (422 when nothing is named). GETs pass the window key guard as reads; forget needs the key, which the window's patched fetch adds. Verified against a scratch data folder: only `library.json` is left behind, with no temp files.
+
+## 21. The router list and the lifespan · _v0.2.0 (app/main.py)
+
+Routers are included in this order: system (prefix /api), chat (prefix /api), library, commands, extensions, terminal, live, mcp. Only chat takes its prefix at include time; the others declare full paths. The path sets do not overlap, so the order is for reading only. `consent` is imported in main.py only so `live.HANDLERS["consentAnswer"]` exists before mcp imports it; importing `mcp` registers the `handoffs` handler too, so main.py must import it. The lifespan follows formdeck: before `yield`, after the discovery file is written, `claude_code.sweep()` and `terminals.bind(loop)`; after `yield`, `await chat_engine.stop_all()`, `terminals.close_all()`, `claude_code.revoke_all()` and then the discovery file is removed. So running chat turns, terminal children and in-app agent tokens all end with the engine. `/mcp` is in `window_key.OPEN`, so agents need no window key. `formchem_engine.py` MODULES was not extended: ptyprocess and httpx are optional there.
+
+## 22. Terminal sessions are code execution · _v0.2.0 (services/terminal.py, routers/terminal.py)
+
+A terminal runs the person's programs, so every route and the stream socket check a loopback Host, an Origin that is absent or local, and the window key (`require_local`). The service is formdeck's with three changes. `base_env` strips `FORMCHEM_INAPP_TOKEN`, `FORMCHEM_WINDOW_KEY` and `FORMCHEM_WINDOW_KEY_STDOUT` from the child's environment (clause 11 of the dock contract), and the in-app token is added back only to its own agent tab. The stream socket ignores input or resize for a terminal that closed in the meantime, where formdeck let a KeyError end the socket. The environment names are `FORMCHEM_TERMINAL`, `FORMCHEM_URL` and `FORMCHEM_MCP_URL`, and the engine URL comes from `config.port()`. Sessions use `ptyprocess` on macOS and Linux and `pywinpty` on Windows. Checked with a TestClient: 403 without the window key, 200 with it, a shell opens, typed input echoes through the socket and DELETE closes it. Windows and the frozen engine were not exercised.
+
+## 23. The agent finder and program checks are vendored or ported whole · _v0.2.0 (services/agent_lookup.py, agent_programs.py, claude_code.py)
+
+`agent_lookup.py` is formdeck's file copied byte for byte (SHA-256 313fcd40..., which is `LOOKUP_HASHES["1.1.0"]`); `setup/agents.py` checks it. `agent_programs.py` has `TOKEN_VAR` `FORMCHEM_INAPP_TOKEN`, the programs codex, cursor-agent and agy, the tab entry name `formchem_tab`, a 60 s status cache, and `ours()` recognises config written with either `formchem` or `formchem_tab`. `claude_code.py` reads the overrides `FORMCHEM_CLAUDE_BIN`, `FORMCHEM_CODEX_BIN`, `FORMCHEM_CURSOR_BIN` and `FORMCHEM_ANTIGRAVITY_BIN`, uses the in-app header `x-formchem-inapp` (`INAPP_HEADER`, `is_inapp`, `inapp_name`), names its MCP entry `formchem_tab` and gives Claude Code tabs `--allowedTools mcp__formchem_tab`. Its child exit event is `formchem_exit`, and `plain_prompt()` strips the "(The person has drawing ...)" suffix the chat adds. The note texts name `get_context`, `list_commands`, `run_command` and the formchem-harness skill, so the tool names in mcp.py must stay in step with them.
+
+## 24. Consent is asked in the window and sealed in the engine · _v0.2.0 (services/consent.py)
+
+When an outside agent asks to change something, `ask(agent_name, summary)` raises one question in a window and waits. `CONSENT_WAIT` is 120 s; answers are deny, once and always (`CONSENT_ALWAYS` is "all"); after a deny the same agent is refused for 120 s; one question runs at a time (a lock); and it retries while a window reloads. When the question is settled it sends `consentGone` with the reason answered, expired or dropped. Always is stored through `config.write_settings({"agentsAllowed": True})`, which seals it. Blocked (`agentsBlocked`) refuses at once; `agentsAllowed`, an in-app agent, or a window that said hello with `agents: true` passes at once. `refusal(agent_name, summary, inapp=False)` returns the sentence to give the agent (formdeck's wording) and `asked(tool_name, args)` builds the "what" summary. Importing the module registers `live.HANDLERS["consentAnswer"]`, so an answer from any window settles the question; the answer is raced against the window's tool reply and the first wins. Both paths were checked over a live socket: a `consentAnswer` of once allows without storing, and a tool reply of allow stores `agentsAllowed`. ask with no window open returns False.
+
+## 25. Chat has four providers and no deck features · _v0.2.0 (routers/chat.py, services/chat/)
+
+Providers are connected (an outside agent reads the chat through the inbox), claudecode (`claude -p --output-format stream-json --verbose --include-partial-messages`, as formdeck), anthropic, openai and ollama; keys exist only for anthropic and openai. formdeck's ideas.py, translate.py and the deck outline in the system prompt are left out as deck features. `services/chat/tools.py` looks `app.routers.mcp` up lazily and uses its `TOOLS`, `Agent` and `call_tool`; the names `chat_inbox` and `chat_reply` are filtered out for model providers (`CHAT_ONLY`). The six MCP tools of entry 27 do not include `chat_inbox` or `chat_reply`, so connected mode queues a message but an outside agent cannot read or answer it yet; the helpers it needs (`convo.wait_for_unread`, `engine.inbox_payload` with the key `doc`, `engine.mark_seen`, `engine.agent_reply`) exist and the tools are to be added to mcp.py. API providers chat without tools when `app.routers.mcp` has none. Real programs and endpoints were not run.
+
+## 26. The extensions router and the vendored resolver · _v0.2.0 (routers/extensions.py, services/formext_host.py)
+
+`formext_host.py` is formdeck's kit copied byte for byte (identical in formvis and formVFX) and never edited. The router carries its own `require_local` (loopback Host, an Origin that is absent or loopback or configured, then the window key), because formdeck imports it from its terminal router; behaviour is the same, and it can be swapped for the terminal router's later. The product is `formchem` and refusal texts say FormChem; the kit's own reasons use the lower case app name, for example "it needs formchem 0.2.0 or newer". `GET /api/extensions/stamp` (taken from formvis; formdeck lacks it) returns the two file times of `enabled.json` and `dev.json`, so the window polls two `stat` calls and fetches the list only when it changed. The agent endpoints keep formdeck's shape with the optional `deck` renamed `doc`. `LocalGuard` exempts GET and HEAD on `/api/extensions/files/` so sandboxed frames (origin `null`) can load their files. Checked with a scratch FormPortal root: a dev.json package lists ready, `minimum_app 0.2.0` is refused on 0.1.0, the entry file is served with the contract's CSP, `../manifest.json` is 404, `/fetch` is 403 without the key and for a non-public address, and `agent_command` with no window answers "No FormChem window is open".
+
+## 27. The MCP server has six tools · _v0.2.0 (routers/mcp.py)
+
+The tools are `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`. Read-only: get_context, list_commands, extensions_list. Approval gated: run_command, extension_command and handoff (`MUTATING` holds the first two, and handoff counts as changing when `state` is given, formdeck's rule). get_context says plainly that there are no documents and that drawing arrives in `DRAWING_FROM = "0.3.0"`, with `drawingTools: false` and `documents: []`. There are no `deck` or `doc` arguments because no documents exist. There are no prompts (formdeck's build-a-deck prompt is deck specific); the server advertises tools and resources, `prompts/list` answers an empty list, and the resource is `formchem://guide`. `_clip` uses the ellipsis character U+2026, as formdeck. The server name is `formchem` and its version is `config.VERSION`. Verified with a TestClient and a real uvicorn: initialize returns a session id, tools/list returns the six tools, cross-site Origin gets 403, GET /mcp 405 and DELETE /mcp 204. Through the wired app, `run_command shortcuts` raised the consent question, Allow once ran it in the window, and `run_command save` answered an error because save is off.
+
+## 28. The approval gate fails closed · _v0.2.0 (routers/mcp.py _gate, _inapp)
+
+An in-app agent (a Claude Code tab launched from the dock, trusted by `claude_code.is_inapp(header)`) skips the question; anyone else goes through `consent.ask`, imported lazily inside the gate. If `app.services.consent` cannot be imported the gate refuses, so a missing module can never open the door. When `ask` returns False the refusal sentence is chosen from `agentsBlocked`, `bridge.window_connected()`, or else "did not allow". The gate runs before argument validation, as in formdeck, so a malformed changing call may prompt once. If `claude_code` cannot be imported nobody counts as in-app. The extension tools are looked up lazily from `app.routers.extensions` and a missing module gives a sentence rather than a crash.
+
+## 29. Handoffs live in memory · _v0.2.0 (routers/mcp.py HANDOFFS, live.HANDLERS["handoffs"])
+
+A handoff (state working, ready or question, with a note, or clear) is kept in `HANDOFFS`, one per agent name, in memory: it belongs to one engine run and is not written to settings. A question needs a note. The engine broadcasts `{t: "handoff", agent, state, note, at}` to every client, and `{t: "agents", names}` when a new agent name initializes. A window sends `{t: "handoffs"}` after connecting and gets `{t: "handoffs", items}` newest first, so a window opened later still shows notes posted while none was open. Importing the router registers that handler, which is the second reason main.py must import `mcp`.
+
+## 30. The command catalogue endpoints · _v0.2.0 (routers/commands.py)
+
+formdeck's module without the deck argument, with `require_local` local to the module. The window posts its catalogue to `POST /api/commands/catalogue` as `{size, missing, commands}` and it is stored as `commands-catalogue.json` in the data folder. `GET /api/commands` and `GET /api/commands/{id}` serve it. New: `POST /api/commands/run` with `{id, params}` (declared before `POST /{cid}`), the `size()` and `unknown()` helpers, and a refusal with a sentence for a catalogue entry with `enabled: false`, which is how commands of later versions say "later". `./formchem cli list`, `describe`, `run` and `batch` use these routes and the MCP tools.
+
+## 31. stdio relay, agents sync and the skill packs · _v0.2.0 (setup/mcp_stdio.py, setup/agents.py, .claude/skills, .agents/skills, agents/manifest.json)
+
+`mcp_stdio.py` is formdeck's relay with FormChem names and port 8220. New: when `FORMCHEM_INAPP_TOKEN` is in the environment it is sent as `x-formchem-inapp` on every request, so a stdio client launched from a FormChem tab is trusted, and the token is removed from the environment of an engine the relay starts. `agents.py` differs from formdeck in four ways. `sync` mirrors only into the repo's `.agents/skills`, because formdeck's sync also wrote into the home folders and had to be cleaned up afterwards; `install` still copies to home, repo and caller targets. `sync` regenerates `.claude/skills/formchem-harness/references/tools.md` from `TOOLS` by reading mcp.py with `ast`, so plain `python3` works and the engine is never imported. `sync --dry-run` is an alias of `--check`. The dock module and agent finder checks pass when the file is absent and compare the hashes when present; `extensions.host_api` is read from `formext_host.py`. There are no legacy skill or server names. Skills: `formchem-harness` (with sub-skills session-and-connection, handoff and visual-qa) and `formchem-skillset` (sub-skills engine, window-shell, menus, dock, extensions, agents, desktop, release, clean-room). After any edit to `TOOLS` or a skill, run `./formchem agents sync` and commit the regenerated tools.md, `.agents/skills` and manifest. `sync --check` on the merged tree reports "agents: in step".
+
+## 32. The notices check needs packaging · _v0.2.0 (setup/notices.py, .github/workflows/ci.yml)
+
+The CI failure on the notices job was a missing `packaging` module, not a missing entry: the fallback for distributions not installed on the runner (pywinpty, pywin32-ctypes, pyinstaller) already existed. The job now installs `packaging` together with backend/requirements.txt, and `notices.py` exits 2 with a sentence instead of a traceback when it is missing. Checked in a fresh Python 3.12 venv with only the backend requirements: a traceback without packaging and "third-party notices cover everything that ships" with it. THIRD-PARTY-NOTICES.txt regenerates byte-identical, because phase 2 added no dependency (xterm was already listed).
+
+## 33. The i18n scanner skips values that are not words · _v0.2.0 (setup/i18n_tool.py)
+
+The scanner that finds new strings treated some code-like values as text, which put 25 junk keys into the first scan. It now skips rgba and color-mix values, `:not(` and attribute selectors, `fill="` and `stroke="` fragments, and `[tag]` console prefixes. With that, `frontend/src/i18n/keys/part01.json` holds the 509 real new strings, and `./formchem i18n check` reports only missing translations in the 25 other languages.
+
+## 34. Desktop update commands refuse until a key exists · _v0.2.0 (src-tauri/src/main.rs check_for_update, install_update, build.rs APP_COMMANDS, capabilities)
+
+Ported from formvis: `check_for_update` returns an `UpdateReport` (`status`, `version`, `message`, `notes`) and keeps the found update in a `FoundUpdate` state; `install_update` installs it. Both refuse while the updater public key in tauri.conf.json is empty, which it is until the first release, so a browser-built or unsigned app can never be told to download code. They are registered in `generate_handler`, in `build.rs` and in the capability (`allow-check-for-update`, `allow-install-update`). The shell's own start-up check and its dialog are gone, so the window's Network switch is the only automatic check. `rustfmt --emit stdout` parses main.rs, but no cargo build was run, so this is uncompiled.
