@@ -50,7 +50,7 @@ export function mountAnalysisPanel(host: HTMLElement): void {
 <div class="fc-ap-head"><span class="fc-ap-title">${t('Analysis')}</span><button class="fc-icon-btn is-sm" type="button" data-cmd="toggle-analysis" title="${t('Close')}" aria-label="${t('Close')}">${icon('close', 14)}</button></div>
 <div class="fc-ap-body">
 <p class="fc-ap-empty">${t('Formula, masses and properties appear here when a structure is selected.')}</p>
-<dl class="fc-ap-rows">${rows}</dl>
+<dl class="fc-ap-rows" hidden>${rows}</dl>
 </div>
 </div>`);
   panel = host;
