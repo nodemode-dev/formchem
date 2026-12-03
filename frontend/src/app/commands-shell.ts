@@ -186,17 +186,8 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('insert-name', 'Structure from Name...', 'Insert', '0.9.0'),
     { id: 'insert-template', label: () => t('Template...'), group: 'Insert', icon: 'template', mutates: true, description: 'Opens the template library; with id it inserts that template (fresh ids, scaled to the drawing bond length) centred in the view of the active drawing, or a new one, as one undo step. GET /api/templates lists the ids.', params: { id: { type: 'string', description: 'Template id from GET /api/templates, such as benzene or l-alanine; leave it out to open the library', example: 'benzene' } }, run: (params) => deps.insertTemplate(typeof params?.id === 'string' ? params.id : undefined) },
 
-    later('expand-abbreviation', 'Expand Abbreviation', 'Structure', '0.6.0'),
-    later('contract-abbreviation', 'Contract Abbreviation', 'Structure', '0.6.0'),
-    later('add-hydrogens', 'Add Explicit Hydrogens', 'Structure', '0.6.0'),
-    later('remove-hydrogens', 'Remove Explicit Hydrogens', 'Structure', '0.6.0'),
-    later('show-stereo', 'Show Stereochemistry', 'Structure', '0.6.0'),
-
     later('set-reaction-roles', 'Set Reaction Roles', 'Reaction', '0.6.0', undefined, 'Arrives in 0.6.0; until then Perceive Reactions sets the roles from the drawing'),
     { id: 'stoichiometry-grid', label: () => t('Insert Stoichiometry Table'), group: 'Reaction', icon: 'table', mutates: true, description: 'Inserts the stoichiometry grid of the selected reaction step as a table under the reaction, or refreshes the table already bound to that step, as one undo step.', when: 'Draw a reaction with an arrow first', enabled: () => deps.hasDocument(), run: () => deps.insertStoichTable() },
-
-    later('compute-properties', 'Compute Properties', 'Analysis', '0.6.0'),
-    later('copy-analysis', 'Copy Analysis', 'Analysis', '0.6.0', 'copy'),
 
     later('view-3d', '3D View', '3D', '0.10.0', 'model3d'),
     later('build-3d', 'Build 3D from 2D', '3D', '0.10.0', 'model3d'),

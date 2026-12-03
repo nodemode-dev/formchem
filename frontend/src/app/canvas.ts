@@ -1,3 +1,4 @@
+import { marksView, onMarksView } from '../canvas/marks-options';
 import { createRenderer } from '../canvas/render';
 import { Rulers } from '../canvas/rulers';
 import { EMPTY_SELECTION, fragmentSelection, fragmentsTouched, isEmpty, union } from '../canvas/selection';
@@ -14,6 +15,7 @@ import { drawStyleOverride, drawStylePreset, loadSettings, pref, PREFS_EVENT } f
 import { setStoichScope } from '../ui/stoich-panel';
 import { mountToolRail, type ToolRail } from '../ui/tool-rail';
 import { registerCanvasCommands } from './canvas-commands';
+import { registerChemCommands } from './chem-commands';
 import { commandStateChanged } from './commands-shell';
 import { objectCommandDefs } from './object-commands';
 import { registerReactionCommands } from './reaction-commands';
@@ -37,6 +39,9 @@ function display(): RenderDisplay {
     aromaticCircle: pref('aromaticStyle') === 'circle',
     valenceWarnings: pref('valenceWarnings'),
     stereoLabels: pref('stereoLabels'),
+    enhancedStereo: marksView().enhanced,
+    queryMarks: marksView().query,
+    groupColours: marksView().groupColours,
   };
 }
 
@@ -52,6 +57,8 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   registerCanvasCommands({ view, homeOpen, find, rulers });
   commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
   registerReactionCommands({ view, homeOpen });
+  registerChemCommands({ host: view, homeOpen });
+  onMarksView(() => view.setDisplay(display()));
 
   view.setDisplay(display());
   document.addEventListener(PREFS_EVENT, () => view.setDisplay(display()));
