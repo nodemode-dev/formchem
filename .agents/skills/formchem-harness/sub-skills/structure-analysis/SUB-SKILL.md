@@ -22,7 +22,7 @@ Answer chemistry questions about the drawing with FormChem's own numbers, quoted
 | Stereo | `stereo {doc?, object?}` | centres, double bonds and axes with label, `state` (defined, undefined, unknown) and group (`abs`, `and1`, `or1`), the stereo groups, the chiral flag and CXSMILES |
 | Substructure | `substructure {doc?, smarts or query_object, objects?, chirality?, max_hits?}` | hits with the fragment id, matched atom and bond ids and the query-to-target map; `count`, `truncated` |
 
-From 0.8.0 `compute_properties` and `validate` are the same answers as `properties` and `check_structure` under the spec's names, and they take the drawing the window shows when `doc` is left out; `validate` adds `valid`. To set R or S on a centre, or E or Z on a double bond, by id, use `set_stereo` (`edit-by-id`), then read it back with `stereo`.
+From 0.8.0 `compute_properties` and `validate` are the same answers as `properties` and `check_structure` under the spec's names, and they take the drawing the window shows when `doc` is left out; `validate` adds `valid`. To set R or S on a centre, or E or Z on a double bond, by id, use `set_stereo` (`edit-by-id`), then read it back with `stereo`. From 0.9.0 `name_structure` gives the common and the round-trip-checked systematic name and `predict_nmr` the predicted 1H and 13C shifts, both read only, each value with its method and version (`names-and-spectra`).
 
 `doc` may be left out when one drawing is open (the four 0.6.0 tools need it when several are open); `object` left out means every fragment. `structuredContent` carries the same JSON as the engine's `/api/analysis` routes. The isotope pattern has no tool: it is in the person's Analysis panel (`show-analysis`).
 

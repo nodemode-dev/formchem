@@ -47,7 +47,7 @@ A reaction SMILES (`reactants>agents>products`, such as `CCO.CC(=O)O>[H+]>CC(=O)
 - **x and y are for layouts the person asked for.** Coordinates are points, x right, y down, the top-left of the new drawing. A note warns when that spot overlaps something; move it with `move` rather than drawing again.
 - **One call, one step.** A wrong structure is removed with the person's Undo, Agent Activity's Undo, or `delete {ids}`; never by undoing the person's work.
 - **Failed input leaves nothing.** When the text cannot be read, a drawing the call made is closed again and nothing is added. Fix the text once, or ask.
-- **Names are not read yet.** For "draw caffeine", write the SMILES yourself and say you did; if you are not sure of it, ask the person for one.
+- **Names go through `draw_from_name`.** For "draw caffeine" or a systematic name, use `draw_from_name` (`names-and-spectra`): it places and answers like `draw_from_smiles` and says how the name was read. Only when FormChem refuses the name, write the SMILES yourself, use `draw_from_smiles`, and say you did.
 
 ## Gate
 
