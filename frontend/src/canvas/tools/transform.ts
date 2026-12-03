@@ -123,9 +123,10 @@ function mapObject(d: Draft, obj: DocObject, f: Mapper, o: MapOpts, depth = 0): 
     case 'shape':
     case 'image':
     case 'bracket':
-    case 'tlc': {
+    case 'tlc':
+    case 'model3d': {
       boxed(obj.x, obj.y, obj.w, obj.h);
-      if (obj.kind !== 'tlc' && (o.rotate || (o.mirror && obj.rot))) {
+      if (obj.kind !== 'tlc' && obj.kind !== 'model3d' && (o.rotate || (o.mirror && obj.rot))) {
         const r = rot(obj.rot);
         if (r !== undefined) set('rot', r);
       }

@@ -127,6 +127,7 @@ export function objectBounds(doc: FormChemDocument, obj: DocObject, depth = 0): 
     case 'bracket':
     case 'tlc':
     case 'spectrum':
+    case 'model3d':
       return { x: obj.x, y: obj.y, w: obj.w, h: obj.h };
     default:
       return null;
