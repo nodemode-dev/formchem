@@ -28,7 +28,7 @@ import { mountStatus } from './ui/status';
 import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from './ui/stoich-panel';
 import { insertTemplate, templateDialog, type TemplateHooks } from './ui/template-dialog';
 import { applyTheme, readDensity, watchSharedTheme } from './ui/themes';
-import { mountTitleTools } from './ui/titlebar';
+import { fitMenuRow, mountTitleTools } from './ui/titlebar';
 import { toast } from './ui/toast';
 import { checkForUpdates, checkUpdatesAtStart } from './ui/updates';
 import { VERSION } from './version';
@@ -312,13 +312,7 @@ export function startApp(): ShellHosts {
   mountPalette();
 
   const menus = buildMenus(() => ext.menuItems(), () => recentIds);
-  new MenuBar(h.menubar, commands, menus);
-  h.menubar.addEventListener('wheel', (e) => {
-    const bar = h.menubar;
-    if (bar.scrollWidth <= bar.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    bar.scrollLeft += e.deltaY;
-  }, { passive: false });
+  fitMenuRow(h.titlebar, new MenuBar(h.menubar, commands, menus));
   if (wantsNativeMenus()) {
     native = new NativeMenus(commands, () => menus);
     rebuildNative();
