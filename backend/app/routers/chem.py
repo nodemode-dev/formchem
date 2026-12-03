@@ -1,8 +1,12 @@
+import asyncio
+import base64
+import binascii
+import json
 import math
 
 from fastapi import APIRouter, HTTPException
 
-from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, derive, io, layout, mass, perceive
+from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, derive, formats, io, layout, mass, perceive, writers
 
 router = APIRouter()
 
@@ -57,23 +61,87 @@ def _ids(body: dict, key: str) -> list[str] | None:
 @router.post("/api/chem/parse")
 def parse(body: dict) -> dict:
     text = body.get("text")
-    if not isinstance(text, str) or not text.strip():
-        raise HTTPException(422, "text is required")
-    if len(text) > MAX_TEXT:
-        raise HTTPException(413, "text is too large")
+    packed = body.get("base64")
     fmt = body.get("format")
     if fmt is not None and fmt not in io.FORMATS and fmt != "mol":
         raise HTTPException(422, f"format must be one of {', '.join(io.FORMATS)}")
-    if fmt == "cdx":
-        raise HTTPException(422, "cdx is binary; open it as a file")
     origin = body.get("origin")
     if not (isinstance(origin, list) and len(origin) == 2 and all(_num(v) for v in origin)):
         origin = [72.0, 72.0]
+    at = (float(origin[0]), float(origin[1]))
+    if isinstance(packed, str) and packed:
+        if len(packed) > MAX_TEXT:
+            raise HTTPException(413, "the data is too large")
+        try:
+            data = base64.b64decode(packed, validate=True)
+        except (ValueError, binascii.Error):
+            raise HTTPException(422, "base64 is not valid base64")
+        try:
+            return io.read_bytes(data, fmt, _bond_length(body), at).as_dict()
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(422, "text is required (or base64 for binary data)")
+    if len(text) > MAX_TEXT:
+        raise HTTPException(413, "text is too large")
+    if fmt == "cdx":
+        raise HTTPException(422, "cdx is binary; send it as base64 or open it as a file")
     try:
-        res = io.read_text(text, fmt, _bond_length(body), (float(origin[0]), float(origin[1])))
+        res = io.read_text(text, fmt, _bond_length(body), at)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
     return res.as_dict()
+
+
+@router.get("/api/formats")
+def list_formats() -> dict:
+    out = formats.describe()
+    out["engine"] = ENGINE
+    return out
+
+
+def export_options(value: object) -> dict:
+    if value is None:
+        return {}
+    if isinstance(value, str):
+        try:
+            value = json.loads(value) if value.strip() else {}
+        except ValueError:
+            raise HTTPException(422, "options must be a JSON object")
+    if not isinstance(value, dict):
+        raise HTTPException(422, "options must be a JSON object")
+    return value
+
+
+def export_failed(exc: writers.ExportError) -> HTTPException:
+    return HTTPException(422, {"message": str(exc), "report": exc.report})
+
+
+@router.post("/api/chem/export")
+async def export_fragments(body: dict) -> dict:
+    fmt = body.get("format")
+    spec = formats.get(fmt) if isinstance(fmt, str) else None
+    if spec is None or not spec["write"]:
+        raise HTTPException(422, f"format must be one of {', '.join(f['id'] for f in formats.TABLE if f['write'])}")
+    given = body.get("fragments")
+    if isinstance(given, dict):
+        given = list(given.values())
+    if not isinstance(given, list):
+        raise HTTPException(422, "fragments must be a list of fragment objects")
+    frags = [_fragment({"fragment": f}) for f in given]
+    objects = body.get("objects")
+    if objects is not None and not isinstance(objects, (dict, list)):
+        raise HTTPException(422, "objects must be a map or a list of document objects")
+    reactions = body.get("reactions")
+    if reactions is not None and not isinstance(reactions, list):
+        raise HTTPException(422, "reactions must be a list of page reaction records")
+    name = body.get("name") if isinstance(body.get("name"), str) else None
+    try:
+        out = await asyncio.to_thread(writers.export_fragments, frags, spec["id"], export_options(body.get("options")), objects, reactions,
+                                      _expansions(body), name)
+    except writers.ExportError as exc:
+        raise export_failed(exc)
+    return out.as_json()
 
 
 @router.post("/api/chem/derive")
