@@ -87,7 +87,8 @@ export class ScanPlot {
     const xs = points.map((p) => p.angle), es = points.map((p) => p.energy);
     const x0 = has ? Math.min(...xs) : -180, x1 = has ? Math.max(...xs) : 180;
     const e0 = has ? Math.min(0, ...es) : 0, e1 = has ? Math.max(1, ...es) : 10;
-    const yTop = ticks(e0, e1 * 1.05, 4).at(-1) ?? e1;
+    const yStep = niceStep(e1 - e0, 4);
+    const yTop = Math.max(e0 + yStep, Math.ceil(e1 / yStep - 1e-9) * yStep);
     const sx = (a: number): number => M.l + ((a - x0) / Math.max(1e-9, x1 - x0)) * PW;
     const sy = (e: number): number => M.t + PH - ((e - e0) / Math.max(1e-9, yTop - e0)) * PH;
 
