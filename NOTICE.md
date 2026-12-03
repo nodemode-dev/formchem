@@ -8,7 +8,7 @@ This file is the human list, with the reason each work is there. The full licenc
 
 | Work | License | Where |
 | --- | --- | --- |
-| formdeck (https://github.com/nodemode-dev/formdeck, 0.47.0) and formvis (https://github.com/nodemode-dev/formvis, 2.9.0), same owner (NodeAgentc, Inc.): the window shell, the root dispatcher and setup scripts, the PyInstaller sidecar and the Tauri 2 shell, the MCP server and stdio bridge shape, the guard, window key and seal | Apache-2.0 | `frontend/index.html`, `frontend/src/ui/`, `formchem`, `formchem.bat`, `setup/`, `backend/app/`, `backend/formchem_engine.py`, `src-tauri/` |
+| formdeck (https://github.com/nodemode-dev/formdeck, 0.47.0) and formvis (https://github.com/nodemode-dev/formvis, 2.9.0), same owner (NodeAgentc, Inc.): the window shell, the root dispatcher and setup scripts, the PyInstaller sidecar, the one-folder macOS engine (`packaged.rs`, `tauri.macos.conf.json`, the flatten and sign steps) and the Tauri 2 shell, the MCP server and stdio bridge shape, the guard, window key and seal | Apache-2.0 | `frontend/index.html`, `frontend/src/ui/`, `formchem`, `formchem.bat`, `setup/`, `backend/app/`, `backend/formchem_engine.py`, `src-tauri/` |
 | NodeMode stylized design system (through formdeck and formvis): tokens, theme profiles, theme boot, dom-stable helpers, icon subset | MIT | `frontend/src/styles/tokens.css`, `frontend/src/ui/themes.ts`, `frontend/src/ui/dom.ts`, `frontend/src/ui/icons.ts` |
 | formvis traffic-light placement and overlay title bar, same owner (NodeAgentc, Inc.) | Apache-2.0 | `src-tauri/src/traffic_lights.rs`, `frontend/index.html`, `frontend/src/app.ts` |
 | Form Extension Contract kit, Apache-2.0, nodemode: the host bridge and the extension resolver and file server, vendored unchanged | Apache-2.0 | `frontend/src/extensions/host-bridge.ts`, `backend/app/services/formext_host.py` |
@@ -28,6 +28,7 @@ This file is the human list, with the reason each work is there. The full licenc
 | starlette, pydantic, pydantic-core | BSD-3-Clause, MIT, MIT | engine, through fastapi |
 | RDKit 2025.9.3 (`rdkit` Python wheel, with the InChI library and CoordGen it carries) | BSD-3-Clause | engine, the chemistry core: structure model, sanitisation, canonical SMILES, InChI, stereo, coordinates; required from 0.1.0 |
 | Indigo 1.49.0 (`epam.indigo`) | Apache-2.0 | engine, reading and writing chemical drawing formats; required from 0.1.0 |
+| fontTools 4.69.1 (fonttools) | MIT | engine, embeds subsets of the label fonts in exported SVG and draws label outlines in PDF and EPS |
 | Other Python packages frozen into the engine | listed with their licences in `THIRD-PARTY-NOTICES.txt` | read from the installed metadata of `backend/requirements.txt` |
 | @tauri-apps/api 2.12.1; tauri, tauri-plugin-shell, tauri-plugin-dialog, tauri-plugin-updater, tauri-plugin-single-instance, serde, serde_json, regex | MIT or Apache-2.0 | desktop shell |
 | fontdb 0.24 | MIT | desktop shell, lists installed font families |
