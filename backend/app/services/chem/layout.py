@@ -11,6 +11,7 @@ Point = tuple[float, float]
 
 
 CANDIDATE_LIMIT = 300
+SCORE_LIMIT = 600
 SAMPLED_LIMIT = 150
 SWITCH_MARGIN = 0.5
 
@@ -31,7 +32,7 @@ def _native(mol: Chem.Mol, fixed: dict[int, Point] | None, templates: bool, seed
 def _candidates(mol: Chem.Mol, fixed: dict[int, Point] | None):
     n = mol.GetNumAtoms()
     makers = [("coordgen", lambda m: _coordgen(m, fixed))]
-    if 3 <= n <= CANDIDATE_LIMIT:
+    if n >= 3:
         makers.append(("rdkit-templates", lambda m: _native(m, fixed, True)))
         makers.append(("rdkit", lambda m: _native(m, fixed, False)))
         if not fixed and n <= SAMPLED_LIMIT:
@@ -45,7 +46,7 @@ def _candidates(mol: Chem.Mol, fixed: dict[int, Point] | None):
         if not m.GetNumConformers():
             continue
         yield name, m
-        if fixed or n < 3 or n > CANDIDATE_LIMIT:
+        if fixed or n < 3:
             continue
         straight = Chem.Mol(m)
         try:
@@ -67,6 +68,13 @@ def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None,
         Chem.FastFindRings(mol)
     except Exception:
         pass
+    if mol.GetNumAtoms() > CANDIDATE_LIMIT:
+        try:
+            _coordgen(mol, fixed)
+        except Exception:
+            coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
+            rdDepictor.Compute2DCoords(mol, coordMap=coord_map or None, clearConfs=True)
+        return None
     shape = None
     found: list[tuple[layout_score.Score, Chem.Mol, str]] = []
     for name, m in _candidates(mol, fixed):
@@ -238,7 +246,7 @@ def clean(frag: dict, ids: list[str] | None = None, bond_length: float | None = 
 
 def score_fragment(frag: dict, coords: dict[str, Point] | None = None) -> dict | None:
     atoms = frag.get("atoms") or {}
-    if not atoms:
+    if not atoms or len(atoms) > SCORE_LIMIT:
         return None
     try:
         conv = _prepared(frag)
