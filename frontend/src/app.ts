@@ -7,6 +7,8 @@ import { mountClipboard } from './app/clipboard';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
 import { DocumentActions } from './app/documents';
 import { mountImport } from './app/import-files';
+import { registerSpectrumCommands } from './app/spectrum-commands';
+import { mountSpectrumLinks } from './canvas/spectrum-links';
 import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
@@ -29,6 +31,7 @@ import { Home, type Library, type LibraryItem, type ListKind } from './ui/home';
 import { MenuBar } from './ui/menu';
 import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
 import { preferencesDialog } from './ui/prefs';
+import { mountSpectrumPanel } from './ui/spectrum-panel';
 import { mountStatus } from './ui/status';
 import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from './ui/stoich-panel';
 import { insertTemplate, templateDialog, type TemplateHooks } from './ui/template-dialog';
@@ -211,6 +214,8 @@ export function startApp(): ShellHosts {
   };
   const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {} });
   const imports = mountImport({ clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
+  registerSpectrumCommands({ view: canvas.view, homeOpen: () => !!home?.isOpen(), clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
+  mountSpectrumLinks(canvas.view);
   let native: NativeMenus | null = null;
   let recentIds: string[] = [];
   let recentOff: () => void = () => undefined;
@@ -311,6 +316,7 @@ export function startApp(): ShellHosts {
   const tools = mountTitleTools(h.titleTools, commands);
   mountAnalysisPanel(h.panel);
   mountStoichPanel(h.workspace);
+  mountSpectrumPanel(h.workspace, canvas.view);
   mountStatus(h, live);
   mountPalette();
 
