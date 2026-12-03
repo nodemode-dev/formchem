@@ -29,6 +29,12 @@ body.theme-light .fc-export-btn, .fc-export-btn.is-half-off { box-shadow: none; 
   .fc-tt-label { width: var(--ctl-md); padding: 0; justify-content: center; }
 }
 
+:root:not(.has-native-menus) .fc-titlebar.is-tight .fc-menubar { gap: 0; }
+:root:not(.has-native-menus) .fc-titlebar.is-tight .fc-menu-btn { padding: 0 6px; }
+:root:not(.has-native-menus) .fc-titlebar.is-tight .fc-brand-name { display: none; }
+:root:not(.has-native-menus) .fc-titlebar.is-tight .fc-tt-label > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root:not(.has-native-menus) .fc-titlebar.is-tight .fc-tt-label { width: var(--ctl-md); padding: 0; justify-content: center; }
+
 @media (max-width: 1099px) {
   .fc-export-btn > .fc-export-main > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
