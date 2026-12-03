@@ -9,6 +9,7 @@ import { tableKind } from './table';
 import { imageKind } from './image';
 import { tlcKind } from './tlc';
 import { orbitalKind } from './orbital';
+import { model3dKind } from './model3d';
 import { spectrumKind } from './spectrum';
 import { groupKind } from './group';
 import { captionKind, textKind } from './caption';
@@ -59,6 +60,7 @@ export const OBJECT_KINDS: Registry = {
   tlc: tlcKind,
   orbital: orbitalKind,
   spectrum: spectrumKind,
+  model3d: model3dKind,
   group: groupKind,
   text: textKind,
   caption: captionKind,
