@@ -20,6 +20,7 @@ from app.services.chat import engine as chat_engine
 from app.routers import files as file_writes
 from app.routers import pictures
 from app.routers import agent_activity
+from app.routers import names
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -80,6 +81,7 @@ app.include_router(mcp.router)
 app.include_router(agent_activity.router)
 app.include_router(file_writes.router)
 app.include_router(pictures.router)
+app.include_router(names.router)
 
 _dist = config.dist_dir()
 if _dist is not None:
