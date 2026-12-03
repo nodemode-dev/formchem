@@ -47,7 +47,7 @@ def _sites(env: environment.Environment, nucleus: str, only: str | None) -> tupl
             sites[site] = s
             added += 1
         if added:
-            used.append({"name": p.name, "version": getattr(p, "version", "") or VERSION, "sites": added})
+            used.append({"name": p.name, "method": getattr(p, "method", "") or METHOD, "version": getattr(p, "version", "") or VERSION, "sites": added})
     return sites, used
 
 
@@ -130,6 +130,7 @@ def predict(frag: dict, nucleus: str = "1H", frequency: float | None = None, exp
         raise PredictError("The fragment has no atoms.")
     env = environment.build(frag, expansions)
     sites, used = _sites(env, nucleus, predictor)
+    methods = {u["name"]: (u["method"], u["version"]) for u in used}
     groups = _groups(env, sites)
     signals = []
     for n, g in enumerate(groups):
@@ -147,6 +148,8 @@ def predict(frag: dict, nucleus: str = "1H", frequency: float | None = None, exp
             "rule": rep.rule,
             "terms": [{"name": k, "value": v} for k, v in rep.terms],
             "source": rep.source,
+            "method": methods.get(rep.source, (METHOD, VERSION))[0],
+            "version": methods.get(rep.source, (METHOD, VERSION))[1],
             "exchangeable": rep.exchangeable,
             "range": list(rep.range) if rep.range else None,
         }
@@ -167,7 +170,8 @@ def predict(frag: dict, nucleus: str = "1H", frequency: float | None = None, exp
     atoms: dict[str, dict] = {}
     for sig in signals:
         for a in sig["atoms"]:
-            entry = atoms.setdefault(a, {"shifts": [], "signals": [], "confidence": sig["confidence"], "uncertainty": sig["uncertainty"]})
+            entry = atoms.setdefault(a, {"shifts": [], "signals": [], "confidence": sig["confidence"], "uncertainty": sig["uncertainty"],
+                                         "method": sig["method"], "version": sig["version"]})
             entry["shifts"].append(sig["shift"])
             entry["signals"].append(sig["id"])
             entry["confidence"] = _worst((entry["confidence"], sig["confidence"]))
