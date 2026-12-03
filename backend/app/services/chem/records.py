@@ -1,19 +1,15 @@
 import gzip
-import importlib
 import io as stdio
-import re
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Iterator
 
-from rdkit import Chem, RDLogger, rdBase
+from rdkit import Chem
 from rdkit.Chem import rdChemReactions
 
-from app.services.chem import ids, io, perceive
+from app.services.chem import ids, io, perceive, stream
 
-STREAM_MODULE = ""
-READ = ("sdf", "smiles", "cxsmiles", "inchi", "molfile", "rxn", "rsmiles", "rdf", "cml", "cdxml", "cdx", "fchem")
+READ =("sdf", "smiles", "cxsmiles", "inchi", "molfile", "rxn", "rsmiles", "rdf", "cml", "cdxml", "cdx", "fchem")
 WRITE = ("smiles", "cxsmiles", "sdf", "molfile", "inchi", "inchikey", "cml", "rxn", "rsmiles", "fchem")
 STREAMED = ("sdf", "smiles", "cxsmiles", "inchi")
 REACTIONS = ("rxn", "rsmiles")
@@ -99,27 +95,6 @@ def _first_line(text: str) -> str:
     return next((l.strip() for l in text.splitlines()), "")
 
 
-NOISE = ("****", "Violation occurred", "Failed Expression", "Stacktrace", "----------", "Post-condition", "Pre-condition", "Invariant Violation")
-
-
-def explain(parse: Callable[[], object]) -> str:
-    buf = stdio.StringIO()
-    old = sys.stderr
-    rdBase.LogToPythonStderr()
-    RDLogger.EnableLog("rdApp.error")
-    sys.stderr = buf
-    try:
-        parse()
-    except Exception as exc:
-        buf.write(f"\n{exc}\n")
-    finally:
-        sys.stderr = old
-        RDLogger.DisableLog("rdApp.*")
-    lines = [re.sub(r"^\[\d\d:\d\d:\d\d\]\s*", "", l).strip() for l in buf.getvalue().splitlines()]
-    kept = [l for l in lines if l and not l.startswith(NOISE)]
-    return "; ".join(dict.fromkeys(kept))[:240]
-
-
 def _problem(mol: Chem.Mol | None) -> str:
     if mol is None:
         return "not readable"
@@ -130,72 +105,16 @@ def _problem(mol: Chem.Mol | None) -> str:
     return "; ".join(p.Message() for p in found) or "not readable"
 
 
-def _sdf(text: str, start: int) -> Iterator[Record]:
-    supplier = Chem.SDMolSupplier()
-    supplier.SetData(text, sanitize=True, removeHs=True, strictParsing=False)
-    for i in range(len(supplier)):
-        mol = supplier[i]
-        if mol is not None:
-            name = mol.GetProp("_Name").strip() if mol.HasProp("_Name") else ""
-            yield Record(start + i, mol, name, io._data(mol))
-            continue
-        block = supplier.GetItemText(i)
-        why = explain(lambda: Chem.MolFromMolBlock(block, sanitize=True, strictParsing=False))
-        yield Record(start + i, None, _first_line(block), {}, why or _problem(Chem.MolFromMolBlock(block, sanitize=False, strictParsing=False)))
-
-
-def _smiles(text: str, start: int) -> Iterator[Record]:
-    params = io._smiles_params(True)
-    for n, line in enumerate(text.splitlines()):
-        line = line.strip()
-        if not line:
-            continue
-        mol = Chem.MolFromSmiles(line, params)
-        if mol is not None:
-            name = mol.GetProp("_Name").strip() if mol.HasProp("_Name") else ""
-            yield Record(start + n, mol, name)
-            continue
-        parts = line.split(None, 1)
-        why = explain(lambda: Chem.MolFromSmiles(line, params))
-        yield Record(start + n, None, parts[1].strip() if len(parts) > 1 else "", {}, why or "not a valid SMILES")
-
-
-def _inchi(text: str, start: int) -> Iterator[Record]:
-    for n, line in enumerate(text.splitlines()):
-        parts = line.strip().split(None, 1)
-        if not parts:
-            continue
-        name = parts[1].strip() if len(parts) > 1 else ""
-        mol = Chem.MolFromInchi(parts[0], sanitize=True, removeHs=True)
-        yield Record(start + n, mol, name, {}, None if mol is not None else "not a readable InChI")
-
-
-def stream_module():
-    if not STREAM_MODULE:
-        return None
-    try:
-        return importlib.import_module(STREAM_MODULE)
-    except Exception:
-        return None
-
-
 def _offset(found: Iterator, start: int) -> Iterator:
     for rec in found:
         rec.index += start
         yield rec
 
 
-def parse_chunk(fmt: str, text: str, start: int = 0) -> Iterator[Record]:
-    fio = stream_module()
-    if fio is not None:
-        return _offset(fio.iter_records(stdio.StringIO(text), fmt), start)
-    if fmt == "sdf":
-        return _sdf(text, start)
-    if fmt in ("smiles", "cxsmiles"):
-        return _smiles(text, start)
-    if fmt == "inchi":
-        return _inchi(text, start)
-    raise ValueError(f"{fmt} is not read record by record")
+def parse_chunk(fmt: str, text: str, start: int = 0) -> Iterator[stream.Record]:
+    if fmt not in STREAMED:
+        raise ValueError(f"{fmt} is not read record by record")
+    return _offset(stream.iter_records(stdio.StringIO(text), fmt), start)
 
 
 def _fragment_records(frags: list[dict], expansions: dict | None = None) -> Iterator[Record]:
@@ -255,7 +174,7 @@ def _own_records(path: str | Path, fmt: str | None = None) -> Iterator[Record]:
         text = read_text(path)
         mol = Chem.MolFromMolBlock(text, sanitize=True, removeHs=True, strictParsing=False)
         if mol is None:
-            why = explain(lambda: Chem.MolFromMolBlock(text, sanitize=True, strictParsing=False))
+            why = stream.explain(lambda: Chem.MolFromMolBlock(text, sanitize=True, strictParsing=False))
             yield Record(0, None, _first_line(text), {}, why or _problem(Chem.MolFromMolBlock(text, sanitize=False, strictParsing=False)))
         else:
             yield Record(0, mol, mol.GetProp("_Name").strip() if mol.HasProp("_Name") else "")
@@ -267,10 +186,7 @@ def _own_records(path: str | Path, fmt: str | None = None) -> Iterator[Record]:
         yield from _document_records(path)
         return
     if kind == "rdf":
-        fio = stream_module()
-        if fio is None:
-            raise ValueError("reading RD files needs the 0.7.0 record reader (records.STREAM_MODULE)")
-        yield from fio.iter_records(Path(path), "rdf")
+        yield from stream.iter_records(Path(path), "rdf")
         return
     if kind in ("cml", "cdxml", "cdx"):
         res = io.read_file(path)
