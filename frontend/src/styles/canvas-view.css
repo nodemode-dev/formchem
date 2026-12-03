@@ -46,6 +46,35 @@
 .fc-find-more .icon { transition: transform var(--transition-fast); }
 .fc-find.has-replace .fc-find-more .icon { transform: rotate(90deg); }
 
+.fc-rulers { position: absolute; inset: 0; z-index: var(--z-local-4); pointer-events: none; --fc-ruler-ink: color-mix(in srgb, var(--text-muted) 75%, transparent); }
+.fc-rulers[hidden] { display: none; }
+.fc-ruler { position: absolute; overflow: hidden; box-sizing: border-box; background: var(--surface-1); color: var(--text-muted); pointer-events: auto; contain: strict; user-select: none; -webkit-user-select: none; touch-action: none; }
+.fc-ruler.is-h { left: 0; right: 0; top: 0; height: var(--fc-ruler-size); border-bottom: 1px solid var(--line-1); cursor: row-resize; }
+.fc-ruler.is-v { left: 0; top: 0; bottom: 0; width: var(--fc-ruler-size); border-right: 1px solid var(--line-1); cursor: col-resize; }
+.fc-ruler-ticks { position: absolute; inset: 0; }
+.fc-ruler-tick { position: absolute; left: 0; top: 0; will-change: transform; background-repeat: repeat-x; }
+.fc-ruler-tick[hidden] { display: none; }
+.fc-ruler.is-h .fc-ruler-tick {
+  width: var(--fc-ruler-major); height: 100%;
+  background-image: linear-gradient(to right, var(--fc-ruler-ink) 1px, transparent 1px), linear-gradient(to right, var(--fc-ruler-ink) 1px, transparent 1px), linear-gradient(to right, var(--fc-ruler-ink) 1px, transparent 1px);
+  background-size: var(--fc-ruler-major) 100%, var(--fc-ruler-mid) 50%, var(--fc-ruler-minor) 25%;
+  background-position: 0 100%;
+}
+.fc-ruler.is-v .fc-ruler-tick {
+  width: 100%; height: var(--fc-ruler-major); background-repeat: repeat-y;
+  background-image: linear-gradient(to bottom, var(--fc-ruler-ink) 1px, transparent 1px), linear-gradient(to bottom, var(--fc-ruler-ink) 1px, transparent 1px), linear-gradient(to bottom, var(--fc-ruler-ink) 1px, transparent 1px);
+  background-size: 100% var(--fc-ruler-major), 50% var(--fc-ruler-mid), 25% var(--fc-ruler-minor);
+  background-position: 100% 0;
+}
+.fc-ruler-label { position: absolute; left: 3px; top: 1px; font-size: var(--fc-9); line-height: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-ruler.is-v .fc-ruler-label { left: 1px; top: 3px; writing-mode: vertical-rl; transform: rotate(180deg); }
+.fc-ruler-marker { position: absolute; left: 0; top: 0; display: none; background: var(--accent-color); pointer-events: none; }
+.fc-ruler-marker.is-on { display: block; }
+.fc-ruler.is-h .fc-ruler-marker { width: 1px; height: 100%; }
+.fc-ruler.is-v .fc-ruler-marker { width: 100%; height: 1px; }
+.fc-ruler-corner { position: absolute; left: 0; top: 0; z-index: var(--z-local-2); display: grid; place-items: center; box-sizing: border-box; width: var(--fc-ruler-size); height: var(--fc-ruler-size); padding: 0; border: 0; border-right: 1px solid var(--line-1); border-bottom: 1px solid var(--line-1); background: var(--surface-1); color: var(--text-secondary); font: inherit; font-size: var(--fc-9); pointer-events: auto; cursor: pointer; }
+.fc-ruler-corner:hover { color: var(--text-primary); background: var(--surface-raised); }
+
 @media (prefers-reduced-motion: reduce) {
   .fc-canvas-paper { will-change: auto; }
   .fc-find-more .icon { transition: none; }
