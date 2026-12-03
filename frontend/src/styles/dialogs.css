@@ -27,9 +27,9 @@
 textarea.fc-input { height: auto; min-height: 88px; padding: 8px 10px; line-height: 1.5; resize: vertical; }
 select.fc-input { padding-right: 6px; }
 .fc-note { margin: 0; color: var(--text-muted); font-size: var(--fc-12); line-height: 1.45; }
-.fc-note a, .fc-text a { color: var(--accent-ink); text-underline-offset: 3px; }
-.fc-text { margin: 0; color: var(--text-secondary); font-size: var(--fc-13); line-height: 1.55; }
-.fc-text .fc-key { margin: 0 2px; }
+.fc-note a, p.fc-text a { color: var(--accent-ink); text-underline-offset: 3px; }
+p.fc-text { margin: 0; color: var(--text-secondary); font-size: var(--fc-13); line-height: 1.55; }
+p.fc-text .fc-key { margin: 0 2px; }
 .fc-confirm-text { color: var(--text-secondary); font-size: var(--fc-13); }
 .fc-check-list { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
 .fc-check-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line-0); }
