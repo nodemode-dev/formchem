@@ -270,7 +270,11 @@ export function canvasMenuItems(host: CanvasMenuHost, hit: Hit): { items: MenuIt
   else if (hit.kind === 'bond') items = [...bondItems(host, hit.frag, hit.bond, temp), ...chem()];
   else if (hit.kind === 'object') {
     if (!hasHit(sel, hit)) host.setSelection(selectHit(hit));
-    items = selectionItems(host, temp);
+    const o = host.doc.objects[hit.object];
+    const spectrum: MenuItem[] = o?.kind === 'spectrum'
+      ? ['edit-spectrum', 'pick-peaks', o.technique === 'nmr' ? 'integrate' : 'spectrum-y-mode', ...('predicted' in o.source ? ['nmr-refresh'] : []), 'export-spectrum', '-']
+      : [];
+    items = [...spectrum, ...selectionItems(host, temp)];
   } else items = backgroundItems(host, temp);
   return { items, temp };
 }
