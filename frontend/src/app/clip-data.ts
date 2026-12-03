@@ -357,7 +357,11 @@ export function pastePlan(target: FormChemDocument, pageId: Id, clip: FormChemDo
         o.bonds = bonds;
         if (o.conformers) {
           const keys = <T>(rec: Record<Id, T>): Record<Id, T> => Object.fromEntries(Object.entries(rec).map(([a, v]) => [map(a), v]));
-          o.conformers = o.conformers.map((c) => ({ ...c, coords: keys(c.coords), ...(c.h ? { h: keys(c.h) } : {}) }));
+          const named = (ref: string): string => { const at = ref.indexOf(':'); return at < 0 ? map(ref) : `${map(ref.slice(0, at))}${ref.slice(at)}`; };
+          o.conformers = o.conformers.map((c) => ({
+            ...c, coords: keys(c.coords), ...(c.h ? { h: keys(c.h) } : {}), ...(c.expanded ? { expanded: keys(c.expanded) } : {}),
+            ...(c.scan ? { scan: { ...c.scan, atoms: c.scan.atoms.map(named) } } : {}),
+          }));
         }
         if (o.stereo_groups) o.stereo_groups = o.stereo_groups.map((g) => ({ ...g, atoms: (g.atoms ?? []).map(map) }));
         if (o.rgroups) {
