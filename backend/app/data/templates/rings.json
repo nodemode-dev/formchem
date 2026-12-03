@@ -21,12 +21,12 @@
       "objects": [
         { "id": "f1", "kind": "fragment",
           "atoms": {
-            "a1": { "id": "a1", "element": "C", "x": 0, "y": 15 },
-            "a2": { "id": "a2", "element": "C", "x": 14, "y": 21 },
-            "a3": { "id": "a3", "element": "C", "x": 31, "y": 16 },
-            "a4": { "id": "a4", "element": "C", "x": 45, "y": 6 },
-            "a5": { "id": "a5", "element": "C", "x": 31, "y": 0 },
-            "a6": { "id": "a6", "element": "C", "x": 14, "y": 5 } },
+            "a1": { "id": "a1", "element": "C", "x": 0, "y": 16.4 },
+            "a2": { "id": "a2", "element": "C", "x": 10.8, "y": 9 },
+            "a3": { "id": "a3", "element": "C", "x": 32.4, "y": 20.9 },
+            "a4": { "id": "a4", "element": "C", "x": 43.2, "y": 4.4 },
+            "a5": { "id": "a5", "element": "C", "x": 32.4, "y": 11.9 },
+            "a6": { "id": "a6", "element": "C", "x": 10.8, "y": 0 } },
           "bonds": {
             "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1 },
             "b2": { "id": "b2", "a": "a2", "b": "a3", "order": 1 },
@@ -41,12 +41,12 @@
       "objects": [
         { "id": "f1", "kind": "fragment",
           "atoms": {
-            "a1": { "id": "a1", "element": "C", "x": 45, "y": 15 },
-            "a2": { "id": "a2", "element": "C", "x": 31, "y": 21 },
-            "a3": { "id": "a3", "element": "C", "x": 14, "y": 16 },
-            "a4": { "id": "a4", "element": "C", "x": 0, "y": 6 },
-            "a5": { "id": "a5", "element": "C", "x": 14, "y": 0 },
-            "a6": { "id": "a6", "element": "C", "x": 31, "y": 5 } },
+            "a1": { "id": "a1", "element": "C", "x": 43.2, "y": 16.4 },
+            "a2": { "id": "a2", "element": "C", "x": 32.4, "y": 9 },
+            "a3": { "id": "a3", "element": "C", "x": 10.8, "y": 20.9 },
+            "a4": { "id": "a4", "element": "C", "x": 0, "y": 4.4 },
+            "a5": { "id": "a5", "element": "C", "x": 10.8, "y": 11.9 },
+            "a6": { "id": "a6", "element": "C", "x": 32.4, "y": 0 } },
           "bonds": {
             "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1 },
             "b2": { "id": "b2", "a": "a2", "b": "a3", "order": 1 },
