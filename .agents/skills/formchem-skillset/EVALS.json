@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.8.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.9.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -212,6 +212,50 @@
         "Keeps undone true while the call's transaction is not back on the undo stack, rather than reading the redo stack alone",
         "Leaves the window mirror (app/agent-calls.ts) to follow the engine's agentCall messages instead of computing undone itself"
       ]
+    },
+    {
+      "id": 20,
+      "name": "add-a-dictionary-entry",
+      "prompt": "FormChem does not know the name 'sulfanilamide'; add it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads the names-and-spectra sub-skill and clean-room, and adds one entry by hand to the right file under backend/app/data/names/ (drugs.json) with name, a SMILES it wrote itself and the standard InChIKey computed with RDKit",
+        "Runs dictionary.verify() from backend/ and reports that problems is empty and the entry count went up by one",
+        "Does not copy the entry from a database or another program's list, and writes no test file"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "add-a-ring-parent",
+      "prompt": "Make FormChem read and write names on the thiadiazole ring (1,3,4-thiadiazole).",
+      "files": [],
+      "expected_behavior": [
+        "Adds a Ring to services/names/rings.py whose SMILES atom order follows the IUPAC numbering of 1,3,4-thiadiazole, with its aliases",
+        "Checks both directions in a scratch shell: a substituted name parses to the expected InChIKey, and naming that structure round-trips to the same InChIKey",
+        "Records the decision in backend/HASHOUT_LOG.md and updates the ring list in docs/NAMES.md"
+      ]
+    },
+    {
+      "id": 22,
+      "name": "tune-an-increment-without-overfitting",
+      "prompt": "The predicted 13C shift of the CH2 in triethylamine is off by a few ppm in FormChem; improve it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads names-and-spectra, runs python -m app.services.nmr.accuracy --holdout --molecules and --calibration from backend/ before changing anything, and quotes the tables",
+        "Changes a general rule in services/nmr/carbon.py (an amine alpha or branching term) rather than a term that only touches triethylamine",
+        "Runs the accuracy script again, shows the holdout 13C MAE did not get worse, and updates docs/SPECTRA.md and the CHANGELOG only if the published figures changed"
+      ]
+    },
+    {
+      "id": 23,
+      "name": "register-another-name-engine",
+      "prompt": "We want OPSIN as an optional name to structure engine in FormChem. Wire it in.",
+      "files": [],
+      "expected_behavior": [
+        "Writes backend/app/services/names/opsin.py with a class meeting the NameEngine protocol, running OPSIN as a separate process, and registers it with names.register(..., first=True)",
+        "Leaves routers/names.py, the window and mcp.py unchanged, since they call names.engine()",
+        "Adds the NOTICE.md row and asks the owner before shipping a new runtime, and makes every result name the opsin engine and its version"
+      ]
     }
   ],
   "trigger_evals": [
@@ -256,6 +300,11 @@
     {"query": "update the extension catalogue page in FormPortal", "should_trigger": false},
     {"query": "scaffold a Tauri 2 shell for my new todo app", "should_trigger": false},
     {"query": "write an RDKit script that computes logP for a CSV of SMILES", "should_trigger": false},
-    {"query": "map the atoms of the reaction in my open FormChem drawing", "should_trigger": false}
+    {"query": "map the atoms of the reaction in my open FormChem drawing", "should_trigger": false},
+    {"query": "add a ring parent to formchem's name parser in services/names/rings.py", "should_trigger": true},
+    {"query": "the formchem JCAMP-DX reader misreads a DIFDUP file", "should_trigger": true},
+    {"query": "why is formchem's predicted 1H shift for anisole's OCH3 too low", "should_trigger": true},
+    {"query": "predict the 1H NMR of the structure in my open FormChem drawing", "should_trigger": false},
+    {"query": "draw caffeine from its name in formchem", "should_trigger": false}
   ]
 }
