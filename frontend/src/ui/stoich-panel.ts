@@ -1,6 +1,6 @@
 import { commandStateChanged } from '../app/commands-shell';
 import { computeStoich, findStep, fixed, parseAmount, reactionSteps, sig, stepFor, typedText, type StepEntry, type StepRef, type StoichResult, type StoichRow } from '../chem/stoich';
-import { componentEdit, stepEdit, type ComponentField, type StepField } from '../chem/stoich-ops';
+import { componentEdit, stepEdit, stoichTableOps, type ComponentField, type StepField } from '../chem/stoich-ops';
 import type { DocEvent } from '../engine/client-api';
 import type { Derived, FormChemDocument, Id } from '../engine/model';
 import type { Op } from '../engine/ops';
@@ -81,6 +81,7 @@ function markup(): string {
 <span class="fc-sp-title">${escapeHtml(t('Stoichiometry'))}</span>
 <select class="fc-sp-step" data-sp="step" aria-label="${escapeHtml(t('Reaction step'))}"></select>
 <span class="fc-sp-spacer"></span>
+<button class="fc-btn fc-btn-sm fc-btn-ghost" type="button" data-sp="table" disabled title="${escapeHtml(t('Insert the grid into the drawing as a table under the reaction'))}">${icon('table', 14)}<span>${escapeHtml(t('Insert as table'))}</span></button>
 <button class="fc-icon-btn is-sm" type="button" data-sp="close" title="${escapeHtml(t('Close'))}" aria-label="${escapeHtml(t('Close'))}">${icon('close', 14)}</button>
 </div>
 <div class="fc-sp-body">
@@ -277,6 +278,7 @@ function render(view: { entry: StepEntry; result: StoichResult } | null, all: St
   patchList(body, rows, { key: (r) => r.id, create: rowNode, update: updateRow });
   setHidden(q(root, '.fc-sp-empty'), rows.length > 0);
   setClass(root, 'is-empty', rows.length === 0);
+  setDisabled(q<HTMLButtonElement>(root, '[data-sp="table"]'), rows.length === 0);
   const r = view?.result;
   const data = view?.entry.step.stoich;
   const scale = q<HTMLInputElement>(root, '[data-step="scale_mmol"]');
@@ -359,9 +361,28 @@ function wire(root: HTMLElement): void {
   });
   root.addEventListener('focusout', () => { queueMicrotask(() => { if (!root.contains(document.activeElement)) refreshSoon(); }); });
   root.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sp="close"]');
-    if (b) setStoichOpen(false);
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-sp]');
+    if (!b || b.disabled) return;
+    if (b.dataset.sp === 'close') setStoichOpen(false);
+    else if (b.dataset.sp === 'table') insertStoichTable();
   });
+}
+
+export function insertStoichTable(): Id | null {
+  const s = source;
+  if (!s) return null;
+  const entry = shown?.entry ?? resolveEntry(s.doc);
+  if (!entry) return null;
+  const derived = s.derived && s.derived.rev === s.rev ? s.derived : null;
+  const result = shown?.entry === entry ? shown.result : computeStoich(s.doc, entry.step, derived, engineMw);
+  const built = stoichTableOps(s.doc, entry.ref, result, {
+    header: [t('Component'), t('Role'), 'MW', t('Equiv'), 'mmol', `${t('Mass')} (mg)`, `${t('Volume')} (mL)`],
+    roles: { reactant: t(ROLE_LABEL.reactant), agent: t(ROLE_LABEL.agent), product: t(ROLE_LABEL.product) },
+    theoretical: t('Theoretical yield'),
+    isolated: t('Isolated'),
+  });
+  if (!built) return null;
+  return s.commit(t('Insert Stoichiometry Table'), built.ops) ? built.id : null;
 }
 
 function engineUrl(docId: Id, ref: StepRef): string {
