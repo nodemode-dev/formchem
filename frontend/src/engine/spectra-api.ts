@@ -36,7 +36,6 @@ export interface SpectrumData {
   version: string;
 }
 
-export interface PickedPeak { x: number; y: number }
 export interface SpectrumEdit { changed: boolean; count: number; skipped: number }
 export interface SpectrumExport { name: string; mime: string; text: string }
 

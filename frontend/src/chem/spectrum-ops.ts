@@ -1,6 +1,6 @@
 import { newId, type AtomRef, type FormChemDocument, type Id, type SpectrumIntegral, type SpectrumMultiplet, type SpectrumObject, type SpectrumPeak } from '../engine/model';
 import { objectPath, type Op } from '../engine/ops';
-import type { PickedPeak, SpectrumRange, YMode } from '../engine/spectra-api';
+import type { YMode } from '../engine/spectra-api';
 
 export type MarkList = 'peaks' | 'integrals' | 'multiplets';
 export type AnyMark = SpectrumPeak | SpectrumIntegral | SpectrumMultiplet;
@@ -37,13 +37,6 @@ export function setList(obj: SpectrumObject, list: MarkList, items: AnyMark[]): 
 
 const sortPeaks = (list: SpectrumPeak[]): SpectrumPeak[] => [...list].sort((a, b) => b.x - a.x);
 
-export function pickedPeakOps(obj: SpectrumObject, picked: PickedPeak[], tolerance: number): Op[] {
-  const have = obj.peaks ?? [];
-  const fresh = picked.filter((p) => !have.some((q) => Math.abs(q.x - p.x) <= tolerance)).map((p): SpectrumPeak => ({ id: newId('k'), x: round(p.x), y: round(p.y) }));
-  if (!fresh.length) return [];
-  return [setList(obj, 'peaks', sortPeaks([...have, ...fresh]))];
-}
-
 export function addPeakOps(obj: SpectrumObject, x: number, y: number | null): { ops: Op[]; id: Id } {
   const id = newId('k');
   const peak: SpectrumPeak = y === null ? { id, x: round(x) } : { id, x: round(x), y: round(y) };
@@ -68,34 +61,6 @@ export function linkOps(obj: SpectrumObject, id: Id, ref: AtomRef | null): Op[] 
     return next;
   });
   return [setList(obj, f.list, arr)];
-}
-
-export function integralScale(obj: SpectrumObject, areas: number[], typed: { index: number; value: number } | null): number {
-  const list = obj.integrals ?? [];
-  if (typed && areas[typed.index] > 0) return typed.value / areas[typed.index];
-  const ref = list.findIndex((g, i) => g.value !== undefined && areas[i] > 0);
-  if (ref >= 0) return (list[ref].value as number) / areas[ref];
-  const first = areas.find((a) => a > 0);
-  return first ? 1 / first : 1;
-}
-
-export function addIntegralOps(obj: SpectrumObject, range: SpectrumRange, areas: number[]): { ops: Op[]; id: Id } {
-  const list = obj.integrals ?? [];
-  const id = newId('k');
-  const from = Math.max(range.from, range.to), to = Math.min(range.from, range.to);
-  const all: SpectrumIntegral[] = [...list, { id, from: round(from), to: round(to) }];
-  const k = integralScale({ ...obj, integrals: all }, areas, null);
-  const next = all.map((g, i) => ({ ...g, value: round(areas[i] * k, 3) }));
-  next.sort((a, b) => b.from - a.from);
-  return { ops: [setList(obj, 'integrals', next)], id };
-}
-
-export function integralValueOps(obj: SpectrumObject, id: Id, value: number, areas: number[]): Op[] {
-  const list = obj.integrals ?? [];
-  const index = list.findIndex((g) => g.id === id);
-  if (index < 0 || !(value > 0) || areas.length !== list.length) return [];
-  const k = integralScale(obj, areas, { index, value });
-  return [setList(obj, 'integrals', list.map((g, i) => ({ ...g, value: i === index ? value : round(areas[i] * k, 3) })))];
 }
 
 export function viewOps(obj: SpectrumObject, patch: Partial<NonNullable<SpectrumObject['view']>>): Op[] {
