@@ -265,9 +265,8 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
 
   const needDrawing = 'Open or create a drawing first';
   const needView = 'Open the 3D View first';
-  const style = (key: Model3dStyle, label: string): CommandDef => ({
-    id: `style-${key}`, label: () => t(label), group: '3D', mutates: true,
-    description: `Shows the 3D View in ${label.toLowerCase()} style${key === 'cartoon' ? ' (proteins and nucleic acids; ligands stay ball and stick)' : ''}; on a 3D object on the page the choice is saved with it.`,
+  const style = (key: Model3dStyle, label: string, description: string): CommandDef => ({
+    id: `style-${key}`, label: () => t(label), group: '3D', mutates: true, description,
     when: needView, enabled: panelOpen, run: withPanel((p) => p.setDisplay(key)),
   });
   const surface = (key: SurfaceChoice | 'esp', label: string, description: string): CommandDef => ({
@@ -370,11 +369,11 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
     surface('sas', 'Solvent Accessible Surface', 'Shows the solvent accessible surface (probe 1.4 angstrom) in the 3D View.'),
     surface('ses', 'Solvent Excluded Surface', 'Shows the solvent excluded surface in the 3D View.'),
     surface('esp', 'ESP-Mapped Surface', 'Colours the surface by an approximate electrostatic potential from the engine\'s empirical partial charges (red negative, blue positive), with a legend naming the method.'),
-    style('wire', 'Wire'),
-    style('stick', 'Stick'),
-    style('ballstick', 'Ball and Stick'),
-    style('spacefill', 'Space Filling'),
-    style('cartoon', 'Cartoon'),
+    style('wire', 'Wire', 'Shows the 3D View in wire style; on a 3D object on the page the choice is saved with it.'),
+    style('stick', 'Stick', 'Shows the 3D View in stick style; on a 3D object on the page the choice is saved with it.'),
+    style('ballstick', 'Ball and Stick', 'Shows the 3D View in ball and stick style; on a 3D object on the page the choice is saved with it.'),
+    style('spacefill', 'Space Filling', 'Shows the 3D View in space filling style; on a 3D object on the page the choice is saved with it.'),
+    style('cartoon', 'Cartoon', 'Shows the 3D View in cartoon style (proteins and nucleic acids; ligands stay ball and stick); on a 3D object on the page the choice is saved with it.'),
   ];
 
   for (const id of VIEW3D_COMMAND_IDS) if (commands.get(id)?.enabled?.() === false && commands.get(id)?.description?.startsWith('Arrives in')) commands.unregister(id);
