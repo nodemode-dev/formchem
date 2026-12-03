@@ -34,6 +34,7 @@ A reaction SMILES (`reactants>agents>products`, such as `CCO.CC(=O)O>[H+]>CC(=O)
 | Which drawings are open | `list_open_documents` | id, title, path, unsaved changes, revision, fragments, formula, and `active` (what the window shows) |
 | A new empty drawing | `new_document {title?}` | shown in the window; pass its id as `doc` from then on |
 | Open a file | `open_document {path}` (absolute) | `.fchem`, molfile, SD, RXN, RD, SMILES, CXSMILES, CML, CDXML, CDX, InChI, or a picture FormChem exported with its drawing; the answer lists the objects and import notes; a file already open is not opened twice |
+| Open a PDB, mmCIF or 3D SD file | `open_3d_structure {path}` (absolute) | a 3D object over the file, or structures with their file coordinates, with the chains, ligands and waters listed (`three-d`) |
 | Save | `save_document {doc?, path?}` | to its own file, to `path` (`.fchem` added), or to a free name in the Drawings folder; never over another existing file |
 | Close | `close_document {doc?}` | refused while the drawing has unsaved changes: save first, or ask the person |
 | Convert text or a file | `convert {input, to, output?, standardise?}` | the result comes back as text, or is written to a new `output`; failed records are listed |

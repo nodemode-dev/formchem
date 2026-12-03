@@ -25,6 +25,9 @@ A drawing exists and its ids are known (from a draw or edit answer, `get_structu
 | Did a name draw the right isomer? | the `draw_from_name` answer, then `get_structure {object}` | `read.method` and `read.confidence`; compare the InChIKey with one you trust, the second block for stereo |
 | What is it called? | `name_structure {object}` | each name's `kind`, `method` and `confidence`, or the `reason` there is none |
 | Does a spectrum show what was asked? | `spectrum_peaks {object}`, `render {ids}` | peak, integral and multiplet positions with their atom links; the picture for labels and axes |
+| Did a 3D build keep the drawn stereo? | the `build_3d` answer | the stereo line and `report.stereo` (`kept`, `lost`); `clashes`; the notes (`unspecified_stereo`, `uff_fallback`) |
+| Is a 3D geometry plausible? | `measure_3d {atoms}` on bonds you know | C-O about 1.42 Å, C-C about 1.53 Å, aromatic C-C about 1.39 Å; quote the value with its method (`three-d`) |
+| Is an extracted ligand right? | the `extract_ligand` answer, then `validate {object}` and `get_structure {object}` | `bonds` (`template` or `perceived`) and the SMILES; a perceived ligand is shown to the person |
 | What did the person select? | `get_structure {selection: true}` or `render {scope: "selection"}` | needs the window open |
 | Did a window command work? | the `run_command` answer, then `list_commands {id}` | `checked` for toggles, `off now` with its reason |
 
