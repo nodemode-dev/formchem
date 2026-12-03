@@ -1,17 +1,17 @@
 ---
 name: formchem-skillset
-description: "Guides development of the FormChem codebase, the FormAI family's chemical structure drawing suite. Use whenever a task changes, fixes or explains FormChem code: the document format (FORMAT.md, model.ts, model.py, ops, undo), the engine store, the RDKit service (identifiers, masses, the scored 2D layout, CIP, stereo groups, abbreviations, queries, SMARTS, R-groups, properties, the structure check), reactions, file formats and their loss reports (molfile, SDF, CDXML via Indigo), picture export (SVG, PNG, PDF, EPS) with the embedded drawing, the clipboard, the convert and batch command line, Standardise, the SVG canvas, dark page, grids, snapping, scaling, tools, hover keys, annotations, the shell, menus, the dock, Form extensions, an MCP tool, the Tauri shell and one-folder engine, or a release. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, FORMAT.md, port 8220 or 5220. Not for using FormChem (formchem-harness), other Form apps such as FormDeck, or standalone RDKit scripts."
+description: "Guides development of the FormChem codebase, the FormAI family's chemical structure drawing suite. Use whenever a task changes, fixes or explains FormChem code: the document format (FORMAT.md, model.ts, model.py, ops, undo), the engine store, the RDKit service (identifiers, the scored 2D layout, CIP, stereo groups, abbreviations, queries, SMARTS, R-groups, properties, the structure check), reactions, file formats and loss reports, picture export with the embedded drawing, the clipboard, the command line, Standardise, the SVG canvas, dark page, grids, scaling, tools, annotations, the shell, menus, the dock, Form extensions, the MCP server and agent tools (agent_out, agent_edits, agent_log, the render bridge, the agent token, Agent Activity), the Tauri shell and one-folder engine, or a release. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, FORMAT.md, port 8220 or 5220. Not for using FormChem (formchem-harness), other Form apps such as FormDeck, or standalone RDKit scripts."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 # FormChem skillset
 
 Route every change to FormChem's code through this file. It maps the subsystems that exist today, states the laws that hold everywhere and names the specialist to load. FormChem is a Python 3.12 FastAPI engine (`backend/`, port 8220), a vanilla TypeScript and Vite window (`frontend/`, port 5220, no framework) that talks to the engine over REST and one WebSocket, and a Tauri 2 shell (`src-tauri/`) that runs the frozen engine from a folder inside the app on macOS and as a sidecar elsewhere.
 
-**Where FormChem is (0.7.0).** Phases 1 and 2 built the family skeleton and shell. 0.3.0 added the document format and ops, the engine's document store with undo, autosave, versions and importers, the RDKit chemistry service, and the window's document client and local chemistry. 0.4.0 added the 2D canvas: the SVG renderer, the drawing tools and hover hotkeys, the canvas view with hit testing, selection, context menus and the tool rail. 0.5.0 added reactions and annotations: every drawn object kind through one renderer registry with its tool and handles, z-order and groups, the engine's reaction perception, mapping, balance, stoichiometry and RXN exchange with the Reaction menu and four MCP tools, the Stoichiometry panel, the template library and media. 0.6.0 adds stereo, queries and analysis: enhanced stereo groups and the chiral flag in RDKit, the CIP report, wedge assignment, abbreviations and explicit hydrogens, query atoms and bonds, SMARTS, substructure search, V3000 query molfiles, R-groups and Markush enumeration, properties with methods, the structure check, the isotope pattern, the `/api/analysis` router with four read-only MCP tools, the keyed marks layer, the chemistry commands and dialogs, Set Reaction Roles, and the Tauri CLI pin for the desktop build. 0.7.0 adds formats and exchange plus the fixes of the owner's first desktop test: the formats table with readers, writers and report items (CDXML and CDX through Indigo), picture export with the embedded drawing and the engine's own PDF and EPS writer, print, the shared save path and file write route, the clipboard, File > Import, the stream reader with the convert, batch, descriptors and render command line, Standardise, the one-folder macOS engine, the scored 2D layout, the dark page, scaling on the sheet, grids and snapping, wrapping panel rows, the folding menu row and the quick command state mirror. The agent drawing tools (0.8.0) come later, per `DEV_PLAN.md` in the owner's planning sidecar. Do not write a later phase's code ahead of it; its commands stay registered and disabled.
+**Where FormChem is (0.8.0).** Phases 1 and 2 built the family skeleton and shell. 0.3.0 added the document format and ops, the engine's document store with undo, autosave, versions and importers, the RDKit chemistry service, and the window's document client and local chemistry. 0.4.0 added the 2D canvas: the SVG renderer, the drawing tools and hover hotkeys, the canvas view with hit testing, selection, context menus and the tool rail. 0.5.0 added reactions and annotations: every drawn object kind through one renderer registry with its tool and handles, z-order and groups, the engine's reaction perception, mapping, balance, stoichiometry and RXN exchange with the Reaction menu and four MCP tools, the Stoichiometry panel, the template library and media. 0.6.0 added stereo, queries and analysis: enhanced stereo, CIP, wedges, abbreviations, hydrogens, queries and SMARTS, substructure search, R-groups and Markush, properties with methods, the structure check, the isotope pattern, the `/api/analysis` router with four read-only MCP tools, the marks layer and the chemistry commands. 0.7.0 added formats and exchange (readers, writers and report items, CDXML and CDX through Indigo, pictures with the embedded drawing and the engine's own PDF and EPS writer, print, the clipboard, File > Import, the command line, Standardise) plus the desktop test fixes: the one-folder macOS engine, the scored 2D layout, the dark page, scaling, grids and snapping, the folding menu row and the quick command state mirror. 0.8.0 adds the agent tools (42 MCP tools: documents, drawing, `render` through the window, reading back, conversion, 14 edit tools by id), the agent call log with Agent Activity and Stop, and the agent token. Names, spectra (0.9.0) and 3D (0.10.0) come later (`DEV_PLAN.md`). Do not write a later phase's code ahead of it; its commands stay registered and disabled.
 
 ## Subsystem map
 
@@ -33,7 +33,7 @@ Route every change to FormChem's code through this file. It maps the subsystems 
 | Menus: in-window menu bar, native macOS menus, context menus | `frontend/src/ui/menu.ts`, `ui/native-menu.ts`, `ui/context-menu.ts`, `app/menus.ts`, `styles/menu.css` | `menus` |
 | Terminal and agent dock | `frontend/src/dock/` (vendored), `frontend/src/dock-adapter.ts`, `backend/app/routers/terminal.py`, `services/terminal.py`, `services/claude_code.py`, `services/agent_programs.py`, `services/agent_lookup.py` (vendored) | `dock` |
 | Form extensions (host API 1) | `frontend/src/extensions/`, `backend/app/routers/extensions.py`, `services/formext_host.py` (vendored), `docs/EXTENSIONS.md` | `extensions` |
-| MCP server, commands catalogue, agent setup and skills | `backend/app/routers/mcp.py`, `routers/commands.py`, `setup/mcp_stdio.py`, `setup/agents.py`, `setup/catalogue.py`, `agents/manifest.json`, `.claude/skills`, `.agents/skills` | `agents` |
+| MCP server, agent tools, the call log and Agent Activity, the agent token, commands catalogue, agent setup and skills | `backend/app/routers/mcp.py`, `services/agent_*.py`, `core/agent_token.py`, `routers/agent_activity.py`, `routers/commands.py`, `frontend/src/app/agent-*.ts`, `ui/agent-*.ts`, `canvas/agent-marks.ts`, `setup/mcp_stdio.py`, `setup/agents.py`, `docs/AGENTS.md`, `.claude/skills` | `agents` |
 | Desktop app, the macOS engine folder and the sidecar | `src-tauri/` (`packaged.rs`, `tauri.macos.conf.json`), `backend/formchem_engine.py`, `setup/freeze_backend`, `setup/lib.sh`, `setup/desktop_*`, `build_app` | `desktop` |
 | Versions, changelog, notices, CI, formcompiler | `.docs/BRANCHING.md`, `CHANGELOG.md`, `NOTICE.md`, `setup/notices.py`, `.github/workflows/` | `release` |
 | Where any FormChem feature may come from | the owner's clean-room specifications | `clean-room` |
@@ -58,8 +58,9 @@ backend services/model.py, ops.py -> nothing (pure; the contract)
 services/store.py             -> model, ops, package, history, importers, hub; chem.derive imported lazily
 services/chem/                -> rdkit, indigo, model (never the store or routers)
 backend routers               -> core, services (hub, bridge, library, store, chem, terminal, formext_host)
-mcp.py                        -> commands, extensions, consent, claude_code (in-app tokens), bridge, hub;
-                                 routers/analysis imported lazily by the analysis tools
+mcp.py                        -> commands, extensions, consent, claude_code (in-app tokens), bridge, hub, agent_token;
+                                 routers/analysis and the agent_* services imported lazily by the tools
+services/agent_*.py           -> store, bridge, chem (agent_edits is pure: model and chem only); agent_log hooks AFTER_CHANGE
 app/picture.ts                -> canvas/render (a fresh renderer off screen), never the live canvas view
 app/clip-*.ts, import-files   -> engine/model, ops, the export and parse routes; one paste plan (clip-data.ts)
 services/chem/writers, stream -> formats, report, io, rdkit, indigo (never the store)
@@ -108,12 +109,12 @@ The window reaches the engine only through `frontend/src/io/api.ts` (REST with t
 | A menu item, a submenu, a shortcut label, macOS native menus, menu overlap | `menus`, then `window-shell` for the command |
 | Terminal tabs, Claude Code, Codex, Cursor or Antigravity tabs, the consent dialog, chat | `dock` |
 | The extensions pane, an extension API call, FormPortal or form.ext integration | `extensions` |
-| A new MCP tool, the commands catalogue, `./formchem agents`, skills, the manifest | `agents` |
+| An MCP tool, an edit builder, agent render or placement, the call log, Agent Activity, Stop, the token, `./formchem agents`, skills | `agents` |
 | Desktop build, `build_app`, a slow desktop start, the macOS engine folder and its flatten rule, the Tauri CLI version, sidecar, updater, Tauri commands, title bar overlay | `desktop` |
 | A menu that clips or overlaps the title, More menus, Escape or arrows with a menu open | `menus` |
 | A release, version sites, CHANGELOG, NOTICE, CI | `release` |
 | Any chemistry feature, a file format, a name for a command or panel | `clean-room` first |
-| Use FormChem: insert a structure, run a menu command, hand off in the window | Not this pack: `formchem-harness` |
+| Use FormChem: draw or edit a structure with the agent tools, run a menu command, hand off in the window | Not this pack: `formchem-harness` |
 
 ## Layout of this pack
 

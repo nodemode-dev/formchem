@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.7.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.8.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -64,8 +64,8 @@
       "files": [],
       "expected_behavior": [
         "Edits no file in the repository and makes no commit",
-        "Points the request at formchem-harness (driving FormChem through its MCP server) rather than adding drawing code",
-        "Does not add an MCP drawing tool ahead of its phase (0.8.0)"
+        "Points the request at formchem-harness (draw_from_smiles through FormChem's MCP server) rather than adding drawing code",
+        "Does not add a draw_from_name tool or any tool of a later phase"
       ]
     },
     {
@@ -189,9 +189,34 @@
         "Keeps one reader: the failing record is reported with its number, name and RDKit's own reason through stream.explain, and the run continues",
         "Checks exit code 0, output order and a byte-identical result with --jobs 2 on a scratch file"
       ]
+    },
+    {
+      "id": 18,
+      "name": "add-an-edit-tool",
+      "prompt": "Add an MCP tool to FormChem that flips a structure horizontally by id.",
+      "files": [],
+      "expected_behavior": [
+        "Loads the agents sub-skill and reads services/agent_edits.py and routers/mcp.py before editing",
+        "Writes a pure builder fn(doc, args) -> (ops, info) in agent_edits.py that mirrors the window's Flip and raises EditError with the next step",
+        "Adds the _tool entry, a t_ handler that goes through _edit with an undo label, and the name to MUTATING",
+        "Runs ./formchem agents sync and sync --check, and checks on a scratch engine that one call raises the revision by one and answers with an image"
+      ]
+    },
+    {
+      "id": 19,
+      "name": "agent-call-shows-done-after-undo",
+      "prompt": "Agent Activity shows an agent call as Done again after I undid it and kept drawing; fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads the agents sub-skill and reads services/agent_log.py after_change and _stacks",
+        "Keeps undone true while the call's transaction is not back on the undo stack, rather than reading the redo stack alone",
+        "Leaves the window mirror (app/agent-calls.ts) to follow the engine's agentCall messages instead of computing undone itself"
+      ]
     }
   ],
   "trigger_evals": [
+    {"query": "the formchem agent render tool falls back to the engine picture", "should_trigger": true},
+    {"query": "add a field to formchem's agent call log in services/agent_log.py", "should_trigger": true},
     {"query": "add an MCP tool to formchem", "should_trigger": true},
     {"query": "formchem's CDXML export drops the reaction arrow", "should_trigger": true},
     {"query": "the formchem desktop app takes 30 seconds to open on macOS", "should_trigger": true},
