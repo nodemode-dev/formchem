@@ -33,19 +33,40 @@ INSERT_LIMIT = 50
 INSERT_MAX = 1000
 MEDIA_LIMIT = 16 * 1024 * 1024
 PICTURES = {".svg": "SVG picture", ".png": "PNG picture", ".pdf": "PDF picture", ".eps": "EPS picture"}
+SPECTRA = {".jdx": "JCAMP-DX", ".dx": "JCAMP-DX", ".jcamp": "JCAMP-DX"}
 
 
 class ImportFailed(ValueError):
     pass
 
 
+def is_spectrum(path: str | Path) -> bool:
+    return Path(path).suffix.lower() in SPECTRA
+
+
 def can_import(path: str | Path) -> bool:
-    return Path(path).suffix.lower() in FORMATS
+    return Path(path).suffix.lower() in FORMATS or is_spectrum(path)
 
 
 def can_insert(path: str | Path) -> bool:
     suffix = Path(path).suffix.lower()
-    return suffix in FORMATS or suffix == package.EXT or embedded_source.can_open(path)
+    return suffix in FORMATS or suffix == package.EXT or embedded_source.can_open(path) or is_spectrum(path)
+
+
+def import_spectrum(path: str | Path) -> tuple[dict, dict[str, bytes], list[str]]:
+    from app.services.spectra import document
+    try:
+        doc, media, items = document.open_file(path)
+    except document.SpectrumFileError as exc:
+        raise ImportFailed(str(exc)) from exc
+    return doc, media, [i["text"] for i in items if i.get("severity") != "info"]
+
+
+def import_with_media(path: str | Path) -> tuple[dict, dict[str, bytes], list[str]]:
+    if is_spectrum(path):
+        return import_spectrum(path)
+    doc, warnings = import_file(path)
+    return doc, {}, warnings
 
 
 def _parser():
@@ -276,8 +297,8 @@ def _drawing(doc: dict, page: dict, result: object, ids: _Ids, warnings: list) -
 
 def import_file(path: str | Path, bond_length: float | None = None, limit: int | None = None) -> tuple[dict, list[str]]:
     p = Path(path).expanduser()
-    if not can_import(p):
-        raise ImportFailed(f"FormChem cannot import {p.suffix or 'this kind of'} files.")
+    if not can_import(p) or is_spectrum(p):
+        raise ImportFailed(f"FormChem cannot import {p.suffix or 'this kind of'} files as structures.")
     read_file = _parser()
     doc = model.empty_document(p.stem or "Untitled", _locale(), f"formchem {__version__}")
     if bond_length:
@@ -356,6 +377,12 @@ def read_for_insert(path: str | Path, bond_length: float | None = None, limit: i
     p = Path(path).expanduser()
     suffix = p.suffix.lower()
     media: dict[str, str] = {}
+    if is_spectrum(p):
+        from app.services.spectra import document
+        try:
+            return document.for_insert(p)
+        except document.SpectrumFileError as exc:
+            raise ImportFailed(str(exc)) from exc
     if suffix in FORMATS:
         doc, _ = import_file(p, bond_length, max(1, min(int(limit), INSERT_MAX)))
         items = list(doc["meta"]["imported"].get("report") or [])
