@@ -331,25 +331,40 @@ export function pagePaint(ctx: Pick<ObjectCtx, 'style' | 'colour'>): PlotPaint {
   return { ink: ctx.colour, overlay: OVERLAY_COLOURS, integral: INTEGRAL_COLOUR, lineWidth: ctx.style.line_width, font, size: font.size * 0.72 };
 }
 
-const wantFor = (obj: SpectrumObject, f: PlotFrame, points: number): SpectrumWant => ({ from: obj.view?.x_from, to: obj.view?.x_to, points, yMode: f.yMode });
+export const wantFor = (obj: SpectrumObject, points: number): SpectrumWant => ({ from: obj.view?.x_from, to: obj.view?.x_to, points, yMode: obj.view?.y_mode ?? null });
 
 export interface SpectrumState { data: SpectrumData | null; have: SpectrumHave | null; frame: PlotFrame; overlays: OverlayTrace[] }
 
 export function spectrumState(doc: FormChemDocument, obj: SpectrumObject, scale: number | undefined, box: Box = obj): SpectrumState {
   const request = scale !== undefined;
   const points = pointsFor(box.w, scale ?? 1);
-  const probe = frameOf(obj, null, box);
-  const have = spectrumCache.have(doc, obj, wantFor(obj, probe, points), request);
+  const have = spectrumCache.have(doc, obj, wantFor(obj, points), request);
   const frame = frameOf(obj, have.data, box);
   const overlays: OverlayTrace[] = [];
-  for (const id of obj.overlays ?? []) {
-    const o = doc.objects[id];
-    if (!o || o.kind !== 'spectrum' || o.id === obj.id) continue;
-    const view = { ...o, view: { ...o.view, x_from: frame.x.from, x_to: frame.x.to, y_mode: o.technique === obj.technique ? frame.yMode ?? undefined : o.view?.y_mode } } as SpectrumObject;
-    const oh = spectrumCache.have(doc, view, { from: frame.x.from, to: frame.x.to, points, yMode: view.view?.y_mode ?? null }, request);
+  for (const o of overlayObjects(doc, obj)) {
+    const oh = spectrumCache.have(doc, o, overlayWant(o, obj, frame, points), request);
     overlays.push({ obj: o, data: oh.data, title: spectrumTitle(o, oh.data) });
   }
   return { data: have.data, have, frame, overlays };
+}
+
+function overlayObjects(doc: FormChemDocument, obj: SpectrumObject): SpectrumObject[] {
+  const out: SpectrumObject[] = [];
+  for (const id of obj.overlays ?? []) {
+    const o = doc.objects[id];
+    if (o?.kind === 'spectrum' && o.id !== obj.id) out.push(o);
+  }
+  return out;
+}
+
+const overlayWant = (o: SpectrumObject, obj: SpectrumObject, frame: PlotFrame, points: number): SpectrumWant =>
+  ({ from: frame.x.from, to: frame.x.to, points, yMode: o.technique === obj.technique ? frame.yMode : o.view?.y_mode ?? null });
+
+export async function preloadSpectrum(doc: FormChemDocument, obj: SpectrumObject, scale: number, box: Box = obj): Promise<void> {
+  const points = pointsFor(box.w, scale);
+  const main = await spectrumCache.ready(doc, obj, wantFor(obj, points));
+  const frame = frameOf(obj, main.data, box);
+  await Promise.all(overlayObjects(doc, obj).map((o) => spectrumCache.ready(doc, o, overlayWant(o, obj, frame, points))));
 }
 
 function statusText(s: SpectrumState): string | null {
