@@ -1,13 +1,13 @@
 ---
 name: extension-drawings
-description: "Reads and changes the open FormChem drawing through a Form extension, the one route before 0.8.0 that gives an agent the structure itself: extensions_list and extension_command, an extension's document permission, document.read (the document, its derived SMILES, InChIKey, formula, masses and valence errors), document.apply (FORMAT.md ops as one undo step), app.run, and the document events. Use when the person wants an agent to read atoms, bonds or computed values from the drawing, change it by id, or check valence through an installed or folder extension."
+description: "Runs Form extensions in FormChem and reads or changes the open drawing through one when an extension does the job better than the 0.8.0 tools: extensions_list and extension_command, an extension's document permission, document.read (the document, its derived SMILES, InChIKey, formula, masses and valence errors), document.apply (FORMAT.md ops as one undo step), app.run, and the document events. Use when the person names an extension or asks which are installed, wants an extension's command run, or wants the drawing read or changed through an installed or folder extension."
 ---
 
 # Extension drawings
 
 ## Purpose
 
-Use an extension as the agent's hands on the drawing until FormChem has its own drawing tools (0.8.0). An extension with the `document` permission sees the active drawing as `document.json` plus the engine's derived chemistry, and can commit FORMAT.md ops as one undo step. The agent reaches it only by running the extension's own commands with `extension_command`; the agent cannot call `document.read` or `document.apply` directly.
+Use an extension when the person installed one for a job (a house style, a company registry lookup, a special check) or asks for its command. For plain reading and editing, FormChem's own tools are simpler since 0.8.0: `get_structure` reads the structure back and the edit tools change it by id (`visual-qa`, `edit-by-id`). An extension with the `document` permission sees the active drawing as `document.json` plus the engine's derived chemistry, and can commit FORMAT.md ops as one undo step. The agent reaches it only by running the extension's own commands with `extension_command`; the agent cannot call `document.read` or `document.apply` directly.
 
 ## Preconditions
 
@@ -32,7 +32,7 @@ Use an extension as the agent's hands on the drawing until FormChem has its own 
 1. `extensions_list`; pick the extension and command by their stated purpose. Never invent an id or command.
 2. `extension_command {id, command, args}`. The person is asked to allow the extension the first time.
 3. Report the extension's answer as the extension's, with the values it returned (SMILES, InChIKey, valence errors). Name the revision when it is given.
-4. If no suitable extension exists, say so and offer what the commands can do (`window-commands`); do not compute chemistry elsewhere and present it as FormChem's.
+4. If no suitable extension exists, say so and use FormChem's own tools (`drawing`, `edit-by-id`, `visual-qa`) or commands (`window-commands`); do not compute chemistry elsewhere and present it as FormChem's.
 
 ## Gate
 

@@ -1,6 +1,6 @@
 # Commands that touch a drawing
 
-The window's command registry, as far as it concerns drawings, for FormChem 0.7.0. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
+The window's command registry, as far as it concerns drawings, for FormChem 0.8.0 (the commands are those of 0.7.0, plus `agent-activity`, which opens Window > Agent Activity for the person). From 0.8.0 the agent's own tools draw, edit, read back, render and convert; this page covers what the window's commands add. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
 
 ## Contents
 
@@ -115,7 +115,7 @@ From 0.7.0. Exports and copies act on the selection where the command says so, e
 | `copy-smiles`, `copy-cxsmiles`, `copy-molfile`, `copy-inchi`, `copy-inchikey`, `copy-smarts`, `copy-svg`, `copy-png`, `copy-cdxml` | | one form on the person's clipboard; reactions become reaction SMILES or RXN |
 | `paste-special` | | lists what the clipboard holds for the person to choose (Shift+Mod+V) |
 
-The agent never receives the saved file or the clipboard text. To read a structure as text, use the `stereo` tool (SMILES and CXSMILES); the agent tools that return files arrive in 0.8.0.
+The agent never receives the saved file or the clipboard text. To read a structure as text, use `get_structure` (SMILES, CXSMILES, InChI, InChIKey, molfile); for another format `convert`; for a picture `render` (the `drawing` and `visual-qa` sub-skills of this pack).
 
 ## Standardise and size on the sheet
 
@@ -153,4 +153,4 @@ Zoom never changes the drawing; use these when the person wants a structure larg
 
 ## What no command does yet
 
-Drawing atoms, bonds, arrows or shapes at given positions, selecting particular atoms or objects, typing stoichiometry amounts, filling the person's dialogs (atom list, R-group, abbreviation label), reading the whole structure back beyond what `get_context` and the analysis tools give (the formula, SMILES and CXSMILES in `stereo`, properties, issues and substructure hits), and handing the agent a rendered image or a converted file (the export and copy commands serve the person; `./formchem convert` converts files in the person's terminal). The direct agent tools for these arrive in 0.8.0. Until then an installed extension with the `document` permission can read and change the drawing (the `extension-drawings` sub-skill of this pack), and the person can read the Analysis panel.
+Selecting particular atoms or objects, typing stoichiometry amounts, and filling the person's dialogs (atom list, R-group, abbreviation label). Drawing atoms, bonds, arrows and text at given positions, reading the structure back, rendering and converting are not commands: the 0.8.0 tools do them (`drawing`, `edit-by-id`, `visual-qa`). An installed extension with the `document` permission can also read and change the drawing (`extension-drawings`).
