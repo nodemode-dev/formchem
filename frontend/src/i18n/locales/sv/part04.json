@@ -1,0 +1,9 @@
+{
+  "0": "Lägger till strukturen från en SMILES-sträng i den aktiva ritningen (en ny om ingen är öppen) mitt på den synliga sidan, markerad, som ett ångra-steg. Med smiles infogas den strängen; utan frågas användaren efter en.",
+  "1": "SMILES att infoga, till exempel c1ccccc1O; utelämna för att fråga användaren",
+  "2": "Tidskriftsstandard (1996)",
+  "3": "Tidskriftsvariant B",
+  "4": "Stor skärm",
+  "5": "Nytt dokument",
+  "6": "Nya ritningar utgår från standardstilen med dessa värden ovanpå. När du väljer en stil fylls de i från den."
+}

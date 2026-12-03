@@ -1,0 +1,9 @@
+{
+  "0": "Dodaje strukturę z ciągu SMILES do aktywnego rysunku (nowego, jeśli żaden nie jest otwarty) na środku widocznej strony, zaznaczoną, jako jeden krok cofania. Z parametrem smiles wstawia ten ciąg; bez niego prosi użytkownika o podanie.",
+  "1": "SMILES do wstawienia, na przykład c1ccccc1O; pomiń, aby zapytać użytkownika",
+  "2": "Standard czasopisma (1996)",
+  "3": "Wariant B czasopisma",
+  "4": "Duży ekran",
+  "5": "Nowy dokument",
+  "6": "Nowe rysunki zaczynają od stylu domyślnego z tymi wartościami nałożonymi na wierzch. Wybór stylu wypełnia je na jego podstawie."
+}
