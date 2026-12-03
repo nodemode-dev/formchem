@@ -47,20 +47,6 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const nums = (v: unknown): number[] => (Array.isArray(v) ? v.map((n) => (typeof n === 'number' ? n : Number.NaN)) : []);
 const mode = (v: unknown): YMode | null => (v === 'transmittance' || v === 'absorbance' ? v : null);
 
-const STUB_KEY = 'formchem.spectraStub';
-
-function stubOn(): boolean {
-  try { return localStorage.getItem(STUB_KEY) === '1'; } catch { return false; }
-}
-
-export function setSpectraStub(on: boolean): void {
-  try { if (on) localStorage.setItem(STUB_KEY, '1'); else localStorage.removeItem(STUB_KEY); } catch { return; }
-}
-
-type StubModule = typeof import('./spectra-stub');
-let stubMod: Promise<StubModule> | null = null;
-const stub = (): Promise<StubModule> => (stubMod ??= import('./spectra-stub'));
-
 const spectrumUrl = (doc: Id, object: Id, tail: string): string => docUrl(doc, `spectra/${encodeURIComponent(object)}/${tail}`);
 
 function sourceDoc(doc: FormChemDocument): Id {
@@ -115,10 +101,7 @@ function editOf(r: Rec, list: string): SpectrumEdit {
 }
 
 export const spectraApi = {
-  stubbed: stubOn,
-
   async data(doc: FormChemDocument, obj: SpectrumObject, q: SpectrumQuery, signal?: AbortSignal): Promise<SpectrumData> {
-    if (stubOn()) return (await stub()).stubData(doc, obj, q);
     const p = new URLSearchParams({ n: String(Math.max(16, Math.round(q.points))) });
     if (q.from !== undefined) p.set('from', String(q.from));
     if (q.to !== undefined) p.set('to', String(q.to));
@@ -128,7 +111,6 @@ export const spectraApi = {
   },
 
   async pickPeaks(client: DocumentClient, obj: SpectrumObject, range: SpectrumRange | null, opts: { threshold?: number; replace?: boolean } = {}): Promise<SpectrumEdit> {
-    if (stubOn()) return (await stub()).stubPickPeaks(client, obj, range, opts.threshold);
     const body: Rec = range ? { from: range.from, to: range.to } : {};
     if (opts.threshold !== undefined) body.threshold = opts.threshold;
     if (opts.replace) body.replace = true;
@@ -136,19 +118,16 @@ export const spectraApi = {
   },
 
   async integrate(client: DocumentClient, obj: SpectrumObject, range: SpectrumRange, value?: number): Promise<SpectrumEdit> {
-    if (stubOn()) return (await stub()).stubIntegrate(client, obj, range, value);
     const body: Rec = { from: range.from, to: range.to };
     if (value !== undefined) body.value = value;
     return editOf(await post<Rec>(spectrumUrl(client.id, obj.id, 'integrals'), withClient(body)), 'integrals');
   },
 
   async setIntegralValue(client: DocumentClient, obj: SpectrumObject, id: Id, value: number): Promise<SpectrumEdit> {
-    if (stubOn()) return (await stub()).stubIntegralValue(client, obj, id, value);
     return editOf(await post<Rec>(spectrumUrl(client.id, obj.id, 'integrals'), withClient({ id, value })), 'integrals');
   },
 
   async exportFile(doc: FormChemDocument, obj: SpectrumObject, format: SpectrumExportFormat, original = false): Promise<SpectrumExport> {
-    if (stubOn()) return (await stub()).stubExport(doc, obj, format);
     const p = new URLSearchParams({ format });
     if (original) p.set('original', '1');
     const res = await request(`${spectrumUrl(sourceDoc(doc), obj.id, 'export')}?${p}`);
