@@ -107,8 +107,26 @@ The document has exactly one active style. Every field is optional in the file; 
 | `lone_pair` | enum | `"dots"` | `"dots"` or `"bar"` |
 | `color_by_element` | boolean | false | CPK-like colours for labels |
 | `stereo_labels` | enum | `"none"` | `"none"`, `"cip"` (R, S, E, Z) or `"cip_enhanced"` (also abs, and, or groups). Built from 0.6.0 |
+| `grid` | grid | absent | the drawing's page grid (see Grid below). Absent: the window shows its own default grid. Built from 0.7.0 |
 
 A font is `{ "family": "Arimo", "size": 10, "bold": false, "italic": false }` (size in points). Arimo stands in for Arial and Helvetica and Tinos for Times; a reader that meets `Arial`, `Helvetica`, `Times` or `Times New Roman` in an imported file maps them to these families when the originals are missing, so output measures the same on every system. Both families ship with FormChem under the SIL Open Font License 1.1 (not Apache-2.0); their licence files sit beside the font files in `frontend/public/fonts`.
+
+### Grid
+
+Built from 0.7.0. `style.grid` is optional and only ever read from the document's own style (an object's `style` never sets a grid, and presets carry none). It changes how the page looks on screen and where snapping puts things; it never changes export, printing or the chemistry. A document without it opens unchanged and shows the window's default grid (Preferences > Drawing > Grid). Setting it is one `set` op on `["style", "grid"]`, so changing the grid is one undo step.
+
+```json
+"style": { "preset": "journal-1996", "grid": { "type": "isometric", "spacing": "bond", "major": 5, "strength": "normal" } }
+```
+
+| Field | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | enum | `"lines"` | `"lines"` (square lines), `"dots"` (square dots), `"crosses"` (small plus marks at square intersections), `"isometric"` (triangular lines at 30, 90 and 150 degrees), `"isometric-dots"`, `"hex"` (hexagon edges) or `"hex-dots"` (hexagon corners) |
+| `spacing` | pt or `"bond"` | 7.2 for the square types, `"bond"` for the others | distance between neighbouring grid points: a number of points (1 to 288), or `"bond"` for the style's `bond_length`. For the isometric and hex types it is the side of a triangle or hexagon, so a chain or a six-membered ring drawn at the bond length lands on grid points |
+| `major` | count | 5 | a stronger line or point every this many cells; 0 or 1 for none. The hex types have no major lines |
+| `strength` | enum | `"normal"` | `"faint"`, `"normal"` or `"strong"` |
+
+Grid points are measured from the page origin (its top-left corner). For the square types they are `(i s, j s)`. For the isometric types, with `w = s * sqrt(3) / 2`, they are `(a w, a s / 2 + b s)` for integers `a` and `b`; the hex types use the same points except those where `(a - b) mod 3` is 2, which are the hexagon centres. Lengths are shown to the person in `units`; storage is always points. A reader that meets an unknown `type` or `strength` uses the default.
 
 Values derived from the style and never stored: the wedge wide end (1.5 x `bold_width`), sub- and superscript size (75 percent of the font size, baseline shift down 25 percent or up 40 percent), default arrow length (4 x `bond_length`), plus sign size (0.6 x `bond_length`), charge and radical distance from an unlabelled atom (0.4 x `bond_length`), lone pair distance (0.33 x `bond_length`), atom and map number text (70 percent of the label size).
 
