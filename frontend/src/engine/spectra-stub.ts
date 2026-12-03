@@ -1,5 +1,7 @@
-import type { FormChemDocument, SpectrumObject } from './model';
-import type { PickedPeak, SpectrumData, SpectrumExport, SpectrumExportFormat, SpectrumQuery, SpectrumRange } from './spectra-api';
+import { addIntegralOps, integralValueOps, pickedPeakOps } from '../chem/spectrum-ops';
+import type { DocumentClient } from './client-api';
+import type { FormChemDocument, Id, SpectrumObject } from './model';
+import type { PickedPeak, SpectrumData, SpectrumEdit, SpectrumExport, SpectrumExportFormat, SpectrumQuery, SpectrumRange } from './spectra-api';
 
 interface Line { at: number; h: number; w: number }
 interface Model { lines: Line[]; range: [number, number]; base: number; dips: boolean; sticks: boolean; xUnit: string; yUnit: string; title: string; frequency: number | null }
@@ -96,7 +98,10 @@ export function stubData(_doc: FormChemDocument, obj: SpectrumObject, q: Spectru
     title: predicted ? `Predicted ${obj.nucleus ?? ''} NMR`.replace(/\s+/g, ' ') : m.title,
     xUnit: m.xUnit,
     yUnit: absorb ? 'ABSORBANCE' : m.yUnit,
+    xLabel: '',
+    yLabel: '',
     yMode: m.dips ? (absorb ? 'absorbance' : 'transmittance') : obj.technique === 'uvvis' ? 'absorbance' : null,
+    yModes: m.dips ? ['transmittance', 'absorbance'] : [],
     sticks: m.sticks,
     x,
     y,
@@ -108,7 +113,7 @@ export function stubData(_doc: FormChemDocument, obj: SpectrumObject, q: Spectru
   };
 }
 
-export function stubPeaks(_doc: FormChemDocument, obj: SpectrumObject, range: SpectrumRange | null, threshold = 0.05): PickedPeak[] {
+function stubPeaks(obj: SpectrumObject, range: SpectrumRange | null, threshold = 0.05): PickedPeak[] {
   const m = model(obj);
   const [a, b] = range ? [range.from, range.to] : m.range;
   const lo = Math.min(a, b), hi = Math.max(a, b);
@@ -130,7 +135,7 @@ export function stubPeaks(_doc: FormChemDocument, obj: SpectrumObject, range: Sp
   return out;
 }
 
-export function stubAreas(_doc: FormChemDocument, obj: SpectrumObject, ranges: SpectrumRange[]): number[] {
+function stubAreas(obj: SpectrumObject, ranges: SpectrumRange[]): number[] {
   const m = model(obj);
   return ranges.map((r) => {
     const lo = Math.min(r.from, r.to), hi = Math.max(r.from, r.to);
@@ -139,6 +144,37 @@ export function stubAreas(_doc: FormChemDocument, obj: SpectrumObject, ranges: S
     for (let i = 0; i < n; i++) s += value(m, lo + ((hi - lo) * (i + 0.5)) / n) - m.base;
     return Math.abs((s * (hi - lo)) / n);
   });
+}
+
+export function stubPickPeaks(client: DocumentClient, obj: SpectrumObject, range: SpectrumRange | null, threshold?: number): SpectrumEdit {
+  const picked = stubPeaks(obj, range, threshold);
+  const m = model(obj);
+  const tol = Math.abs(m.range[0] - m.range[1]) / 2000;
+  const ops = pickedPeakOps(obj, picked, tol);
+  const before = obj.peaks?.length ?? 0;
+  const changed = ops.length > 0 && client.commit('Pick Peaks', ops) !== null;
+  const now = client.doc.objects[obj.id];
+  const added = changed && now?.kind === 'spectrum' ? (now.peaks?.length ?? 0) - before : 0;
+  return { changed, count: added, skipped: picked.length - added };
+}
+
+export function stubIntegrate(client: DocumentClient, obj: SpectrumObject, range: SpectrumRange, value?: number): SpectrumEdit {
+  const areas = stubAreas(obj, [...(obj.integrals ?? []), range]);
+  const added = addIntegralOps(obj, range, areas);
+  let ops = added.ops;
+  if (value !== undefined && ops.length) {
+    const next: SpectrumObject = { ...obj, integrals: (ops[0] as { value?: SpectrumObject['integrals'] }).value ?? [] };
+    const typed = integralValueOps(next, added.id, value, stubAreas(next, next.integrals ?? []));
+    if (typed.length) ops = typed;
+  }
+  const changed = ops.length > 0 && client.commit('Integrate', ops) !== null;
+  return { changed, count: changed ? 1 : 0, skipped: 0 };
+}
+
+export function stubIntegralValue(client: DocumentClient, obj: SpectrumObject, id: Id, value: number): SpectrumEdit {
+  const ops = integralValueOps(obj, id, value, stubAreas(obj, obj.integrals ?? []));
+  const changed = ops.length > 0 && client.commit('Set Integral', ops) !== null;
+  return { changed, count: changed ? obj.integrals?.length ?? 0 : 0, skipped: 0 };
 }
 
 export function stubExport(doc: FormChemDocument, obj: SpectrumObject, format: SpectrumExportFormat): SpectrumExport {
