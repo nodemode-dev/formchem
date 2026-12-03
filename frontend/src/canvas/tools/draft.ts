@@ -131,11 +131,18 @@ export class Draft {
     if (!this.doc.objects[oid]) return;
     const where = this.containerOf(oid);
     if (where) this.push({ op: 'del', path: where.path, id: oid });
-    this.push({ op: 'set', path: objectPath(oid) });
+    this.dropTree(oid, 0);
     if (where?.group) {
       const g = this.doc.objects[where.group];
       if (g && g.kind === 'group' && g.children.length === 0) this.removeObject(g.id);
     }
+  }
+
+  private dropTree(oid: Id, depth: number): void {
+    const o = this.doc.objects[oid];
+    if (!o) return;
+    this.push({ op: 'set', path: objectPath(oid) });
+    if (o.kind === 'group' && depth < 32) for (const c of o.children) this.dropTree(c, depth + 1);
   }
 
   mergeFragments(into: Id, from: Id): void {
