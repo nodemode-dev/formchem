@@ -32,20 +32,34 @@ def occurrence_counts(text: str | None, sites: int) -> list[int]:
     return sorted(c for c in allowed if 0 <= c <= sites)
 
 
-def member_attachments(member: dict) -> tuple[list[str], set[str]]:
+def _stub_link(a: dict, bonds: dict) -> str | None:
+    if a.get("element") != "*" or a.get("label") not in (None, "", "*") or a.get("generic"):
+        return None
+    links = [b for b in bonds.values() if a["id"] in (b["a"], b["b"])]
+    return (links[0]["b"] if links[0]["a"] == a["id"] else links[0]["a"]) if len(links) == 1 else None
+
+
+def member_attachments(member: dict, declared: list | None = None) -> tuple[list[str], set[str]]:
     atoms = member.get("atoms") or {}
     bonds = member.get("bonds") or {}
+    chosen = [a for a in declared if isinstance(a, str) and a in atoms] if isinstance(declared, list) else []
+    if chosen:
+        attach, stubs = [], set()
+        for aid in chosen:
+            nb = _stub_link(atoms[aid], bonds)
+            attach.append(nb or aid)
+            if nb:
+                stubs.add(aid)
+        return attach, stubs
     marked = sorted((a for a in atoms.values() if isinstance(a.get("data"), dict) and a["data"].get("attach") in (1, 2)),
                     key=lambda a: a["data"]["attach"])
     if marked:
         return [a["id"] for a in marked], set()
     stubs = []
     for a in sorted(atoms.values(), key=lambda a: a["id"]):
-        if a.get("element") != "*" or a.get("label") not in (None, "", "*"):
-            continue
-        links = [b for b in bonds.values() if a["id"] in (b["a"], b["b"])]
-        if len(links) == 1:
-            stubs.append((a["id"], links[0]["b"] if links[0]["a"] == a["id"] else links[0]["a"]))
+        nb = _stub_link(a, bonds)
+        if nb:
+            stubs.append((a["id"], nb))
     if stubs:
         return [n for _, n in stubs], {s for s, _ in stubs}
     first = min(atoms) if atoms else None
@@ -75,8 +89,9 @@ def describe(frag: dict, members: dict[str, dict]) -> dict:
             if not member or not member.get("atoms"):
                 notes.append(warning("rgroup_member_missing", f"R{key} names {mid}, which is not a fragment of this document."))
                 continue
-            attach, stubs = member_attachments(member)
-            if not any(isinstance(a.get("data"), dict) and a["data"].get("attach") for a in member["atoms"].values()) and not stubs:
+            declared = (d.get("attach") or {}).get(mid) if isinstance(d.get("attach"), dict) else None
+            attach, stubs = member_attachments(member, declared)
+            if not declared and not any(isinstance(a.get("data"), dict) and a["data"].get("attach") for a in member["atoms"].values()) and not stubs:
                 notes.append(warning("rgroup_attachment_guessed", f"Member {mid} of R{key} marks no attachment point; its first atom is used."))
             rows.append({"object": mid, "attach": attach, "stubs": sorted(stubs)})
         if n in sites and not rows:

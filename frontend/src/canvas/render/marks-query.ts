@@ -51,17 +51,15 @@ export function rgroupSummary(n: string, def: RGroupDef): string {
   return parts.join(', ');
 }
 
-type RGroupDefWithAttach = RGroupDef & { attach?: Record<Id, Id[]> };
-
 export function attachmentAtoms(member: Fragment, def?: RGroupDef): Id[] {
-  const declared = (def as RGroupDefWithAttach | undefined)?.attach?.[member.id];
+  const declared = def?.attach?.[member.id];
   if (declared?.length) return declared.filter((id) => !!member.atoms[id]);
   const degree = new Map<Id, number>();
   for (const b of Object.values(member.bonds)) {
     degree.set(b.a, (degree.get(b.a) ?? 0) + 1);
     degree.set(b.b, (degree.get(b.b) ?? 0) + 1);
   }
-  return Object.values(member.atoms).filter((a) => a.element === '*' && !a.generic && (degree.get(a.id) ?? 0) === 1).map((a) => a.id);
+  return Object.values(member.atoms).filter((a) => a.element === '*' && !a.generic && (!a.label || a.label === '*') && (degree.get(a.id) ?? 0) === 1).map((a) => a.id);
 }
 
 function tagLines(text: string, fill: string, cls: string): Line[] {
