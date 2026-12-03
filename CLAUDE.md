@@ -4,9 +4,11 @@ Two jobs happen in this repo: drawing chemistry with FormChem, and developing Fo
 
 ## Drawing with FormChem
 
-The FormChem MCP server runs at http://127.0.0.1:8220/mcp, configured in .mcp.json. Start the app with `./formchem` so changes appear live in the window. It has six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff` (with `question` when you need the person's input). Changing tools (`run_command`, `extension_command`, `handoff`) make the window ask the person unless you were started from FormChem's own dock. The chemistry tools (drawing, reading and writing structures, analysis) arrive with the chemistry phases; until then there is no document to draw in, and commands of later versions are listed as off.
+The FormChem MCP server runs at http://127.0.0.1:8220/mcp, configured in .mcp.json. Start the app with `./formchem` so changes appear live in the window. It has six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff` (with `question` when you need the person's input). Changing tools (`run_command`, `extension_command`, `handoff`) make the window ask the person unless you were started from FormChem's own dock.
 
-Load the skill `.claude/skills/formchem-harness` for using the app. For work on the codebase itself, load `.claude/skills/formchem-skillset`. The document format will be `docs/FORMAT.md` from 0.3.0.
+FormChem 0.4.0 draws. `get_context` lists the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula). Change them with `run_command` and the window's own commands, after `list_commands`: `insert-smiles {"smiles": "..."}` adds a structure (selected, one undo step), `open-recent {"path": "/abs/file.mol"}` opens a drawing or structure file, and `select-all`, `delete`, `duplicate`, the flips, `rotate-90`, align, distribute, `clean-structure`, `layout-structure`, `check-structure`, zoom, `undo`, `redo` and `save` act on the active drawing and its selection. Form extensions with the document permission read and change drawings by id. Dedicated drawing tools for agents (atoms and bonds by id, reading SMILES and InChIKey, rendering, conversion) arrive in 0.8.0; commands of later versions are listed as off.
+
+Load the skill `.claude/skills/formchem-harness` for using the app. For work on the codebase itself, load `.claude/skills/formchem-skillset`. The document format is `docs/FORMAT.md`.
 
 ## Developing FormChem
 
