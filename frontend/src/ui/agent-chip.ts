@@ -62,10 +62,9 @@ export class AgentChip {
     setClass(this.stage, 'is-agent-editing', !!pick);
     setClass(this.root, 'is-running', pick?.status === 'running');
     if (pick) {
-      const words = pick.status === 'running' ? t('{agent} is editing') : t('{agent} just edited');
-      setText(this.text, words.replace('{agent}', pick.agent));
-      setTitle(this.main, t('Show what {agent} did in Agent activity').replace('{agent}', pick.agent));
-      const stopWords = t('Stop {agent}: refuse its next calls').replace('{agent}', pick.agent);
+      setText(this.text, pick.status === 'running' ? t(`${pick.agent} is editing`) : t(`${pick.agent} just edited`));
+      setTitle(this.main, t(`Show what ${pick.agent} did in Agent activity`));
+      const stopWords = t(`Stop ${pick.agent}: refuse its next calls`);
       setTitle(this.stop, stopWords);
       setAttr(this.stop, 'aria-label', stopWords);
     }
@@ -76,7 +75,7 @@ export class AgentChip {
     const call = this.shown;
     if (!call) return;
     void this.store.stop(call.agent)
-      .then(() => toast(t('Stopped {agent}. Its calls are refused until you allow it again in Agent activity.').replace('{agent}', call.agent)))
+      .then(() => toast(t(`Stopped ${call.agent}. Its calls are refused until you allow it again in Agent activity.`)))
       .catch((e) => toast(`${t('Could not stop the agent:')} ${errText(e)}`, 'error'));
   }
 }
