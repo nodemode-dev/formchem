@@ -776,3 +776,39 @@ def scale(doc: dict, args: dict) -> tuple[list[dict], dict]:
     frags = [fid for t in groups for fid in t.fragment_ids()]
     return _clean(ops, doc), {"k": round(k, 4), "percent": round(k * 100, 2), "bond_length": round(was * k, 3) if was else None, "fragments": list(dict.fromkeys(frags)),
                               "targets": len(groups)}
+
+
+ALIGN_MODES = {"left": "left", "centre": "centre", "center": "centre", "right": "right", "top": "top", "middle": "middle", "bottom": "bottom",
+               "distribute_h": "distribute_h", "distribute-h": "distribute_h", "distribute_v": "distribute_v", "distribute-v": "distribute_v"}
+
+
+def align(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    how = ALIGN_MODES.get(str(args.get("mode") or "").strip().lower())
+    if how is None:
+        raise EditError("mode is left, centre, right, top, middle or bottom (edges or centres line up), or distribute_h or distribute_v (even spacing of three or more).")
+    whole = Target(doc, id_list(args.get("ids")))
+    units = [Target(doc, [oid]) for oid in whole.objects] + [Target(doc, aids) for aids in whole.atoms.values()]
+    boxed = [(u, u.box()) for u in units]
+    boxed = [(u, b) for u, b in boxed if b is not None]
+    need = 3 if how.startswith("distribute") else 2
+    if len(boxed) < need:
+        raise EditError(f"{how.replace('_', ' ')} needs {need} or more objects (or groups of atoms of different fragments); give more ids.")
+    allx = geometry.union([b for _, b in boxed])
+    ops: list[dict] = []
+    if how.startswith("distribute"):
+        i = 0 if how == "distribute_h" else 1
+        ranked = sorted(boxed, key=lambda ub: geometry.centre(ub[1])[i])
+        first, last = geometry.centre(ranked[0][1])[i], geometry.centre(ranked[-1][1])[i]
+        step = (last - first) / (len(ranked) - 1)
+        moves = [(u, (first + step * n - geometry.centre(b)[i]) * (i == 0), (first + step * n - geometry.centre(b)[i]) * (i == 1)) for n, (u, b) in enumerate(ranked)]
+    else:
+        moves = []
+        for u, b in boxed:
+            c = geometry.centre(b)
+            dx = {"left": allx[0] - b[0], "right": allx[2] - b[2], "centre": (allx[0] + allx[2]) / 2 - c[0]}.get(how, 0.0)
+            dy = {"top": allx[1] - b[1], "bottom": allx[3] - b[3], "middle": (allx[1] + allx[3]) / 2 - c[1]}.get(how, 0.0)
+            moves.append((u, dx, dy))
+    for u, dx, dy in moves:
+        if abs(dx) > 1e-6 or abs(dy) > 1e-6:
+            ops.extend(map_ops(doc, u, lambda p, dx=dx, dy=dy: (p[0] + dx, p[1] + dy)))
+    return _clean(ops, doc), {"mode": how, "units": len(boxed), "fragments": whole.fragment_ids()}
