@@ -1285,10 +1285,24 @@ HANDLERS = {name[2:]: fn for name, fn in globals().items() if name.startswith("t
 
 
 async def call_tool(a: Agent, name: str, args: dict) -> dict:
+    from app.services import agent_log, consent
+    entry = await agent_log.begin(a.name, a.inapp, name, args, _mutating(name, args) and name != "handoff")
+    stopped = consent.stopped(a.name)
+    result = None
+    try:
+        result = _fail(f"The person stopped {a.name}'s access to FormChem from the window. Tell them what you were about to do and ask them to allow you again "
+                       "(Agent Activity, in the Window menu), then retry.") if stopped else await _dispatch(a, name, args)
+        return result
+    finally:
+        said = result if result is not None else _fail("The call ended before it finished.")
+        await agent_log.end(entry, said, stopped or bool(said.pop("_refused", False)))
+
+
+async def _dispatch(a: Agent, name: str, args: dict) -> dict:
     if _mutating(name, args):
         refused = await _gate(a, name, args)
         if refused:
-            return _fail(refused)
+            return {**_fail(refused), "_refused": True}
     try:
         return await HANDLERS[name](a, args)
     except ToolError as exc:
