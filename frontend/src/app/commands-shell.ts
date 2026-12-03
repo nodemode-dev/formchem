@@ -167,10 +167,10 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('copy-svg', 'Copy as SVG', 'Edit', '0.7.0'),
     { id: 'paste', label: () => t('Paste'), group: 'Edit', icon: 'paste', when: 'A text field has focus', enabled: () => !!focusedField(), run: fieldOr('paste', deps.paste) },
     { id: 'select-all', label: () => t('Select All'), group: 'Edit', keys: ['Mod+A'], icon: 'selectAll', run: () => (fieldSelectAll() ? undefined : deps.selectAll()) },
-    later('find', 'Find...', 'Edit', '0.4.0', 'find'),
+    later('find', 'Find...', 'Edit', '0.5.0', 'find'),
 
     { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', checked: () => deps.gridOn?.() ?? true, run: () => deps.showGrid() },
-    later('show-rulers', 'Show Rulers', 'View', '0.4.0', 'ruler'),
+    later('show-rulers', 'Show Rulers', 'View', '0.5.0', 'ruler'),
     { id: 'toggle-analysis', label: () => t('Analysis Panel'), group: 'View', icon: 'panelProps', checked: () => deps.analysisOpen(), run: () => deps.toggleAnalysis() },
     { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', checked: () => deps.terminalOpen?.() ?? false, run: () => deps.terminal() },
     { id: 'new-terminal', label: () => t('New Terminal'), group: 'View', icon: 'terminal', run: () => deps.newTerminal() },
@@ -181,7 +181,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
 
     { id: 'insert-smiles', label: () => t('Structure from SMILES...'), group: 'Insert', mutates: true, description: 'Adds the structure of a SMILES string to the active drawing (a new one when none is open) at the middle of the visible page, selected, as one undo step. With smiles it inserts that string; without it asks the person for one.', params: { smiles: { type: 'string', description: 'SMILES to insert, such as c1ccccc1O; leave it out to ask the person', example: 'c1ccccc1O' } }, run: (params) => deps.insertSmiles(typeof params?.smiles === 'string' ? params.smiles : undefined) },
     later('insert-name', 'Structure from Name...', 'Insert', '0.9.0'),
-    later('insert-template', 'Template...', 'Insert', '0.4.0', 'template'),
+    later('insert-template', 'Template...', 'Insert', '0.5.0', 'template'),
     later('insert-arrow', 'Arrow', 'Insert', '0.5.0', 'arrow'),
     later('insert-shape', 'Shape', 'Insert', '0.5.0', 'shapes'),
     later('insert-table', 'Table', 'Insert', '0.5.0', 'table'),
@@ -189,8 +189,8 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
 
     later('expand-abbreviation', 'Expand Abbreviation', 'Structure', '0.6.0'),
     later('contract-abbreviation', 'Contract Abbreviation', 'Structure', '0.6.0'),
-    later('add-hydrogens', 'Add Explicit Hydrogens', 'Structure', '0.4.0'),
-    later('remove-hydrogens', 'Remove Explicit Hydrogens', 'Structure', '0.4.0'),
+    later('add-hydrogens', 'Add Explicit Hydrogens', 'Structure', '0.6.0'),
+    later('remove-hydrogens', 'Remove Explicit Hydrogens', 'Structure', '0.6.0'),
     later('show-stereo', 'Show Stereochemistry', 'Structure', '0.6.0'),
 
     later('add-reaction-arrow', 'Add Reaction Arrow', 'Reaction', '0.5.0', 'arrow'),
@@ -199,12 +199,12 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('clear-mapping', 'Clear Atom Mapping', 'Reaction', '0.5.0'),
     later('stoichiometry-grid', 'Stoichiometry Grid', 'Reaction', '0.5.0', 'table'),
 
-    later('bring-front', 'Bring to Front', 'Arrange', '0.4.0', 'bringFront'),
-    later('bring-forward', 'Bring Forward', 'Arrange', '0.4.0', 'bringForward'),
-    later('send-backward', 'Send Backward', 'Arrange', '0.4.0', 'sendBackward'),
-    later('send-back', 'Send to Back', 'Arrange', '0.4.0', 'sendBack'),
-    later('group', 'Group', 'Arrange', '0.4.0', 'group'),
-    later('ungroup', 'Ungroup', 'Arrange', '0.4.0', 'ungroup'),
+    later('bring-front', 'Bring to Front', 'Arrange', '0.5.0', 'bringFront'),
+    later('bring-forward', 'Bring Forward', 'Arrange', '0.5.0', 'bringForward'),
+    later('send-backward', 'Send Backward', 'Arrange', '0.5.0', 'sendBackward'),
+    later('send-back', 'Send to Back', 'Arrange', '0.5.0', 'sendBack'),
+    later('group', 'Group', 'Arrange', '0.5.0', 'group'),
+    later('ungroup', 'Ungroup', 'Arrange', '0.5.0', 'ungroup'),
 
     later('compute-properties', 'Compute Properties', 'Analysis', '0.6.0'),
     later('copy-analysis', 'Copy Analysis', 'Analysis', '0.6.0', 'copy'),
