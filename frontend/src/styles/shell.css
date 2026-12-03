@@ -1,16 +1,17 @@
 .fc-app { display: grid; grid-template-rows: var(--fc-titlebar-h) minmax(0, 1fr) var(--fc-status-h); grid-template-columns: minmax(0, 1fr); height: 100%; background: var(--bg-primary); color: var(--text-primary); user-select: none; -webkit-user-select: none; overflow: clip; }
 :where(.fc-btn, .fc-icon-btn, .fc-tt-btn, .fc-brand, .fc-menu-btn):focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
 
-.fc-titlebar { --fc-title-min: 160px; position: relative; display: grid; grid-template-columns: auto auto minmax(var(--fc-title-min), 1fr) auto; align-items: center; column-gap: var(--space-3); min-width: 0; padding: 0 var(--space-3); background: linear-gradient(to bottom, var(--surface-2), var(--surface-1)); border-bottom: 1px solid var(--line-0); }
+.fc-titlebar { --fc-title-min: 160px; position: relative; display: grid; grid-template-columns: max-content auto minmax(var(--fc-title-min), 1fr) max-content; align-items: center; column-gap: var(--space-3); min-width: 0; padding: 0 var(--space-3); background: linear-gradient(to bottom, var(--surface-2), var(--surface-1)); border-bottom: 1px solid var(--line-0); }
 :root[data-oled] .fc-titlebar { background: var(--bg-primary); }
 .fc-brand { display: inline-flex; align-items: center; gap: var(--space-2); height: var(--ctl-md); padding: 0 var(--space-1); border: 0; border-radius: var(--radius); background: transparent; color: var(--accent-color); font: inherit; cursor: pointer; }
 .fc-brand:hover { background: var(--bg-hover); }
 .fc-brand-name { color: var(--text-primary); font-size: var(--fc-13); font-weight: 600; letter-spacing: 0.2px; }
 .fc-mark { display: block; flex: none; }
-.fc-menubar { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-.fc-menubar::-webkit-scrollbar { display: none; }
+.fc-menubar { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; margin: -3px; padding: 3px; overflow: clip; }
 .fc-menu-btn { flex: none; }
-.fc-menu-btn { height: var(--ctl-md); padding: 0 var(--space-2); border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font-size: var(--fc-12); cursor: default; }
+.fc-menu-btn { height: var(--ctl-md); padding: 0 var(--space-2); border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font-size: var(--fc-12); white-space: nowrap; cursor: default; }
+.fc-menu-btn.is-folded { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+.fc-menu-overflow { display: inline-flex; align-items: center; justify-content: center; }
 .fc-menu-btn:hover, .fc-menu-btn.is-open { background: var(--bg-tertiary); color: var(--text-primary); }
 .has-native-menus .fc-titlebar { grid-template-columns: auto minmax(var(--fc-title-min), 1fr) auto; }
 
