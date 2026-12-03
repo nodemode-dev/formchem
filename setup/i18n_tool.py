@@ -32,6 +32,12 @@ NOT_TEXT = {
     "Engine {0} · Python {1} · {2}", "RDKit {0} · Indigo {1}", "{0} {1} · Python {2} · RDKit {3} · Indigo {4}",
     "OS {0}", "Browser {0}", "Language {0}", "Theme {0} · accent {1} · density {2}", "{0}\\n\\nSession errors:\\n{1}",
 }
+KEYED_WHOLE = {
+    "1 thing was lost or changed on import", "things were lost or changed on import", "opened with notes",
+    "Scaled to", "bond length", "Bond", "Bond length now", "Copied as", "Pasted", "Exported", "files",
+    "Nothing is selected, so every structure on the page is standardised together",
+    "The selected structures are standardised together",
+}
 NOT_TEXT_RE = re.compile(
     r"((Shift|Mod|Alt|Ctrl|Cmd|Option)\+)+\S+|Key[A-Z]|X-[A-Za-z-]+|U\+[0-9A-Fa-f-]+"
     r"|[A-Z][a-z]+\|\d\|\d|[\w-]+\.(ttf|otf|woff2?)|((bold|italic) )+\d+px \"[^\"]+\"|\[(\"[^\"]*\"(, )?)+\]"
@@ -65,7 +71,7 @@ def keep(s: str, called: bool = False) -> str | None:
     s = s.strip()
     if len(s) < 2 or len(s) > 400 or not re.search(r"[A-Za-z]{2}", s):
         return None
-    if s in NOT_TEXT or NOT_TEXT_RE.fullmatch(s) or FILL_TEMPLATE.search(s):
+    if s in NOT_TEXT or s in KEYED_WHOLE or NOT_TEXT_RE.fullmatch(s) or FILL_TEMPLATE.search(s):
         return None
     if called and re.fullmatch(r"[a-z]+", s):
         return s
