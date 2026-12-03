@@ -3,7 +3,9 @@ import { get, post } from '../io/api';
 import { brandMark, PRODUCT_NAME } from './brand';
 import { el, escapeHtml, q, qa, setAttr, setClass, setHidden, setText } from './dom';
 import { EMPTY_LIBRARY, homeIcon, patchCards, type Library, type LibraryItem, type ListKind } from './home-cards';
+import { homeTemplatesSection } from './home-templates';
 import { icon } from './icons';
+import { loadTemplates } from './template-dialog';
 import { toast } from './toast';
 
 export type { Library, LibraryItem, ListKind } from './home-cards';
@@ -18,6 +20,7 @@ export interface HomeHooks {
   preferences(): void;
   agents(): void;
   runCommand(id: string): void;
+  openTemplate?(id: string): void;
   moreMenu?(kind: ListKind, item: LibraryItem, at: { x: number; y: number }): void;
   openItem?(kind: ListKind, item: LibraryItem): void;
   onLibrary?(library: Library): void;
@@ -30,7 +33,6 @@ const NAV_MIN = 180;
 const NAV_MAX = 420;
 const RECENT_ON_START = 8;
 const FORMATS = ['FCHEM', 'MOL', 'SDF', 'RXN', 'SMILES', 'CDXML', 'CDX', 'CML', 'CIF', 'PDB', 'JDX'];
-const CATEGORIES = ['Rings', 'Amino acids', 'Sugars', 'Nucleotides', 'Reaction schemes', 'Glassware', 'Teaching', 'Journal styles'];
 const KINDS: ListKind[] = ['recent', 'templates', 'databases', 'trash'];
 
 export const STRUCTURE_ACCEPT = '.fchem,.mol,.sdf,.sd,.rxn,.rdf,.smi,.smiles,.cdxml,.cdx,.cml,.cif,.pdb,.jdx,.dx';
@@ -63,12 +65,7 @@ function pageHead(title: string, sub: string, actions = ''): string {
   return `<header class="fc-home-head"><div><h1 class="fc-home-title">${x(title)}</h1><p class="fc-home-sub">${x(sub)}</p></div>${actions ? `<div class="fc-home-head-actions">${actions}</div>` : ''}</header>`;
 }
 
-function templateTools(): string {
-  return `<div class="fc-home-filters" role="group" aria-label="${x('Template categories')}">${CATEGORIES.map((c) => `<button class="fc-chip" type="button" data-cat="${escapeHtml(c)}" aria-pressed="false">${x(c)}</button>`).join('')}</div><label class="fc-home-search">${icon('search', 14)}<input type="search" class="fc-tpl-search" placeholder="${x('Search templates')}" aria-label="${x('Search templates')}"></label>`;
-}
-
 const EMPTY_RECENT = 'No drawings yet. New drawings and the files you open appear here.';
-const EMPTY_TEMPLATES = 'No templates yet. Template structures arrive with the drawing tools.';
 const EMPTY_DATABASES = 'No structure databases yet.';
 
 function markup(): string {
@@ -114,11 +111,11 @@ ${navItem('trash', 'delete', 'Trash')}
 </section>
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Recent drawings')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="recent">${x('See all')}</button></header>${grid('recent', RECENT_ON_START, EMPTY_RECENT)}</section>
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Demos')}</h2></header><p class="fc-home-empty">${x('Demos arrive with the drawing tools')}</p></section>
-<section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Templates')}</h2>${templateTools()}</header>${grid('templates', 0, EMPTY_TEMPLATES)}</section>
+<div class="fc-home-tl-host" data-tl-host="start"></div>
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Databases')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="databases">${x('See all')}</button></header>${grid('databases', RECENT_ON_START, EMPTY_DATABASES)}</section>
 </div>
 <div class="fc-home-page" data-page="recent" hidden>${pageHead('Recent drawings', 'The drawings you opened or saved, newest first.', `${open}${fresh}`)}${grid('recent', 0, EMPTY_RECENT)}</div>
-<div class="fc-home-page" data-page="templates" hidden>${pageHead('Templates', 'Rings, building blocks, reaction schemes, glassware and journal styles to start from.')}<header class="fc-home-block-head">${templateTools()}</header>${grid('templates', 0, EMPTY_TEMPLATES)}</div>
+<div class="fc-home-page" data-page="templates" hidden>${pageHead('Templates', 'Rings, building blocks, reaction schemes, glassware and journal styles to start from.')}<div class="fc-home-tl-host" data-tl-host="page"></div></div>
 <div class="fc-home-page" data-page="databases" hidden>${pageHead('Databases', 'Structure collections on this computer, searchable by structure and name.')}${grid('databases', 0, EMPTY_DATABASES)}</div>
 <div class="fc-home-page" data-page="trash" hidden>${pageHead('Trash', 'Deleted drawings wait here until you restore them or delete them permanently.')}${grid('trash', 0, 'Trash is empty.')}</div>
 </div>
@@ -144,14 +141,16 @@ export class Home {
   private lib: Library = EMPTY_LIBRARY;
   private loaded = false;
   private seq = 0;
-  private category: string | null = null;
-  private query = '';
 
   constructor(host: HTMLElement, private readonly hooks: HomeHooks) {
     this.root = el(markup());
     host.appendChild(this.root);
     this.sidePanel();
     this.wire();
+    const insert = (id: string): void => this.hooks.openTemplate?.(id);
+    homeTemplatesSection(q(this.root, '[data-tl-host="start"]'), { insert, limit: 12 });
+    homeTemplatesSection(q(this.root, '[data-tl-host="page"]'), { insert, title: false });
+    void loadTemplates().then((lib) => setText(this.root.querySelector('[data-count="templates"]'), String(lib.templates.length))).catch(() => undefined);
     this.dropZone();
   }
 
@@ -236,9 +235,8 @@ export class Home {
   setLibrary(raw: Partial<Library>): void {
     this.lib = normalise(raw);
     this.loaded = true;
-    for (const k of KINDS) setText(this.root.querySelector(`[data-count="${k}"]`), String(this.lib.counts[k]));
+    for (const k of KINDS) if (k !== 'templates') setText(this.root.querySelector(`[data-count="${k}"]`), String(this.lib.counts[k]));
     for (const k of KINDS) if (k !== 'templates') this.renderList(k);
-    this.filterTemplates(this.category, this.query);
     this.hooks.onLibrary?.(this.lib);
   }
 
@@ -258,25 +256,8 @@ export class Home {
     }
   }
 
-  private items(kind: ListKind): LibraryItem[] {
-    const all = this.lib[kind];
-    if (kind !== 'templates' || (!this.category && !this.query)) return all;
-    const q = this.query;
-    return all.filter((i) => (!this.category || i.category === this.category) && (!q || `${i.name} ${i.category ?? ''} ${i.description ?? ''}`.toLowerCase().includes(q)));
-  }
-
-  private filterTemplates(category: string | null, query: string): void {
-    this.category = category;
-    this.query = query;
-    for (const chip of qa(this.root, '.fc-chip[data-cat]')) setAttr(chip, 'aria-pressed', chip.dataset.cat === category ? 'true' : 'false');
-    for (const input of qa<HTMLInputElement>(this.root, '.fc-tpl-search')) if (document.activeElement !== input && input.value.trim().toLowerCase() !== query) input.value = query;
-    const filtered = this.lib.templates.length > 0 && this.items('templates').length === 0;
-    for (const e of qa(this.root, '.fc-home-empty[data-empty="templates"]')) setText(e, filtered ? t('No templates match this filter.') : t(EMPTY_TEMPLATES));
-    this.renderList('templates');
-  }
-
   private renderList(kind: ListKind): void {
-    const items = this.items(kind);
+    const items = this.lib[kind];
     for (const g of qa(this.root, `.fc-home-grid[data-list="${kind}"]`)) {
       const limit = Number(g.dataset.limit) || 0;
       patchCards(g, kind, limit ? items.slice(0, limit) : items);
@@ -319,8 +300,6 @@ export class Home {
         return;
       }
       if (card) { this.activate(card); return; }
-      const cat = target.closest<HTMLElement>('.fc-chip[data-cat]')?.dataset.cat;
-      if (cat) { this.filterTemplates(cat === this.category ? null : cat, this.query); return; }
       const btn = target.closest<HTMLButtonElement>('[data-a]');
       if (!btn || btn.disabled) return;
       const a = btn.dataset.a;
@@ -330,10 +309,6 @@ export class Home {
       else if (a === 'prefs') this.hooks.preferences();
       else if (a === 'agents') this.hooks.agents();
       else if (a === 'local') toast(t('Your drawings, templates and databases stay in your FormChem folder on this computer.'));
-    });
-    this.root.addEventListener('input', (e) => {
-      const input = e.target as HTMLElement;
-      if (input instanceof HTMLInputElement && input.classList.contains('fc-tpl-search')) this.filterTemplates(this.category, input.value.trim().toLowerCase());
     });
     this.root.addEventListener('contextmenu', (e) => {
       const card = (e.target as HTMLElement).closest<HTMLElement>('.fc-card');

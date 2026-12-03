@@ -335,6 +335,7 @@ export function startApp(): ShellHosts {
     preferences: () => commands.run('preferences'),
     agents: () => commands.run('agents'),
     runCommand: (id) => commands.run(id),
+    openTemplate: (id) => { if (session.active) leaveHome(); void insertTemplate(id, tplHooks); },
     moreMenu: (kind, item, at) => cardMenu(kind, item, at, (ids) => home?.forget(ids), openItem),
     onLibrary: (lib) => {
       recentOff();
