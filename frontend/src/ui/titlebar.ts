@@ -102,6 +102,29 @@ export function mountTitleTools(host: HTMLElement, registry: CommandRegistry): T
   };
 }
 
+export interface FoldingRow { need(): number; fold(room: number): void }
+
+export function fitMenuRow(bar: HTMLElement, menus: FoldingRow): () => void {
+  const row = q(bar, '.fc-menubar'), brand = q(bar, '.fc-brand'), tools = q(bar, '.fc-title-tools');
+  const px = (v: string): number => Number.parseFloat(v) || 0;
+  const room = (): number => {
+    const cs = getComputedStyle(bar);
+    return bar.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight) - px(cs.columnGap) * 3 - px(cs.getPropertyValue('--fc-title-min'))
+      - brand.getBoundingClientRect().width - tools.getBoundingClientRect().width;
+  };
+  const fit = (): void => {
+    setClass(bar, 'is-tight', false);
+    if (!row.getClientRects().length) return;
+    if (menus.need() <= room()) { menus.fold(Infinity); return; }
+    setClass(bar, 'is-tight', true);
+    menus.fold(room());
+  };
+  const watch = new ResizeObserver(fit);
+  watch.observe(bar);
+  document.fonts?.addEventListener('loadingdone', fit);
+  return () => { watch.disconnect(); document.fonts?.removeEventListener('loadingdone', fit); };
+}
+
 export function setDocTitle(text: string, dirty = false): void {
   const root = docTitleHost ?? document.querySelector<HTMLElement>('.fc-titlebar');
   const input = root?.querySelector<HTMLInputElement>('.fc-doc-title');
