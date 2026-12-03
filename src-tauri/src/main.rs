@@ -197,6 +197,7 @@ fn chrome(builder: Builder<'_>) -> Builder<'_> {
         .title(TITLE)
         .min_inner_size(MIN_LOGICAL.0, MIN_LOGICAL.1)
         .accept_first_mouse(true)
+        .enable_clipboard_access()
         .visible(reveal::BUILD_VISIBLE)
         .background_color(reveal::BACKGROUND)
         .on_page_load(|window, payload| {
