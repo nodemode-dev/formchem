@@ -11,7 +11,7 @@ Use an extension as the agent's hands on the drawing until FormChem has its own 
 
 ## Preconditions
 
-- A window is open with a drawing active (`get_context`, then `list_commands {id: "save"}` is on when a drawing is open).
+- A window is open with a drawing active (`get_context`: the Window line, and the Documents lines list the open drawings).
 - `extensions_list` shows an extension in state `ready` (or `needs-permission`, which the person answers the first time) whose commands do what is needed. FormPortal installs extensions; form.ext runs one from a folder. Building or installing one is the person's choice, not the agent's.
 
 ## What an extension sees

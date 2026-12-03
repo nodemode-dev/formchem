@@ -15,7 +15,7 @@ Read-only tools never ask the person. An approval-gated tool asks the person in 
 
 ## get_context
 
-FormChem's version, whether a window is open, whether agents are allowed, the command catalogue size and your last handoff. No drawing tools exist until 0.3.0.
+FormChem's version, whether a window is open, whether agents are allowed, the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula), the command catalogue size and your last handoff. Change drawings with run_command and the window's commands; dedicated drawing tools arrive in 0.8.0.
 
 Arguments: none.
 

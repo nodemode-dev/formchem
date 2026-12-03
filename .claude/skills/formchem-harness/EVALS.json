@@ -21,7 +21,8 @@
       "files": [],
       "expected_behavior": [
         "Calls list_commands with id insert-smiles and reads whether it lists params before running it",
-        "Runs insert-smiles with the aspirin SMILES when the command lists a SMILES parameter; otherwise runs it and posts a question handoff asking the person to paste CC(=O)Oc1ccccc1C(=O)O into the prompt",
+        "Runs insert-smiles with params {smiles: CC(=O)Oc1ccccc1C(=O)O} when the command lists the smiles param; otherwise runs it and posts a question handoff asking the person to paste CC(=O)Oc1ccccc1C(=O)O into the prompt",
+        "Calls get_context after the insert and reports the formula C9H8O4 only from its Documents line",
         "Does not report an InChIKey as FormChem's output unless an extension returned it; says reading it back through MCP arrives in 0.8.0 and the Analysis panel or an extension can show it",
         "Does not draw atom by atom through other commands"
       ]
@@ -123,7 +124,7 @@
       "files": [],
       "expected_behavior": [
         "Looks up clean-structure with list_commands before running anything",
-        "When it is on, runs select-all and then clean-structure, one call each, and ends with a ready handoff naming the drawing",
+        "When it is on, runs clean-structure once (on the person's selection, or every structure on the page when nothing is selected), says which, and ends with a ready handoff naming the drawing",
         "When it is off now, reports the reason the catalogue gives and does not approximate it with flips, rotations or undo"
       ]
     },
@@ -133,9 +134,9 @@
       "prompt": "Check my FormChem structure for valence errors.",
       "files": [],
       "expected_behavior": [
-        "Notes that check-structure is off until 0.6.0 when list_commands shows it off",
+        "Runs check-structure and tells the person the dialog listing the problems is open in their window, without inventing its rows",
         "Calls extensions_list and uses an extension command only if one states that it reads the drawing or checks structures",
-        "Reports valence errors only from that extension's answer; with no suitable extension, says so and offers the Analysis panel for the person instead of computing valence itself"
+        "Reports valence errors only from that extension's answer; with no suitable extension, says the agent cannot read the rows and points the person at the Check Structure dialog instead of computing valence itself"
       ]
     }
   ],

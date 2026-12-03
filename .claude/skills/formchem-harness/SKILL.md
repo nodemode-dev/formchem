@@ -17,13 +17,13 @@ FormChem 0.4.0 has drawings: `.fchem` documents kept by the engine with undo, au
 
 The MCP server still has six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`, plus the resource `formchem://guide`. `references/tools.md` lists them with every argument; it is generated from the server.
 
-**What an agent can do with a drawing now.** Through `run_command`: open a `.fchem` or structure file by absolute path, insert a structure from SMILES, undo and redo, save and close, select all, clean up or lay out a structure and zoom when the canvas commands are on (`window-commands`). Through a Form extension with the document permission: read the drawing with its derived SMILES, InChIKey, formula and valence errors, and change it by id (`extension-drawings`).
+**What an agent can do with a drawing now.** `get_context` lists the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula). Through `run_command`: open a `.fchem` or structure file by absolute path, insert a structure with `insert-smiles {smiles}` (it lands selected), undo and redo, save and close, and the canvas commands on the selection: select all, delete, duplicate, flip, rotate 90 degrees, align, distribute, clean up, lay out, check structure and zoom (`window-commands`). Through a Form extension with the document permission: read the drawing with its derived SMILES, InChIKey, formula and valence errors, and change it by id (`extension-drawings`).
 
-**What it cannot do yet.** There are no direct drawing tools: no drawing atoms and bonds by call, no reading the structure back through MCP, no rendering, no validation, no conversion. They arrive in 0.8.0. Some server texts still say documents arrive in 0.3.0; trust `list_commands` over them. When the person asks for something only those tools would do, say so plainly and offer the command or extension route. Never draw by other means and present it as FormChem's work.
+**What it cannot do yet.** There are no direct drawing tools: no drawing atoms and bonds by call, no reading SMILES or InChIKey back through MCP (the formula in `get_context` is all), no rendering, no validation results for the agent, no conversion. They arrive in 0.8.0. When the person asks for something only those tools would do, say so plainly and offer the command or extension route. Never draw by other means and present it as FormChem's work.
 
 ## Doctrine (applies to every route)
 
-1. **Context first.** Call `get_context` before anything else. It says whether a window is open, whether agents are allowed and how big the command catalogue is.
+1. **Context first.** Call `get_context` before anything else. It says whether a window is open, whether agents are allowed, which drawings are open and how big the command catalogue is.
 2. **Honest about the version.** Only offer what the tools do. A command listed as off in `list_commands` is not available now (a later version, or nothing to act on); do not run it. A command that opens a prompt in the window waits for the person: say so instead of claiming the result.
 3. **The person decides.** Commands, extension commands and a handoff with a state ask the person in the window the first time. A refusal is an answer: report it and stop, never retry in a loop.
 4. **Hand off, do not announce in chat alone.** When done, `handoff {state: "ready", note}`; when you need the person, `handoff {state: "question", note}`. It shows in their window.
@@ -72,6 +72,7 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | "No command has the id" | A stale or mistyped id | Use the ids `list_commands {text}` returns |
 | "is not available right now" | The command belongs to a later version, or has nothing to act on (no drawing open, nothing to undo) | Do not retry; tell the person the reason it gives |
 | "takes no parameters" | The command does not accept arguments in this build | Run it without `params`; if it prompts, ask the person to fill the prompt |
+| "Could not read the SMILES" | `insert-smiles {smiles}` got a string the engine cannot parse; nothing was inserted | Check the SMILES, fix it once, or ask the person |
 | "Give the absolute path" or "does not exist" | `open-recent` needs an absolute path to a file that exists | Ask the person for the full path |
 
 ## Done means
