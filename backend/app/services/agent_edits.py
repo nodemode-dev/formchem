@@ -1,3 +1,4 @@
+import copy
 import math
 import re
 import statistics
@@ -528,3 +529,250 @@ def delete(doc: dict, args: dict) -> tuple[list[dict], dict]:
     ops.extend(remove_objects_ops(doc, whole + emptied))
     touched = sorted((set(atoms) | set(bonds)) - set(whole) - set(emptied))
     return ops, {"atoms": sum(len(v) for v in atoms.values()), "bonds": sum(len(v) for v in bonds.values()), "objects": whole + emptied, "fragments": touched}
+
+
+class Target:
+    def __init__(self, doc: dict, ids: list[str]):
+        atoms, bonds, whole = sort_ids(doc, ids)
+        for fid, bids in bonds.items():
+            frag = fragment(doc, fid)
+            for bid in bids:
+                atoms.setdefault(fid, []).extend((frag["bonds"][bid]["a"], frag["bonds"][bid]["b"]))
+        self.doc = doc
+        self.objects = [o for o in whole]
+        self.atoms = {fid: list(dict.fromkeys(a)) for fid, a in atoms.items() if fid not in whole}
+        self.style = model.resolve_style(doc)
+
+    def box(self) -> geometry.Box | None:
+        boxes = [geometry.object_box(self.doc, oid, self.style) for oid in self.objects]
+        for fid, aids in self.atoms.items():
+            pts = [(fragment(self.doc, fid)["atoms"][a]["x"], fragment(self.doc, fid)["atoms"][a]["y"]) for a in aids]
+            boxes.append((min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)))
+        return geometry.union(boxes)
+
+    def fragment_ids(self) -> list[str]:
+        out = list(self.atoms)
+
+        def walk(oid: str, depth: int = 0) -> None:
+            o = (self.doc.get("objects") or {}).get(oid)
+            if not isinstance(o, dict) or depth > 64:
+                return
+            if o.get("kind") == "fragment":
+                out.append(oid)
+            elif o.get("kind") == "group":
+                for c in o.get("children") or []:
+                    walk(c, depth + 1)
+
+        for oid in self.objects:
+            walk(oid)
+        return list(dict.fromkeys(out))
+
+    def median_bond(self) -> float | None:
+        lengths = []
+        for fid in self.fragment_ids():
+            frag = fragment(self.doc, fid)
+            chosen = set(self.atoms.get(fid) or frag["atoms"])
+            for b in frag["bonds"].values():
+                if b["a"] in chosen and b["b"] in chosen:
+                    p, q = frag["atoms"][b["a"]], frag["atoms"][b["b"]]
+                    lengths.append(math.hypot(p["x"] - q["x"], p["y"] - q["y"]))
+        return statistics.median(lengths) if lengths else None
+
+
+LABEL_KEYS = ("line_width", "bold_width", "hash_spacing", "margin_width", "bond_spacing_abs")
+
+
+def _restyle(doc: dict, obj: dict, k: float, labels: bool) -> list[dict]:
+    own = model.resolve_style(doc, obj)
+    plain = model.resolve_style(doc)
+    keys = (["bond_length"] if obj.get("kind") == "fragment" else []) + (list(LABEL_KEYS) if labels and obj.get("kind") == "fragment" else [])
+    font = "label_font" if obj.get("kind") == "fragment" else "caption_font" if obj.get("kind") in ("text", "caption") else None
+    nxt = dict(obj.get("style") or {})
+    for key in keys:
+        if not _num(own.get(key)):
+            continue
+        v = round(own[key] * k, 2)
+        if _num(plain.get(key)) and abs(v - plain[key]) < 0.006:
+            nxt.pop(key, None)
+        else:
+            nxt[key] = v
+    if labels and font and isinstance(own.get(font), dict):
+        size = round(float(own[font].get("size") or 10) * k, 2)
+        if abs(size - float((plain.get(font) or {}).get("size") or 10)) < 0.006 and own[font].get("family") == (plain.get(font) or {}).get("family"):
+            nxt.pop(font, None)
+        else:
+            nxt[font] = {**own[font], "size": size}
+    if nxt == (obj.get("style") or {}):
+        return []
+    return [{"op": "set", "path": object_path(obj["id"], "style"), **({"value": nxt} if nxt else {})}]
+
+
+def _object_ops(doc: dict, oid: str, f, k: float, labels: bool, ops: list[dict], depth: int = 0) -> None:
+    obj = (doc.get("objects") or {}).get(oid)
+    if not isinstance(obj, dict) or depth > 64:
+        return
+    kind = obj.get("kind")
+    put = lambda key, value: ops.append({"op": "set", "path": object_path(oid, key), "value": value})
+    if kind == "fragment":
+        for aid, a in (obj.get("atoms") or {}).items():
+            x, y = f((a["x"], a["y"]))
+            ops += [{"op": "set", "path": atom_path(oid, aid, "x"), "value": _r(x)}, {"op": "set", "path": atom_path(oid, aid, "y"), "value": _r(y)}]
+    elif kind == "group":
+        for c in obj.get("children") or []:
+            _object_ops(doc, c, f, k, labels, ops, depth + 1)
+        return
+    elif kind == "arrow" and geometry.arrow_points(obj):
+        for xk, yk in (("x1", "y1"), ("x2", "y2")):
+            x, y = f((obj[xk], obj[yk]))
+            put(xk, _r(x))
+            put(yk, _r(y))
+        if labels and k != 1:
+            for key in ("head_length", "head_width", "line_width"):
+                if _num(obj.get(key)):
+                    put(key, round(obj[key] * k, 2))
+    elif kind in ("plus", "orbital") and _num(obj.get("x")) and _num(obj.get("y")):
+        x, y = f((obj["x"], obj["y"]))
+        put("x", _r(x))
+        put("y", _r(y))
+        if k != 1:
+            size = obj.get("size") if _num(obj.get("size")) else 0.6 * float(model.resolve_style(doc, obj).get("bond_length") or DEFAULT_BOND_LENGTH)
+            put("size", round(size * k, 2))
+    elif kind == "line":
+        put("points", [[_r(v) for v in f((p[0], p[1]))] for p in obj.get("points") or [] if isinstance(p, list) and len(p) == 2])
+    elif kind in ("shape", "image", "bracket", "tlc") and all(_num(obj.get(key)) for key in ("x", "y", "w", "h")):
+        cx, cy = obj["x"] + obj["w"] / 2, obj["y"] + obj["h"] / 2
+        nx, ny = f((cx, cy))
+        w, h = obj["w"] * k, obj["h"] * k
+        put("x", _r(nx - w / 2))
+        put("y", _r(ny - h / 2))
+        if k != 1:
+            put("w", _r(w))
+            put("h", _r(h))
+    elif _num(obj.get("x")) and _num(obj.get("y")):
+        box = geometry.object_box(doc, oid, model.resolve_style(doc, obj))
+        c = geometry.centre(box) if box else (obj["x"], obj["y"])
+        n = f(c)
+        grow = k if labels and kind in ("text", "caption") else 1.0
+        put("x", _r(n[0] + (obj["x"] - c[0]) * grow))
+        put("y", _r(n[1] + (obj["y"] - c[1]) * grow))
+        if grow != 1:
+            if _num(obj.get("w")):
+                put("w", _r(obj["w"] * grow))
+            if any(isinstance(r, dict) and _num(r.get("size")) for r in obj.get("runs") or []):
+                put("runs", [{**r, "size": round(r["size"] * grow, 2)} if isinstance(r, dict) and _num(r.get("size")) else r for r in obj["runs"]])
+    if k != 1:
+        ops.extend(_restyle(doc, obj, k, labels))
+
+
+def _captions(before: dict, after: dict, mapped: set[str], f) -> list[dict]:
+    ops: list[dict] = []
+    style = model.resolve_style(before)
+    for oid, c in (before.get("objects") or {}).items():
+        if not isinstance(c, dict) or c.get("kind") != "caption" or not c.get("target") or not isinstance(c.get("offset"), list) or len(c["offset"]) != 2:
+            continue
+        target = c["target"]
+        was = geometry.object_box(before, target, style)
+        now = geometry.object_box(after, target, style)
+        own = geometry.object_box(after, oid, style)
+        if was is None or now is None or own is None or (oid not in mapped and was == now):
+            continue
+        top = (was[0] + was[2]) / 2 + c["offset"][0], was[3] + c["offset"][1]
+        if oid in mapped:
+            top = f(top)
+        else:
+            top = ((now[0] + now[2]) / 2 + c["offset"][0], now[3] + c["offset"][1])
+        width = own[2] - own[0]
+        anchor = 0.0 if c.get("align") == "c" and not _num(c.get("w")) else width / 2 if c.get("align") == "r" and not _num(c.get("w")) else -width / 2
+        ops += [{"op": "set", "path": object_path(oid, "offset"), "value": [_r(top[0] - (now[0] + now[2]) / 2), _r(top[1] - now[3])]},
+                {"op": "set", "path": object_path(oid, "x"), "value": _r(top[0] + anchor)},
+                {"op": "set", "path": object_path(oid, "y"), "value": _r(top[1])}]
+    return ops
+
+
+def map_ops(doc: dict, target: Target, f, k: float = 1.0, labels: bool = False) -> list[dict]:
+    from app.services import ops as opsmod
+    ops: list[dict] = []
+    mapped: set[str] = set()
+    for fid, aids in target.atoms.items():
+        frag = fragment(doc, fid)
+        for aid in aids:
+            x, y = f((frag["atoms"][aid]["x"], frag["atoms"][aid]["y"]))
+            ops += [{"op": "set", "path": atom_path(fid, aid, "x"), "value": _r(x)}, {"op": "set", "path": atom_path(fid, aid, "y"), "value": _r(y)}]
+        if k != 1 and len(aids) == len(frag["atoms"]):
+            ops.extend(_restyle(doc, frag, k, labels))
+    for oid in target.objects:
+        obj = (doc.get("objects") or {}).get(oid)
+        if isinstance(obj, dict) and obj.get("kind") == "caption" and obj.get("target") and obj.get("offset"):
+            mapped.add(oid)
+            continue
+        _object_ops(doc, oid, f, k, labels, ops)
+    after = copy.deepcopy(doc)
+    opsmod.apply_ops(after, copy.deepcopy(ops))
+    return ops + _captions(doc, after, mapped, f)
+
+
+def _clean(ops: list[dict], doc: dict) -> list[dict]:
+    from app.services import ops as opsmod
+    out = []
+    for op in ops:
+        try:
+            current = opsmod.resolve(doc, op["path"])
+        except Exception:
+            out.append(op)
+            continue
+        if "value" in op and opsmod.same_value(current, op["value"]):
+            continue
+        out.append(op)
+    return out
+
+
+def move(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    if not _num(args.get("dx", 0)) or not _num(args.get("dy", 0)):
+        raise EditError("dx and dy are numbers of points (x right, y down), such as dx 50, dy 0.")
+    dx, dy = float(args.get("dx") or 0), float(args.get("dy") or 0)
+    target = Target(doc, id_list(args.get("ids")))
+    ops = _clean(map_ops(doc, target, lambda p: (p[0] + dx, p[1] + dy)), doc)
+    return ops, {"moved": target.objects + [a for v in target.atoms.values() for a in v], "dx": dx, "dy": dy, "fragments": target.fragment_ids()}
+
+
+SCALE_MIN, SCALE_MAX = 0.05, 20.0
+
+
+def _structures(doc: dict) -> list[str]:
+    out = []
+    for p in doc.get("pages") or []:
+        for oid in (p.get("order") or []) if isinstance(p, dict) else []:
+            o = (doc.get("objects") or {}).get(oid)
+            if isinstance(o, dict) and not o.get("locked") and not o.get("hidden") and geometry.has_fragment(doc, oid):
+                out.append(oid)
+    return out
+
+
+def scale(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    percent, wanted = args.get("percent"), args.get("bond_length")
+    if (percent is None) == (wanted is None):
+        raise EditError("Give percent (100 keeps the size, 150 makes it half again as large) or bond_length (the wanted median bond length in points), not both.")
+    if percent is not None and (not _num(percent) or not 5 <= percent <= 2000):
+        raise EditError("percent is a number from 5 to 2000.")
+    if wanted is not None and (not _num(wanted) or not 1 <= wanted <= 500):
+        raise EditError("bond_length is a number of points from 1 to 500, such as 14.4 (the journal style) or 20.")
+    labels = args.get("labels") is True
+    given = args.get("ids")
+    groups = [Target(doc, id_list(given))] if given else [Target(doc, [oid]) for oid in _structures(doc)]
+    if not groups:
+        raise EditError("The drawing has no structures to scale; draw one first (draw_from_smiles or add_atom).")
+    was = Target(doc, [i for t in groups for i in t.objects + [a for v in t.atoms.values() for a in v]]).median_bond()
+    if wanted is not None and not was:
+        raise EditError("The chosen objects have no bonds to measure; scale them by percent instead.")
+    k = float(percent) / 100 if percent is not None else float(wanted) / was
+    k = min(SCALE_MAX, max(SCALE_MIN, k))
+    ops: list[dict] = []
+    for t in groups:
+        box = t.box()
+        if box is None:
+            continue
+        c = geometry.centre(box)
+        ops.extend(map_ops(doc, t, lambda p, c=c: (c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k), k, labels))
+    frags = [fid for t in groups for fid in t.fragment_ids()]
+    return _clean(ops, doc), {"k": round(k, 4), "percent": round(k * 100, 2), "bond_length": round(was * k, 3) if was else None, "fragments": list(dict.fromkeys(frags)),
+                              "targets": len(groups)}
