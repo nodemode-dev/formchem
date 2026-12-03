@@ -16,7 +16,7 @@ usage: ./formchem [command] [options]
   frontend            boot the frontend only
   build               production build of the frontend into frontend/dist
   serve               serve the built frontend from the backend on 127.0.0.1:8220
-  freeze              freeze the backend into the Tauri sidecar binary formchem-engine
+  freeze              freeze the backend into the desktop engine formchem-engine (src-tauri/engine on macOS, the sidecar binary elsewhere)
   desktop dev|build|check  run, bundle (the same as ./build_app, takes --config FILE|JSON) or check the toolchain for the desktop app
   doctor              check the toolchain, installs and ports
   counts [--check]    the README's code sizes (--check: exit 1 if README.md has drifted)
