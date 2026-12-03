@@ -14,6 +14,7 @@ import {
   validate,
   type Anchor,
   type Atom,
+  type AtomRef,
   type Bond,
   type DocObject,
   type Expansion,
@@ -153,7 +154,10 @@ export function extractClip(doc: FormChemDocument, page: Page, sel: Selection): 
   const expansions: Record<Id, Expansion> = {};
   for (const o of Object.values(objects)) if (isFragment(o)) expansionsUsed(doc, Object.values(o.atoms), expansions);
   const media: Record<Id, Media> = {};
-  for (const o of Object.values(objects)) if (o.kind === 'image' && doc.media?.[o.media]) media[o.media] = clone(doc.media[o.media]);
+  for (const o of Object.values(objects)) {
+    if (o.kind === 'image' && doc.media?.[o.media]) media[o.media] = clone(doc.media[o.media]);
+    else if (o.kind === 'spectrum' && 'media' in o.source && doc.media?.[o.source.media]) media[o.source.media] = clone(doc.media[o.source.media]);
+  }
   const reactions: Reaction[] = [];
   const objectIds = new Set(Object.keys(objects));
   for (const r of page.reactions ?? []) {
@@ -388,6 +392,22 @@ export function pastePlan(target: FormChemDocument, pageId: Id, clip: FormChemDo
         const m = media[o.media];
         if (m) o.media = m.id;
         else if (!target.media?.[o.media]) { skipped.add(id); continue; }
+        break;
+      }
+      case 'spectrum': {
+        const from = o.source;
+        if ('media' in from) {
+          const m = media[from.media];
+          if (m) o.source = { ...from, media: m.id };
+          else if (!target.media?.[from.media]) { skipped.add(id); continue; }
+        } else if (has(from.predicted.fragment)) o.source = { predicted: { ...from.predicted, fragment: map(from.predicted.fragment) } };
+        const relink = (r: AtomRef | undefined): AtomRef | undefined => (r && has(r.object) ? { object: map(r.object), atoms: r.atoms.map(map) } : undefined);
+        for (const item of [...(o.peaks ?? []), ...(o.integrals ?? []), ...(o.multiplets ?? [])]) {
+          const r = relink(item.atoms);
+          if (r) item.atoms = r;
+          else delete item.atoms;
+        }
+        if (o.overlays) o.overlays = o.overlays.filter((v) => has(v)).map(map);
         break;
       }
       default:
