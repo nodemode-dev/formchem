@@ -50,7 +50,7 @@ REFERENCE = [
     {"name": "chloroform", "smiles": "ClC(Cl)Cl", "c": {1: 77.2}, "h": {1: 7.26}},
     {"name": "triethylamine", "smiles": "CCN(CC)CC", "c": {0: 11.8, 1: 46.4}, "h": {0: 1.03, 1: 2.53}},
     {"name": "benzonitrile", "smiles": "N#Cc1ccccc1", "c": {1: 118.7, 2: 112.4, 3: 132.1, 4: 129.1, 5: 132.8}, "h": {3: 7.66, 4: 7.48, 5: 7.61}},
-    {"name": "methyl acrylate", "smiles": "C=CC(=O)OC", "c": {0: 130.6, 1: 128.3, 2: 166.5, 4: 51.5}, "h": {0: [5.82, 6.40], 1: 6.13, 4: 3.76}},
+    {"name": "methyl acrylate", "smiles": "C=CC(=O)OC", "c": {0: 130.6, 1: 128.3, 2: 166.5, 5: 51.5}, "h": {0: [5.82, 6.40], 1: 6.13, 5: 3.76}},
     {"name": "thiophene", "smiles": "c1ccsc1", "c": {0: 127.2, 2: 125.4}, "h": {0: 7.12, 2: 7.33}},
     {"name": "furan", "smiles": "c1ccoc1", "c": {0: 109.6, 2: 142.8}, "h": {0: 6.38, 2: 7.42}},
     {"name": "pyrrole", "smiles": "c1cc[nH]c1", "c": {0: 108.2, 2: 117.9}, "h": {0: 6.24, 2: 6.74}, "x": {3: 8.1}},
