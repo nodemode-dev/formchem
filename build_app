@@ -235,6 +235,7 @@ freeze() {
       --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
       --add-data "$ROOT/frontend/dist${SEP}frontend_dist" \
       --add-data "$ROOT/THIRD-PARTY-NOTICES.txt${SEP}." \
+      --add-data "$ROOT/backend/app/data/templates${SEP}templates" \
       --collect-submodules app --collect-submodules uvicorn \
       --collect-all rdkit --collect-all indigo \
       ${EXTRA[@]+"${EXTRA[@]}"} \
