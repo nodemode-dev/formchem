@@ -14,7 +14,6 @@ import {
   validate,
   type Anchor,
   type Atom,
-  type AtomRef,
   type Bond,
   type DocObject,
   type Expansion,
@@ -154,10 +153,8 @@ export function extractClip(doc: FormChemDocument, page: Page, sel: Selection): 
   const expansions: Record<Id, Expansion> = {};
   for (const o of Object.values(objects)) if (isFragment(o)) expansionsUsed(doc, Object.values(o.atoms), expansions);
   const media: Record<Id, Media> = {};
-  for (const o of Object.values(objects)) {
-    if (o.kind === 'image' && doc.media?.[o.media]) media[o.media] = clone(doc.media[o.media]);
-    else if (o.kind === 'spectrum' && 'media' in o.source && doc.media?.[o.source.media]) media[o.source.media] = clone(doc.media[o.source.media]);
-  }
+  for (const o of Object.values(objects)) if (o.kind === 'image' && doc.media?.[o.media]) media[o.media] = clone(doc.media[o.media]);
+  for (const o of Object.values(objects)) if (o.kind === 'spectrum' && 'media' in o.source && doc.media?.[o.source.media]) media[o.source.media] = clone(doc.media[o.source.media]);
   const reactions: Reaction[] = [];
   const objectIds = new Set(Object.keys(objects));
   for (const r of page.reactions ?? []) {
@@ -395,18 +392,19 @@ export function pastePlan(target: FormChemDocument, pageId: Id, clip: FormChemDo
         break;
       }
       case 'spectrum': {
-        const from = o.source;
-        if ('media' in from) {
-          const m = media[from.media];
-          if (m) o.source = { ...from, media: m.id };
-          else if (!target.media?.[from.media]) { skipped.add(id); continue; }
-        } else if (has(from.predicted.fragment)) o.source = { predicted: { ...from.predicted, fragment: map(from.predicted.fragment) } };
-        const relink = (r: AtomRef | undefined): AtomRef | undefined => (r && has(r.object) ? { object: map(r.object), atoms: r.atoms.map(map) } : undefined);
-        for (const item of [...(o.peaks ?? []), ...(o.integrals ?? []), ...(o.multiplets ?? [])]) {
-          const r = relink(item.atoms);
-          if (r) item.atoms = r;
-          else delete item.atoms;
-        }
+        if ('media' in o.source) {
+          const m = media[o.source.media];
+          if (m) o.source = { ...o.source, media: m.id };
+          else if (!target.media?.[o.source.media]) { skipped.add(id); continue; }
+        } else if (has(o.source.predicted.fragment)) o.source = { predicted: { ...o.source.predicted, fragment: map(o.source.predicted.fragment) } };
+        const refs = <T extends { id: Id; atoms?: { object: Id; atoms: Id[] } }>(list: T[] | undefined): T[] | undefined => list?.map((k) => {
+          const next = { ...k, id: newId('k') };
+          if (k.atoms) { if (has(k.atoms.object)) next.atoms = { object: map(k.atoms.object), atoms: k.atoms.atoms.map(map) }; else delete next.atoms; }
+          return next;
+        });
+        if (o.peaks) o.peaks = refs(o.peaks);
+        if (o.integrals) o.integrals = refs(o.integrals);
+        if (o.multiplets) o.multiplets = refs(o.multiplets);
         if (o.overlays) o.overlays = o.overlays.filter((v) => has(v)).map(map);
         break;
       }
