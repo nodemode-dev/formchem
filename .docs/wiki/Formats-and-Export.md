@@ -18,10 +18,15 @@ File > Open (or dropping a file on Home) reads:
 | CML | `.cml` | molecules, data and reaction schemes |
 | CDXML, CDX | `.cdxml`, `.cdx` | structures, arrows, plus signs and text |
 | Pictures FormChem exported | `.svg`, `.png`, `.pdf`, `.eps` | the drawing kept inside opens again, unchanged |
+| PDB, mmCIF (0.10.0) | `.pdb`, `.ent`, `.cif`, `.mmcif` | one 3D object over the file kept unchanged: the protein as cartoon, ligands as ball and stick, waters hidden, the main ligand in focus ([3D](3D)) |
+
+From 0.10.0 an SD or molfile whose records have 3D coordinates (up to 200 records) keeps them: each structure is laid out in 2D for the page and carries the file's geometry as its conformer, ready for the 3D View. Flat files read as before.
 
 A file from another program opens as a new, unsaved drawing at your drawing's bond length. When anything was lost or changed on the way in, a short note appears ("opened with notes", or how many things changed) with **Details**: a panel that lists each item with its count, such as text whose fonts were approximated, a record that could not be read, or stereocentres of unknown configuration. Nothing in the file on disk changes; save the drawing to keep it as a `.fchem` file.
 
-**File > Import...** brings one or more files into the drawing you have open instead of opening each as a drawing of its own: chemistry files, `.fchem` drawings and pictures that carry a drawing. Each file lands in free space to the right of or below what is already there, at your drawing's bond length, selected, and is one undo step. An SD file brings at most 50 structures, laid out in a table, and the note ("imported with notes") says how many were left out; File > Open reads the whole file. Only the first page of a drawing with several pages comes in.
+**File > Import...** brings one or more files into the drawing you have open instead of opening each as a drawing of its own: chemistry files, `.fchem` drawings and pictures that carry a drawing. Each file lands in free space to the right of or below what is already there, at your drawing's bond length, selected, and is one undo step. An SD file brings at most 50 structures, laid out in a table, and the note ("imported with notes") says how many were left out; File > Open reads the whole file. Only the first page of a drawing with several pages comes in. A PDB or mmCIF file comes in as a 3D object over the file.
+
+3D exports (the 3D View as PNG or glTF, and Export 3D Structure as MOL, SD, PDB or XYZ) are on the [3D](3D) page.
 
 ## Exporting pictures
 
