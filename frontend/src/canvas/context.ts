@@ -245,7 +245,7 @@ function selectionItems(host: CanvasMenuHost, temp: Temp[]): MenuItem[] {
     enabled: () => !isEmpty(host.selection()),
     run: () => commit(host, t('Delete'), deleteSelectionOps(host.doc, host.selection())),
   });
-  return ['cut', 'copy', 'duplicate', del, '-', 'flip-horizontal', 'flip-vertical', 'rotate-90', '-', 'clean-structure'];
+  return ['cut', 'copy', 'duplicate', del, '-', 'flip-horizontal', 'flip-vertical', 'rotate-90', 'scale-selection', '-', 'clean-structure'];
 }
 
 function backgroundItems(host: CanvasMenuHost, temp: Temp[]): MenuItem[] {
