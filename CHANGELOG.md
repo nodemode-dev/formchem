@@ -2,6 +2,59 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.9.0 · 2026-12-03
+
+Names, predictions and spectra: FormChem reads chemical names and writes them, offline and with no account, predicts 1H and 13C NMR spectra with its own rules, and opens measured spectra from JCAMP-DX files. Type or paste "aspirin" or "(2R)-butan-2-ol" and the structure is drawn; select a structure and the Analysis panel names it; predict its NMR spectrum and it lands beside the structure with every multiplet linked to its atoms; open an IR or NMR file and pick peaks, integrate and link peaks to atoms in the Spectrum editor. Every name and every predicted number says which method and version made it, and agents reach all of it through ten new MCP tools.
+
+### New
+
+- Insert > Structure from Name reads a name as you type, with a live preview, the formula, a confidence (high, medium or low) and the method that read it (FormChem's dictionary or its systematic parser), and draws it as one undo step. Names are read by FormChem's own offline engine: a dictionary of 629 common names (solvents, reagents, amino acids, sugars and nucleosides, drugs, natural products and everyday organics, each stored with its InChIKey) and a systematic IUPAC parser for chains to C20, rings and 49 ring parents, unsaturation, the common functional groups, esters, salts, amides, nitriles, multipliers to deca and bis to hexakis, functional class names, and R, S, E, Z, cis and trans.
+- When a reading had to assume something ("propanol" read as propan-1-ol) or a name has two readings, the confidence drops to medium and the note says what was assumed. A name the engine cannot read is refused with the reason and the character where reading stopped; inverted index names ("Benzene, 1,2-dichloro-"), D- and L- outside the dictionary, impossible valences and locants that do not exist are refused rather than guessed.
+- The Analysis panel has a Name section: the common name from the dictionary and the systematic name from FormChem's rule-based namer, each with its method. A systematic name is shown only when it reads back to the same structure (the same standard InChIKey); otherwise the section says why there is none, for example salts and mixtures, ring systems outside the table, or stereocentres outside the parent chain. Edit > Copy Name copies the first name.
+- Pasting a chemical name onto the canvas opens Structure from Name already filled in with its structure, so Enter draws it; text that is not a name, or a name the engine cannot read, still pastes as text.
+- Analysis > Predict 1H NMR Spectrum and Predict 13C NMR Spectrum add a predicted spectrum beside the selected structure (or the only one on the page), as one undo step. The prediction is FormChem's own increment method (FormChem increments 0.9.0), written for FormChem with no shift database: shifts per atom with a confidence and an uncertainty in ppm, signals grouped by symmetry, first-order multiplets with J values, integrals for 1H, proton-decoupled peaks for 13C, and notes for exchangeable protons, diastereotopic CH2, second-order patterns and amide rotamers. On a held-out set of 17 molecules it was never tuned on, the mean absolute error is 0.092 ppm for 1H and 1.12 ppm for 13C. The title on the page and the Spectrum editor's header name the method, its version and the frequency.
+- A predicted spectrum keeps only its settings and its links to the structure; the curve is computed from the structure each time it is drawn. After you change the structure, Analysis > Refresh Predicted Spectrum (also on the spectrum's context menu) moves the multiplets, integrals and peaks to match, as one undo step.
+- JCAMP-DX spectra: File > Open of a `.jdx`, `.dx` or `.jcamp` file makes a drawing with one spectrum per data block, and Insert > Spectrum from File adds them to the open drawing. FormChem's own reader handles IR, Raman, UV-Vis, mass spectra and 1D NMR, every compression form (AFFN, PAC, SQZ, DIF, DUP), XYDATA, XYPOINTS, PEAK TABLE, NTUPLES with real and imaginary NMR pages, LINK files with several blocks, shift references and observe frequencies, and checks the file as it reads it, repairing what it can and reporting the rest. The file is kept byte for byte inside the `.fchem` package.
+- Spectra are drawn on the page as their technique is read: IR and Raman wavenumber and NMR shift decrease from left to right, UV-Vis wavelength and m/z increase, and the y axis is labelled from the file (Transmittance (%), Absorbance, Relative abundance, Intensity). Spectra zoom with the page and fetch finer data as you zoom in.
+- The Spectrum editor (double-click a spectrum, or Analysis > Spectrum > Edit Spectrum) docks beside the canvas with its own plot: wheel zoom, drag to pan, box zoom, pick peaks in a dragged range, click to add or remove a peak, integrate a range and type the value an integral should read (the others follow), switch transmittance and absorbance, show a chosen range on the page, and a list of peaks, integrals and multiplets.
+- Peaks, integrals and multiplets link to atoms both ways: Link Peak to Atoms uses the selected atoms or the atoms you click next; hovering an atom lights its peaks in every spectrum on the page, and hovering a peak, an integral or a multiplet lights its atoms.
+- Analysis > Spectrum holds Edit Spectrum, Pick Peaks, Integrate, Link Peak to Atoms, Unlink Peak, Transmittance or Absorbance and Export Spectrum (a fresh JCAMP-DX file with its peak table, CSV of every point, or the original file), and a right-click on a spectrum offers the ones that apply to it.
+- The MCP server has 52 tools, 10 of them new: `draw_from_name` and `name_structure` for names, `predict_nmr` and `predict_spectrum` for NMR prediction, and `open_spectrum`, `spectrum_data`, `spectrum_peaks`, `spectrum_pick_peaks`, `spectrum_integrate` and `spectrum_export` for spectra. Each answer carries the method, confidence where there is one, engine and version. See `docs/AGENTS.md`, `docs/NAMES.md` and `docs/SPECTRA.md`.
+
+### Changed
+
+- The File > Open dialogs (browser and desktop) and Home's Open list `.jdx`, `.dx` and `.jcamp`.
+- The media route of a drawing accepts JCAMP-DX text as well as pictures, which is how an imported spectrum file reaches the drawing.
+- Copy and paste carry spectra with their file and give pasted peaks, integrals and multiplets fresh ids.
+- The MCP instructions, the `formchem://guide` resource and the workflow describe names, NMR prediction and spectra.
+
+### Fixed
+
+- Canvas text drawn with the class `fc-text` (TLC Rf labels and other captions) took the dialogs' 13 px font size on screen instead of its own; the dialog rule now applies to dialog paragraphs only.
+
+### Known issues
+
+- The namer gives a systematic name for about 56 percent of the dictionary's structures; it refuses rather than guesses for bridged, spiro and unlisted fused rings, salts, S and N oxides, phosphorus and metals, imines and azo compounds, and stereocentres outside the parent chain. The parser does not read hydro prefixes and added hydrogen ("pyridin-2(1H)-one"), multipliers above deca or stereo descriptors inside substituents.
+- A misspelt name ("benzoic acdi") is refused from the first character rather than at the misspelt word.
+- After a structure edit the predicted curve follows at once, but its multiplets, integrals and peaks move only after Refresh Predicted Spectrum.
+- 1H multiplet labels can crowd at the default spectrum size (2.05 (s) and 1.25 (t, J = 7.0) touch for ethyl acetate).
+- Predicted spectra are placed inside the page width but not its height; a third prediction on an A4 page can sit below the page.
+- The Analysis panel has no NMR table yet (signal rows with the increments behind each shift); predictions show on the page and in the Spectrum editor.
+- 2D NMR blocks are listed as not drawn, an NMR FID is shown as acquired without a Fourier transform, and of a GC-MS file only the first scan is drawn. Only synthetic test files were read; vendor files may carry quirks the reader has not met.
+- The predicted shifts were measured against typical literature values written from general knowledge, not a cited data set; expect larger errors on crowded or unusual structures, as each atom's confidence and uncertainty say.
+- `open_spectrum` opens a file as a new drawing; agents cannot yet insert a spectrum file into an existing drawing (the window's Insert > Spectrum from File can).
+- The macOS desktop app was not run for this version; everything was checked in the browser window and through the MCP server in process.
+
+### Under the hood
+
+- New engine packages: `services/names/` (the pluggable name engine protocol and registry, the offline engine, dictionary, lexicon, ring table, parser, builder, stereo and namer), `services/nmr/` (environment, substituent groups, 13C and 1H rules, couplings, simulation, the predictor registry, the spectrum object and its refresh, and an accuracy script), and `services/spectra/` (the JCAMP-DX reader and writer, display, peak picking, integrals and baselines, the spectrum source registry). Data: `data/names/` holds the dictionary in seven files, written for FormChem.
+- New routes: `/api/names/to-structure`, `/api/names/to-name`, `/api/names/engines`, `POST /api/documents/{id}/names/insert`, `/api/nmr/predictors`, `/api/nmr/predict`, `POST /api/documents/{id}/nmr/predict-spectrum` and `/nmr/refresh`, `/api/documents/{doc}/spectra/{obj}/data`, `/peaks`, `/integrals`, `/export` and `/api/spectra/parse`.
+- The name engine and the NMR predictor are both registries: OPSIN or an online lookup can be registered in front of the offline name engine, and a data-backed NMR predictor in front of the increments, with no change to the routes, the window or the MCP tools.
+- The window gains a spectrum object kind with a keyed page renderer and a data cache by zoom level, the atom link layer, the Spectrum editor, and the name, NMR and spectrum commands.
+- numpy (BSD-3-Clause) was already installed with RDKit; the engine now imports it directly, so it is pinned at 2.5.5 and listed in `NOTICE.md`, with a section on FormChem's own names and NMR data. No other new dependency.
+- `docs/FORMAT.md` says which spectrum files are kept and how (`media/[id].jdx`), that a peak's `y` is in the y mode shown when it was picked, and that normalising one integral rewrites them all.
+- Translations of the new strings into all 25 languages.
+
 ## 0.8.0 · 2026-12-03
 
 Agents: Claude Code, Codex, Cursor, Antigravity or any MCP client can now draw in FormChem directly. An agent opens and makes drawings, draws structures and reaction schemes from SMILES or molfiles, builds and edits them atom by atom, reads every structure back in machine form, and checks its own work with a picture drawn by the window's own renderer. Every change is one undo step you see as it lands, Agent activity lists every call with undo for the latest one, and Stop in the title bar shuts an agent out.
