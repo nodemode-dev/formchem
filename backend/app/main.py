@@ -17,6 +17,7 @@ from app.routers import analysis, chat, chem, commands, documents, extensions, l
 from app.services import claude_code, consent, history
 from app.services import terminal as terminals
 from app.services.chat import engine as chat_engine
+from app.routers import files as file_writes
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -71,6 +72,7 @@ app.include_router(extensions.router)
 app.include_router(terminal.router)
 app.include_router(live.router)
 app.include_router(mcp.router)
+app.include_router(file_writes.router)
 
 _dist = config.dist_dir()
 if _dist is not None:
