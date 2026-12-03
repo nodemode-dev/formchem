@@ -55,27 +55,38 @@ def _candidates(mol: Chem.Mol, fixed: dict[int, Point] | None):
         yield name + "-straight", straight
 
 
-def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None) -> layout_score.Score | None:
+def _distance(m: Chem.Mol, reference: list[Point]) -> float:
+    pts = [(float(x), float(y)) for x, y in layout_score.conformer_points(m)]
+    return min(_fit(pts, reference, False)[0], _fit(pts, reference, True)[0])
+
+
+def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None,
+           reference: list[Point] | None = None) -> layout_score.Score | None:
     try:
         mol.UpdatePropertyCache(strict=False)
         Chem.FastFindRings(mol)
     except Exception:
         pass
     shape = None
-    best: tuple[layout_score.Score, Chem.Mol, str] | None = None
+    found: list[tuple[layout_score.Score, Chem.Mol, str]] = []
     for name, m in _candidates(mol, fixed):
         if shape is None:
             shape = layout_score.shape(m)
-        score = layout_score.evaluate(shape, layout_score.conformer_points(m))
-        if best is None or score.total < best[0].total - SWITCH_MARGIN:
-            best = (score, m, name)
-    if best is None:
+        found.append((layout_score.evaluate(shape, layout_score.conformer_points(m)), m, name))
+    if not found:
         coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
         rdDepictor.Compute2DCoords(mol, coordMap=coord_map or None, clearConfs=True)
         return None
-    score, chosen, name = best
+    keep = bool(reference) and len(reference) == mol.GetNumAtoms() > 2
+    if keep:
+        least = min(f[0].hard for f in found)
+        near = sorted((f for f in found if f[0].hard <= least), key=lambda f: _distance(f[1], reference))
+    else:
+        floor = min(f[0].total for f in found) + SWITCH_MARGIN
+        near = [f for f in found if f[0].total <= floor]
+    score, chosen, name = near[0]
     conf = Chem.Conformer(chosen.GetConformer())
-    if mol.GetNumAtoms() <= CANDIDATE_LIMIT and shape is not None:
+    if mol.GetNumAtoms() <= CANDIDATE_LIMIT and shape is not None and (score.hard > 0 or not keep):
         pts, score, tries = layout_refine.refine(mol, shape, layout_score.conformer_points(chosen), score, set(fixed or {}))
         if tries:
             for i, (x, y) in enumerate(pts):
@@ -211,7 +222,10 @@ def clean(frag: dict, ids: list[str] | None = None, bond_length: float | None = 
             continue
         sub = _subfragment(frag, comp)
         conv = _prepared(sub)
-        depict(conv.mol)
+        drawn = [(0.0, 0.0)] * conv.mol.GetNumAtoms()
+        for a in comp:
+            drawn[conv.index[a]] = (atoms[a]["x"] / length, -atoms[a]["y"] / length)
+        depict(conv.mol, reference=drawn)
         new = _scaled(conv.mol, list(range(conv.mol.GetNumAtoms())), length)
         src = [new[conv.index[a]] for a in comp]
         dst = [(atoms[a]["x"], atoms[a]["y"]) for a in comp]
