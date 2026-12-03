@@ -62,7 +62,7 @@ def is_path(text: str) -> bool:
 
 
 def _fresh(dst: Path) -> None:
-    if dst.exists() and not in_temp(dst):
+    if dst.exists():
         raise ConvertError(f"{dst} already exists. FormChem does not write over another file for an agent: choose a new output path.")
 
 
@@ -107,7 +107,7 @@ def batch_convert(input_dir: str, to: str, output_dir: str | None, steps: list[s
         target, files = batch.batch_files(folder, out, recursive)
         if not files:
             raise ConvertError(f"No structure files in {folder} ({', '.join(records.READ)}).")
-        if target.exists() and any(target.iterdir()) and not in_temp(target):
+        if target.exists() and any(target.iterdir()):
             raise ConvertError(f"{target} already holds files. FormChem does not write over files for an agent: give output_dir, a new or empty folder.")
         found = batch.batch(folder, batch.Options(to, None, steps, v3000, 1), out, recursive)
     except batch.BadArguments as exc:
