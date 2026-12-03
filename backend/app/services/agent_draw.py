@@ -60,8 +60,7 @@ def structure_ops(doc: dict, text: str, fmt: str | None, page_id: str | None = N
     frags = [f for f in parsed.fragments if f.get("atoms")]
     notes = [w for w in parsed.warnings if isinstance(w, dict) and w.get("code") not in QUIET]
     if not frags:
-        first = next((w.get("text") for w in notes if w.get("text")), "")
-        raise DrawError(f"It holds no structure{': ' + first if first else ''}.")
+        raise DrawError(next((w.get("text") for w in notes if w.get("text")), "it holds no structure"))
     used = used_ids(doc)
     frags = [scheme._claim(f, used) for f in frags]
     if name:

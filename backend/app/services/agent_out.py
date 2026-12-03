@@ -100,7 +100,7 @@ def row_line(r: dict) -> str:
         return f"- {r['id']}: no longer in the drawing"
     if r.get("kind") != "fragment":
         return f"- {r['id']}: {r.get('kind')}" + (f" holding {', '.join(r['fragments'])}" if r.get("fragments") else "")
-    parts = [r.get("formula") or "no formula", r.get("smiles") or "no SMILES", r.get("inchikey") or "no InChIKey", f"{r['atoms']} atoms"]
+    parts = [r.get("formula") or "no formula", r.get("smiles") or "no SMILES", r.get("inchikey") or "no InChIKey", f"{r['atoms']} atom{'' if r['atoms'] == 1 else 's'}"]
     line = f"- {r['id']}" + (f" \"{r['name']}\"" if r.get("name") else "") + ": " + " · ".join(parts)
     notes = [w.get("text", "") for w in r.get("warnings") or [] if isinstance(w, dict) and w.get("text")]
     if notes:
@@ -249,7 +249,7 @@ async def write_result(doc_id: str, tx: dict | None, ids: list[str], text: str =
             note = f"No picture: {exc}"
     rev = tx["rev"] if tx else STORE.get(doc_id).rev
     head = text or (f"Changed {doc_id}" if tx else f"No change to {doc_id}")
-    lines = [head + (f" (rev {rev}, one undo step)." if tx else ".")]
+    lines = [head.rstrip(". ") + (f" (rev {rev}, one undo step)." if tx else ".")]
     lines.extend(row_line(r) for r in rows)
     if picture:
         lines.append(f"Picture: {picture['width']} x {picture['height']} PNG drawn by the {picture['renderer']}." + "".join(f" {w}" for w in picture["warnings"]))
