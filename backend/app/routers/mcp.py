@@ -32,7 +32,7 @@ INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, r
                 "get_structure (SMILES, CXSMILES, InChI, InChIKey, molfile, formula, masses) and validate (the structure check). new_document, open_document, save_document and close_document handle drawings; "
                 "convert and batch_convert convert files with the same code as ./formchem convert and batch. "
                 "The window's own commands stay reachable through list_commands and run_command; reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and analysis tools "
-                "(compute_properties, stereo, substructure) work on a drawing directly; predict_nmr gives predicted 1H and 13C shifts and predict_spectrum places a predicted spectrum beside its structure;extensions_list and extension_command reach Form extensions; handoff {state: ready or question, note} tells the person where your work stands. "
+                "(compute_properties, stereo, substructure) work on a drawing directly; predict_nmr gives predicted 1H and 13C shifts and predict_spectrum places a predicted spectrum beside its structure; open_spectrum opens a JCAMP-DX file and spectrum_data, spectrum_peaks, spectrum_pick_peaks, spectrum_integrate and spectrum_export work on spectrum objects; extensions_list and extension_command reach Form extensions; handoff {state: ready or question, note} tells the person where your work stands. "
                 "Edit tools change a drawing by id, one undo step per call, and answer with the structure and a picture: get_atoms lists the atom and bond ids; add_atom, add_bond, set_charge, set_atom, "
                 "set_stereo, replace_substructure, delete, move, scale, align, clean_layout, add_arrow, add_text and add_reaction. "
                 "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
@@ -42,16 +42,17 @@ WORKFLOW = [
     "3. edit by id: get_atoms -> atom and bond ids; add_atom, add_bond, set_charge, set_atom, set_stereo, replace_substructure, delete, move, scale, align, clean_layout, "
     "add_arrow, add_text, add_reaction (one undo step each)",
     "4. check: render {ids | scope} -> picture; get_structure {object} -> SMILES, InChIKey, molfile; validate -> issues by atom and bond id",
-    "5. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: compute_properties, stereo, substructure; files: convert, batch_convert",
-    "6. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
-    "7. handoff {state: ready, note} when you are done; state question when you need the person's input",
+    "5. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: compute_properties, stereo, substructure, name_structure, predict_nmr; files: convert, batch_convert",
+    "6. spectra: predict_spectrum, open_spectrum, spectrum_data, spectrum_peaks, spectrum_pick_peaks, spectrum_integrate, spectrum_export",
+    "7. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
+    "8. handoff {state: ready, note} when you are done; state question when you need the person's input",
 ]
 GUIDE = f"""# FormChem agent guide
 
 FormChem is a chemical structure drawing suite and a member of the FormAI family. The engine on this computer serves this MCP server; the person works in the FormChem window and sees every change there.
 
 ## What exists in this version
-FormChem {config.VERSION} draws. Drawings are documents the engine owns (docs/FORMAT.md): the person opens them in the window, draws on the canvas with the tool rail and hover keys, and the engine's chemistry (RDKit) works out SMILES, InChIKey, formula, masses, elemental analysis and CIP labels after every change, shown in the Analysis panel with the calculated properties and the isotope pattern. Drawings hold reaction schemes with perceived or hand-set roles, stereo groups, query atoms and bonds, abbreviations and R-group definitions. Files in molfile, SDF, RXN, SMILES, CML and CDXML open as new drawings.
+FormChem {config.VERSION} draws. Drawings are documents the engine owns (docs/FORMAT.md): the person opens them in the window, draws on the canvas with the tool rail and hover keys, and the engine's chemistry (RDKit) works out SMILES, InChIKey, formula, masses, elemental analysis and CIP labels after every change, shown in the Analysis panel with the calculated properties and the isotope pattern. Drawings hold reaction schemes with perceived or hand-set roles, stereo groups, query atoms and bonds, abbreviations and R-group definitions. Files in molfile, SDF, RXN, SMILES, CML and CDXML open as new drawings. Names are read and written offline (a dictionary of common names, a systematic parser and a round-trip-checked namer), JCAMP-DX spectra open as spectrum objects, and 1H and 13C NMR spectra are predicted by FormChem's own increment rules; every computed name and number carries its method and version.
 
 How an agent works on drawings:
 - Drawing tools (since {DRAWING_FROM}): draw_from_smiles and draw_from_molfile put a structure or a reaction scheme on a drawing as one undo step, in free space right of or below what is there, and answer with the new object ids, the structure in machine form and a picture. With no drawing open they make one and show it in the window.
@@ -77,6 +78,11 @@ Every change an agent makes is one undo step, so the person undoes a whole call 
 - compute_properties {{doc?, object?}}: the calculated properties with their methods; properties is the same list under its older name. Read only.
 - predict_nmr {{doc?, object? | smiles, nucleus?, frequency?}}: predicted 1H or 13C shifts with confidence, uncertainty, multiplicity and a journal line (FormChem increments, its own rules and no shift database), each value with its method and version. Read only.
 - predict_spectrum {{doc?, object, nucleus?, frequency?, x?, y?}}: adds a predicted 1H or 13C spectrum beside the structure (one undo step), its multiplets, integrals or peaks linked to the atoms; the points come from the spectra data route, recomputed from the structure.
+- open_spectrum {{text | base64 | path, name?}}: opens a JCAMP-DX file as a new drawing with one spectrum object per block (the file kept byte for byte) and shows it in the window.
+- spectrum_data {{doc?, object?, from?, to?, points?, y_mode?}}: the decimated points, axes, direction, view, frequency and method of a measured or predicted spectrum. Read only.
+- spectrum_peaks {{doc?, object?, detect?, from?, to?}}: the stored peaks, integrals and multiplets with their atom links; detect lists what the peak picker finds without adding it. Read only.
+- spectrum_pick_peaks {{doc?, object?, from?, to?, max?, threshold?, prominence?, replace?}} and spectrum_integrate {{doc?, object?, from, to | ranges | id, value?}}: add peaks or NMR integrals as one undo step each.
+- spectrum_export {{doc?, object?, format?, original?}}: the spectrum as JCAMP-DX or CSV text, or the original file. Read only.
 - list_open_documents: the open drawings and which one the window shows. Read only.
 - new_document {{title?}}, open_document {{path}}, save_document {{doc?, path?}}, close_document {{doc?}}: make, open, save and close drawings; new and opened drawings show in the window.
 - convert {{input, from?, to, output?, v3000?, standardise?}}: converts structure text or a file; the result comes back as text or goes to output. batch_convert {{input_dir, to, output_dir?, standardise?, recursive?, v3000?}}: converts a folder with a failure report, as ./formchem batch does.
@@ -199,6 +205,44 @@ TOOLS = [
            "frequency": {"type": "number", "description": "MHz; default 400 for 1H, 100 for 13C"},
            "x": {"type": "number", "description": "Left edge in points; left out: right of the structure"}, "y": {"type": "number", "description": "Top edge in points"}},
           ["object"]),
+    _tool("open_spectrum", "Opens a JCAMP-DX spectrum (IR, Raman, UV-Vis, MS or 1D NMR, every compression form, LINK files with several blocks) as a new drawing with one spectrum object "
+          "per data block, the file kept byte for byte, and shows it in the window. Give the file as text, as base64 or as the absolute path of a .jdx, .dx or .jcamp file. "
+          "Returns the drawing id and each spectrum's id, technique, nucleus and title, plus the reader's report.",
+          {"text": {"type": "string", "description": "The JCAMP-DX file as text, starting with ##TITLE="},
+           "base64": {"type": "string", "description": "The file's bytes as base64, instead of text"},
+           "path": {"type": "string", "description": "Absolute path of a .jdx, .dx or .jcamp file, instead of text"},
+           "name": {"type": "string", "description": "File name for the drawing's title, such as ir-ethyl-acetate.jdx"}}),
+    _tool("spectrum_data", "The points of a spectrum object (measured or predicted) as the window draws them: x and y decimated to at most points values with min-max buckets so no peak is lost, "
+          "the axis labels and units, the direction (decreasing: the largest x at the left, as for IR wavenumbers and NMR ppm), the view, the y mode (transmittance or absorbance), "
+          "the observe frequency for NMR, the method (the JCAMP-DX reader, or the predictor and its version) and the reader's report. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "from": {"type": "number", "description": "Range start in the x unit (cm-1, nm, m/z, ppm)"}, "to": {"type": "number", "description": "Range end in the x unit"},
+           "points": {"type": "integer", "description": "Most points to return (16 to 2000, default 200)"},
+           "y_mode": {"type": "string", "enum": ["transmittance", "absorbance"], "description": "IR, Raman and UV-Vis only; default the spectrum's own"}}, read=True),
+    _tool("spectrum_peaks", "The peaks, integrals and multiplets stored on a spectrum object, each with its id, position, label and the structure atoms it is linked to; "
+          "with detect true it also runs FormChem's peak picker over the range and lists what it finds without adding anything. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "detect": {"type": "boolean", "description": "Also list the peaks the picker finds"},
+           "from": {"type": "number", "description": "Detection range start in the x unit"}, "to": {"type": "number", "description": "Detection range end in the x unit"}}, read=True),
+    _tool("spectrum_pick_peaks", "Finds the peaks of a spectrum in a range (default all of it) and adds them to its peak list as one undo step, skipping peaks already there: "
+          "minima for transmittance, maxima otherwise, sticks above 1 percent of the base peak for MS, NMR lines above six times the noise.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "from": {"type": "number", "description": "Range start in the x unit"}, "to": {"type": "number", "description": "Range end in the x unit"},
+           "max": {"type": "integer", "description": "Most peaks to add (default 50)"}, "threshold": {"type": "number", "description": "NMR detection floor in y units"},
+           "prominence": {"type": "number", "description": "Smallest prominence in y units of the displayed mode"},
+           "replace": {"type": "boolean", "description": "Replace the peak list instead of adding to it"}}),
+    _tool("spectrum_integrate", "Adds NMR integrals over ranges as one undo step (trapezoid area after a straight baseline between the range ends), scaled like the existing integrals; "
+          "with value the first new region reads value and the rest are rescaled. With id and value it renormalises an existing integral, for example to a proton count.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "from": {"type": "number", "description": "Range start in ppm"}, "to": {"type": "number", "description": "Range end in ppm"},
+           "ranges": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}, "description": "Several [from, to] pairs at once, instead of from and to"},
+           "value": {"type": "number", "description": "What the (first new, or the id) integral should read"},
+           "id": {"type": "string", "description": "An existing integral id to renormalise to value"}}),
+    _tool("spectrum_export", "A spectrum as a fresh JCAMP-DX 5.01 file (with its peak table when it has peaks), as CSV of every point in display order, or with original true the "
+          "imported file untouched. The file comes back as text. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "format": {"type": "string", "enum": ["jdx", "csv"], "description": "Default jdx"},
+           "original": {"type": "boolean", "description": "With jdx: the original imported file"}}, read=True),
     _tool("convert", "Converts structures between file formats with the same code as ./formchem convert: input is structure text or the absolute path of a file; the result comes back as text, "
           "or is written to output (an absolute path; writing outside the temporary folder asks the person the first time, and an existing file is never written over). "
           "Reads SD, SMILES, CXSMILES, InChI, molfile, RXN, reaction SMILES, RD, CML, CDXML, CDX and .fchem; writes smiles, cxsmiles, sdf, molfile, inchi, inchikey, cml, rxn, rsmiles and fchem. "
@@ -345,7 +389,8 @@ TOOLS = [
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
             "draw_from_smiles", "draw_from_molfile", "draw_from_name", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
-            "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction", "predict_spectrum"}
+            "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction", "predict_spectrum",
+            "open_spectrum", "spectrum_pick_peaks", "spectrum_integrate"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -802,6 +847,177 @@ async def t_predict_spectrum(a: Agent, args: dict) -> dict:
                f"spectrum_data reads its points, spectrum_peaks its linked marks.\n{result['journal']}"
                + "".join(f"\n- {w['code']}: {w['text']}" for w in result["warnings"]),
                {"doc": doc_id, "id": obj["id"], "rev": rev, "object": obj, "journal": result["journal"], "warnings": result["warnings"]})
+
+
+def _refused(exc: Exception) -> ToolError:
+    detail = getattr(exc, "detail", None) or str(exc)
+    if isinstance(detail, dict):
+        detail = detail.get("message") or json.dumps(detail)
+    return ToolError(str(detail))
+
+
+async def _spectrum(args: dict):
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, doc = await _snapshot(args)
+    found = [k for k, o in (doc.get("objects") or {}).items() if isinstance(o, dict) and o.get("kind") == "spectrum"]
+    oid = str(args.get("object") or "").strip() or (found[0] if len(found) == 1 else "")
+    if oid not in found:
+        raise ToolError(f"{oid} is not a spectrum of {doc_id}." if oid else f"Give object, a spectrum id of {doc_id} ({', '.join(found[:8]) or 'it has none; open_spectrum or predict_spectrum adds one'}).")
+    try:
+        return doc_id, oid, await spectra._load(doc_id, oid)
+    except HTTPException as exc:
+        raise _refused(exc) from None
+
+
+def _spectrum_body(args: dict, keys: tuple) -> dict:
+    return {k: args[k] for k in keys if args.get(k) is not None}
+
+
+def _mark_line(kind: str, m: dict) -> str:
+    at = m.get("shift", m.get("x"))
+    where = f"{m['from']:g} to {m['to']:g}" if "from" in m and "to" in m else f"{at:g}" if isinstance(at, (int, float)) else str(at)
+    if "shift" in m and isinstance(m["shift"], (int, float)):
+        where += f" (centre {m['shift']:g})"
+    extra = f" = {m['value']:g}" if isinstance(m.get("value"), (int, float)) else f" {m['kind']}" if m.get("kind") else ""
+    link = m.get("atoms") or {}
+    linked = f" -> {link.get('object')} atoms {', '.join(link.get('atoms') or [])}" if link else ""
+    return f"- {kind} {m.get('id')}: {where}{extra}{linked}"
+
+
+async def t_open_spectrum(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.core import files
+    from app.routers import documents, spectra
+    from app.services.spectra import SUFFIXES
+    from app.services.store import STORE, StoreError
+    raw = str(args.get("path") or "").strip()
+    target = None
+    if raw:
+        p = Path(raw).expanduser()
+        if not p.is_absolute() or p.suffix.lower() not in SUFFIXES:
+            raise ToolError("Give path as the absolute path of a .jdx, .dx or .jcamp file.")
+        target = p
+    else:
+        try:
+            data = spectra._decode(args)
+        except HTTPException as exc:
+            raise _refused(exc) from None
+        name = files.safe_name(Path(str(args.get("name") or "Spectrum.jdx")).name, "Spectrum.jdx")
+        if Path(name).suffix.lower() not in SUFFIXES:
+            name = f"{name}.jdx"
+        target = files.free_name(config.data_dir() / documents.IMPORTS, name)
+        await asyncio.to_thread(files.write_atomic, target, data)
+    try:
+        info = await STORE.open(str(target))
+    except StoreError as exc:
+        if not raw:
+            files.remove_quietly(target)
+        raise ToolError(f"{exc} Check that it is a JCAMP-DX file.") from None
+    doc_id = info["id"]
+    shown = await _show(doc_id, True)
+    s = STORE.get(doc_id)
+    with s.lock:
+        objects = s.doc.get("objects") or {}
+        rows = [{"id": k, "technique": o.get("technique"), "nucleus": o.get("nucleus"), "name": o.get("name")}
+                for k, o in objects.items() if isinstance(o, dict) and o.get("kind") == "spectrum"]
+    report = [r.get("text") for r in info.get("report") or [] if isinstance(r, dict) and r.get("text")]
+    lines = [f"Opened {raw or name} as {doc_id} \"{info['title']}\" with {len(rows)} spectrum object{'' if len(rows) == 1 else 's'}. {_shown_text(shown)}"]
+    lines += [f"- {r['id']}: {r['technique']}" + (f" {r['nucleus']}" if r["nucleus"] else "") + (f" \"{r['name']}\"" if r["name"] else "") for r in rows]
+    lines += [f"Report: {t}" for t in report[:6]]
+    return _ok("\n".join(lines), {"doc": doc_id, "title": info["title"], "spectra": rows, "shown": shown, "report": info.get("report") or []})
+
+
+async def t_spectrum_data(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, _ = await _spectrum(args)
+    points = args.get("points", 200)
+    if isinstance(points, bool) or not isinstance(points, int) or not 16 <= points <= 2000:
+        raise ToolError("points is a whole number from 16 to 2000.")
+    mode = args.get("y_mode") if args.get("y_mode") in ("transmittance", "absorbance") else None
+    try:
+        d = await asyncio.to_thread(spectra._data, doc_id, oid, _number_arg(args, "from"), _number_arg(args, "to"), points, mode, False, None)
+    except HTTPException as exc:
+        raise _refused(exc) from None
+    ax = d.get("axis") or {}
+    xs = d.get("x") or []
+    text = (f"{oid} ({d['technique']}{' ' + d['nucleus'] if d.get('nucleus') else ''}, {d['kind']}) \"{d.get('title') or ''}\": {len(xs)} of {d.get('total')} points, "
+            f"x {ax.get('x', {}).get('label')} {d['direction']} left to right, y {ax.get('y', {}).get('label')}"
+            + (f", {d['frequency']:g} MHz" if d.get("frequency") else "") + f". Method: {d['method']}.")
+    keep = ("technique", "nucleus", "kind", "title", "frequency", "x", "y", "n", "total", "decimated", "range", "full", "direction", "view", "axis", "y_mode", "y_modes", "report", "method", "predicted")
+    return _ok(text, {"doc": doc_id, "object": oid, **{k: d.get(k) for k in keep}})
+
+
+async def t_spectrum_peaks(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, got = await _spectrum(args)
+    obj = got.obj
+    lines = [f"{oid} ({obj.get('technique')}{' ' + obj['nucleus'] if obj.get('nucleus') else ''})"
+             + (f", predicted by {obj['source']['predicted'].get('method')} {obj['source']['predicted'].get('version')}" if "predicted" in (obj.get("source") or {}) else "") + ":"]
+    marks = {}
+    for key, kind in (("peaks", "peak"), ("integrals", "integral"), ("multiplets", "multiplet")):
+        marks[key] = [m for m in obj.get(key) or [] if isinstance(m, dict)]
+        lines += [_mark_line(kind, m) for m in marks[key]]
+    if not any(marks.values()):
+        lines.append("- no peaks, integrals or multiplets stored")
+    data = {"doc": doc_id, "object": oid, **marks}
+    if args.get("detect") is True:
+        try:
+            _, found, skipped, mode = await spectra.peak_ops(got, oid, _spectrum_body(args, ("from", "to")))
+        except HTTPException as exc:
+            raise _refused(exc) from None
+        lines.append(f"Detected (not added): {', '.join(p.get('label') or str(p.get('x')) for p in found) or 'none new'}" + (f"; {skipped} already stored" if skipped else ""))
+        data.update({"detected": found, "already": skipped, "y_mode": mode})
+    return _ok("\n".join(lines), data)
+
+
+async def t_spectrum_pick_peaks(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, got = await _spectrum(args)
+    try:
+        ops, added, skipped, mode = await spectra.peak_ops(got, oid, _spectrum_body(args, ("from", "to", "max", "threshold", "prominence", "replace")))
+    except HTTPException as exc:
+        raise _refused(exc) from None
+    done = await _apply(a, doc_id, "Pick Peaks", ops)
+    head = (f"Added {len(added)} peak{'' if len(added) == 1 else 's'} to {oid} (rev {done['rev']}, one undo step): {', '.join(p.get('label') or str(p.get('x')) for p in added)}."
+            if done else f"No new peaks in that range of {oid}.") + (f" {skipped} were already there." if skipped else "")
+    return _ok(head, {"doc": doc_id, "object": oid, "rev": done["rev"] if done else None, "peaks": added, "skipped": skipped, "y_mode": mode})
+
+
+async def t_spectrum_integrate(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, got = await _spectrum(args)
+    try:
+        ops, rows, scale = await spectra.integral_ops(got, oid, _spectrum_body(args, ("from", "to", "ranges", "value", "id")))
+    except HTTPException as exc:
+        raise _refused(exc) from None
+    done = await _apply(a, doc_id, "Integrate", ops)
+    shown = "; ".join(f"{r['from']:g} to {r['to']:g} = {r['value']:g}" for r in rows if isinstance(r.get("value"), (int, float)))
+    head = f"Integrals of {oid}" + (f" (rev {done['rev']}, one undo step)" if done else " (unchanged)") + f": {shown}."
+    return _ok(head, {"doc": doc_id, "object": oid, "rev": done["rev"] if done else None, "integrals": rows, "scale": scale})
+
+
+async def t_spectrum_export(a: Agent, args: dict) -> dict:
+    from urllib.parse import unquote
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, _ = await _spectrum(args)
+    fmt = str(args.get("format") or "jdx")
+    if fmt not in ("jdx", "csv"):
+        raise ToolError("format is jdx or csv.")
+    try:
+        res = await asyncio.to_thread(spectra._export, doc_id, oid, fmt, args.get("original") is True, None, None, None)
+    except HTTPException as exc:
+        raise _refused(exc) from None
+    body = bytes(res.body)
+    name = unquote(res.headers.get("x-formchem-filename") or f"spectrum.{fmt}")
+    text = body.decode("utf-8", "replace")
+    return {"content": [{"type": "text", "text": f"{name} ({len(body):,} bytes, {fmt}) of {oid}:"}, {"type": "text", "text": text}],
+            "structuredContent": {"doc": doc_id, "object": oid, "name": name, "format": fmt, "text": text}}
 
 
 def _failures(rows: list[dict]) -> list[str]:
