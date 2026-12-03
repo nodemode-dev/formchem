@@ -154,7 +154,8 @@ def bond_orders(mol: Chem.Mol, het: str) -> tuple[Chem.Mol, str, list[dict]]:
     return work.GetMol(), "perceived", notes
 
 
-def extract(st: Structure, want: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0)) -> dict:
+def extract(st: Structure, want: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0),
+            used: set[str] | None = None) -> dict:
     info, atoms = find_ligand(st, want)
     if info["ion"] or len([a for a in atoms if a.element not in ("H", "D")]) < 1:
         raise ThreeDError(f"{info['key']} is a single ion; there is no structure to extract.")
@@ -175,7 +176,7 @@ def extract(st: Structure, want: str, bond_length: float = DEFAULT_BOND_LENGTH, 
         notes.append(warning("stereo_from_3d_failed", "Stereo could not be read from the coordinates."))
     if len(Chem.GetMolFrags(heavy)) > 1:
         notes.append(warning("disconnected", "The ligand's atoms form more than one piece; check for missing atoms."))
-    frag = convert.from_mol(heavy, bond_length, origin, name=info["name"] or info["het"])
+    frag = convert.from_mol(heavy, bond_length, origin, name=info["name"] or info["het"], used=used)
     ids = list(frag["atoms"])
     pos = heavy.GetConformer().GetPositions()
     coords = {aid: [float(v) for v in pos[k]] for k, aid in enumerate(ids)}
