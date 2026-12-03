@@ -4,6 +4,7 @@ import copy
 import json
 import time
 import uuid
+from pathlib import Path
 
 from fastapi import APIRouter, Request, Response
 
@@ -18,6 +19,7 @@ VERSIONS = ["2026-07-28", "2025-11-25"]
 LEGACY = ["2025-06-18", "2025-03-26", "2024-11-05"]
 DRAWING_FROM = "0.8.0"
 HANDOFF_STATES = ("working", "ready", "question", "clear")
+OPEN_ROWS = 40
 SERVER = {"name": "formchem", "title": "FormChem", "version": config.VERSION}
 CAPS = {"tools": {}, "resources": {}}
 LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
@@ -109,6 +111,18 @@ TOOLS = [
            "ids": _IDS, "format": {"type": "string", "enum": ["png", "svg"], "description": "png (default) or svg"},
            "width": {"type": "integer", "description": "Fit into this many pixels across (16 to 8192)"}, "height": {"type": "integer", "description": "Fit into this many pixels down (16 to 8192)"},
            "dpi": {"type": "integer", "description": "PNG resolution at 72 points to the inch (default 144; 18 to 1200)"}}, read=True),
+    _tool("list_open_documents", "The drawings open in FormChem: id, title, path, unsaved changes, revision, fragment count and formula, and which one the window shows. get_context gives the same list with the rest of the context.",
+          {}, read=True),
+    _tool("new_document", "Makes a new empty drawing and shows it in the FormChem window. Returns its id for the drawing tools.",
+          {"title": {"type": "string", "description": "Title of the drawing (default Untitled)"}}),
+    _tool("open_document", "Opens a file as a drawing and shows it in the window: a FormChem drawing (.fchem), a structure file (molfile, SDF, RXN, RD, SMILES, CXSMILES, CML, CDXML, CDX, InChI) or a picture "
+          "FormChem exported with its drawing inside. A file already open is not opened twice. Returns the drawing's structures and a picture.",
+          {"path": {"type": "string", "description": "Absolute path of the file"}}, ["path"]),
+    _tool("save_document", "Saves a drawing as a .fchem file: to its own file, to path, or, when it has none yet and no path is given, to a new file in FormChem's Drawings folder. "
+          "It never writes over another file that exists: choose a new path, or ask the person to save over it in the window (File > Save As).",
+          {"doc": _DOC, "path": {"type": "string", "description": "Absolute path to save to; .fchem is added when missing"}}),
+    _tool("close_document", "Closes a drawing that has no unsaved changes, in the engine and in the window. A drawing with unsaved changes is not closed: save_document first, or ask the person to close it in the window.",
+          {"doc": _DOC}),
     _tool("list_commands", "The window's command catalogue, the same commands as the menus, title bar and palette: id, label, group and what it does; commands of a later version are listed as off. "
           "text narrows by words (all must match), group by one group; id returns one command in full.",
           {"text": _S, "group": _S, "id": _S, "limit": {"type": "integer", "description": "Most rows to return (default 60)"}}, read=True),
@@ -155,7 +169,7 @@ TOOLS = [
            "chirality": {"type": "boolean"}, "max_hits": {"type": "integer", "description": "Most hits to return (default 1000)"}}, read=True),
 ]
 NAMES = {t["name"] for t in TOOLS}
-MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction"}
+MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -344,6 +358,90 @@ async def t_render(a: Agent, args: dict) -> dict:
         svg = pic["bytes"].decode("utf-8")
         return {"content": [{"type": "text", "text": text}, {"type": "text", "text": svg}], "structuredContent": {**data, "svg": svg}}
     return {"content": [{"type": "text", "text": text}, {"type": "image", "data": base64.b64encode(pic["bytes"]).decode("ascii"), "mimeType": pic["mime"]}], "structuredContent": data}
+
+
+async def _show(doc_id: str, focus: bool) -> bool:
+    if not bridge.window_connected():
+        return False
+    out = await bridge.window_call("show", {"doc": doc_id, "focus": focus}, None, 20)
+    return bool(out) and not out.get("isError")
+
+
+def _shown_text(shown: bool) -> str:
+    return "It shows in the FormChem window." if shown else "No FormChem window is open; the person sees it when they open one (Recent)." if not bridge.window_connected() else "The window did not show it; it is listed in the window's open drawings."
+
+
+async def t_list_open_documents(a: Agent, args: dict) -> dict:
+    docs = _documents()
+    active = await _active_doc()
+    if not docs:
+        return _ok("No drawing is open. new_document or draw_from_smiles makes one; open_document {path} opens a file.", {"documents": [], "active": None, "window": bridge.window_connected()})
+    lines = [f"{len(docs)} drawing{'' if len(docs) == 1 else 's'} open" + (f"; the window shows {active}" if active else "") + ":"]
+    lines.extend(_document_line(d) + (" · shown in the window" if d["id"] == active else "") for d in docs)
+    return _ok("\n".join(lines), {"documents": docs, "active": active, "window": bridge.window_connected()})
+
+
+async def t_new_document(a: Agent, args: dict) -> dict:
+    from app.services.store import STORE
+    title = str(args.get("title") or "").strip()[:120] or None
+    info = await STORE.new(title)
+    shown = await _show(info["id"], True)
+    return _ok(f"Made the drawing {info['id']} \"{info['title']}\". {_shown_text(shown)} Draw on it with draw_from_smiles {{doc: \"{info['id']}\"}}.",
+               {"doc": info["id"], "title": info["title"], "shown": shown})
+
+
+async def t_open_document(a: Agent, args: dict) -> dict:
+    from app.services import agent_out
+    from app.services.store import STORE, StoreError
+    raw = str(args.get("path") or "").strip()
+    if not raw:
+        raise ToolError("Give path, the absolute path of the file to open.")
+    try:
+        info = await STORE.open(raw)
+    except StoreError as exc:
+        raise ToolError(f"{exc} Give the absolute path of a file that exists.") from None
+    doc_id = info["id"]
+    shown = await _show(doc_id, True)
+    s = STORE.get(doc_id)
+    with s.lock:
+        pages = s.doc.get("pages") or []
+        ids = [i for i in (pages[0].get("order") or []) if isinstance(i, str)] if pages else []
+    notes = [w.get("text") for w in info.get("warnings") or [] if isinstance(w, dict) and w.get("text")]
+    text = (f"Opened {raw} as {doc_id} \"{info['title']}\" ({len(ids)} object{'' if len(ids) == 1 else 's'} on the first page). {_shown_text(shown)}"
+            + (f" Notes from reading it: {'; '.join(notes[:5])}" + (f" (+{len(notes) - 5} more)." if len(notes) > 5 else ".") if notes else ""))
+    return await agent_out.write_result(doc_id, None, ids[:OPEN_ROWS], text, {"opened": raw, "title": info["title"], "shown": shown, "objectsOnPage": len(ids), "warnings": info.get("warnings") or []})
+
+
+async def t_save_document(a: Agent, args: dict) -> dict:
+    from app.core import files
+    from app.services import package
+    from app.services.store import STORE, StoreError
+    doc_id, _ = await _doc_id(args)
+    s = STORE.get(doc_id)
+    raw = str(args.get("path") or "").strip()
+    target = None
+    if raw:
+        p = Path(raw).expanduser()
+        if not p.is_absolute():
+            raise ToolError("Give path as an absolute path, such as /Users/name/Documents/aspirin.fchem.")
+        p = files.with_suffix(p, package.EXT)
+        if p.exists() and (s.path is None or p.resolve() != s.path):
+            raise ToolError(f"{p} already exists. FormChem does not write over another file for an agent: choose a new path, or ask the person to save over it in the window (File > Save As).")
+        target = str(p)
+    try:
+        out = await STORE.save(doc_id, target)
+    except StoreError as exc:
+        raise ToolError(f"{exc} Choose another path and retry.") from None
+    return _ok(f"Saved {doc_id} to {out['saved']} (rev {out['rev']}, {out['bytes']:,} bytes).", {"doc": doc_id, **out})
+
+
+async def t_close_document(a: Agent, args: dict) -> dict:
+    from app.services.store import STORE
+    doc_id, _ = await _doc_id(args)
+    if STORE.get(doc_id).dirty:
+        raise ToolError(f"{doc_id} has unsaved changes. Save it first (save_document), or ask the person to close it in the window, where they choose whether to keep the changes.")
+    await STORE.close(doc_id)
+    return _ok(f"Closed {doc_id}.", {"doc": doc_id, "closed": True})
 
 
 def _param_line(c: dict) -> str:
