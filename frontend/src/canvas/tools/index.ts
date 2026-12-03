@@ -12,6 +12,7 @@ import { PlusTool } from './plus';
 import { RingTool } from './ring';
 import { SelectTool } from './select';
 import { ShapeTool } from './shape';
+import { TableTool } from './table';
 import { HandTool, ZoomTool } from './view';
 
 const bond = (kind: BondKindId, label: string, icon: string, keys?: string[]): ToolDef => ({
@@ -84,6 +85,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'shape-ellipse', label: 'Ellipse', icon: 'shapeEllipse', group: 'shape', create: () => new ShapeTool('shape-ellipse', 'ellipse') },
   { id: 'shape-polygon', label: 'Polygon', icon: 'shapePolygon', group: 'shape', create: () => new ShapeTool('shape-polygon', 'polygon') },
   { id: 'line', label: 'Line and polyline', icon: 'line', group: 'shape', create: () => new LineTool('line') },
+  { id: 'table', label: 'Table', icon: 'table', group: 'table', create: () => new TableTool('table') },
   { id: 'hand', label: 'Hand', icon: 'hand', group: 'hand', keys: ['H'], create: () => new HandTool() },
   { id: 'zoom', label: 'Zoom', icon: 'zoomIn', group: 'zoom', keys: ['Z'], create: () => new ZoomTool() },
 ];
@@ -104,6 +106,7 @@ export { PlusTool } from './plus';
 export { RingTool } from './ring';
 export { SelectTool } from './select';
 export { ShapeTool } from './shape';
+export { TableTool, tableObject } from './table';
 export { HandTool, ZoomTool } from './view';
 export { HOVER_KEY_MAP, hoverKey, TWO_LETTER_MS } from './hotkeys';
 export * from './transform';
