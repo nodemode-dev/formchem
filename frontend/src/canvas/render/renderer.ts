@@ -1,17 +1,18 @@
-import type { Atom, Bond, DerivedFragment, DocObject, FormChemDocument, Fragment, Id, Page, Style, TextObject, CaptionObject } from '../../engine/model';
+import type { Atom, Bond, Derived, DerivedFragment, DocObject, FormChemDocument, Fragment, Id, Page, Style, TextObject, CaptionObject } from '../../engine/model';
 import { resolveStyle } from '../../engine/model';
 import { applyOps, touched } from '../../engine/ops';
 import type { Hit, RenderDisplay, RenderState, Renderer, Viewport } from '../types';
 import { atomColour, atomView, type AtomView } from './atom';
 import { bondHalfWidth, bondView, circleView, segmentsCross, type BondCtx, type Cut } from './bond';
 import { fmt, union, type Box, type V } from './geom';
+import { mediaCache } from './image';
 import type { Neighbour, ShownStyle } from './label';
 import { measure } from './measure';
+import { docChem, kindDef, objectDeps, type ChemGeometry, type ObjectCtx } from './objects';
 import { MarkLayer, type Geometry, type Mark } from './overlay';
 import { perceive, type Topology } from './rings';
-import { Keyed, setAttrs, svgEl } from './svg';
+import { Keyed, setAttrs, svgEl, type NodeSpec } from './svg';
 import { stereoMarks } from './stereo';
-import { textView } from './text';
 import { implicitHydrogens } from './valence';
 
 interface AtomRec { ref: Atom; h: number; view: AtomView }
@@ -36,18 +37,19 @@ interface FragRec {
   circleNodes: Keyed;
 }
 
-interface TextRec { ref: DocObject; styleRefs: unknown[]; style: Style; styleKey: string; epoch: number; box: Box; node: SVGGElement }
+interface ObjRec { ref: DocObject; styleRefs: unknown[]; style: Style; styleKey: string; epoch: number; deps: unknown[]; box: Box | null }
 
 type TextLike = TextObject | CaptionObject;
 
-export interface RenderStats { fragments: number; atoms: number; bonds: number; patched: number; ms: number }
+export interface RenderStats { fragments: number; atoms: number; bonds: number; objects: number; patched: number; ms: number }
 
 export interface FormChemRenderer extends Renderer {
   setPage(id: Id | null): void;
   stats(): RenderStats;
+  objectBox(id: Id): Box | null;
 }
 
-const LAYERS = ['page', 'bonds', 'atoms', 'text', 'stereo', 'selection', 'hover', 'warnings', 'preview'] as const;
+const LAYERS = ['page', 'objects', 'bonds', 'atoms', 'text', 'stereo', 'selection', 'hover', 'warnings', 'preview'] as const;
 type LayerName = (typeof LAYERS)[number];
 
 function effectiveDoc(state: RenderState): FormChemDocument {
@@ -142,14 +144,18 @@ export function createRenderer(): FormChemRenderer {
   let doc: FormChemDocument | null = null;
   let order: Id[] = [];
   const frags = new Map<Id, FragRec>();
-  const texts = new Map<Id, TextRec>();
+  const texts = new Map<Id, ObjRec>();
   let textNodes: Keyed | null = null;
+  const objs = new Map<Id, ObjRec>();
+  let objNodes: Keyed | null = null;
+  let derivedNow: Derived | null = null;
+  let mediaWatch: (() => void) | null = null;
   let selection: MarkLayer | null = null;
   let hover: MarkLayer | null = null;
   let warnings: MarkLayer | null = null;
   let preview: MarkLayer | null = null;
   let overlayInputs: unknown[] = [];
-  let stats: RenderStats = { fragments: 0, atoms: 0, bonds: 0, patched: 0, ms: 0 };
+  let stats: RenderStats = { fragments: 0, atoms: 0, bonds: 0, objects: 0, patched: 0, ms: 0 };
   let fontWatch: (() => void) | null = null;
   let display: RenderDisplay | undefined;
   let stereoNodes: Keyed | null = null;
@@ -378,15 +384,45 @@ export function createRenderer(): FormChemRenderer {
     frags.delete(id);
   }
 
-  function syncText(id: Id, obj: TextLike): number {
-    const prev = texts.get(id);
+  const chem: ChemGeometry = {
+    atomPos: (f, a) => geometry.atomPos(f, a) ?? (doc ? docChem(doc).atomPos(f, a) : null),
+    lonePair: (f, a, i) => frags.get(f)?.atoms.get(a)?.view.pairs[i] ?? null,
+    bondLength: (f) => frags.get(f)?.style.bond_length ?? (doc ? docChem(doc).bondLength(f) : 14.4),
+  };
+
+  const ctxFor = (obj: DocObject, style: Style): ObjectCtx => ({
+    doc: doc!,
+    style,
+    colour: obj.color ?? style.foreground,
+    chem,
+    derived: derivedNow,
+    boxOf: (id) => geometry.objectBox(id),
+    media: (m) => mediaCache.ref(doc!, m),
+  });
+
+  function syncObject(id: Id, obj: DocObject, recs: Map<Id, ObjRec>, nodes: Keyed): number {
+    const def = kindDef(obj.kind);
+    if (!def) {
+      recs.delete(id);
+      nodes.drop(id);
+      return 0;
+    }
+    const prev = recs.get(id);
     const st = styleFor(doc!, obj, prev);
-    if (prev && prev.ref === obj && prev.styleKey === st.styleKey && prev.epoch === measure.epoch) return 0;
-    const view = textView(obj, st.style, obj.color ?? st.style.foreground);
-    const node = textNodes!.get(id);
-    texts.set(id, { ref: obj, styleRefs: st.styleRefs, style: st.style, styleKey: st.styleKey, epoch: measure.epoch, box: view.box, node });
-    return textNodes!.patch(id, view.specs) ? 1 : 0;
+    const deps = objectDeps(obj, doc!);
+    if (def.derived) deps.push(derivedNow);
+    if (prev && prev.ref === obj && prev.styleKey === st.styleKey && prev.epoch === measure.epoch && sameList(prev.deps, deps)) return 0;
+    let view: { specs: NodeSpec[]; box: Box | null };
+    try {
+      view = def.view(obj as never, ctxFor(obj, st.style));
+    } catch {
+      view = { specs: [], box: null };
+    }
+    recs.set(id, { ref: obj, styleRefs: st.styleRefs, style: st.style, styleKey: st.styleKey, epoch: measure.epoch, deps, box: view.box });
+    return nodes.patch(id, view.specs) ? 1 : 0;
   }
+
+  const syncText = (id: Id, obj: TextLike): number => syncObject(id, obj, texts, textNodes!);
 
   function contentBounds(d: FormChemDocument, ids: readonly Id[]): Box | null {
     const boxes: Box[] = [];
@@ -428,7 +464,7 @@ export function createRenderer(): FormChemRenderer {
       return p && q ? [[p.x, p.y] as V, [q.x, q.y] as V] : null;
     },
     objectBox(id) {
-      const t = texts.get(id);
+      const t = texts.get(id) ?? objs.get(id);
       if (t) return t.box;
       const rec = frags.get(id);
       if (rec?.frag) {
@@ -494,7 +530,7 @@ export function createRenderer(): FormChemRenderer {
     if (state.preview?.length) {
       const t = touched(state.preview);
       for (const [oid, r] of t.objects) {
-        if (!frags.has(oid) && !texts.has(oid)) continue;
+        if (!frags.has(oid) && !texts.has(oid) && !objs.has(oid)) continue;
         if (r.whole && !r.atoms.size && !r.bonds.size) pv.push({ kind: 'object', id: oid });
         for (const a of r.atoms) if (d.objects[oid] && (d.objects[oid] as Fragment).atoms?.[a]) pv.push({ kind: 'atom', frag: oid, id: a });
         for (const b of r.bonds) if (d.objects[oid] && (d.objects[oid] as Fragment).bonds?.[b]) pv.push({ kind: 'bond', frag: oid, id: b });
@@ -527,6 +563,7 @@ export function createRenderer(): FormChemRenderer {
     const d = effectiveDoc(state);
     doc = d;
     display = state.display;
+    derivedNow = state.derived;
     const page = d.pages.find((p) => p.id === pageId) ?? d.pages[0];
     const ids = page ? flatten(d, page.order) : [];
     let patched = 0;
@@ -535,11 +572,12 @@ export function createRenderer(): FormChemRenderer {
     for (const id of ids) {
       const o = d.objects[id];
       live.add(id);
-      if (o.kind === 'fragment') {
-        patched += syncFragment(id, o, state.derived?.fragments[id], fresh);
-      } else if (o.kind === 'text' || o.kind === 'caption') {
-        patched += syncText(id, o);
-      }
+      if (o.kind === 'fragment') patched += syncFragment(id, o, state.derived?.fragments[id], fresh);
+    }
+    for (const id of ids) {
+      const o = d.objects[id];
+      if (o.kind === 'text' || o.kind === 'caption') patched += syncText(id, o);
+      else if (o.kind !== 'fragment') patched += syncObject(id, o, objs, objNodes!);
     }
     for (const id of [...frags.keys()]) if (!live.has(id) || d.objects[id]?.kind !== 'fragment') dropFragment(id);
     for (const id of [...texts.keys()]) {
@@ -547,6 +585,13 @@ export function createRenderer(): FormChemRenderer {
       if (!live.has(id) || (k !== 'text' && k !== 'caption')) {
         texts.delete(id);
         textNodes!.drop(id);
+      }
+    }
+    for (const id of [...objs.keys()]) {
+      const k = d.objects[id]?.kind;
+      if (!live.has(id) || !k || k === 'fragment' || k === 'text' || k === 'caption') {
+        objs.delete(id);
+        objNodes!.drop(id);
       }
     }
     if (!sameList(ids, order)) {
@@ -559,12 +604,14 @@ export function createRenderer(): FormChemRenderer {
         }
         const t = textNodes!.nodes.get(id);
         if (t) layers.text.appendChild(t.node);
+        const g = objNodes!.nodes.get(id);
+        if (g) layers.objects.appendChild(g.node);
       }
     }
     if (page) syncPage(d, page);
     syncOverlays(state, d);
     syncStereo(state, d);
-    stats = { fragments: frags.size, atoms: 0, bonds: 0, patched, ms: performance.now() - t0 };
+    stats = { fragments: frags.size, atoms: 0, bonds: 0, objects: objs.size + texts.size, patched, ms: performance.now() - t0 };
   }
 
   function watchFonts(): void {
@@ -598,6 +645,10 @@ export function createRenderer(): FormChemRenderer {
       pageRect = svgEl('rect', { class: 'fc-page' });
       layers.page.appendChild(pageRect);
       textNodes = new Keyed(layers.text, (id) => svgEl('g', { class: 'fc-text-obj', 'data-id': id }));
+      objNodes = new Keyed(layers.objects, (id) => svgEl('g', { class: 'fc-obj', 'data-id': id }));
+      mediaWatch = mediaCache.subscribe(() => {
+        if (last) render(last);
+      });
       stereoNodes = new Keyed(layers.stereo, (id) => svgEl('g', { class: 'fc-stereo-mark', 'data-id': id }));
       selection = new MarkLayer(layers.selection, 'fc-sel');
       hover = new MarkLayer(layers.hover, 'fc-hover');
@@ -621,6 +672,10 @@ export function createRenderer(): FormChemRenderer {
       const b = frags.get(frag)?.atoms.get(atom)?.view.box;
       return b ? { x: b.x, y: b.y, w: b.w, h: b.h } : null;
     },
+    objectBox(id: Id): Box | null {
+      const b = geometry.objectBox(id);
+      return b ? { x: b.x, y: b.y, w: b.w, h: b.h } : null;
+    },
     setPage(id: Id | null): void {
       if (id === pageId) return;
       pageId = id;
@@ -637,11 +692,16 @@ export function createRenderer(): FormChemRenderer {
     destroy(): void {
       fontWatch?.();
       fontWatch = null;
+      mediaWatch?.();
+      mediaWatch = null;
       root?.remove();
       svg?.classList.remove('fc-canvas');
       svg?.style.removeProperty('--fc-zoom');
       frags.clear();
       texts.clear();
+      objs.clear();
+      objNodes = null;
+      derivedNow = null;
       order = [];
       overlayInputs = [];
       stereoInputs = [];
