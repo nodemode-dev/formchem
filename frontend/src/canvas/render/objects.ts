@@ -4,6 +4,7 @@ import { arrowKind } from './arrow';
 import { plusKind } from './plus';
 import { bracketKind } from './bracket';
 import { shapeKind } from './shape';
+import { lineKind } from './line';
 import type { Box, V } from './geom';
 import type { NodeSpec } from './svg';
 
@@ -41,6 +42,7 @@ export const OBJECT_KINDS: Registry = {
   plus: plusKind,
   bracket: bracketKind,
   shape: shapeKind,
+  line: lineKind,
 };
 
 export function kindDef(kind: string): ObjectKindDef<ObjectKind> | undefined {
