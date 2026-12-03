@@ -194,9 +194,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('remove-hydrogens', 'Remove Explicit Hydrogens', 'Structure', '0.6.0'),
     later('show-stereo', 'Show Stereochemistry', 'Structure', '0.6.0'),
 
-    later('set-reaction-roles', 'Set Reaction Roles', 'Reaction', '0.5.0'),
-    later('map-atoms', 'Map Atoms', 'Reaction', '0.5.0'),
-    later('clear-mapping', 'Clear Atom Mapping', 'Reaction', '0.5.0'),
+    later('set-reaction-roles', 'Set Reaction Roles', 'Reaction', '0.6.0', undefined, 'Arrives in 0.6.0; until then Perceive Reactions sets the roles from the drawing'),
     { id: 'stoichiometry-grid', label: () => t('Insert Stoichiometry Table'), group: 'Reaction', icon: 'table', mutates: true, description: 'Inserts the stoichiometry grid of the selected reaction step as a table under the reaction, or refreshes the table already bound to that step, as one undo step.', when: 'Draw a reaction with an arrow first', enabled: () => deps.hasDocument(), run: () => deps.insertStoichTable() },
 
     later('compute-properties', 'Compute Properties', 'Analysis', '0.6.0'),

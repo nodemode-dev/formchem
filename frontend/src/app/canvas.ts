@@ -14,6 +14,7 @@ import { mountToolRail, type ToolRail } from '../ui/tool-rail';
 import { registerCanvasCommands } from './canvas-commands';
 import { commandStateChanged } from './commands-shell';
 import { objectCommandDefs } from './object-commands';
+import { registerReactionCommands } from './reaction-commands';
 
 export interface CanvasHosts { stage: HTMLElement; stageCol: HTMLElement }
 
@@ -44,6 +45,7 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   commands.register(...rail.commands().map((c) => ({ ...c, enabled: open })));
   registerCanvasCommands({ view, homeOpen });
   commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
+  registerReactionCommands({ view, homeOpen });
 
   view.setDisplay(display());
   document.addEventListener(PREFS_EVENT, () => view.setDisplay(display()));

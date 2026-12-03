@@ -7,7 +7,9 @@ const EXTENSIONS_FALLBACK: MenuItem[] = ['ext-panel', 'ext-reload', 'ext-manage'
 
 const EXPORT: MenuItem = { label: 'Export', items: ['export-png', 'export-svg', 'export-pdf', '-', 'export-cdxml', 'export-mol', 'export-smiles'] };
 const COPY_AS: MenuItem = { label: 'Copy As', items: ['copy-smiles', 'copy-molfile', 'copy-inchi', 'copy-svg'] };
-const ALIGN: MenuItem = { label: 'Align', items: ['align-left', 'align-center', 'align-right', '-', 'align-top', 'align-middle', 'align-bottom'] };
+const REACTION_COPY: MenuItem = { label: 'Copy Reaction As', items: ['copy-reaction-smiles', 'copy-reaction-rxn'] };
+const REACTION_EXPORT: MenuItem = { label: 'Export Reaction', items: ['export-reaction-smiles', 'export-reaction-rxn'] };
+const ALIGN: MenuItem ={ label: 'Align', items: ['align-left', 'align-center', 'align-right', '-', 'align-top', 'align-middle', 'align-bottom'] };
 
 export function buildMenus(extensionItems?: MenuSource, recentItems?: MenuSource): MenuDef[] {
   const recent = (): MenuItem => {
@@ -20,7 +22,7 @@ export function buildMenus(extensionItems?: MenuSource, recentItems?: MenuSource
     { label: 'View', items: () => ['zoom-in', 'zoom-out', 'zoom-fit', 'zoom-100', '-', 'show-grid', 'show-rulers', '-', 'toggle-analysis', 'show-stoichiometry', '-', 'view-terminal', 'new-terminal', 'claude-code', 'agent-chat', 'command-palette', ...(isMacDesktop() ? ['-', 'menus-in-window'] : [])] },
     { label: 'Insert', items: ['insert-smiles', 'insert-name', 'insert-template', '-', 'insert-text', 'insert-arrow', 'insert-shape', 'insert-table', 'insert-image'] },
     { label: 'Structure', items: ['clean-structure', 'layout-structure', 'check-structure', '-', 'expand-abbreviation', 'contract-abbreviation', '-', 'add-hydrogens', 'remove-hydrogens', 'show-stereo', '-', 'flip-horizontal', 'flip-vertical'] },
-    { label: 'Reaction', items: ['add-reaction-arrow', 'set-reaction-roles', '-', 'map-atoms', 'clear-mapping', '-', 'stoichiometry-grid'] },
+    { label: 'Reaction', items: ['add-reaction-arrow', 'perceive-reactions', 'set-reaction-roles', '-', 'map-atoms', 'clear-mapping', '-', 'check-reaction', 'balance-reaction', '-', 'show-stoichiometry', 'stoichiometry-grid', '-', 'paste-reaction', REACTION_COPY, REACTION_EXPORT] },
     { label: 'Arrange', items: ['bring-front', 'bring-forward', 'send-backward', 'send-back', '-', ALIGN, 'distribute-h', 'distribute-v', '-', 'rotate-90', '-', 'group', 'ungroup'] },
     { label: 'Analysis', items: ['show-analysis', 'compute-properties', '-', 'copy-analysis'] },
     { label: '3D', items: ['view-3d', '-', 'build-3d', 'minimize-3d', 'conformers'] },
