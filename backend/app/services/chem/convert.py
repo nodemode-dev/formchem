@@ -40,6 +40,8 @@ class Conversion:
     wedged: list[int] = field(default_factory=list)
     wavy: list[int] = field(default_factory=list)
     either: list[int] = field(default_factory=list)
+    groups: list[tuple[str, int, list[int]]] = field(default_factory=list)
+    chiral: str | None = None
 
     def atom_id(self, idx: int) -> str:
         return self.owner[idx]
@@ -211,6 +213,7 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
             conv.warnings.append(warning("query_ignored", "Bond query features are not used for chemistry yet.", bonds=[bid]))
         _set_bond_stereo(conv, rb, bid, b.get("stereo") or "none")
         conv.bond_ids.append(bid)
+    _read_groups(conv, frag)
 
     conf = Chem.Conformer(conv.mol.GetNumAtoms())
     for i, (x, y) in enumerate(conv.pos):
@@ -221,6 +224,62 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
 
 
 WEDGE_DIRS = {"wedge": Chem.BondDir.BEGINWEDGE, "hollow": Chem.BondDir.BEGINWEDGE, "hash": Chem.BondDir.BEGINDASH}
+SG = Chem.StereoGroupType
+GROUP_TYPES = {"abs": SG.STEREO_ABSOLUTE, "and": SG.STEREO_AND, "or": SG.STEREO_OR}
+GROUP_KINDS = {v: k for k, v in GROUP_TYPES.items()}
+CHIRAL_FLAGS = ("absolute", "relative", "racemic")
+
+
+def _read_groups(conv: Conversion, frag: dict) -> None:
+    flag = frag.get("chiral")
+    conv.chiral = flag if flag in CHIRAL_FLAGS else None
+    seen: set[int] = set()
+    for i, g in enumerate(frag.get("stereo_groups") or []):
+        kind = g.get("kind") if isinstance(g, dict) else None
+        if kind not in GROUP_TYPES:
+            conv.warnings.append(warning("bad_stereo_group", f"Stereo group {i + 1} has no kind abs, and or or; it is ignored."))
+            continue
+        n = g.get("n") if isinstance(g.get("n"), int) and not isinstance(g.get("n"), bool) and g.get("n") > 0 else 0
+        idx = []
+        for aid in g.get("atoms") or []:
+            j = conv.index.get(aid) if isinstance(aid, str) else None
+            if j is None or not conv.drawn[j]:
+                continue
+            if j in seen:
+                conv.warnings.append(warning("stereo_group_overlap", "This atom is in more than one stereo group; the first group wins.", [aid]))
+                continue
+            seen.add(j)
+            idx.append(j)
+        if idx:
+            conv.groups.append((kind, n, idx))
+
+
+def apply_groups(conv: Conversion) -> None:
+    mol = conv.mol
+    centres = {a.GetIdx() for a in mol.GetAtoms() if a.GetChiralTag() in (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW)}
+    if conv.chiral == "absolute":
+        mol.SetIntProp("_MolFileChiralFlag", 1)
+    if not conv.groups and conv.chiral not in ("relative", "racemic"):
+        return
+    used = {k: {n for kind, n, _ in conv.groups if kind == k and n} for k in ("and", "or")}
+    out, grouped = [], set()
+    for kind, n, idx in conv.groups:
+        atoms = [i for i in idx if i in centres]
+        stray = [conv.owner[i] for i in idx if i not in centres]
+        if stray:
+            conv.warnings.append(warning("stereo_group_not_centre", "Atoms in a stereo group that are not defined stereocentres are left out of it.", stray))
+        if not atoms:
+            continue
+        if kind != "abs" and not n:
+            n = max(used[kind], default=0) + 1
+            used[kind].add(n)
+        grouped.update(atoms)
+        out.append(Chem.CreateStereoGroup(GROUP_TYPES[kind], mol, atoms, readId=n))
+    rest = sorted(centres - grouped)
+    if rest and conv.chiral in ("relative", "racemic"):
+        kind = "or" if conv.chiral == "relative" else "and"
+        out.append(Chem.CreateStereoGroup(GROUP_TYPES[kind], mol, rest, readId=max(used[kind], default=0) + 1))
+    mol.SetStereoGroups(out)
 
 
 def _set_bond_stereo(conv: Conversion, rb: Chem.Bond, bid: str, stereo: str) -> None:
@@ -333,6 +392,10 @@ def assign_stereo(conv: Conversion) -> None:
         if centre.GetChiralTag() == Chem.ChiralType.CHI_UNSPECIFIED and conv.bond_ids[bi]:
             conv.warnings.append(warning("misplaced_wedge", "The narrow end of this wedge is not at a stereocentre.",
                                          [conv.owner[centre.GetIdx()]], [conv.bond_ids[bi]]))
+    try:
+        apply_groups(conv)
+    except Exception as exc:
+        conv.problems.append({"code": "stereo_groups_failed", "text": str(exc)})
 
 
 def _wedges_from_mol(mol: Chem.Mol) -> dict[int, tuple[str, int]]:
