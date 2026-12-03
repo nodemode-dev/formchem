@@ -1,6 +1,7 @@
 from typing import Iterable
 
 INFO, WARN, ERROR = "info", "warn", "error"
+INTERNAL = frozenset({"reaction_arrow", "query_ignored", "conditions_comment"})
 
 SEVERITY = {
     "coordinates_generated": INFO, "coordinates_flattened": INFO, "rescaled": INFO, "abbreviations_expanded": INFO,
@@ -56,6 +57,8 @@ def collect(warnings: Iterable[dict | str], limit: int = 200) -> list[dict]:
         if not isinstance(w, dict):
             continue
         code = str(w.get("code") or "note")
+        if code in INTERNAL:
+            continue
         n = _count(w)
         cur = merged.get(code)
         if cur is None:
