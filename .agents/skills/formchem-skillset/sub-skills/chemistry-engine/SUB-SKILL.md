@@ -27,6 +27,7 @@ Compute everything chemical in one place, from the drawing as the person drew it
 | `frontend/src/chem/` | Window-side rules: `elements.ts` (default valences, colours), `valence.ts` (implicit H, label text and side), `rings.ts` (smallest rings, double bond side), `label-text.ts`, `formula.ts` (`quickFormula`), `graph.ts` |
 | `frontend/src/canvas/render/valence.ts`, `render/rings.ts` | The renderer's own fast implicit-H table and ring perception, used while drawing |
 | `references/warning-codes.md` | Every warning code, the module that raises it and when. Open before adding or interpreting a warning |
+| Reaction modules (0.5.0) | `chem/geometry.py`, `reactions.py`, `mapping.py`, `balance.py`, `stoich.py`, `rxnio.py`, `scheme.py`, `derive.reaction_checks` and `routers/reactions.py` belong to the `reactions` specialist; they reuse `convert.to_mol` and the rules here |
 
 ## Rules
 

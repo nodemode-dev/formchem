@@ -1,17 +1,17 @@
 ---
 name: formchem-skillset
-description: "Guides development of the FormChem codebase, the FormAI family's chemical structure drawing suite. Use whenever a task changes, fixes or explains FormChem code: the document format (docs/FORMAT.md, model.ts, model.py, ops, undo, validation, the fchem file package, molfile and SMILES import, the y axis), the engine document store, the RDKit service (SMILES, InChIKey, formula, masses, layout, warnings per fragment), the SVG canvas renderer patching on every edit, drawing tools (bond, chain, ring: one undo step per drag), hover hotkeys, hit testing at any zoom, selection, the window shell, title bar, themes, menus, the agent dock, Form extensions, adding an MCP tool, the Tauri shell, or a release and version bump. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, FORMAT.md, port 8220 or 5220. Not for driving FormChem as a user (use formchem-harness), not for other Form apps such as FormDeck or FormVis (their own skillsets), and not for standalone RDKit scripts outside the repo."
+description: "Guides development of the FormChem codebase, the FormAI family's chemical structure drawing suite. Use whenever a task changes, fixes or explains FormChem code: the document format (docs/FORMAT.md, model.ts, model.py, ops, undo, validation, the fchem package, imports), the engine store, the RDKit service (SMILES, InChIKey, formula, masses, layout, warnings), reactions (perception, Indigo atom mapping, balance, stoichiometry, RXN), the SVG canvas renderer patching on every edit, drawing tools (one undo step per drag), hover hotkeys, hit testing, arrows, brackets, shapes, tables, TLC, captions, groups, templates, media, the window shell, menus, themes, the agent dock, Form extensions, an MCP tool, the Tauri shell, or a release. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, FORMAT.md, port 8220 or 5220. Not for driving FormChem as a user (use formchem-harness), not for other Form apps such as FormDeck or FormVis, and not for standalone RDKit scripts."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # FormChem skillset
 
 Route every change to FormChem's code through this file. It maps the subsystems that exist today, states the laws that hold everywhere and names the specialist to load. FormChem is a Python 3.12 FastAPI engine (`backend/`, port 8220), a vanilla TypeScript and Vite window (`frontend/`, port 5220, no framework) that talks to the engine over REST and one WebSocket, and a Tauri 2 shell (`src-tauri/`) that runs the frozen engine as a sidecar.
 
-**Where FormChem is (0.4.0).** Phases 1 and 2 built the family skeleton and shell. 0.3.0 added the document format and ops, the engine's document store with undo, autosave, versions and importers, the RDKit chemistry service, and the window's document client and local chemistry. 0.4.0 adds the 2D canvas: the SVG renderer, the drawing tools and hover hotkeys, the canvas view with hit testing, selection, context menus and the tool rail. Reactions and annotations (0.5.0), stereo labels, abbreviations and structure checks (0.6.0), exchange formats and export (0.7.0) and the agent drawing tools (0.8.0) come later, per `DEV_PLAN.md` in the owner's planning sidecar. Do not write a later phase's code ahead of it; its commands stay registered and disabled.
+**Where FormChem is (0.5.0).** Phases 1 and 2 built the family skeleton and shell. 0.3.0 added the document format and ops, the engine's document store with undo, autosave, versions and importers, the RDKit chemistry service, and the window's document client and local chemistry. 0.4.0 added the 2D canvas: the SVG renderer, the drawing tools and hover hotkeys, the canvas view with hit testing, selection, context menus and the tool rail. 0.5.0 adds reactions and annotations: every drawn object kind through one renderer registry with its tool and handles, z-order and groups, the engine's reaction perception, mapping, balance, stoichiometry and RXN exchange with the Reaction menu and four MCP tools, the Stoichiometry panel, the template library and media. Stereo labels, abbreviations and structure checks (0.6.0), exchange formats and export (0.7.0) and the agent drawing tools (0.8.0) come later, per `DEV_PLAN.md` in the owner's planning sidecar. Do not write a later phase's code ahead of it; its commands stay registered and disabled.
 
 ## Subsystem map
 
@@ -23,6 +23,8 @@ Route every change to FormChem's code through this file. It maps the subsystems 
 | Chemistry engine on RDKit: conversion, sanitising, valence, aromaticity, identifiers, formula, masses, layout, file reading and writing, the derived cache | `backend/app/services/chem/`, `backend/app/routers/chem.py` | `chemistry-engine` |
 | Window documents and chemistry: the document client and session, the actions behind File and Insert, the Analysis panel, local valence, rings, labels and formula | `frontend/src/engine/client.ts`, `engine/session.ts`, `engine/client-api.ts`, `app/documents.ts`, `ui/analysis-panel.ts`, `frontend/src/chem/` | `window-shell` (chemistry rules in `chemistry-engine`) |
 | Canvas: SVG renderer, drawing tools and hover hotkeys, view, hit testing, selection, text editor, canvas context menus, tool rail | `frontend/src/canvas/` (`render/`, `tools/`, `geom.ts`, `view.ts`, `hit.ts`, `selection.ts`, `text-editor.ts`, `context.ts`, `types.ts`), `ui/tool-rail.ts`, `styles/canvas.css`, `styles/canvas-view.css`, `styles/tool-rail.css`, `public/fonts/` | `canvas` |
+| Drawn objects: the object kind registry and kind modules, anchors, bounds, drawn-outline hits, annotation tools and handles, captions, z-order and groups, the template library, media | `frontend/src/canvas/render/objects.ts` and its kind modules, `canvas/hit-objects.ts`, `canvas/tools/objects.ts`, `tools/handles.ts`, `app/object-commands.ts`, `ui/template-*.ts`, `backend/app/services/templates.py`, `routers/templates.py`, `backend/app/data/templates/`, the media routes in `routers/documents.py` | `annotations` |
+| Reactions: perception, atom mapping, balance, stoichiometry (engine and window), reaction SMILES and RXN, the Reaction menu, the MCP reaction tools | `backend/app/services/chem/` (`geometry`, `reactions`, `mapping`, `balance`, `stoich`, `rxnio`, `scheme`), `routers/reactions.py`, `frontend/src/chem/stoich.ts`, `ui/stoich-panel.ts`, `app/reaction-commands.ts`, `engine/reactions-api.ts`, `docs/REACTIONS.md` | `reactions` |
 | Window shell: app root, command registry, palette, Home, title bar, status bar, Preferences, dialogs, themes, i18n, styles | `frontend/src/app.ts`, `app/commands-shell.ts`, `commands/registry.ts`, `io/`, `ui/`, `i18n/`, `styles/` | `window-shell` |
 | Menus: in-window menu bar, native macOS menus, context menus | `frontend/src/ui/menu.ts`, `ui/native-menu.ts`, `ui/context-menu.ts`, `app/menus.ts`, `styles/menu.css` | `menus` |
 | Terminal and agent dock | `frontend/src/dock/` (vendored), `frontend/src/dock-adapter.ts`, `backend/app/routers/terminal.py`, `services/terminal.py`, `services/claude_code.py`, `services/agent_programs.py`, `services/agent_lookup.py` (vendored) | `dock` |
@@ -39,7 +41,8 @@ frontend commands/registry.ts -> nothing (DOM free; the cli and workers may impo
 engine/model.ts, engine/ops.ts -> nothing (pure, DOM free; the contract)
 chem/                         -> engine/model.ts only (pure, no t(), no DOM)
 engine/client.ts, session.ts  -> model, ops, client-api, io/api, io/live
-canvas/render                 -> canvas/types.ts, engine/model, engine/ops (its own geom, valence, rings)
+canvas/render                 -> canvas/types.ts, engine/model, engine/ops (its own geom, valence, rings);
+                                 render/table.ts also chem/stoich.ts, the one window stoichiometry source
 canvas/tools                  -> canvas/types.ts, engine/model, engine/ops, canvas/geom.ts
 canvas/view.ts, ui/tool-rail  -> canvas/types.ts, hit.ts, selection.ts, ui/dom, ui/icons, i18n
 io/                           -> registry only for the catalogue mirror
@@ -80,6 +83,8 @@ The window reaches the engine only through `frontend/src/io/api.ts` (REST with t
 | A new field or object kind, an op or path problem, a validation error, coalescing, the `.fchem` package shape | `document-format` |
 | SMILES, InChI, formula, masses, implicit hydrogens, valence errors, warnings, 2D clean-up or layout, a structure file reader or writer, the derived cache | `chemistry-engine` |
 | Drawing on the canvas: how a bond, label or wedge renders, a drawing tool, a hover hotkey, snapping, hit testing, selection, zoom and pan, the tool rail, canvas right-click menus | `canvas` |
+| An arrow, bracket, shape, line, table, TLC plate, orbital, picture or caption: drawing, hitting, handles, its tool; z-order and groups; a template; picture upload | `annotations`, with `canvas` for the laws it builds on |
+| Reaction roles, atom mapping, balance, the stoichiometry panel or grid, reaction SMILES or RXN, a reaction route, command or MCP tool | `reactions`, with `chemistry-engine` for RDKit and `agents` for a tool |
 | New, Open, Save, Insert from SMILES, the Analysis panel, the status bar formula, the dirty mark | `window-shell`, with `chemistry-engine` for the values |
 | Home, the title bar, status bar, palette, Preferences, About, dialogs, themes, translations, styles | `window-shell` |
 | A menu item, a submenu, a shortcut label, macOS native menus, menu overlap | `menus`, then `window-shell` for the command |
@@ -98,8 +103,8 @@ formchem-skillset/
   SKILL.md                 this router, the subsystem map and the laws in short
   references/repo-laws.md  each law with its reason and exact format
   EVALS.json               evaluation prompts and the trigger tests (should and should not load)
-  sub-skills/              engine, document-format, chemistry-engine, canvas, window-shell, menus, dock,
-                           extensions, agents, desktop, release, clean-room
+  sub-skills/              engine, document-format, chemistry-engine, reactions, canvas, annotations, window-shell,
+                           menus, dock, extensions, agents, desktop, release, clean-room
     chemistry-engine/references/warning-codes.md   every ChemWarning code and where it comes from
     canvas/references/hover-keys.md                 the hover key map with the code that implements it
 ```

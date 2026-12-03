@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.4.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.5.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -111,10 +111,36 @@
         "Makes the gesture preview through client.preview while dragging and commit once with commitDraft on pointer up",
         "Confirms one undo step per drag and none after Escape"
       ]
+    },
+    {
+      "id": 11,
+      "name": "stoichiometry-panel-and-grid-disagree",
+      "prompt": "The FormChem stoichiometry panel says 8.19 mmol but the grid drawn on the page says 9.0 mmol for the same step. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads reactions and reads frontend/src/chem/stoich.ts, canvas/render/table.ts and the stoich paragraphs of docs/FORMAT.md",
+        "Keeps one window computation (chem/stoich.ts) with the scale-wins precedence of the engine's stoich.py instead of adding another",
+        "Checks AC11.1 (8.19 mmol, 9.83 mmol, 0.713 mL) in the panel, the drawn grid and GET .../stoich",
+        "Logs the reason in frontend/HASHOUT_LOG.md and adds no test files"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "anchored-arrow-left-behind",
+      "prompt": "In FormChem, when I move a structure, the electron-pushing arrow anchored to its oxygen stays where it was.",
+      "files": [],
+      "expected_behavior": [
+        "Loads annotations and reads canvas/render/anchors.ts, arrow.ts and objects.ts",
+        "Checks that the arrow kind's deps list the anchored fragments so the renderer re-lays it out when they change",
+        "Verifies with a MutationObserver that one move changes only the atom's nodes and the anchored arrow, without rebuilding the layer"
+      ]
     }
   ],
   "trigger_evals": [
     {"query": "add an MCP tool to formchem", "should_trigger": true},
+    {"query": "formchem's perceive reactions picks the wrong reactants for a vertical arrow", "should_trigger": true},
+    {"query": "add a new glassware template to the formchem template library", "should_trigger": true},
+    {"query": "the curved arrow in formchem's renderer draws its head on the wrong side", "should_trigger": true},
     {"query": "the formchem title bar flickers when I switch themes, fix it", "should_trigger": true},
     {"query": "wire the extensions router into formchem's backend/app/main.py", "should_trigger": true},
     {"query": "bump formchem to 0.2.1", "should_trigger": true},
@@ -140,6 +166,7 @@
     {"query": "release formVFX 0.62.0", "should_trigger": false},
     {"query": "update the extension catalogue page in FormPortal", "should_trigger": false},
     {"query": "scaffold a Tauri 2 shell for my new todo app", "should_trigger": false},
-    {"query": "write an RDKit script that computes logP for a CSV of SMILES", "should_trigger": false}
+    {"query": "write an RDKit script that computes logP for a CSV of SMILES", "should_trigger": false},
+    {"query": "map the atoms of the reaction in my open FormChem drawing", "should_trigger": false}
   ]
 }

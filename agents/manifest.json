@@ -50,6 +50,7 @@
       "name": "formchem-skillset",
       "sub_skills": [
         "agents",
+        "annotations",
         "canvas",
         "chemistry-engine",
         "clean-room",
@@ -59,6 +60,7 @@
         "engine",
         "extensions",
         "menus",
+        "reactions",
         "release",
         "window-shell"
       ]
