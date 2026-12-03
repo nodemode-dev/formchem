@@ -8,6 +8,7 @@ import { lineKind } from './line';
 import { tableKind } from './table';
 import { imageKind } from './image';
 import { tlcKind } from './tlc';
+import { orbitalKind } from './orbital';
 import type { Box, V } from './geom';
 import type { NodeSpec } from './svg';
 
@@ -50,6 +51,7 @@ export const OBJECT_KINDS: Registry = {
   table: tableKind,
   image: imageKind,
   tlc: tlcKind,
+  orbital: orbitalKind,
 };
 
 export function kindDef(kind: string): ObjectKindDef<ObjectKind> | undefined {
