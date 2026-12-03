@@ -95,6 +95,7 @@ export interface AtomQuery {
   unsat?: boolean;
   h_min?: number;
   aromatic?: boolean;
+  smarts?: string;
 }
 
 export interface Atom {
@@ -159,7 +160,7 @@ export interface ObjectBase {
 }
 
 export interface StereoGroup { kind: 'abs' | 'and' | 'or'; n?: number; atoms?: Id[] }
-export interface RGroupDef { members: Id[]; occurrence?: string; rest_h?: boolean; if_then?: number }
+export interface RGroupDef { members: Id[]; occurrence?: string; rest_h?: boolean; if_then?: number; attach?: Record<Id, Id[]> }
 
 export interface Fragment extends ObjectBase {
   kind: 'fragment';

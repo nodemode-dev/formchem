@@ -198,9 +198,9 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | --- | --- |
 | `atoms` | map of atoms by id |
 | `bonds` | map of bonds by id |
-| `chiral` | optional whole-molecule stereo flag: `"absolute"`, `"relative"` or `"racemic"` (built from 0.6.0) |
+| `chiral` | optional whole-molecule stereo flag: `"absolute"`, `"relative"` or `"racemic"` (built from 0.6.0). For chemistry, `relative` puts every stereocentre that is in no stereo group into one OR group and `racemic` puts them into one AND group, each with the next free group number; `absolute` (and absent) leaves them absolute. `absolute` also sets the molfile chiral flag |
 | `stereo_groups` | optional enhanced stereo groups `[ { "kind": "abs" }, { "kind": "and", "n": 1, "atoms": ["a4", "a9"] } ]`, kind `abs`, `and` or `or` (built from 0.6.0) |
-| `rgroups` | optional R-group definitions keyed by number as a string: `{ "1": { "members": ["f..."], "occurrence": ">0", "rest_h": false, "if_then": 2 } }`, `members` naming fragment objects that hold one member each with an attachment atom (built from 0.6.0) |
+| `rgroups` | optional R-group definitions keyed by number as a string: `{ "1": { "members": ["f..."], "occurrence": ">0", "rest_h": false, "if_then": 2 } }`, `members` naming fragment objects that hold one member each (built from 0.6.0). A definition may carry `attach`, a map of member fragment id to that member's attachment atom ids in order (first, then second attachment point): `{ "f...": ["a..."] }`. A member without an `attach` entry uses its atoms whose `data.attach` is 1 or 2 (V3000 import writes these), else its attachment stubs: `"*"` atoms with no label, no `generic` and exactly one bond, in id order. An attachment atom that is such a stub stands for the R-group atom: its neighbour bonds to the scaffold and the stub is not part of the member; any other attachment atom bonds to the scaffold itself. A member with none of these attaches at its first atom by id |
 
 ### Atoms
 
@@ -222,7 +222,7 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | `map` | absent | atom-atom map number, an integer from 1 |
 | `lone_pairs` | 0 | lone pairs drawn, 0 to 4 |
 | `charge_angle` | absent | degrees around the atom where the person dragged the charge and radical marks; absent places them automatically |
-| `query` | absent | query features (built from 0.6.0): `list` (element symbols, `["C", "N", "O"]`), `not` (true makes `list` a not-list), `generic` (`"A"`, `"AH"`, `"Q"`, `"QH"`, `"X"`, `"XH"`, `"M"`, `"MH"`), `ring_bonds`, `subst` (integers, or `-2` for "as drawn"), `unsat` (boolean), `h_min` (integer), `aromatic` (boolean) |
+| `query` | absent | query features (built from 0.6.0): `list` (element symbols, `["C", "N", "O"]`), `not` (true makes `list` a not-list), `generic` (`"A"`, `"AH"`, `"Q"`, `"QH"`, `"X"`, `"XH"`, `"M"`, `"MH"`), `ring_bonds`, `subst` (integers, or `-2` for "as drawn"), `unsat` (boolean), `h_min` (integer), `aromatic` (boolean), `smarts` (the SMARTS text of an atom query the fields above cannot express, kept as it is; SMARTS import writes it, and it wins over the other fields when present) |
 | `note` | absent | a short atom note |
 | `ignore_warnings` | false | suppress valence and check warnings on this atom |
 | `color` | absent | colour override for the label and the atom's marks |
@@ -257,7 +257,7 @@ Built from 0.6.0. An abbreviation atom (`label` `"OTs"`, `expansion` `"e5k2..."`
 "expansions": { "e5k20a9qz": { "id": "e5k20a9qz", "label": "OTs", "reversed": "TsO", "atoms": {}, "bonds": {}, "attach": ["a..."] } }
 ```
 
-`atoms` and `bonds` have the fragment shapes; their coordinates are in points relative to the first attachment atom at (0, 0) with the outgoing attachment bond along +x. `attach` lists the attachment atoms in order: the abbreviation atom's bonds attach to them in the order of the atom's bonds by `z`, then id. `reversed` is the label shown when the label is drawn on the left. Expanding replaces the abbreviation atom by these atoms laid out on the page; contracting creates an expansion and an abbreviation atom.
+`atoms` and `bonds` have the fragment shapes; their coordinates are in points relative to the first attachment atom at (0, 0) with the outgoing attachment bond along +x. `attach` lists the attachment atoms in order: the abbreviation atom's bonds attach to them in the order of the atom's bonds by `z`, then id. `reversed` is the label shown when the label is drawn on the left. `source` is `"builtin"` when the expansion came from the shipped library and `"user"` otherwise (a user library entry or a label the person typed). Expanding replaces the abbreviation atom by these atoms laid out on the page; contracting creates an expansion and an abbreviation atom.
 
 ## Text, captions and the other kinds
 
