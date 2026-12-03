@@ -8,6 +8,7 @@
 - [Reactions](Reactions)
 - [Stereo and Queries](Stereo-and-Queries)
 - [Analysis](Analysis)
+- [Names](Names)
 - [Formats and Export](Formats-and-Export)
 - [Clipboard](Clipboard)
 - [Command Line](Command-Line)
