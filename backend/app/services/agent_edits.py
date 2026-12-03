@@ -328,14 +328,6 @@ def _referenced(doc: dict, oid: str) -> bool:
     return False
 
 
-def remove_object_ops(doc: dict, oid: str) -> list[dict]:
-    up = parents(doc)
-    if oid in up:
-        return [{"op": "del", "path": object_path(up[oid], "children"), "id": oid}, {"op": "set", "path": object_path(oid)}]
-    page = page_of(doc, oid)
-    return [{"op": "del", "path": page_path(page["id"], "order"), "id": oid}, {"op": "set", "path": object_path(oid)}]
-
-
 def merge_ops(doc: dict, keep: dict, gone: dict) -> list[dict]:
     if gone.get("rgroups"):
         raise EditError(f"{gone['id']} holds R-group definitions, so it cannot be joined to {keep['id']}; bond atoms that are already in one fragment.")
@@ -346,7 +338,7 @@ def merge_ops(doc: dict, keep: dict, gone: dict) -> list[dict]:
         ops.append({"op": "set", "path": bond_path(keep["id"], bid), "value": bond})
     if gone.get("stereo_groups"):
         ops.append({"op": "set", "path": object_path(keep["id"], "stereo_groups"), "value": list(keep.get("stereo_groups") or []) + list(gone["stereo_groups"])})
-    return ops + remove_object_ops(doc, gone["id"])
+    return ops + remove_objects_ops(doc, [gone["id"]])
 
 
 def add_bond(doc: dict, args: dict) -> tuple[list[dict], dict]:
@@ -444,3 +436,95 @@ def set_atom(doc: dict, args: dict) -> tuple[list[dict], dict]:
         raise EditError("Give at least one of element, isotope, label or radical to change; set_charge changes the charge.")
     ops = _field_ops(frag, atom, change)
     return ops, {"fragment": frag["id"], "atom": atom["id"], "changed": [op["path"][-1] for op in ops]}
+
+
+def id_list(value: object, name: str = "ids") -> list[str]:
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list) or not value or not all(isinstance(v, str) and v.strip() for v in value):
+        raise EditError(f"{name} is a list of ids (atoms, bonds or objects); {LIST_ATOMS}, get_context the drawings.")
+    return list(dict.fromkeys(v.strip() for v in value))
+
+
+def sort_ids(doc: dict, ids: list[str]) -> tuple[dict[str, list[str]], dict[str, list[str]], list[str]]:
+    objects = doc.get("objects") or {}
+    atoms: dict[str, list[str]] = {}
+    bonds: dict[str, list[str]] = {}
+    whole: list[str] = []
+    frags = fragments(doc)
+    missing = []
+    for i in ids:
+        if i in objects:
+            whole.append(i)
+            continue
+        found = next((("a", fid) for fid, f in frags.items() if i in (f.get("atoms") or {})), None) or \
+            next((("b", fid) for fid, f in frags.items() if i in (f.get("bonds") or {})), None)
+        if found is None:
+            missing.append(i)
+        elif found[0] == "a":
+            atoms.setdefault(found[1], []).append(i)
+        else:
+            bonds.setdefault(found[1], []).append(i)
+    if missing:
+        raise EditError(f"The drawing has no atom, bond or object {', '.join(missing[:6])}; {LIST_ATOMS}, get_structure the objects.")
+    return atoms, bonds, whole
+
+
+def remove_objects_ops(doc: dict, ids: list[str]) -> list[dict]:
+    objects = doc.get("objects") or {}
+    up = parents(doc)
+    gone: set[str] = set()
+
+    def down(oid: str, depth: int = 0) -> None:
+        if oid in gone or oid not in objects or depth > 64:
+            return
+        gone.add(oid)
+        o = objects[oid]
+        if isinstance(o, dict) and o.get("kind") == "group":
+            for c in o.get("children") or []:
+                down(c, depth + 1)
+
+    for oid in ids:
+        down(oid)
+    grew = True
+    while grew:
+        grew = False
+        for oid, o in objects.items():
+            if oid not in gone and isinstance(o, dict) and o.get("kind") == "group" and all(c in gone for c in o.get("children") or []):
+                gone.add(oid)
+                grew = True
+    ops: list[dict] = []
+    for oid in sorted(gone):
+        if oid in up:
+            if up[oid] not in gone:
+                ops.append({"op": "del", "path": object_path(up[oid], "children"), "id": oid})
+            continue
+        page = next((p for p in doc.get("pages") or [] if isinstance(p, dict) and oid in (p.get("order") or [])), None)
+        if page is not None:
+            ops.append({"op": "del", "path": page_path(page["id"], "order"), "id": oid})
+    ops.extend({"op": "set", "path": object_path(oid)} for oid in sorted(gone))
+    return ops
+
+
+def delete(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    atoms, bonds, whole = sort_ids(doc, id_list(args.get("ids")))
+    ops: list[dict] = []
+    emptied: list[str] = []
+    for fid in sorted(set(atoms) | set(bonds)):
+        if fid in whole:
+            continue
+        frag = fragment(doc, fid)
+        drop = [a for a in atoms.get(fid, []) if a in frag["atoms"]]
+        if drop and len(drop) == len(frag["atoms"]):
+            emptied.append(fid)
+            continue
+        gone = set(drop)
+        for bid in bonds.get(fid, []):
+            b = frag["bonds"][bid]
+            if b["a"] not in gone and b["b"] not in gone:
+                ops.append({"op": "set", "path": bond_path(fid, bid)})
+        ops.extend({"op": "set", "path": bond_path(fid, b["id"])} for b in frag["bonds"].values() if b["a"] in gone or b["b"] in gone)
+        ops.extend({"op": "set", "path": atom_path(fid, a)} for a in drop)
+    ops.extend(remove_objects_ops(doc, whole + emptied))
+    touched = sorted((set(atoms) | set(bonds)) - set(whole) - set(emptied))
+    return ops, {"atoms": sum(len(v) for v in atoms.values()), "bonds": sum(len(v) for v in bonds.values()), "objects": whole + emptied, "fragments": touched}
