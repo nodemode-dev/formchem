@@ -13,8 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from app.core import config
 from app.core.local_guard import LocalGuard
 from app.core.window_key import WindowKeyGuard
-from app.routers import chat, commands, extensions, library, live, mcp, system, terminal
-from app.services import claude_code, consent
+from app.routers import chat, chem, commands, documents, extensions, library, live, mcp, system, terminal
+from app.services import claude_code, consent, history
 from app.services import terminal as terminals
 from app.services.chat import engine as chat_engine
 
@@ -45,10 +45,12 @@ async def lifespan(this: FastAPI):
     _write_discovery()
     claude_code.sweep()
     terminals.bind(asyncio.get_running_loop())
+    history.start()
     yield
     await chat_engine.stop_all()
     terminals.close_all()
     claude_code.revoke_all()
+    await history.stop()
     _clear_discovery()
 
 
@@ -59,6 +61,8 @@ app.add_middleware(LocalGuard, origins=config.cors_origins())
 app.include_router(system.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
 app.include_router(library.router)
+app.include_router(documents.router)
+app.include_router(chem.router)
 app.include_router(commands.router)
 app.include_router(extensions.router)
 app.include_router(terminal.router)

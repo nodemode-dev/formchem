@@ -1,3 +1,4 @@
+import { STYLE_PRESETS, type StyleOverride } from '../../engine/model';
 import { api } from '../../io/api';
 import { inTauri, isMac } from '../dom';
 
@@ -31,6 +32,32 @@ export const ENGINE_DEFAULTS = {
 } satisfies Record<string, PrefValue>;
 
 export type PrefKey = keyof typeof ENGINE_DEFAULTS;
+
+export const DRAW_STYLE_PRESETS: Readonly<Record<string, string>> = {
+  journal1996: 'journal-1996',
+  journalCompact: 'journal-b',
+  presentation: 'large-screen',
+  largePrint: 'new-document',
+};
+
+export function drawStylePreset(value: string): string {
+  return DRAW_STYLE_PRESETS[value] ?? 'journal-1996';
+}
+
+export function drawStyleNumbers(value: string): Record<'bondLength' | 'lineWidth' | 'boldWidth' | 'labelSize', number> {
+  const p = STYLE_PRESETS[drawStylePreset(value)];
+  return { bondLength: p.bond_length ?? 14.4, lineWidth: p.line_width ?? 0.6, boldWidth: p.bold_width ?? 2, labelSize: p.label_font?.size ?? 10 };
+}
+
+export function drawStyleOverride(): StyleOverride {
+  const d = drawStyleNumbers(String(cache.drawStyle ?? ENGINE_DEFAULTS.drawStyle));
+  const num = (k: 'bondLength' | 'lineWidth' | 'boldWidth' | 'labelSize'): number => {
+    const v = cache[k];
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : d[k];
+  };
+  const label = STYLE_PRESETS[drawStylePreset(String(cache.drawStyle ?? ENGINE_DEFAULTS.drawStyle))].label_font;
+  return { bond_length: num('bondLength'), line_width: num('lineWidth'), bold_width: num('boldWidth'), label_font: { family: label?.family ?? 'Arimo', size: num('labelSize') } };
+}
 export const isPrefKey = (k: string): k is PrefKey => Object.prototype.hasOwnProperty.call(ENGINE_DEFAULTS, k);
 
 export const PREFS_EVENT = 'formchem:prefs-changed';

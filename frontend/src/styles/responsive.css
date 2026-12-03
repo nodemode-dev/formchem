@@ -14,20 +14,16 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 @media (max-width: 1439px) {
   .fc-menubar { gap: 0; }
   .fc-menu-btn { padding: 0 6px; }
-}
-
-@media (max-width: 1199px) {
   .fc-brand-name { display: none; }
 }
 
 @media (max-width: 1099px) {
+  .fc-titlebar { --fc-title-min: 96px; column-gap: var(--space-2); padding: 0 var(--space-2); }
+  .fc-title-tools { gap: var(--space-1); }
   .fc-doc-title { width: min(240px, 100%); }
 }
 
 @media (max-width: 899px) {
-  .fc-brand-name { display: none; }
-  .fc-titlebar { column-gap: var(--space-2); padding: 0 var(--space-2); }
-  .fc-title-tools { gap: var(--space-1); }
   .fc-st-hint { display: none; }
 }
 

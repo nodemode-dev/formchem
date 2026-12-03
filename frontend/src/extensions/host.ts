@@ -1,4 +1,6 @@
 import { commands as registry, type CatalogueEntry, type CommandDef as AppCommand, type CommandParam, type CommandRegistry } from '../commands/registry';
+import type { DocumentClient } from '../engine/client-api';
+import type { Op } from '../engine/ops';
 import { get, post } from '../io/api';
 import { t } from '../i18n';
 import { el, inTauri, overlayRoot, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from '../ui/dom';
@@ -17,7 +19,10 @@ export interface ExtensionsWiring {
   commands?: CommandRegistry;
   changed?: () => void;
   step?: (label: string, run: () => Promise<unknown>) => Promise<unknown>;
+  document?: () => DocumentClient | null;
 }
+
+const OP_COMMANDS = new Set(['set', 'ins', 'del', 'move']);
 
 interface Listing { stamp: number[]; manage: string; root: string; extensions: Array<Omit<ExtensionRecord, 'path'> & { path: string | null; kind?: string }> }
 interface OpenPanel { key: string; ext: ExtensionRecord; panel: PanelDef; frame: Frame; view: HTMLElement | null; title: string; dialog: Modal | null }
@@ -257,7 +262,7 @@ export class FormchemExtensions {
       notify: (ext, message, level) => toast(`${ext.name}: ${message}`, level === 'error' || level === 'warning' ? 'error' : 'info'),
       setTitle: (ext, frame, title) => this.retitle(frame, title ? `${ext.name}: ${title}` : ''),
       readDocument: (_ext, p) => this.read(p.what),
-      applyDocument: () => Promise.reject(refused('the document is not writable: FormChem has no drawing open for extensions yet')),
+      applyDocument: (_ext, label, ops) => this.applyDocument(label, ops),
       commands: () => this.catalogue(),
       run: (ext, command, args) => this.runOne(ext.name, command, args),
       openFiles: (_ext, accept, multiple) => this.openFiles(accept, multiple),
@@ -673,7 +678,51 @@ export class FormchemExtensions {
 
   private read(what: unknown): unknown {
     const w = what === undefined || what === null || what === '' ? 'all' : String(what);
-    return { product: PRODUCT, page: null, writable: false, mode: 'view', what: w };
+    const client = this.w.document?.() ?? null;
+    if (!client) return { product: PRODUCT, page: null, writable: false, mode: 'view', what: w };
+    const doc = client.doc;
+    const page = doc.pages[0] ?? null;
+    const head = { product: PRODUCT, id: doc.id, title: doc.title, rev: client.rev, dirty: client.dirty, path: client.path, page: page?.id ?? null, writable: true, mode: 'edit', what: w, format: doc.format, format_version: doc.format_version };
+    const derived = client.derived && client.derived.rev === client.rev ? client.derived : null;
+    switch (w) {
+      case 'all': return { ...head, document: doc, ...(derived ? { derived } : {}) };
+      case 'json': return { ...head, json: JSON.stringify(doc) };
+      case 'page': {
+        const ids = new Set<string>();
+        const walk = (list: readonly string[]): void => {
+          for (const id of list) {
+            if (ids.has(id)) continue;
+            ids.add(id);
+            const o = doc.objects[id];
+            if (o?.kind === 'group') walk(o.children);
+          }
+        };
+        walk(page?.order ?? []);
+        const objects = Object.fromEntries([...ids].filter((id) => doc.objects[id]).map((id) => [id, doc.objects[id]]));
+        const fragments = derived ? Object.fromEntries(Object.entries(derived.fragments).filter(([id]) => ids.has(id))) : null;
+        return { ...head, pages: page ? [page] : [], objects, ...(fragments ? { derived: { ...derived, fragments } } : {}) };
+      }
+      case 'selection': return { ...head, selection: { objects: [], atoms: [], bonds: [] } };
+      default: throw new HostError(ERR.INVALID, `what must be all, page, selection or json, not ${w}`);
+    }
+  }
+
+  private async applyDocument(label: string, list: { command: string; args?: unknown }[]): Promise<{ applied: number; results: unknown[] }> {
+    const client = this.w.document?.() ?? null;
+    if (!client) throw refused('the document is not writable: no drawing is open in FormChem');
+    const ops: Op[] = list.map((item, i) => {
+      const args = item.args && typeof item.args === 'object' && !Array.isArray(item.args) ? item.args as Record<string, unknown> : null;
+      if (item.command === 'op' && args && OP_COMMANDS.has(String(args.op))) return args as unknown as Op;
+      if (OP_COMMANDS.has(item.command) && args) return { ...args, op: item.command } as unknown as Op;
+      throw new HostError(ERR.INVALID, `op ${i + 1}: command must be set, ins, del, move or op with the op's fields in args`);
+    });
+    if (!ops.length) return { applied: 0, results: [] };
+    let errors: string[] = [];
+    const off = client.on((e) => { if (e.type === 'rejected') errors = e.errors; });
+    const tx = client.commit((label || 'Extension').slice(0, 80), ops);
+    off();
+    if (!tx) throw refused(`the drawing refused the change:${errors[0] ?? 'it does not apply'}`);
+    return { applied: ops.length, results: [{ tx: tx.id, ops: tx.ops.length }] };
   }
 
   private catalogue(): unknown[] {

@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 and _v0.2.0. It follows the family template (formdeck's window and formvis's title bar), so most reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.4.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, and from 0.4.0 the canvas: renderer, tools, view and tool rail. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -16,7 +16,14 @@ src/ui/                     dom.ts, icons.ts, brand.ts, themes.ts, toast.ts, men
 src/dock/                   the family's shared dock module 2.2.1 (vendored), with src/dock-adapter.ts
 src/extensions/             host.ts and the vendored host-bridge.ts
 src/i18n/                   index.ts, keys/part00.json, keys/part01.json, locales/<code>/ (26 languages)
-src/styles/                 tokens.css (the only z-index source), base.css, shell.css
+src/engine/                 model.ts and ops.ts (the format contract, docs/FORMAT.md), client.ts (one document mirror), session.ts
+src/chem/                   graph, elements, label-text, valence, rings, formula (what the window draws without the engine)
+src/canvas/                 types.ts (contract), view.ts, hit.ts, selection.ts, text-editor.ts, context.ts, geom.ts,
+                            render/ (SVG renderer), tools/ (every tool, hover keys, transforms)
+src/app/                    also documents.ts (DocumentActions), canvas.ts (mountCanvas), canvas-commands.ts
+src/ui/                     also tool-rail.ts
+public/fonts/               Arimo and Tinos (SIL OFL 1.1) with their licences
+src/styles/                 tokens.css (the only z-index source), base.css, shell.css, canvas.css, canvas-view.css, tool-rail.css
 public/                     favicon.svg, manifest.webmanifest, splash.html
 index.html                  pre-paint script: theme, overlay title bar, native menus, dock reservation
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs
@@ -81,6 +88,58 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 53. Start-up order in app.ts · app.ts
 54. Stylesheet order, tokens and icons added in phase 2 · index.html, styles/tokens.css, ui/icons.ts
 55. 509 new strings in part01.json · i18n/keys/part01.json
+56. model.ts and ops.ts are the window half of the format contract · engine/model.ts, engine/ops.ts
+57. The client keeps a confirmed document and a current one · engine/client.ts
+58. Arrivals are applied in revision order · engine/client.ts
+59. Rejects, gaps and reconnects · engine/client.ts resync
+60. Derived data is adopted only at its revision · engine/client.ts
+61. The session owns the open documents · engine/session.ts
+62. The window computes what it draws without the engine · chem/
+63. Hydrogens are the smallest allowed valence · chem/valence.ts
+64. Charges shift valence within the period · chem/elements.ts, chem/valence.ts
+65. Which carbons show a label, and which side the text reads from · chem/valence.ts, chem/label-text.ts
+66. Rings are an exact minimum cycle basis · chem/rings.ts
+67. Where the second line of a double bond goes · chem/rings.ts
+68. The quick formula and the element palette · chem/formula.ts, chem/elements.ts
+69. DocumentActions is the one place documents are opened, saved and closed · app/documents.ts
+70. Saving with a name renames the drawing · app/documents.ts
+71. Insert SMILES is one transaction, placed on the page · app/documents.ts
+72. Save changes has three answers · ui/dialogs.ts askSaveChanges
+73. The title bar shows the drawing, its dirty mark and a rename field · ui/titlebar.ts, styles/titlebar.css
+74. The Analysis panel reads the derived cache · ui/analysis-panel.ts, ui/status.ts
+75. Edit commands leave text fields alone · app/commands-shell.ts, app.ts
+76. Extensions read and change the active drawing · extensions/host.ts
+77. The renderer patches keyed nodes and never rebuilds · canvas/render/renderer.ts, svg.ts
+78. The renderer has its own implicit hydrogens and ring perception · canvas/render/valence.ts, rings.ts
+79. Bond ends clip against label glyphs, caps are round · canvas/render/bond.ts, label.ts
+80. Stereo, dashed, dative and aromatic bond drawing · canvas/render/bond.ts
+81. Bond crossings and the hairline floor · canvas/render/bond.ts, styles/canvas.css
+82. Atom labels, charges, lone pairs and map numbers · canvas/render/label.ts, atom.ts
+83. Text objects are one text element with placed tspans · canvas/render/text.ts
+84. Arimo and Tinos are bundled, under the OFL · public/fonts, styles/canvas.css
+85. One gesture is one commit, built on a Draft · canvas/tools/draft.ts, common.ts
+86. Hover keys win, and two letters make an element · canvas/tools/hotkeys.ts
+87. Bond growth, snapping and order cycling · canvas/tools/bond.ts, build.ts
+88. Rings and chains · canvas/tools/ring.ts, chain.ts
+89. Labels are interpreted, not parsed · canvas/tools/edit.ts, label.ts
+90. Deleting, moving, flipping and nudging · canvas/tools/edit.ts, select.ts, transform.ts
+91. The view owns the viewport, the paper and the keys · canvas/view.ts, styles/canvas-view.css
+92. Hit testing runs on the model, not on the DOM · canvas/hit.ts
+93. Keyboard drawing and the live region · canvas/view.ts
+94. Context menus register short-lived commands · canvas/context.ts
+95. The tool rail groups tools and cycles with Shift · ui/tool-rail.ts, styles/tool-rail.css
+96. Four additions to the canvas contract · canvas/types.ts
+97. One viewport convention for tools, view and renderer · canvas/tools/view.ts
+98. The renderer adopts derived data only at the settled revision · canvas/view.ts settledRev, canvas/render/renderer.ts
+99. Display preferences are folded into the style · canvas/render/renderer.ts shownStyle, canvas/render/stereo.ts
+100. The rotate handle belongs to the view · canvas/view.ts, canvas/tools/select.ts
+101. Tool keys and icons were corrected at wiring · canvas/tools/index.ts, ui/icons.ts
+102. mountCanvas and the canvas commands · app/canvas.ts, app/canvas-commands.ts
+103. Clean Up and Lay Out use the engine's layout route · app/canvas-commands.ts
+104. Check Structure lists what the engine found · app/canvas-commands.ts, styles/dialogs.css
+105. New drawings take the default style preset · app/documents.ts
+106. The live view hides the renderer's page · styles/canvas-view.css
+107. 150 new strings in part03.json · i18n/keys/part03.json
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -301,3 +360,215 @@ index.html loads tokens, base, shell, menu, dialogs, prefs, home, titlebar, pale
 ## 55. 509 new strings in part01.json · _v0.2.0 (i18n/keys/part01.json, setup/i18n_tool.py)
 
 Every phase 2 string goes through `t()`, and 509 new English strings live in `i18n/keys/part01.json`. The other 25 languages are not translated yet: `./formchem i18n check` reports only missing translations (13025 gaps) and exits 1 for that reason alone. Brand and program names (FormChem, Codex, Cursor, Antigravity, file paths, code) carry `translate="no"` or stay untranslated. The scanner change that kept junk keys out of the list is in the backend log.
+
+## 56. model.ts and ops.ts are the window half of the format contract · _v0.3.0 (engine/model.ts, engine/ops.ts)
+
+The decisions behind the shape (objects in one map keyed by id, ops that carry their own inversion, derived data never in the file, the root keys ops refuse) are in docs/FORMAT.md and backend entries 35 to 38; this entry is only what is different in the window. The TypeScript ops are pure: they copy the path they change and share the rest, so the old document is untouched and the renderer can find what changed by comparing references. Documents are therefore immutable in the window. Engine-originated transactions are applied with `applyTransaction(doc, tx, { validate: false })` because the engine already validated them; local ones are made with `makeTransaction` and validated before they are sent. `touched(ops)` reports per object whether it changed whole, by atom ids or by bond ids, and it is the renderer's patch list. Validation error strings are identical to the engine's. Arimo stands in for Arial and Helvetica, Tinos for Times, so the bundled fonts had to include Tinos.
+
+## 57. The client keeps a confirmed document and a current one · _v0.3.0 (engine/client.ts)
+
+`EngineDocumentClient` holds `confirmed` (the engine's state at `rev`) and `current`, which is confirmed plus the person's pending local transactions. A local edit shows at once and is sent on the live socket (REST when the socket is down). When the echo or the ack arrives, the pending ops are applied to `confirmed` and `current` keeps its object identity if nothing interleaved, so the renderer sees no change at all and nothing flashes. A remote transaction while edits are pending re-stacks them on the new confirmed document and emits one synthetic `tx` whose ops are the inverse of the old pending, the remote ops and the re-normalised pending, so `touched()` on it names every path to patch. Pending changes that no longer apply are dropped with a `rejected` event. `commit()` clears the preview, because the gesture's commit replaces it. The window always goes through the session and never builds an `EngineDocumentClient` itself.
+
+## 58. Arrivals are applied in revision order · _v0.3.0 (engine/client.ts)
+
+The `tx` broadcast, `txAck`, REST answers and undo or redo responses all go into slots keyed by revision and are applied strictly in order, so an ack that overtakes an earlier remote transaction waits for it. A transaction that changes nothing is acked at the current revision and not broadcast, so an ack at or below the reached revision just drops the pending change. A window skips a `tx` whose `client` is its own id. REST posts are chained in commit order, and undo, redo, save and close first wait (at most 3 seconds) for pending changes to settle, so the engine's history order is what the person saw. `canUndo` is also true while a local change is pending.
+
+## 59. Rejects, gaps and reconnects · _v0.3.0 (engine/client.ts resync)
+
+A `txReject` of the newest pending edit applies its inverse (a `tx` event with ops and inverse swapped, `local: true`) and then `rejected`; an older one re-stacks. A revision missing for 1.5 seconds, or the socket reopening after a close, calls `resync()`: it fetches the snapshot, drops pending changes the engine already acknowledged, resends those it cannot have seen (revision unchanged, or set-only transactions whose values are not in the snapshot) and reports the rest as `rejected` with "connection dropped". Transactions with ins, del or move after a reconnect with a changed revision are not resent, because the engine does not dedupe by transaction id and a second application could change the document twice. The fake-socket checks passed; the reconnect path was not run against a real engine.
+
+## 60. Derived data is adopted only at its revision · _v0.3.0 (engine/client.ts)
+
+A derived message older than `rev` is ignored, a newer one is held (up to 8 revisions) and adopted when that revision arrives, and an equal one replaces `derived` and emits. `chem/valence.hydrogenCount` and `chem/formula` trust whatever `derived` they are given, so callers pass it only when `derived.rev === client.rev`. This is what keeps a pending edit from showing the previous structure's hydrogens or formula. `derivedFor(fid)` gives one fragment's cache.
+
+## 61. The session owns the open documents · _v0.3.0 (engine/session.ts)
+
+`session.create()`, `open(path)`, `attach(id)`, `activate(id)` and `close(id)` are the only way the window opens documents; `onActive(fn)` fires at once with the current value, so a late subscriber (the canvas, the Analysis panel) needs no special first call. A live `closed` message drops the document, disposes its client and activates the most recently used other one. `opened` and `saved` refresh the recent list through `GET /api/library/recent`, debounced 250 ms, so File > Open Recent follows saves made in any window. New and Open return the document info without the document, so the session follows with a GET.
+
+## 62. The window computes what it draws without the engine · _v0.3.0 (chem/)
+
+Plan revision: no WebAssembly RDKit this turn. The window has plain TypeScript for what it must draw at once, on every pointer move, with no round trip: implicit hydrogens from a default valence table, ring perception for double bond placement, and label text and sides. The engine's RDKit service stays the authority for everything else (valence errors, aromaticity, identifiers, masses, layout, parsing), and its answer replaces the window's guess when it arrives. The folder is DOM-free and `graph.ts` caches the adjacency per fragment object in a WeakMap, so an edit that creates a new fragment object is the only thing that invalidates it. The i18n scanner skips `frontend/src/engine` and `frontend/src/chem`, since they never call `t()` and the scan had made 180 junk keys out of element symbols, font names and validation messages.
+
+## 63. Hydrogens are the smallest allowed valence · _v0.3.0 (chem/valence.ts)
+
+An atom gets the smallest allowed valence at or above (bond orders plus radical electrons), and the hydrogens are the difference. Aromatic bonds count n + 1 for n aromatic bonds (one of them is the double), or n when the atom already has a double bond; that is the spec's "1.5 rounded per perception" for two and three aromatic bonds. A pyrrole type [nH] therefore needs `hydrogens: 1`, and the engine's answer replaces the guess anyway. String orders (dative, zero, hydrogen, ionic) count 0. Hypervalent allowances (N 5, Cl 3, 5, 7, Br 3, 5) are accepted with `hypervalent: true` and no hydrogens; above them `error: true`.
+
+## 64. Charges shift valence within the period · _v0.3.0 (chem/elements.ts valenceRule, chem/valence.ts)
+
+Charge shifting is isoelectronic: for the p block, group minus charge picks the neighbour's allowed list (N+ like C, O- like F, S+ like P, B- like C); the s block drops by |charge|; d and f block elements get no implicit hydrogens and no errors (`allowed: null`), the same choice the engine makes for metals. The engine's list and the window's list must agree, or a label would change when the derived cache arrives.
+
+## 65. Which carbons show a label, and which side the text reads from · _v0.3.0 (chem/valence.ts, chem/label-text.ts)
+
+A carbon shows its label for: show carbon set to always, a typed label, a query, an isotope, a radical, a charge (option `chargedCarbon`, default true; the spec makes it a style option), no bonds (CH4), two bonds collinear within 10 degrees, and terminal methyls when `terminal_carbon` is `ch3` or `me`. The label reverses (HO, H2N) when every neighbour is more than 0.1 bond lengths to the right; an isolated O, S, Se, Te or halogen also reads hydride first (H2O, HCl), which is my own choice because the spec says nothing about isolated atoms. Typed labels reverse by tokens (CO2Me to MeO2C, NHBoc to BocHN) and a single token such as Boc stays; a label with an isotope prefix is never reversed. A trailing charge in a typed label takes one digit as the magnitude only when the rest is a single element (Fe2+) or the digit follows another digit (SO42-); otherwise the digit is a subscript (SO3-). The charge text is ASCII `-`; the renderer may draw a true minus.
+
+## 66. Rings are an exact minimum cycle basis · _v0.3.0 (chem/rings.ts)
+
+Horton candidates (a BFS tree per root, an edge, disjoint paths) over the ring core (degree one atoms pruned), sorted by size, then GF(2) elimination on bond bitsets until the cyclomatic number is reached. That is exact for fused, bridged and cage systems of any size: cubane gives five four-rings and norbornane two five-rings. The result is cached per fragment object. A simpler shortest-path-per-bond search was enough for the renderer's own copy (see the renderer entries), but this one is what the window's chemistry uses.
+
+## 67. Where the second line of a double bond goes · _v0.3.0 (chem/rings.ts doubleBondSide)
+
+An explicit `double` position wins. Ring bonds go toward the centroid of the ring with the most double bonds, then the smaller ring, then the nearer centroid. A chain bond with either end terminal is centred; a bond whose two ends are both labelled (non-carbon, or a labelled carbon, overridable) is centred; otherwise the side with more substituents, ties to the first substituent's side. Order 1.5 gets a side too, for its dashed inner line. Left and right are as seen walking from `a` to `b` on screen (y down), and `sideNormal(a, b, side)` gives the unit offset. Checked on benzene, naphthalene (Kekule and aromatic), cyclohexene, acetic acid and trans-2-butene: every ring double falls inside its ring.
+
+## 68. The quick formula and the element palette · _v0.3.0 (chem/formula.ts, chem/elements.ts)
+
+`quickFormula` is a Hill formula (C, H, then alphabetical; alphabetical with no carbon) that counts isotopes under their element, skips `*` and `R#`, and counts superatoms through their expansion with the external bonds attached to the `attach` atoms. It is shown dimmed in the status bar until the engine's formula for the same revision arrives, so the bar is never empty and never wrong for long. The element palette is our own: two shades per element (light page, dark canvas), carbon returns null so it takes the text colour, and unlisted metals, noble gases and others fall back to three category colours.
+
+## 69. DocumentActions is the one place documents are opened, saved and closed · _v0.3.0 (app/documents.ts, app/commands-shell.ts, ui/home.ts)
+
+Home's New drawing, Open file, recent cards, the card menu, the hero drop and Paste SMILES, and the File menu all call `DocumentActions`: new, open by path, open by the Tauri dialog or a browser file input (an upload), save, Save As (Tauri save dialog with a `.fchem` filter; in a browser, a name prompt then a save by name), Save a Copy, close, undo, redo and insert SMILES. Having one place means a person cannot reach a different behaviour through a different door. It follows `session.onActive`: Home hides when a drawing becomes active and shows again when the last one closes (not at start), the title and dirty mark follow, `commandStateChanged()` runs on every document event, and the Analysis panel is fed. Save, Save As, Save a Copy and Close are enabled only while a drawing is open ("Open or create a drawing first" otherwise); Insert SMILES is always enabled. A close that is cancelled from the save question keeps the drawing open. `session.onRecent` refreshes Home's library, because a drawing saved while Home was closed was missing from File > Open Recent (0 rows before the fix, 1 after).
+
+## 70. Saving with a name renames the drawing · _v0.3.0 (app/documents.ts)
+
+A save that carries a name first commits one "Rename Drawing" transaction, so the title, the window title and the file name always agree. In a browser there is no file path to choose, so the name is the whole Save As. A drawing that has a saved path saves silently on the next Ctrl+S.
+
+## 71. Insert SMILES is one transaction, placed on the page · _v0.3.0 (app/documents.ts insertSmiles)
+
+The window asks the engine to parse (`POST /api/chem/parse`, at the drawing's style bond length) and refuses with the parser's own warning when nothing came back, and only after a successful parse is a drawing created (so Paste SMILES never leaves an empty one behind). Then one transaction, "Insert Structure from SMILES": `set objects[fid]` plus `ins pages[{id}].order` for each fragment, with all fragments shifted together so their joint box is centred on the page (its size, or `pageSizeFor()` for auto). One transaction means one undo step. From 0.4.0 the placement uses the visible centre of the view instead (see the wiring entries).
+
+## 72. Save changes has three answers · _v0.3.0 (ui/dialogs.ts askSaveChanges)
+
+`confirmAction` can give only two answers, and closing a dirty drawing needs three, so `askSaveChanges(name)` returns `save`, `discard` or `cancel` (Save, Don't Save, Cancel). It reuses the one Dialog base with its focus trap.
+
+## 73. The title bar shows the drawing, its dirty mark and a rename field · _v0.3.0 (ui/titlebar.ts setDocTitle, styles/titlebar.css)
+
+`setDocTitle(text, dirty)` sets `.fc-doc-slot.is-dirty`, which shows an accent dot; the space is reserved with a transparent `::after`, so there is no jump when the mark appears. The window title is `* Name - FormChem`. Renaming in the field commits one "Rename Drawing" transaction on Enter or blur, and Escape restores the old name; the field is never overwritten while it has focus. Process note: the two dirty-dot rules at the end of titlebar.css were appended with a shell heredoc and not with the Edit tool (commit 5861f92); the content is what an Edit would have written.
+
+## 74. The Analysis panel reads the derived cache · _v0.3.0 (ui/analysis-panel.ts, ui/status.ts, app.ts)
+
+`setAnalysisSource(client | null)`, `setAnalysisScope(fragmentIds | null)` and `refreshAnalysis()`. A null scope means the first page, with group children included. Values are patched with `setText` in a microtask after a tx, reset or derived event, never rebuilt. The derived cache must match `client.rev` and cover every fragment in scope; otherwise only the status bar shows the quick formula, dimmed (`setStatusFormula(text, pending)` fills `.fc-st-formula`, hidden when empty). One fragment shows its derived formula, mass (2 decimals), exact mass (4), m/z when charged, and elemental analysis. Several fragments sum the masses, take the formula from `documentCounts` with the derived hydrogens, weight the analysis by mass and compute m/z as summed exact mass over |total charge|. Measured: panel formula C9H8O4 and mass 180.16 within 0.07 to 0.107 s of inserting aspirin, and back to dashes within 0.04 s of an undo. `elemental_analysis` is read from the derived cache (backend entry 59).
+
+## 75. Edit commands leave text fields alone · _v0.3.0 (app/commands-shell.ts FIELD_NATIVE, app.ts)
+
+Undo (Mod+Z), redo (Shift+Mod+Z and Mod+Y), cut, copy, paste and select all are in `FIELD_NATIVE`: the window's keydown handler does not dispatch them while a text field has focus, because the registry's dispatch would call `preventDefault` and break the browser's own field undo and clipboard. Run from a menu with a field focused, undo and redo call `execCommand` on the field. Checked in the title field: typing then Ctrl+Z undid the typing only. Not checked: native menu accelerators in the Tauri shell.
+
+## 76. Extensions read and change the active drawing · _v0.3.0 (extensions/host.ts)
+
+The host is wired with `document: () => session.active`. `document.read` supports `all` (document plus derived when fresh), `page`, `selection` (empty lists until the canvas exists) and `json`; the head carries id, title, rev, dirty, path, page, `writable: true`, mode `edit`, format and format_version. `document.apply` has to fit the vendored bridge, which insists on `{command, args}`: `command` is `set`, `ins`, `del` or `move` with the op's fields in `args`, or `op` carries the whole op; the result is committed as one transaction with the given label, and a validation refusal is error -32004 with the first message. `document.opened` and `document.changed` carry `{id, title, rev, dirty}`. Undo grouping for mutating `app.run` commands is not wired: a mutating command already commits one transaction per run. Not run: any real extension.
+
+## 77. The renderer patches keyed nodes and never rebuilds · _v0.4.0 (canvas/render/renderer.ts, canvas/render/svg.ts)
+
+The renderer is SVG and updates by diffing records by reference, which works because ops are pure with structural sharing. Per fragment it finds the changed atoms and bonds (scanning a map only when its reference changed), marks changed atoms plus their neighbours for label layout, marks the bonds incident to them and the bonds of rings through them for geometry, and re-perceives rings only when a bond's ends change. Each atom, bond, ring circle, text object and overlay mark is a keyed `<g>` holding a list of NodeSpecs; a node is touched only when its spec JSON differs from the last one, and then `patchChildren` changes its attributes one by one. There is no `innerHTML` anywhere. Style changes, font epoch changes (fonts finished loading) and object colour changes re-lay out the whole fragment but still patch only the nodes that differ. Measured with 300 atoms and 300 bonds (765 nodes): first update 16 to 39 ms, a one-atom move median 0.2 to 0.6 ms with 5 DOM mutation records and 3 patched nodes, and a preview update 1.3 to 2.3 ms; with the CPU slowed four times the move median stayed under 3.4 ms. Preview ops are applied with `applyOps` and drawn in the normal layers, and the preview layer outlines what they touch; a preview that fails to apply is ignored. The root group carries ONE transform, `translate(x y) scale(zoom)`, and the layers are page, bonds, atoms, text, selection, hover, warnings and preview (a `stereo` layer joined in the wiring step).
+
+## 78. The renderer has its own implicit hydrogens and ring perception · _v0.4.0 (canvas/render/valence.ts, canvas/render/rings.ts)
+
+The renderer was written beside the window chemistry and keeps its own small copies, so it can run in a harness with nothing else loaded. Valence.ts is a local table (charge shifts N+ 4, O- 1, C+ and C- 3, B- 4; radicals subtract) used unless the engine's `implicit_h` arrived for the fragment currently drawn; after the next edit the dirty atoms fall back to the table until the engine answers. Rings.ts takes, for each bond whose ends both have two or more neighbours, the shortest path between its ends avoiding that bond (BFS, at most 24), unique by atom set. Fused systems give every smallest ring and a fusion bond belongs to both. This is cheaper than the exact basis in `chem/rings.ts`; the two were not compared beyond the harness structures (benzene, naphthalene, aspirin, caffeine), so there are now two ring perceptions to keep in step. Ring adjacency is keyed by bond id, so a bond edit does not rebuild unrelated rings.
+
+## 79. Bond ends clip against label glyphs, caps are round · _v0.4.0 (canvas/render/bond.ts, canvas/render/label.ts)
+
+Bond ends clip against each glyph box of the label (the pieces, not their union), inflated by the margin width. Caps are round everywhere and the line is pulled back half a line width at a label, in place of true mitre joins: the per-bond node model cannot mitre across nodes, and a bond is one keyed node so that moving one atom touches only the incident bonds. The cost is visible only at very high zoom on sharp angles. `labelBox(frag, atom)` returns the unexpanded label rectangle in page points (null for an unlabelled atom) and is what the view's hit testing uses.
+
+## 80. Stereo, dashed, dative and aromatic bond drawing · _v0.4.0 (canvas/render/bond.ts)
+
+Wedge: point at `a`, wide end 1.5 times the bold width, the corners extended to meet adjacent bonds at an unlabelled wide end, and both corners kept outside the label at a labelled wide end. Hash: perpendicular strokes at hash spacing from the wide end, at least 3, with length growing from the line width. Hollow: an outlined triangle. Wavy: quadratic half waves, 4 periods per bond length, amplitude 1.5 times the line width. Bold is a bold-width bar; dashed uses dash and gap of 0.6 times the hash spacing; plain hashed is constant bold-width strokes. Dative: a shaft plus a notched head (6 and 2.5 times the line width, floors 3 and 1.2 pt). Zero, hydrogen and ionic bonds are dotted, `either` is a crossed double and quadruple is four lines. An aromatic 1.5 bond is a dashed inner line placed like a double, or a circle when `aromatic_circle` is set and every bond of a ring of five or more is 1.5 (radius the inradius minus 1.5 times the spacing, floor 40 percent). The double bond side rule is the same as `chem/rings.ts` (entry 67) with the inner line ending on the bisector of the adjacent bond, shortened by the spacing when there is none, or clipped to the label.
+
+## 81. Bond crossings and the hairline floor · _v0.4.0 (canvas/render/bond.ts, styles/canvas.css)
+
+Where two bonds cross, the lower one (by `z`, then id) is cut by the margin width plus half the upper bond's drawn width (spec 8.7). Crossing sets are incremental per fragment: a sweep on a full redraw and one bond against all the others on an edit. Bond strokes carry class `fc-ln` and `stroke-width: max(var(--fc-lw), 1px / var(--fc-zoom))`, so at a low zoom a 0.6 pt line never disappears; the true width stays in the `stroke-width` attribute so export still gets it. `setViewport` sets `--fc-zoom` (zoom times devicePixelRatio) on the svg.
+
+## 82. Atom labels, charges, lone pairs and map numbers · _v0.4.0 (canvas/render/label.ts, canvas/render/atom.ts)
+
+The attachment symbol is centred on the atom with the middle of its cap height on the atom's y. Reversal and typed label tokens follow the window chemistry (entry 65), with isotope as leading digits, subscripts for trailing digits and a trailing `n+` or `n-` as the charge. An isolated carbon shows CH4 (13CH4 with an isotope); a collinear two-bond carbon shows C. The charge superscript follows the H count; if a bond would pass through it (nitro N+) or the person dragged it (`charge_angle`), it moves into the largest free angular gap outside the label. A charge on a labelled atom whose label is typed text (`SO3-`) keeps the typed position. Charge marks on unlabelled atoms sit at 0.4 bond lengths, lone pairs at 0.33 (or just outside a label) with dot diameter 1.2 and separation 1.5, and map numbers are 70 percent size in the largest remaining gap. Not drawn yet: vertical labels (option off by default), allene dot style, query bond tags, reacting centre marks, abbreviation expansions, arrows, plus signs, brackets, shapes and the other 0.5.0 object kinds.
+
+## 83. Text objects are one text element with placed tspans · _v0.4.0 (canvas/render/text.ts)
+
+One `<text>` per object with absolutely positioned tspans (no accumulated `dy`, so a single run never moves another), wrapping at word boundaries when `w` is set, alignment left, centre or right (`j` justified is drawn left for now), `formula` runs subscripting digits after a letter or a closing bracket, sub and sup at 75 percent with shifts of -25 and +40 percent, and rotation about the box centre. Measuring goes through one cached canvas text measurer, reset when fonts finish loading. `objectBox(id)` is an optional renderer method the view uses for text bounds.
+
+## 84. Arimo and Tinos are bundled, under the OFL · _v0.4.0 (public/fonts, styles/canvas.css)
+
+Labels and export use Arimo (standing in for Arial) and Tinos (for Times) so output measures the same on every OS; `canvas.css` declares the @font-face rules with `font-display: block`, so text never flashes in a fallback face. The brief and the first FORMAT.md said Apache-2.0, but google/fonts moved both families from `apache/` to `ofl/` (SIL Open Font License 1.1) in April 2026. OFL allows bundling in software if the licence and copyright stay with the files; both licence texts sit beside the fonts, and NOTICE.md has a row for each. Files: Arimo as two variable fonts (upright and italic, weight 400 to 700) and Tinos in four static files, about 3.3 MB, TTF and not converted to woff2. Tinos has no licence file in google/fonts, so its text was written from the same OFL with the copyright line from its METADATA.pb.
+
+## 85. One gesture is one commit, built on a Draft · _v0.4.0 (canvas/tools/draft.ts, canvas/tools/common.ts)
+
+Every tool builds a `Draft` from `ctx.client.doc`: a working copy that applies each op as it is added, so later ops in the same gesture see earlier ones (a new atom, then a bond to it). While dragging the tool previews `draft.ops`, and on pointer up it makes one `client.commit`, so a gesture is one undo step. Ops are sent un-normalised because commit normalises them. Escape during a drag clears the preview and commits nothing. New objects go to the page the context names (`ctx.page()`, added to the contract at wiring), falling back to the page holding the hovered or selected objects, then the first page. The chain count note and the marquee are preview-only objects (`o_preview_note`, `o_preview_marquee`) and are never committed.
+
+## 86. Hover keys win, and two letters make an element · _v0.4.0 (canvas/tools/hotkeys.ts)
+
+The canvas offers a key to `tool.key(ctx, e, hover)` first; only when that returns false and nothing is hovered do the rail's tool keys switch tools (V, B, R and so on). So O over an atom sets oxygen and O over empty canvas does nothing special. The first letter of an element commits at once with `coalesce: "label:[atom id]"`; a second letter within 600 ms that forms a symbol commits again with the same key, so the engine merges both into one undo step (N then A gives Na). A second letter that does not form a symbol is a new command: N, wait, A gives the any-atom query, as the spec's acceptance asks. Charge keys use the same coalesce key. Shift plus a digit is read from `KeyboardEvent.code` (`Digit3` to `Digit8`) because `key` is `#` or `$` on some layouts, and letters read `code` first so dead-key layouts still work. Not bound because they need UI owned elsewhere: atom number display (`'`), properties panels (`/`) and the abbreviation picker (`=`). The full key table is in HOVER_KEY_MAP and in the canvas skill's hover-keys reference.
+
+## 87. Bond growth, snapping and order cycling · _v0.4.0 (canvas/tools/bond.ts, canvas/tools/build.ts)
+
+A click on empty canvas makes a two-atom bond at 30 degrees (spec 4.2.1). A click on an atom grows a bond in the best direction: no neighbours 30 degrees; one neighbour the chain angle (120) on the trans side of that neighbour's other neighbour, else upward; collinear after a triple bond, or for a double next to a double (allene); two or more neighbours the bisector of the largest gap, so ring atoms point outward. Dragging snaps to 15 degree page steps from a lone atom and to 30 degree steps relative to the first neighbour bond otherwise, preferring the ideal direction within 15 degrees; Alt is free. Dropping on an atom joins it (merging fragments when they differ), dropping on an already bonded atom raises the order by one up to triple, and a new end within 0.25 bond lengths of an atom of the same fragment closes onto it. Clicking a bond cycles single, double, triple (a styled bond becomes plain single); the double tool on a double cycles the second line auto, right, left, centre; wedge or hash on the same stereo swaps `a` and `b`. Growth is refused at 6 neighbours, with no valence check: the chemistry belongs to the engine, which warns.
+
+## 88. Rings and chains · _v0.4.0 (canvas/tools/ring.ts, canvas/tools/chain.ts, canvas/tools/build.ts)
+
+A ring on empty space is centred on the click with a flat bottom edge, for even and odd sizes (spec 7.1). On an atom it is spiro; Alt-click attaches it through a new bond; on a bond it is fused on the side with fewer atoms within 2.5 bond lengths (ties go up), or toward the pointer when dragged. Ring vertices within 0.25 bond lengths of an existing atom reuse it. Benzene gets Kekule doubles placed greedily from the edge after a shared bond, so fused rings stay Kekule (naphthalene: 10 atoms, 11 bonds, 5 doubles, every atom in exactly one double); Ctrl or Cmd-click places aromatic 1.5 bonds instead. The chain tool snaps its axis to 15 degrees (Alt free), puts bonds at plus and minus (180 minus the chain angle) over 2 to the axis, takes the count from projected travel over (L cos 30) rounded, and takes the phase from the pointer's side of the axis; digits typed during the drag fix the count (last two digits), shown by the preview note. Hover digit chains never merge into nearby atoms, because they promise exactly n atoms, while bond tool growth does.
+
+## 89. Labels are interpreted, not parsed · _v0.4.0 (canvas/tools/edit.ts interpretLabel, canvas/tools/label.ts)
+
+`interpretLabel` reads a bare symbol (case-normalised, with optional isotope prefix and charge suffix), a charge alone (`+`, `2-`), D and T, and `XHn` forms (which set `hydrogens` and keep the label); any other text is stored as the label with the first element as `element`, or `*`. Full abbreviation parsing waits for the 0.6.0 expansions, and the engine already expands known labels (backend entry 46), so a typed `OTs` is drawn as typed and measured correctly. Generic and query hover keys: R sets `*` with `generic: "R"`; A, Q, X and M set `*` with `query.generic` and the letter as label; D sets H with isotope 2 and label D.
+
+## 90. Deleting, moving, flipping and nudging · _v0.4.0 (canvas/tools/edit.ts, select.ts, transform.ts)
+
+Deleting an atom deletes its bonds in the same transaction; deleting a bond also deletes bare carbons left with no bonds; an emptied fragment leaves the page order, and so does an emptied group. In the select tool, Delete with a selection deletes the selection, else the hovered atom or bond. Dragging one atom moves just that atom (Shift with one neighbour rotates it about the neighbour in 15 degree steps, Alt free) and merges it into an atom it lands on within 0.25 bond lengths; otherwise Shift constrains to horizontal or vertical, and Ctrl or Cmd-drag duplicates. Flip inverts wedges (wedge to hash and back) by default so the stereochemistry is kept (spec 10.3), `{ keepWedges: true }` mirrors the molecule, labels stay upright and arrows negate `bend`. Nudge is 1 pt, 10 pt with Shift and 0.1 pt with Alt, which follows this turn's brief; spec section 3 has Alt as 10 and Shift as 0.1. The constants are `NUDGE` in select.ts, and nudges carry `coalesce: "nudge"` so held keys are one undo step. Double click (select a fragment) is detected as two downs within 400 ms and 8 px because the tool contract has no dblclick.
+
+## 91. The view owns the viewport, the paper and the keys · _v0.4.0 (canvas/view.ts, styles/canvas-view.css)
+
+`CanvasView` draws the page paper (an HTML div behind the SVG, with the grid), the band and the keyboard cursor (a second SVG above), and leaves the renderer only document content plus selection and hover marks. Viewport: `screen = doc * zoom + (x, y)` in CSS pixels from the stage's top left, and 100 percent is `96 / 72`. The renderer is called at most once per animation frame and only after a change; while idle nothing runs (checked). `setClient` defers `tool.activate` until a client exists, because `ToolContext.client` must be a real client. Panning and zooming keep at least 48 px of the page on screen, and resizing the stage keeps the centre fixed. Ctrl or Cmd plus wheel (a trackpad pinch arrives as Ctrl plus wheel) zooms by exp(-delta times 0.006) with delta clamped to 60, so one mouse notch is about 1.35 times; Zoom In and Out walk fixed steps from 5 to 4800 percent. Keys are heard on window keydown in the capture phase: Escape goes to `tool.key`, then cancels a running gesture (preview cleared, band cleared, tool re-activated), then clears the selection. The canvas grid is a 7.2 pt document grid on the paper (spec A 3), stepping by 5 when lines would be closer than 6 px, and the shell's screen-space dot grid is hidden beneath it.
+
+## 92. Hit testing runs on the model, not on the DOM · _v0.4.0 (canvas/hit.ts)
+
+Hit testing uses the document geometry, so it works before the renderer has drawn, in a harness, and for objects the DOM does not carry. An atom's radius is the larger of 0.3 bond lengths and 5 px, and a shown label (from `renderer.labelBox`) also counts; a bond's tolerance is its drawn half width plus 3 px (spec A 14.2). Atoms win over bonds, and locked and hidden objects never hit. `ignoreAtoms` takes atom ids or `selectionKey(frag, atom)` strings, and bonds touching an ignored atom are skipped too. Selecting a whole fragment also puts the fragment id into `objects`. A partial region selects atoms inside and bonds with both ends inside; with Alt it also selects bonds crossing the region and their atoms. Text bounds come from the renderer's optional `objectBox` when it has one and are estimated from runs otherwise.
+
+## 93. Keyboard drawing and the live region · _v0.4.0 (canvas/view.ts)
+
+Spec A 14.2 asks for drawing without a pointer. With the canvas focused, Tab walks fragments in reading order (rows of 3 bond lengths, then x) and puts the cursor on the leftmost atom; Tab past the last one leaves the canvas, so there is no focus trap. Arrows walk to the neighbour within 67.5 degrees, Mod plus arrows walk bonds, and Enter then an arrow grows a 14.4 pt bond at the 30 degree step nearest the arrow, weighted 1.5 times toward the 120 degree chain angle (Up after a horizontal bond gives the 60 degree zigzag, not a right angle); growing onto an existing atom bonds to it. The cursor is the hover, so hover hotkeys act on it. A polite live region announces moves with the element and bond count; formula announcements need the derived cache and are not done.
+
+## 94. Context menus register short-lived commands · _v0.4.0 (canvas/context.ts)
+
+PopupMenu items are command ids only, so the atom and bond rows register `canvas-menu:*` commands when the menu opens and unregister them one task after it closes (PopupMenu closes before it runs the command). That keeps them out of the command palette. Quick element picks are C H N O S P F Cl Br I, which clear label, hydrogens and isotope; charge is clamped to plus or minus 15 and removed at 0; a bond's order 1, stereo none and position auto are stored by removing the key; Reverse swaps `a` and `b`. Rows whose command is not registered are skipped by the menu, so the view works before the shell registers cut, copy and paste.
+
+## 95. The tool rail groups tools and cycles with Shift · _v0.4.0 (ui/tool-rail.ts, styles/tool-rail.css)
+
+`mountToolRail(host, view)` prepends the rail to `.fc-stage-col` and adds `has-rail`. Tools are grouped (select, bond, chain, ring, atom, text, eraser, hand, zoom; aliases are accepted and unknown groups get a button after the known ones). A group's key picks among the group's tools that have no key of their own, so V means select even after L picked the lasso, and Shift plus the key cycles the group. Flyouts open on a 350 ms hold, a right-click or ArrowRight, and the rail uses a roving tabindex with Up, Down, Home and End. `ToolDef.keys` means tool-switch shortcuts only; hover hotkeys belong in `Tool.key`. The rail's commands (`tool-select`, `tool-bond` and so on, `tool-<group>-next`, and `tool:<id>`) are registered by the canvas wiring, in the group Tools. The rail added no tokens and no icons of its own.
+
+## 96. Four additions to the canvas contract · _v0.4.0 (canvas/types.ts)
+
+The contract owner changed canvas/types.ts when the pieces met. `ToolContext.page(): Id` (the view answers with its active page; `draftFor` falls back to `currentPage` only when that page is gone). `RenderState.rev` and `RenderState.display` (`colorByElement`, `carbonLabels` none, terminal or all, `aromaticCircle`, `valenceWarnings`, `stereoLabels`). The `Band` type moved here, with an optional `ToolContext.band?(b)` that the view implements. And `Tool.handle?(ctx): Point | null`, which the view draws in its overlay (the select tool returns `rotateHandle()`). Each was a workaround in a note until then: the renderer's freshness test for derived data, `setPage`, preview-only marquee objects and the handle position.
+
+## 97. One viewport convention for tools, view and renderer · _v0.4.0 (canvas/tools/view.ts)
+
+The tools were written for screen = (doc minus (x, y)) times zoom, while the view and renderer use screen = doc times zoom plus (x, y). Left alone, panning and the zoom tool would have drifted, because `TOOLS` carries `hand` and `zoom` and the view then prefers those to its own built-ins. `zoomAbout` and `HandTool` now follow the view's convention; the view's own hand and zoom stay as the fallback when the injected tools lack those ids. Checked by zooming with Ctrl and wheel from 4.000 to 5.733 px per pt: the document point under the pointer drifted 0.083 pt.
+
+## 98. The renderer adopts derived data only at the settled revision · _v0.4.0 (canvas/view.ts settledRev, canvas/render/renderer.ts)
+
+The renderer had no document revision, so it guessed freshness from "derived arrived while this fragment object was current". `RenderState.rev` makes it exact: `settledRev()` sends `client.rev` only when the client has no unconfirmed transaction and no preview, and otherwise -1. The renderer takes a fragment's derived data only when `derived.rev === state.rev` (and no preview is showing), and then uses its implicit H while the fragment object is unchanged. A pending edit therefore never shows stale hydrogens, and fragments the edit did not touch keep the engine's.
+
+## 99. Display preferences are folded into the style · _v0.4.0 (canvas/render/renderer.ts shownStyle, canvas/render/stereo.ts)
+
+The Preferences display switches reach the renderer as `RenderState.display`. `shownStyle()` folds them into the resolved style: colour by element ORs the style flag, aromatic circle ORs, terminal carbons switch `line` to `ch3`, `all` adds an internal `all_carbons` flag that `carbonDisplay` reads in label.ts, and stereo labels switch `none` to `cip`. `display` is part of the style cache key, so a change re-lays out once and then patches only the nodes that differ, with no flash. `valenceWarnings: false` hides the warning marks. Stereo labels are in render/stereo.ts: italic (R) and (S) 0.45 bond lengths from the atom's bonds (or outside its label), (E) and (Z) half a bond length off the bond's middle away from the fragment centre, at 70 percent of the label size, in a keyed `stereo` layer between text and selection. They are drawn only for fragments whose derived cache was adopted, so there are no stale labels. Checked: (S) for L-alanine, N blue #2f4fd8, O red #d01c1c, and zero stereo labels after switching off.
+
+## 100. The rotate handle belongs to the view · _v0.4.0 (canvas/view.ts, canvas/tools/select.ts)
+
+The select tool returns the handle position (`rotateHandle`, 24 screen px above the selection's top centre, grabbed within 8 px), and the view draws it in screen space (`.fc-canvas-handle`, a 4.5 px circle with a stem down to the selection) so it never scales with the page and never enters the document. It is re-placed on every frame that redraws, after every tool gesture and on tool change, hidden during marquee and lasso, and follows the previewed drawing while moving or rotating. Checked: a rotation by the handle gave 45.0 degrees (15 degree snap) in one transaction. The handle uses the panel background as fill, so its look on dark pages is not checked.
+
+## 101. Tool keys and icons were corrected at wiring · _v0.4.0 (canvas/tools/index.ts, ui/icons.ts)
+
+Two mismatches were found when the tools met the rail. The tools' keys were lower case but the command registry's combos are upper case, so V, B and R never matched; and label, chain, eraser, hand and zoom sat in groups the rail does not know. Now select is V, lasso L, bond-single B, chain C, benzene R, label A (group atom), text T, eraser E, hand H and zoom Z, and the keys B C R A E H Z L V produce the right tools in the running window. The chemistry tool icons live in ui/icons.ts under the names the tools use (lasso, hand, bondSingle, bondDouble, bondTriple, bondWedge, bondHash, bondWavy, bondBold, bondDashed, bondDative, bondAromatic, chain, ring3 to ring8, ringBenzene, atomLabel); the rail's private icon map is gone and `chemIcon()` is a thin wrapper over `icon()` with an alias table. All are inline SVG with currentColor, as the rules require.
+
+## 102. mountCanvas and the canvas commands · _v0.4.0 (app/canvas.ts, app/canvas-commands.ts, app/commands-shell.ts)
+
+`mountCanvas(h, homeOpen)` builds the renderer and `CanvasView` in `.fc-stage` with `TOOLS` and `select` as the default, mounts the rail in `.fc-stage-col`, wraps the rail's commands with `enabled: a drawing is open and Home is closed`, follows `session.onActive(c => view.setClient(c))`, turns the selection into `setAnalysisScope(fragment ids or null)` plus `commandStateChanged()`, and sends the Preferences event to `view.setDisplay`. The commands now registered, replacing the disabled `later()` placeholders: zoom-in (Mod+=), zoom-out (Mod+-), zoom-fit (Mod+0), zoom-100 (Mod+1), duplicate (Mod+D), delete (Delete and Backspace), flip-horizontal and flip-vertical, rotate-90, align-left to align-bottom, distribute-h and distribute-v, clean-structure, layout-structure, check-structure, show-analysis and insert-text; Select All got Mod+A and stays native in text fields. Zoom Fit is the whole page, because fitting the content blew a small structure up to 800 percent. Duplicate is `duplicateSelection` plus a 10 pt shift in one transaction and selects the copy. Delete uses the tools' `deleteSelection`, which also removes bare carbons. Aspirin was drawn with the mouse and hover keys only (benzene template, bond tool clicks, hover O, hover 2): 14 transactions, and its InChIKey BSYNRYMUTXBXSQ-UHFFFAOYSA-N matches RDKit's for the same SMILES.
+
+## 103. Clean Up and Lay Out use the engine's layout route · _v0.4.0 (app/canvas-commands.ts)
+
+`clean-structure` posts to `/api/chem/layout` with `clean: true` and the selected atom ids per fragment (every page fragment when nothing is selected); `layout-structure` is the same route without `clean`, on the whole fragments the selection touches. The returned coordinates and any wedge swaps are applied in ONE transaction, so a re-layout can never leave a wedge meaning the opposite. If the drawing changed while the request was out, the result is thrown away, because the coordinates would belong to an older document. Checked: after dragging one atom so a bond was 17.37 pt, Clean Up made all ten bonds 14.4 pt in one transaction and kept the InChIKey. Not checked: a result that carries wedge swaps (the route and op path ran only with none).
+
+## 104. Check Structure lists what the engine found · _v0.4.0 (app/canvas-commands.ts, styles/dialogs.css)
+
+The dialog lists valence errors and derived warnings with a Select link per row (`.fc-check-list`, `.fc-check-row`, `.fc-check-text`), and says "not finished" when the derived cache is stale instead of showing an old answer. An oxygen with three bonds gave "O: valence 3, allowed 2" and a warning mark on the canvas, and the link selects exactly that atom.
+
+## 105. New drawings take the default style preset · _v0.4.0 (app/documents.ts)
+
+DocumentActions gained `placement(client)` (the page and the visible centre in points), `inserted(client, frags)` (selects the inserted fragments) and `preset()`. Insert SMILES now centres on the visible centre of the view (0.0 pt off in the check) and selects what it inserted. The Drawing preference maps to a preset: journal1996 to `journal-1996`, journalCompact to `journal-b`, presentation to `large-screen`, largePrint to `new-document`; the preference values are not preset ids, so the map is explicit. The numeric Drawing preferences (bond length, widths, label size) are not applied to new drawings yet, only the preset is. Choosing Presentation and then New Drawing gave preset `large-screen` with bond length 30.
+
+## 106. The live view hides the renderer's page · _v0.4.0 (styles/canvas-view.css)
+
+The renderer draws a page rectangle for export, and in the live view it painted over the view's own paper and hid the grid, so Show Grid did nothing. canvas-view.css hides that layer in the view only; export still draws it.
+
+## 107. 150 new strings in part03.json · _v0.4.0 (i18n/keys/part03.json)
+
+`./formchem i18n scan --write` wrote part03.json for the canvas, tool, menu and command strings (part02.json holds the 23 document and Analysis strings of 0.3.0). The locales still need the translations for part02 and part03; none were written by hand here.
+
+## Not verified at 0.4.0
+
+The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

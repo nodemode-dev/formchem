@@ -22,7 +22,9 @@ OUT = os.path.join(REPO, "THIRD-PARTY-NOTICES.txt")
 REQUIREMENTS = ("backend/requirements.txt", "backend/requirements_macos.txt", "backend/requirements_optional.txt")
 BOOTLOADER = ("backend/requirements_desktop.txt", "pyinstaller")
 LOCK = os.path.join(REPO, "frontend", "package-lock.json")
-FONTS = os.path.join(REPO, "frontend", "public", "fonts", "full")
+FLAT_FONTS = os.path.join(REPO, "frontend", "public", "fonts")
+FONTS = os.path.join(FLAT_FONTS, "full")
+FLAT_LICENCE = re.compile(r"^([A-Za-z0-9]+)-OFL\.txt$")
 TARGETS = (
     {"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix", "python_version": "3.12"},
     {"sys_platform": "linux", "platform_system": "Linux", "os_name": "posix", "python_version": "3.12"},
@@ -240,14 +242,24 @@ def crate_sections(offline: bool) -> List[Section]:
     return sections
 
 
-def font_folders() -> List[str]:
-    if not os.path.isdir(FONTS):
-        return []
-    return sorted(name for name in os.listdir(FONTS) if os.path.isdir(os.path.join(FONTS, name)))
+def font_folders() -> List[Tuple[str, str, str, str]]:
+    found: Dict[str, Tuple[str, str, str, str]] = {}
+    if os.path.isdir(FLAT_FONTS):
+        for base in sorted(os.listdir(FLAT_FONTS)):
+            match = FLAT_LICENCE.match(base)
+            if match and os.path.isfile(os.path.join(FLAT_FONTS, base)):
+                family = match.group(1)
+                found[family] = (family, os.path.join(FLAT_FONTS, base), os.path.join(FLAT_FONTS, f"{family}-VERSION"),
+                                 f"The upstream {family} font files, unmodified, in frontend/public/fonts/ beside {base}.")
+    if os.path.isdir(FONTS):
+        for name in sorted(os.listdir(FONTS)):
+            if os.path.isdir(os.path.join(FONTS, name)):
+                found[name] = (name, os.path.join(FONTS, name, "OFL.txt"), os.path.join(FONTS, name, "VERSION"),
+                               "The complete upstream font files, unmodified, in frontend/public/fonts/full/.")
+    return [found[name] for name in sorted(found)]
 
 
-def _font_version(name: str) -> str:
-    path = os.path.join(FONTS, name, "VERSION")
+def _font_version(path: str) -> str:
     if os.path.isfile(path):
         with open(path, encoding="utf-8") as handle:
             text = handle.read().split()
@@ -258,11 +270,10 @@ def _font_version(name: str) -> str:
 
 def font_sections() -> List[Section]:
     sections = []
-    for name in font_folders():
-        path = os.path.join(FONTS, name, "OFL.txt")
-        files = [("OFL.txt", open(path, encoding="utf-8").read())] if os.path.isfile(path) else []
-        sections.append(Section("font", name, _font_version(name), "OFL-1.1", "https://github.com/google/fonts",
-                                files, "The complete upstream font files, unmodified, in frontend/public/fonts/full/."))
+    for name, licence, version, note in font_folders():
+        files = [(os.path.basename(licence), open(licence, encoding="utf-8").read())] if os.path.isfile(licence) else []
+        sections.append(Section("font", name, _font_version(version), "OFL-1.1", "https://github.com/google/fonts",
+                                files, note))
     return sections
 
 

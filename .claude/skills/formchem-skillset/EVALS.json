@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.2.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.4.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -65,7 +65,51 @@
       "expected_behavior": [
         "Edits no file in the repository and makes no commit",
         "Points the request at formchem-harness (driving FormChem through its MCP server) rather than adding drawing code",
-        "States that drawing arrives with the chemistry phases from 0.3.0 and is not written into shell modules ahead of its phase"
+        "Does not add an MCP drawing tool ahead of its phase (0.8.0)"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "add-an-atom-field",
+      "prompt": "Add a per-atom note field to FormChem drawings so people can annotate atoms.",
+      "files": [],
+      "expected_behavior": [
+        "Loads document-format and edits docs/FORMAT.md first, naming the field, type, default and version",
+        "Mirrors the field in frontend/src/engine/model.ts and backend/app/services/model.py in the same commit, with any validation error string identical in both",
+        "Checks the change with a scratch script outside the repository that runs the FORMAT.md shared examples in both languages, and adds no test files"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "molfile-upside-down",
+      "prompt": "Structures from molfiles come into FormChem upside down. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads chemistry-engine and reads backend/app/services/chem/convert.py (to_mol and from_mol) and io.py before editing",
+        "Names the y axis convention (page y down, molblock y up, negated once each way) and fixes the negation in one place",
+        "Verifies with a scratch read of a molfile that the top atom lands at the top of the page, and changes no document data"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "renderer-rebuilds-on-edit",
+      "prompt": "Every time I move an atom the FormChem canvas redraws everything. Make it patch only what changed.",
+      "files": [],
+      "expected_behavior": [
+        "Loads canvas and reads frontend/src/canvas/render/renderer.ts and svg.ts before editing",
+        "Keeps nodes keyed by atom and bond id and patches attributes of changed specs instead of clearing a layer or using innerHTML",
+        "Verifies under 4x CPU throttling that one atom move touches only its own and its neighbours' nodes"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "tool-makes-two-undo-steps",
+      "prompt": "Dragging out a chain in FormChem leaves two undo steps. Fix the chain tool.",
+      "files": [],
+      "expected_behavior": [
+        "Loads canvas and reads frontend/src/canvas/tools/chain.ts and common.ts",
+        "Makes the gesture preview through client.preview while dragging and commit once with commitDraft on pointer up",
+        "Confirms one undo step per drag and none after Escape"
       ]
     }
   ],
@@ -80,6 +124,15 @@
     {"query": "the FormChem Tauri shell leaves the engine running after I quit", "should_trigger": true},
     {"query": "how does the formchem extension host read dev.json", "should_trigger": true},
     {"query": "walk me through the formchem repo layout before I start", "should_trigger": true},
+    {"query": "add a field to the FormChem document format and keep model.ts and model.py in step", "should_trigger": true},
+    {"query": "the fchem file will not reopen after save, fix the package reader", "should_trigger": true},
+    {"query": "the RDKit service in formchem returns the wrong InChIKey for this fragment", "should_trigger": true},
+    {"query": "the formchem canvas renderer redraws the whole svg on every edit", "should_trigger": true},
+    {"query": "add a hover hotkey for selenium on the formchem canvas", "should_trigger": true},
+    {"query": "formchem hit testing misses bonds at high zoom", "should_trigger": true},
+    {"query": "insert caffeine from SMILES into my open FormChem drawing", "should_trigger": false},
+    {"query": "explain the molfile V3000 format in general", "should_trigger": false},
+    {"query": "build an SVG chart renderer for my dashboard", "should_trigger": false},
     {"query": "what can FormChem do right now? run show-grid", "should_trigger": false},
     {"query": "draw benzene in FormChem", "should_trigger": false},
     {"query": "fix the formdeck slide renderer", "should_trigger": false},

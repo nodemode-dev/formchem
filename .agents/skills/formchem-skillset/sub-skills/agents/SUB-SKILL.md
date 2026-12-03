@@ -1,6 +1,6 @@
 ---
 name: agents
-description: "FormChem's agent surface: the MCP server in the engine (Streamable HTTP at /mcp, TOOLS and t_ handlers, the approval gate, in-app trust, the formchem://guide resource), the command catalogue mirror and runner, the stdio relay, ./formchem agents install and sync, agents/manifest.json, the client configs and the two skill packs. Use when adding or changing an MCP tool, when an agent is refused or trusted wrongly, when the catalogue is empty, when sync --check fails, or when editing the harness or skillset packs."
+description: "FormChem's agent surface: the MCP server in the engine (Streamable HTTP at /mcp, TOOLS and t_ handlers, the approval gate, in-app trust, the formchem://guide resource), the command catalogue mirror and runner that lets agents run window commands such as insert-smiles, the stdio relay, ./formchem agents install and sync, agents/manifest.json, the client configs and the two skill packs. Use when adding or changing an MCP tool, when an agent is refused or trusted wrongly, when the catalogue is empty, when the server's guide text is out of date, when sync --check fails, or when editing the harness or skillset packs."
 ---
 
 # Agents
@@ -20,7 +20,7 @@ Give agents a small, honest tool surface that only describes what FormChem can d
 | `setup/agents.py` | `install [--dry-run]`, `sync [--check]`; `SKILLS`, `DOCK`, `DOCK_MODULE`, `LOOKUP_HASHES`; generates the harness `references/tools.md` from `TOOLS`; writes `agents/manifest.json` |
 | `setup/catalogue.py` | `./formchem cli`: the catalogue and runner from a terminal, as the outside agent `formchem-cli` |
 | `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` | Repo configs (portable paths); `install` writes the same entries for the home and caller folders and Antigravity's `~/.gemini/config/mcp_config.json` |
-| `.claude/skills/formchem-harness`, `formchem-skillset` | The packs; `.agents/skills` is a mirror written by sync |
+| `.claude/skills/formchem-harness`, `formchem-skillset` | The packs; `.agents/skills` is a mirror written by sync. Both are made and repaired only through the god-tier-skill-creator pipeline, and its `scripts/validate_skill.py` reports zero FAIL before a commit |
 
 ## Adding a tool
 
@@ -29,6 +29,14 @@ Give agents a small, honest tool surface that only describes what FormChem can d
 3. If it changes anything the person sees, add it to `MUTATING`, or to `_mutating` as `if name == "[name]": return ...` when only some arguments change things. Never skip the gate for outside agents.
 4. Describe only what works now. A tool for a later phase lands in that phase.
 5. Run `./formchem agents sync`, then `sync --check`, and commit `mcp.py` with the regenerated `references/tools.md`, the `.agents/skills` mirror and `agents/manifest.json`.
+
+## What agents can reach in 0.4.0
+
+- Six tools only. The drawing tools of the plan (documents, `draw_from_smiles`, `get_structure`, `render`, `validate`, edit ops, `compute_properties`, `convert`) land in 0.8.0; do not add them early or describe them as present.
+- Agents change drawings today through `run_command` (every enabled command in the window's registry: `insert-smiles`, `undo`, `redo`, `select-all`, the save and close commands, and the canvas commands as the 0.4.0 integration enables them) and through Form extensions, whose `document.read` and `document.apply` reach the active drawing (`extensions`).
+- `mcp.py` describes 0.4.0: `DRAWING_FROM = "0.8.0"` names when the direct drawing tools arrive, and `INSTRUCTIONS`, `GUIDE` and the `get_context` description say drawings exist and change through `run_command` and extensions. `get_context` lists the open drawings from `STORE.sessions` through `_documents()` (id, title, path, dirty, rev, fragment count, and the fragments' formulas joined with " + " from the derived cache when it matches `rev`, else `None`), as Documents lines and as `structuredContent.documents`. Keep that list read-only; after changing any of this text run sync so `references/tools.md` follows.
+- `insert-smiles` takes an optional `smiles` param (`commands-shell.ts`, `DocumentActions.insertSmiles(given)`): with it the window inserts without the prompt, throws the parser's reason on failure (the agent gets it as the tool error) and returns a sentence naming the fragment ids and the drawing.
+- A future engine-side agent write goes through `await STORE.apply(doc_id, tx, "agent", agent=name)` and catches `ops.OpError`, so it is one undo step with origin `agent`, autosaved at once and broadcast to every window.
 
 ## Rules
 

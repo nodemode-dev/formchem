@@ -13,6 +13,19 @@ Python 3.12 or later, Node 20.19+ or 22.12+, and for desktop builds Rust with th
 
 Windows: `formchem.bat install`, then `formchem.bat`. One-click installers: `formchem_oc_install` and `formchem_oc_install.bat`.
 
+## Draw your first structure
+
+Aspirin, with the mouse and a few keys:
+
+1. On Home, press **New drawing**. Home closes and the canvas opens with the tool rail on the left.
+2. Press `R` (the benzene tool) and click the middle of the page: a benzene ring.
+3. Press `B` (the single bond tool) and click a ring atom: a bond grows out of it. Click the new end atom to grow the chain; add two short branches the same way (one for the acetyl group, one for the acid).
+4. Point at an atom without clicking and press `O`: it becomes oxygen. Point at a bond and press `2`: it becomes double. Do this for the ester oxygen, the two carbonyls and the acid oxygens.
+5. Open the Analysis panel (title bar or View > Analysis Panel): formula C9H8O4, molecular weight 180.16, exact mass 180.0423 and the elemental analysis. The formula also sits in the status bar.
+6. Structure > Clean Up Structure tidies bond lengths and angles in one undo step. `Ctrl+S` (`Cmd+S` on macOS) saves; a new drawing asks for a name.
+
+Faster: Insert > Structure from SMILES and paste `CC(=O)Oc1ccccc1C(=O)O`. Molfile, SDF, SMILES, CML and CDXML files open from File > Open or by dropping them on Home. [Drawing](Drawing) lists every tool and hover key, and how to draw with the keyboard alone.
+
 ## Commands
 
 | Command | What it does |

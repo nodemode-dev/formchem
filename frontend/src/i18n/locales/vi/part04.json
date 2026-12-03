@@ -1,0 +1,9 @@
+{
+  "0": "Thêm cấu trúc từ chuỗi SMILES vào bản vẽ đang hoạt động (bản vẽ mới nếu chưa mở bản nào) ở giữa trang đang hiển thị, ở trạng thái được chọn, như một bước hoàn tác. Với smiles, chuỗi đó được chèn vào; nếu không có, sẽ hỏi người dùng.",
+  "1": "SMILES cần chèn, ví dụ c1ccccc1O; bỏ trống để hỏi người dùng",
+  "2": "Chuẩn tạp chí (1996)",
+  "3": "Tạp chí biến thể B",
+  "4": "Màn hình lớn",
+  "5": "Tài liệu mới",
+  "6": "Bản vẽ mới bắt đầu từ kiểu mặc định với các giá trị này đặt lên trên. Chọn một kiểu sẽ điền các giá trị này từ kiểu đó."
+}

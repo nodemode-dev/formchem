@@ -1,0 +1,9 @@
+{
+  "0": "Adiciona a estrutura de uma string SMILES ao desenho ativo (um novo, se nenhum estiver aberto) no centro da página visível, selecionada, como uma única etapa de desfazer. Com smiles, insere essa string; sem ele, pede uma à pessoa.",
+  "1": "SMILES a inserir, como c1ccccc1O; omita para perguntar à pessoa",
+  "2": "Padrão de periódico (1996)",
+  "3": "Variante B de periódico",
+  "4": "Tela grande",
+  "5": "Novo documento",
+  "6": "Novos desenhos partem do estilo padrão com estes valores por cima. Ao escolher um estilo, eles são preenchidos a partir dele."
+}

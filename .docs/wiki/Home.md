@@ -2,11 +2,12 @@
 
 FormChem is the chemical structure drawing suite of the FormAI family: local-first, no account, on macOS, Windows and Linux. It runs in the browser or as a Tauri desktop app, with a local engine that holds every document, and an MCP server so Claude Code, Codex, Cursor or Antigravity can work in the same window you see.
 
-FormChem is in development. 0.1.0 is the family skeleton (dispatcher, engine, window, desktop shell, CI) and 0.2.0 the family shell (title bar, menus, Home, Preferences, the terminal and agent dock, extensions, Help and updates). The chemistry arrives from 0.3.0.
+FormChem is in development. 0.1.0 is the family skeleton (dispatcher, engine, window, desktop shell, CI) and 0.2.0 the family shell (title bar, menus, Home, Preferences, the terminal and agent dock, extensions, Help and updates). 0.3.0 added documents and the RDKit chemistry engine, and 0.4.0 the drawing canvas, its tools and hover keys, and the Analysis panel.
 
 | Page | What it covers |
 | --- | --- |
-| [Getting Started](Getting-Started) | Install, boot, the dispatcher commands, ports and the data folder |
+| [Getting Started](Getting-Started) | Install, boot, your first structure, the dispatcher commands, ports and the data folder |
+| [Drawing](Drawing) | The tools, the hover keys, drawing with the keyboard alone, and styles |
 | [Agents](Agents) | The MCP server, agent configs, skills and consent |
 | [Terminal](Terminal) | The terminal and agent dock |
 | [Extensions](Extensions) | Form extensions in FormChem |

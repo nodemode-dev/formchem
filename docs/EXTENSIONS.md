@@ -8,26 +8,46 @@ FormChem is a host for the Form Extension Contract, API 1 (the `formai-package` 
 
 A manifest for FormChem says `"product": "formchem"` and `"api": "1"`, and should say `"minimum_app": "0.2.0"` or newer.
 
-## The document today
+## The document
 
-FormChem 0.2.0 is the family shell: it has no drawing model yet. The drawing model arrives in 0.3.0, and this page will then gain the structure format, the `what` values and the op formats. Until then the document is read-only and empty for extensions.
+From 0.3.0 the document an extension reads and changes is the drawing that is active in the window, in the shape [FORMAT.md](FORMAT.md) defines for `document.json`: pages, the `objects` map (fragments with their `atoms` and `bonds` maps, text, arrows and the other kinds), styles and metadata, all addressed by id. What the engine computes (SMILES, InChI, formula, masses, implicit hydrogens, valence errors) is the derived cache FORMAT.md describes, never part of the document.
 
 ## document.read
 
-`document.read { what? }` needs the `document` permission. In 0.2.0 every `what` answers the same shape, with `what` echoed back (`"all"` when it is omitted):
+`document.read { what? }` needs the `document` permission. Every answer starts with the same fields:
 
 ```json
-{ "product": "formchem", "page": null, "writable": false, "mode": "view", "what": "all" }
+{ "product": "formchem", "id": "d4k2m9x0a", "title": "Aspirin", "rev": 12, "dirty": true, "path": "/Users/me/formchem/Drawings/Aspirin.fchem",
+  "page": "p8f3k2m1q", "writable": true, "mode": "edit", "what": "all", "format": "formchem", "format_version": 1 }
 ```
 
-- `page` is `null`: no drawing is open to extensions.
-- `writable` is `false` and `mode` is `view`: changes are refused.
+- `id`, `title`, `rev` (the engine revision the window has reached), `dirty` and `path` (null until saved) describe the drawing.
+- `page` is the id of the page extensions work on (the first page in 0.3.0).
+- `writable` is `true` and `mode` is `edit` while a drawing is open.
 
-An extension written now should check `writable` and `page` before it offers to change anything, so it keeps working when 0.3.0 fills them in.
+`what` (default `"all"`) chooses the rest:
+
+| `what` | Adds |
+| --- | --- |
+| `all` | `document`: the whole document.json, and `derived` when the engine's derived cache matches `rev` |
+| `page` | `pages` (the one page), `objects` (the objects on it, group children included) and `derived` for its fragments |
+| `selection` | `selection: { objects: [], atoms: [], bonds: [] }` (empty until the drawing canvas arrives in 0.4.0) |
+| `json` | `json`: document.json as text |
+
+Any other `what` answers -32602. With no drawing open the answer is `{ "product": "formchem", "page": null, "writable": false, "mode": "view", "what": ... }`, so check `writable` and `page` before offering to change anything.
 
 ## document.apply and app.run
 
-`document.apply { label, ops: [{ command, args }] }` is refused with -32004 ("the document is not writable") in 0.2.0, after the contract's own check that `ops` is a list of `{ command, args }` (-32602 otherwise). From 0.3.0 it runs every op in order as one undo step labelled `label`.
+`document.apply { label, ops: [{ command, args }] }` commits every op, in order, as one transaction: one undo step labelled `label`. Each `{ command, args }` is one FORMAT.md op: `command` is `set`, `ins`, `del` or `move` and `args` holds the op's other fields, or `command` is `op` and `args` is the whole op:
+
+```json
+{ "label": "Add a methyl", "ops": [
+  { "command": "set", "args": { "path": ["objects", "f1", "atoms", "a9"], "value": { "id": "a9", "element": "C", "x": 140.4, "y": 96 } } },
+  { "command": "set", "args": { "path": ["objects", "f1", "bonds", "b9"], "value": { "id": "b9", "a": "a1", "b": "a9", "order": 1 } } }
+] }
+```
+
+The answer is `{ applied, results: [{ tx, ops }] }` with the transaction id. Paths may name list items by `{ "id": ... }` and may leave out what the engine fills in for undo (`old`, `index`, `from`). A list that is not of this shape answers -32602; a change the drawing refuses (the FORMAT.md validation rules: a bond to a missing atom, a reused id, a protected root key) answers -32004 with the first reason, and nothing changes. With no drawing open the call answers -32004 ("the document is not writable").
 
 `app.run { command, args }` runs one command of the window's command registry and answers with its result (the command's own sentence, or `"done"`). A command that changes something is one undo step labelled with the extension's name, so Edit > Undo takes it back at once.
 
@@ -35,10 +55,13 @@ An extension written now should check `writable` and `page` before it offers to 
 
 A command acts on the window exactly as the person's click would. FormChem refuses (-32004) a command it does not have, one that is not available right now (disabled, or one of the commands that arrive in a later release), one marked risky (it cannot be undone), and the extension commands themselves (`ext:<id>:<command>`, `ext-panel`, `ext-reload`, `ext-manage`). Arguments that do not match the command's parameters answer -32602.
 
-Commands that work in 0.2.0:
+Commands that work in 0.3.0 (besides the window ones such as New Drawing, Open, Save and Close Drawing, which act as the menu items do):
 
 | Command | Args | What it does |
 | --- | --- | --- |
+| `undo` | | undoes the last change to the drawing |
+| `redo` | | redoes it |
+| `insert-smiles` | | asks for a SMILES string and adds the structure to the middle of the first page |
 | `toggle-analysis` | | shows or hides the Analysis panel |
 | `show-grid` | | shows or hides the drawing grid |
 | `command-palette` | | opens Find a Command |
@@ -56,11 +79,11 @@ FormChem sends `ext.event` to every open extension frame (panels and running hea
 
 | `name` | `data` | When |
 | --- | --- | --- |
-| `document.changed` | the drawing and its revision | the open drawing changed, at most every 120 ms |
+| `document.changed` | `{ id, title, rev, dirty }` | the active drawing changed (a person, an agent, undo or redo), at most every 120 ms |
 | `selection.changed` | the selected atoms, bonds and objects | the selection changed, at most every 120 ms |
-| `document.opened` | the drawing's id and title | another drawing was opened in the window |
+| `document.opened` | `{ id, title, rev, dirty }` | a drawing became the active one in the window |
 
-None of them fire in 0.2.0, because there is no drawing yet. Their `data` is fixed in 0.3.0 together with the document format.
+`document.changed` names the revision only; call `document.read` for the drawing itself. `selection.changed` fires from 0.4.0, when the drawing canvas has a selection.
 
 `ext.theme` follows the appearance (theme, accent, light or dark, and other Form apps when they share the theme): `mode` is `dark` or `light`, and `tokens` holds:
 

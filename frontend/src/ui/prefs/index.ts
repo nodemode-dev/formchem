@@ -8,8 +8,8 @@ import { toast } from '../toast';
 import { railIcon } from './icons';
 import { SECTIONS, sectionBodies } from './sections';
 import {
-  MENUS_IN_WINDOW_KEY, PREFS_EVENT, RAIL_KEY, agentsAllowed, claudeStatus, errText, isPrefKey, loadSettings, local, macDesktop,
-  pref, resetAll, saveSettings, sealBroken, setAgentsAllowed, setLocal, setPref, settingsLoaded, settingsNow, str,
+  MENUS_IN_WINDOW_KEY, PREFS_EVENT, RAIL_KEY, agentsAllowed, claudeStatus, drawStyleNumbers, errText, isPrefKey, loadSettings, local, macDesktop,
+  pref, resetAll, saveSettings, sealBroken, setAgentsAllowed, setLocal, settingsLoaded, settingsNow, str,
 } from './store';
 
 class PreferencesDialog extends Dialog {
@@ -149,7 +149,8 @@ class PreferencesDialog extends Dialog {
           if (!Number.isFinite(n)) { this.syncPrefs(); return; }
           value = n;
         } else value = input.value;
-        void setPref(key, value).catch((e) => { toast(`${t('Could not save the preference:')} ${errText(e)}`, 'error'); this.syncPrefs(); });
+        const patch = key === 'drawStyle' ? { drawStyle: value, ...drawStyleNumbers(String(value)) } : { [key]: value };
+        void saveSettings(patch).catch((e) => { toast(`${t('Could not save the preference:')} ${errText(e)}`, 'error'); this.syncPrefs(); });
       });
     }
   }

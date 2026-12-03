@@ -24,16 +24,22 @@ body.theme-light .fc-export-btn, .fc-export-btn.is-half-off { box-shadow: none; 
   .fc-tt-label, .fc-export-btn { height: 40px; }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 1439px) {
   .fc-tt-label > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .fc-tt-label { width: var(--ctl-md); padding: 0; justify-content: center; }
 }
 
+@media (max-width: 1099px) {
+  .fc-export-btn > .fc-export-main > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
 @media (max-width: 899px) {
   .fc-title-tools > [data-cmd="undo"], .fc-title-tools > [data-cmd="redo"], .fc-title-tools > .fc-sep { display: none; }
-  .fc-export-btn > .fc-export-main > span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (max-width: 599px) {
   .fc-title-tools > [data-cmd="agent-chat"], .fc-title-tools > [data-cmd="agents"] { display: none; }
 }
+
+.fc-doc-slot::after { content: ''; flex: none; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: transparent; transition: background-color var(--transition-fast); }
+.fc-doc-slot.is-dirty::after { background: var(--accent-color); }

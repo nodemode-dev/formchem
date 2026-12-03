@@ -32,6 +32,8 @@ This file is the human list, with the reason each work is there. The full licenc
 | @tauri-apps/api 2.12.1; tauri, tauri-plugin-shell, tauri-plugin-dialog, tauri-plugin-updater, tauri-plugin-single-instance, serde, serde_json, regex | MIT or Apache-2.0 | desktop shell |
 | fontdb 0.24 | MIT | desktop shell, lists installed font families |
 | objc2-foundation 0.3 (macOS shell) | MIT | desktop shell, window geometry for the traffic-light placement |
+| Arimo (Copyright 2020-2026 The Arimo Project Authors; googlefonts/arimo 4a6255f, through google/fonts 659809e), variable weight, roman and italic | SIL OFL-1.1 | app, atom labels and captions standing in for Arial and Helvetica so output measures the same everywhere; `frontend/public/fonts/Arimo-*.ttf` with `Arimo-OFL.txt` beside them |
+| Tinos (Copyright 2026 The Tinos Project Authors; googlefonts/tinos 3b4482a, through google/fonts 659809e), regular, bold, italic, bold italic | SIL OFL-1.1 | app, the serif presets standing in for Times; `frontend/public/fonts/Tinos-*.ttf` with `Tinos-OFL.txt` beside them |
 
 ## Desktop shell: crates under other licences
 

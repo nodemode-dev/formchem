@@ -1,0 +1,9 @@
+{
+  "0": "Přidá strukturu z řetězce SMILES do aktivní kresby (nové, pokud žádná není otevřená) do středu viditelné stránky, vybranou, jako jeden krok zpět. S parametrem smiles vloží tento řetězec; bez něj se zeptá uživatele.",
+  "1": "SMILES k vložení, například c1ccccc1O; vynechte, aby se uživatel zeptal",
+  "2": "Standard časopisu (1996)",
+  "3": "Varianta časopisu B",
+  "4": "Velká obrazovka",
+  "5": "Nový dokument",
+  "6": "Nové kresby vycházejí z výchozího stylu s těmito hodnotami navrch. Volba stylu je z něj vyplní."
+}

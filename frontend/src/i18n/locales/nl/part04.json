@@ -1,0 +1,9 @@
+{
+  "0": "Voegt de structuur van een SMILES-tekenreeks toe aan de actieve tekening (een nieuwe als er geen is geopend) in het midden van de zichtbare pagina, geselecteerd, als één stap ongedaan maken. Met smiles wordt die tekenreeks ingevoegd; zonder wordt de gebruiker erom gevraagd.",
+  "1": "In te voegen SMILES, zoals c1ccccc1O; laat weg om de gebruiker te vragen",
+  "2": "Tijdschriftstandaard (1996)",
+  "3": "Tijdschriftvariant B",
+  "4": "Groot scherm",
+  "5": "Nieuw document",
+  "6": "Nieuwe tekeningen beginnen met de standaardstijl met deze waarden erbovenop. Als je een stijl kiest, worden ze daaruit ingevuld."
+}

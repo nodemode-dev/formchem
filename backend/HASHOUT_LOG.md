@@ -1,6 +1,6 @@
 # backend HASHOUT_LOG
 
-Living log for the FormChem engine and its setup scripts, _v0.1.0 and _v0.2.0. It follows the family template (formdeck's engine), so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.4.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, and from 0.3.0 it records the chemistry engine, the document store and the file format, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -10,10 +10,15 @@ backend/app/main.py          app, middleware order, discovery file (engine.json)
 backend/app/core/            config.py (ports, data dirs, settings store), local_guard.py, window_key.py, seal.py,
                              startup.py, runtime.py, ids.py
 backend/app/routers/         system (health, version, capabilities, settings, notices, window key and ticket), live (WebSocket),
-                             library, commands, terminal, chat, extensions, mcp
+                             library, commands, terminal, chat, extensions, mcp, documents (0.3.0), chem (0.3.0)
+backend/app/core/files.py    safe file names and free names for saves and imports (0.3.0)
 backend/app/services/        hub.py (client and agent table), bridge.py (window tools over the live channel), library.py,
                              terminal.py, consent.py, claude_code.py, agent_programs.py, agent_lookup.py (vendored),
                              formext_host.py (vendored), chat/
+                             model.py, ops.py (the format contract and transactions, 0.3.0), store.py (open documents,
+                             undo, derive loop), package.py (.fchem zip), history.py (autosave, versions), importers.py
+backend/app/services/chem/   abbrev, convert, perceive, ids, mass, layout, io, derive (RDKit and Indigo, 0.3.0)
+docs/FORMAT.md               the document format, the single source for both languages (0.3.0)
 backend/requirements*.txt    pins for the engine and for the desktop freeze
 formchem, formchem.bat       one dispatcher for install, boot, serve, build, desktop, doctor, clean
 setup/                       the commands behind the dispatcher, plus notices.py, i18n_tool.py, catalogue.py
@@ -56,6 +61,34 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 32. The notices check needs packaging · setup/notices.py, .github/workflows/ci.yml
 33. The i18n scanner skips values that are not words · setup/i18n_tool.py
 34. Desktop update commands refuse until a key exists · src-tauri/src/main.rs, build.rs
+35. Every object lives in one map keyed by id · docs/FORMAT.md, services/model.py
+36. Ops carry their own inversion · services/ops.py
+37. Python ops mutate and roll back, validation is structural · services/ops.py, services/model.py
+38. Derived data is never stored in the document · docs/FORMAT.md, services/store.py
+39. The store owns every open document · services/store.py
+40. Undo keeps the original transactions · services/store.py
+41. A package is a zip with the mimetype first · services/package.py
+42. Autosave, versions and recovery · services/history.py
+43. Importers scale and lay out foreign coordinates · services/importers.py
+44. The documents router and the live transaction messages · routers/documents.py
+45. One converter is the only way into RDKit · services/chem/convert.py
+46. Abbreviations expand only when the label is not an element · services/chem/abbrev.py
+47. Sanitising never throws and valence is a list, not a rule · services/chem/perceive.py
+48. Stereo from wedges, CIP from the new labeller · services/chem/convert.py, perceive.py
+49. Identifiers and the Hill formula · services/chem/ids.py
+50. Masses and the isotope pattern · services/chem/mass.py
+51. The derived cache key ignores position · services/chem/derive.py
+52. Layout keeps the drawing in place · services/chem/layout.py
+53. Readers and writers for the chemical formats · services/chem/io.py
+54. The chem router is five routes with strict limits · routers/chem.py
+55. The new routers join main.py and the autosave loop starts with the lifespan · app/main.py
+56. Imports read through read_file at the drawing's bond length · services/importers.py
+57. Saving by name and saving a copy · services/store.py, routers/documents.py
+58. Uploads are copied into the data folder first · routers/documents.py
+59. The derived cache carries elemental analysis · services/chem/derive.py
+60. The skill packs describe what the code does, not the plan · .claude/skills, .agents/skills, agents/manifest.json
+61. get_context lists open drawings and says what agents can do today · routers/mcp.py
+62. The notices generator reads the flat font layout · setup/notices.py
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -192,3 +225,115 @@ The scanner that finds new strings treated some code-like values as text, which 
 ## 34. Desktop update commands refuse until a key exists · _v0.2.0 (src-tauri/src/main.rs check_for_update, install_update, build.rs APP_COMMANDS, capabilities)
 
 Ported from formvis: `check_for_update` returns an `UpdateReport` (`status`, `version`, `message`, `notes`) and keeps the found update in a `FoundUpdate` state; `install_update` installs it. Both refuse while the updater public key in tauri.conf.json is empty, which it is until the first release, so a browser-built or unsigned app can never be told to download code. They are registered in `generate_handler`, in `build.rs` and in the capability (`allow-check-for-update`, `allow-install-update`). The shell's own start-up check and its dialog are gone, so the window's Network switch is the only automatic check. `rustfmt --emit stdout` parses main.rs, but no cargo build was run, so this is uncompiled.
+
+## 35. Every object lives in one map keyed by id · _v0.3.0 (docs/FORMAT.md, services/model.py)
+
+The document is one JSON file and the contract for it is docs/FORMAT.md, shared word for word with the window's model.ts. All objects (fragments, text, arrows and the rest) sit in a top-level `objects` map keyed by id; pages hold `order` (ids, back to front) and groups hold `children`. Atoms and bonds are maps inside a fragment too. The reason is paths: nearly every edit address is plain map keys such as `["objects", fid, "atoms", aid, "x"]`, so no op has to search a list for an id, and z-order is a single `move` in `order`. Bond crossings use an explicit bond `z`, because map order carries no meaning and an undo can put a restored key last. Ids are short random strings, stable for life, and any `set` whose last key is `id` is refused. Bond `bold`, `dashed` and `hashed` are display flags apart from `order`, and a reversed wedge is a swap of `a` and `b` (the narrow end is always `a`), so there is no "reversed" stereo value. TLC spots store `rf`, not y, so resizing a plate never changes an Rf. Label fonts: Arimo for Arial and Helvetica, Tinos for Times.
+
+## 36. Ops carry their own inversion · _v0.3.0 (services/ops.py)
+
+A change is a transaction `{id, label, origin, ops, inverse}` and each op is `set`, `ins`, `del` or `move` on a path (docs/FORMAT.md). The engine normalises every incoming op and stores that form: `set.old`, `ins.index`, `del.index` plus `del.value`, `move.from`. With that, `invert(op)` needs no document, so undo, redo, the window's rollback of a rejected edit and the renderer's patch list all work from the transaction alone. An absent `old` means the key did not exist and JSON `null` is a real value. A path step `{id: x}` matches an object with that id or a string item equal to it, so page `order` and group `children` (lists of id strings) are addressable by id. Coalescing needs the same non-empty `coalesce` key, the same non-history origin and `at` within 1000 ms; the store adds the two conditions only it can see (see 40). Compaction merges sets on one path unless an op in between may overlap, then drops no-op sets.
+
+## 37. Python ops mutate and roll back, validation is structural · _v0.3.0 (services/ops.py, services/model.py)
+
+`apply_transaction` mutates the engine's document in place and, on any failure, rolls back with the inverses and raises `OpError` (`.errors`). The window's TypeScript ops are pure and share structure; the engine's are not, because it holds one document per drawing and copying it per edit would cost more than the rollback. Validation runs on the whole document after each transaction in both languages: ids, containment, bond ends, duplicate bonds, enum values and integer ranges. It is O(atoms + bonds + objects) and only structural. Valence is never a validation error, because a drawing with a pentavalent carbon is still a drawing. The root keys `format`, `format_version`, `id`, `created`, `modified` and `derived` are refused by ops; the store sets `modified` on save. `_is_int` accepts floats with an integral value (as JavaScript's `Number.isInteger` does) and never accepts booleans. The error strings are identical in both languages, which a random fuzz of 400 ops confirmed with zero differences.
+
+## 38. Derived data is never stored in the document · _v0.3.0 (docs/FORMAT.md, services/store.py)
+
+SMILES, InChI, implicit hydrogens, valence errors, CIP labels and masses are a derived cache. It is broadcast on the live socket after each transaction and never written to document.json or the package, and readers drop a `derived` key if they find one. The reason is that the cache is a function of the document and the engine version, so storing it would only let a file disagree with its own structure and make files differ between RDKit releases.
+
+## 39. The store owns every open document · _v0.3.0 (services/store.py)
+
+`Store.apply(doc_id, tx, origin, agent, client)` is async because it broadcasts; the synchronous core is `apply_now`. Origin `history` is refused from outside, because only undo and redo make it. MCP and agents call `await STORE.apply(doc_id, tx, "agent", agent=name)` and catch `OpError`. An empty transaction is accepted without a revision bump or broadcast, and a coalesced merge that compacts to nothing drops its undo step. `dirty` is true after any applied change and false after a save at the same revision; undoing back to the saved state still counts as dirty, which is the safe side. Opening a package whose document id is already open gives the second copy a fresh `d` id, since the store is keyed by id; the file is not touched until saved. One derive loop per document runs in a thread on a deep copy and repeats until it has caught up with the latest revision. The chemistry module is imported lazily on each derive, so a failed import is retried and starts working as soon as it exists.
+
+## 40. Undo keeps the original transactions · _v0.3.0 (services/store.py)
+
+The stacks hold the original transactions (limit 500 per document) and undo applies `ops.undo_of` through `apply_transaction`, so the inverse is validated and a failing inverse leaves the stacks as they were. One undo step is one gesture, one command or one agent call. The `Session.chain` flag is the store's half of the coalescing rule: an edit joins the previous step only when nothing else was applied in between and the previous step was not undone. Undo and redo clear it. Restoring a version is one undoable user transaction that sets every non-protected root key to the version's value (or removes it) and merges the version's media bytes into the session.
+
+## 41. A package is a zip with the mimetype first · _v0.3.0 (services/package.py)
+
+`.fchem` is a zip: `mimetype` first and stored (so a file sniffer reads it at offset 30, as with other document zips), `document.json` as compact UTF-8 JSON deflated, `media/<id><ext>` (images stored, others deflated) and `thumbs/page-<n>.png` only when given (none this turn). The reader refuses a wrong mimetype, a newer `format_version`, a non-FormChem `format` and any validation error, each with a sentence a person can read; it accepts a missing mimetype, ignores unknown entries and wraps zip and zlib damage in `PackageError`. Only the standard library is used (zipfile, zlib).
+
+## 42. Autosave, versions and recovery · _v0.3.0 (services/history.py)
+
+The Preferences dialog stores `autosaveInterval`, while the brief named `autosaveSeconds`; `autosave_settings` reads `autosaveSeconds` first, then `autosaveInterval`, default 60 seconds, clamped to 10..3600, and `autosave: false` turns it off. The loop ticks every 5 seconds and writes only dirty documents whose revision changed; an agent transaction autosaves at once, so an agent's work is on disk before the person looks. Autosave writes `<data dir>/Autosave/<doc id>.fchem` and a `.json` with the original path, so recovery can reopen at that path marked dirty. Save and close delete both; quitting with unsaved work leaves them and they show in recovery next start. Every save copies the package bytes to `<data dir>/Versions/<doc id>/<UTC stamp>.fchem` and keeps 20.
+
+## 43. Importers scale and lay out foreign coordinates · _v0.3.0 (services/importers.py)
+
+An import becomes a new unsaved drawing titled by the file stem, with `meta.imported = {name, format}`, and the source goes to Recent. Missing or clashing ids are replaced, and bonds to missing atoms or duplicate pairs are dropped with a warning. If the median bond length is outside 0.8 to 1.25 of the style's bond length the whole import is scaled to it, which catches Angstrom coordinates. Several fragments are laid out in rows from the top-left margin, two bond lengths apart, each row centred vertically. The parser must hand over coordinates already in page orientation (y down), so the molfile flip is in `chem/convert.py` and not here.
+
+## 44. The documents router and the live transaction messages · _v0.3.0 (routers/documents.py)
+
+Importing the router registers the live handler `HANDLERS["tx"]`, so one include line wires REST and the socket together. A window sends `{t:'tx', doc, tx}` and is always origin `user`; a non-window hub client is origin `agent` with its name. Every client gets `{t:'tx', doc, rev, tx, client, dirty, canUndo, canRedo, merged?, agent?}` where `tx` is the normalised transaction just applied (for a coalesced edit, the new delta and not the merged step), and the sender gets it before its `txAck`, so a window skips a `tx` carrying its own client id. A refusal is `txReject` with the OpError list; over REST it is a 409 with `{detail: {message, errors}}`, and nothing changed. `derived` goes out as its own message, `{t:'derived', doc, rev, derived}`, with every fragment's `rev` set to the document revision, so a window can tell a fresh cache from a stale one. Changing routes need the window key, like every other router.
+
+## 45. One converter is the only way into RDKit · _v0.3.0 (services/chem/convert.py)
+
+`to_mol(frag)` is the single path from a drawing to an RDKit molecule, so every module sees the same atoms. Atoms and bonds are added in sorted id order, so two conversions of the same fragment have identical indices (layout's wedge repair relies on that). Bonds are always added begin = `a`, end = `b`: a wedge's narrow end is RDKit's begin atom and a dative bond points donor to acceptor, as FORMAT.md says. The conformer is page points times 1.5 over the median bond length, with y negated (the page is y down, a molblock y up). `from_mol` reverses it: the median bond becomes the requested length, y is negated and the bounding box's top-left goes to `origin` (default 72, 72). Imports never keep foreign absolute positions, but relative positions inside one import are kept (cdxml components, reaction rows). Radicals: doublet is one unpaired electron, singlet and triplet two; RDKit cannot tell those apart, so two electrons are written back as `triplet`. A pinned `hydrogens` count sets explicit Hs with NoImplicit; `from_mol` sets `hydrogens` only where the default valence model would give a different count, so ordinary imports stay unpinned.
+
+## 46. Abbreviations expand only when the label is not an element · _v0.3.0 (services/chem/abbrev.py)
+
+75 abbreviations map to a SMILES with a `*` attachment and a reversed label. A label expands when the atom has `expansion` (looked up in the document's `expansions`) or when the label is in the table and is not element-like for the atom's element, so `OH`, `NH2`, `H2N`, `CH3`, `D` and `T` stay as the element. `Ac`, `Pr` and `Np` collide with real elements and mean acetyl, propyl and neopentyl even when the element field says the metal; Np only when bonded to exactly one carbon. Expanded atoms take the abbreviation atom's coordinates and are not "drawn": they never appear in implicit H, aromatic rings or CIP maps, and their valence problems become one `abbreviation_valence` warning on the abbreviation atom. An unknown label on `*` becomes a dummy atom with `unknown_label` and is left out of the formula and masses, while generic labels (R, Ar, X, Hal) are shown literally (C6H5R).
+
+## 47. Sanitising never throws and valence is a list, not a rule · _v0.3.0 (services/chem/perceive.py)
+
+`sanitize` runs `DetectChemistryProblems` first, then `SanitizeMol(catchErrors=True)` with the failing steps removed (properties for valence errors, kekulisation for odd aromatic systems), then `UpdatePropertyCache(strict=False)`. A drawing is the person's, and it must never crash the engine or lose atoms because the chemistry is wrong. Valence errors use RDKit's `HasValenceViolation` with radical electrons counted, and each one carries `allowed`, the isoelectronic list (N+ like C, O- like F, C- like N); it is empty for metals, which are never flagged. Neutral N with valence 5 is a `hypervalent` warning, not an error. RDKit turns N(=O)=O into the charge separated form for identifiers only, and that emits `hypervalent` naming the atoms; the drawing is never changed. A pyrrole drawn without its H gives `cannot_kekulise` naming the atoms, and pyridine bound to PdCl2 by a dative bond gives C5H5Cl2NPd with no valence error and no hydrogen on the nitrogen.
+
+## 48. Stereo from wedges, CIP from the new labeller · _v0.3.0 (services/chem/convert.py assign_stereo, perceive.py)
+
+Wedge and hollow are BEGINWEDGE, hash is BEGINDASH, wavy is UNKNOWN; `either` on a double bond is EITHERDOUBLE and the bond is forced to STEREOANY, as is any double bond that touches a wavy bond. Parity comes from `AssignChiralTypesFromBondDirs` on the 2D conformer, E and Z from `DetectBondStereochemistry`, then `AssignStereochemistry(cleanIt=True)`. Hollow wedges are read as solid ones for now. The warnings say what the person drew wrong: `misplaced_wedge`, `conflicting_wedges`, `ambiguous_wedge` (neighbours within 15 degrees of a line, or a wedge in the middle of a T), `unknown_ez`, `undefined_stereocentre`. CIP labels come from `rdCIPLabeler.AssignCIPLabels` (the 2018 rules) with a 250000 iteration cap; an overflow gives `cip_failed` and no labels, because a hang in the engine would freeze every window. RDKit's legacy stereo perception is the 2025.09 default and is used as it is.
+
+## 49. Identifiers and the Hill formula · _v0.3.0 (services/chem/ids.py)
+
+Canonical SMILES and CXSMILES come from RDKit (`CX_ALL_BUT_COORDS` minus atom properties, with the private `fc_id` and `fc_owner` props stripped); the canonical form version is `ENGINE`, and `derive_document` puts it at the top level as `engine`. Only standard InChI is made. Dative, zero, hydrogen and ionic bonds are removed first, because the library rejects them and standard InChI disconnects metals anyway; a dummy atom gives an empty InChI with `inchi_unavailable`. Routine remarks (protons added, salt or metal disconnected) are not reported, others become `inchi_warning`. The Hill formula is our own writer: C, H, then alphabetical (all alphabetical with no carbon), D and T for 2H and 3H placed after H, other isotopes as `[13C]` after their element, the charge appended. One formula per fragment covers all pieces (sodium acetate is C2H3NaO2), and `properties` also returns the per-piece formulas.
+
+## 50. Masses and the isotope pattern · _v0.3.0 (services/chem/mass.py)
+
+No data file: RDKit's periodic table gives every weight, isotope mass and abundance. Average mass uses `GetAtomicWeight` (so O is 15.999 and glucose's oxygen is 53.284 percent, 0.004 off a hand calculation with another table); monoisotopic uses the most abundant isotope (Fe is 56); explicit isotopes use `GetMassForIsotope`. The electron mass is subtracted per positive charge so that `mz` is a real ion mass, and `mz` exists only for charged fragments (absent in the derived cache, null in `/properties`). The isotope pattern is a per-atom convolution binned by nominal mass with intensity-weighted exact masses, pruned at 1e-6 of the running maximum, with peaks under 0.01 percent dropped and the top 10 returned. Bromobenzene gives 156 : 157 : 158 : 159 as 100 : 6.55 : 97.46 : 6.37 and dibromoethane 1 : 2 : 1. Derived keeps `mw` to 4 and `exact_mass` to 6 decimals; the window shows 2 and 4.
+
+## 51. The derived cache key ignores position · _v0.3.0 (services/chem/derive.py)
+
+The key is a sha1 over atom chemistry fields, bond chemistry fields, coordinates relative to the fragment's top-left (rounded to 0.001 pt) and the expansions the fragment uses. So moving a whole fragment, recolouring, relabelling sides, changing z-order or renaming never recompute. It is an LRU of 2048 entries behind a lock, and any engine exception becomes an `engine_error` warning with empty values, so the cache cannot take the derive loop down. Measured on four fragments (13, 14, 254 and 69 atoms): cold 42 ms, warm 2 ms, one edit to the 254-atom fragment 72 ms, translating it 3 ms.
+
+## 52. Layout keeps the drawing in place · _v0.3.0 (services/chem/layout.py)
+
+Layout is CoordGen (`rdCoordGen.AddCoords`) with RDKit's `Compute2DCoords` as the fallback. CoordGen rescales and recentres a coordinate map, so fixed atoms are fed at bond length 1.0 and the result is fitted (rotation plus translation) onto their old positions, after which they are returned exactly as they were. Without fixed atoms the result is fitted onto the old positions of all atoms, so a re-layout keeps its place and rough orientation. `ids` lays out the selection with every other atom fixed. Layout works on the drawn graph (abbreviations as dummies, `expand=False`). `clean` lays out each connected component of the selection on its own and fits it onto its old position allowing a mirror image, and then `restereo` swaps wedge and hash wherever the new geometry flipped a centre, with a `stereo_changed` warning if an E or Z changed. The route returns both coordinates and the stereo swaps, so the window applies them in one transaction and the wedges keep their meaning. L-alanine stays S after `clean` of a jittered copy.
+
+## 53. Readers and writers for the chemical formats · _v0.3.0 (services/chem/io.py)
+
+SDF uses `SDMolSupplier` (indexed, parsed on demand): a record that fails to sanitise is re-read unsanitised with a warning, one that cannot be read is skipped with a warning, data fields go to the fragment's `data` and the title line to `name`, and at most 1000 records are read per call (`truncated`). RXN and reaction SMILES place reactants left, a 4 bond-length gap for the arrow and products right, with agents lifted 3 bond lengths above the gap; the plus signs and the arrow are the window's job (`reaction_arrow`). CML is parsed with ElementTree, namespace-agnostic, in both the element and the array-attribute forms. cdx and cdxml go through Indigo to a V3000 molfile and are split into connected components, because Indigo merges ChemDraw fragments; for cdxml the dropped objects are counted by tag into one `cdxml_dropped` warning, so nothing vanishes silently. The molfile writer writes the drawing's own wedges and not RDKit's re-wedging, uses the title line for the name, switches to V3000 past 999 atoms or bonds (`v3000`), warns `v2000_lossy` for dative and hydrogen bonds, and writes abbreviations expanded (`abbreviations_expanded`). Not built: SMARTS, RDfile, JCAMP, HELM, SUP Sgroups, enhanced stereo groups, query features (ignored with `query_ignored`).
+
+## 54. The chem router is five routes with strict limits · _v0.3.0 (routers/chem.py)
+
+`/api/chem/parse`, `derive`, `layout`, `convert` and `properties` carry full paths, so the router is included without a prefix and sits behind the existing LocalGuard and window key. Bad input is a 422 (fragment shape, bond ends, ids, `bond_length` outside 1 to 500 pt, unknown format or target), text over 20 MB is a 413 and more than 5000 atoms a 422, so a stray paste cannot occupy the engine. Parse accepts an optional `format` and otherwise detects one, and a reaction comes back as `{reactants, products, agents, arrow}` with a suggested arrow. RDKit 2025.9.3 (BSD-3-Clause) and epam.indigo 1.49.0 (Apache-2.0) are the only chemistry libraries and were already pinned in requirements.
+
+## 55. The new routers join main.py and the autosave loop starts with the lifespan · _v0.3.0 (app/main.py)
+
+`documents` and `chem` are included after `library`. The lifespan calls `history.start()` after `terminals.bind(...)` and `await history.stop()` before `_clear_discovery()`; without those lines the loop would start lazily on the first applied transaction, so they only make it start earlier and stop cleanly. The wiring also fixed a call: `store._derive_loop` and `derive_now` now call `derive_document(snap, rev)`, matching the chem signature `derive_document(doc, rev=0, only=None)`. Before that, every fragment came back with revision 0 until `_shape_derived` overwrote it, which hid the mismatch. With `autosaveInterval` set to 10, an edited open drawing had its Autosave files within 17 seconds.
+
+## 56. Imports read through read_file at the drawing's bond length · _v0.3.0 (services/importers.py)
+
+The importer calls `chem.io.read_file(path, bond_length=<style bond length>)` and not `parse_file`. That keeps the reader's warnings (as text) and lays imports out at the drawing's own bond length. `FORMATS` now lists every extension `io.EXTENSIONS` reads (.mdl, .sd, .smiles, .cxsmi, .cxsmiles, .inchi and .cdx were added), so a file the chemistry service can read is never refused by the store's own list. The y axis was already right: `convert.from_mol` negates it, and the atom at the top of a molfile lands at the top of the page.
+
+## 57. Saving by name and saving a copy · _v0.3.0 (services/store.py, routers/documents.py)
+
+With no path and no saved path, or when a `name` is given, a save goes to `<data dir>/Drawings/<safe name or title>.fchem`, using `files.free_name` when that file exists and is not the drawing's own file. A browser has no real path to give, so naming is the only way a browser person can save. `Store.save_copy(doc_id, path=None, name=None)` writes a package under a fresh document id and leaves the path, dirty flag, versions and autosave of the original alone, so a copy can never be mistaken for the drawing. The route is `POST /api/documents/{id}/save` with `{path?, name?, copy?: true}`.
+
+## 58. Uploads are copied into the data folder first · _v0.3.0 (routers/documents.py)
+
+`POST /api/documents/upload` takes a multipart `file` or `files` (window key, 50 MB cap), stores each under `<data dir>/Imports/<safe name>` with a free name, and then opens it with `STORE.open`. A .fchem uploaded from a browser is opened from its Imports copy and saves back there, because the browser never reveals the original path; the desktop shell opens the real path through the Tauri dialog instead. An extension that is not a known chemical or package type is a 400, and a missing window key a 403.
+
+## 59. The derived cache carries elemental analysis · _v0.3.0 (services/chem/derive.py)
+
+Derived fragments now include `elemental_analysis` (`{symbol: percent}` from `mass.elemental_analysis`), so the Analysis panel fills every row from the cache and the window never computes percentages itself. The contract owner added `elemental_analysis?` to `DerivedFragment` in model.ts and to the Derived table of docs/FORMAT.md. The top-level `engine` key that `derive_document` adds beside `doc`, `rev` and `fragments` is still outside FORMAT.md's table.
+
+## 60. The skill packs describe what the code does, not the plan · _v0.4.0 (.claude/skills, .agents/skills, agents/manifest.json)
+
+formchem-skillset gained `document-format`, `chemistry-engine` (with a warning-codes reference that maps 40 codes to the modules that emit them) and `canvas` (with a hover-keys reference that mirrors `HOVER_KEY_MAP`); formchem-harness gained `window-commands` and `extension-drawings`. Both packs went through the god-tier-skill-creator pipeline and its validator reports zero FAIL. The harness states what the code shows at the time, because a skill that promises a command that is off teaches an agent to fail: it tells agents to call `list_commands {id}` first, which gives the parameters and whether the command is on right now, and it quotes the window's real refusal text ("is not available right now: [reason]"). `open-recent {path}` with an absolute path is documented as the agent's file route, since the store imports molfile, SDF, RXN, SMILES, CML, cdxml and cdx into a new unsaved drawing. `agents/manifest.json` lists sub-skills from the folders, so a sync changes it whenever sub-skills are added (five this time). Not run: with-skill versus baseline runs of the evaluations; trigger accuracy was scored by keyword coverage only.
+
+## 61. get_context lists open drawings and says what agents can do today · _v0.4.0 (routers/mcp.py)
+
+The MCP text still said there were no documents. `get_context` now lists each open drawing (id, title, path, unsaved changes, revision, fragment count, formula) from `STORE.sessions`, taking the session lock for each and showing the formula only when the derived cache matches the current revision (otherwise "still being worked out", so an agent never reads a stale formula). `DRAWING_FROM` is 0.8.0: agents change drawings through `run_command` with the window's own commands and through Form extensions until dedicated drawing tools arrive. Telling agents the truth matters here because they act on it without asking.
+
+## 62. The notices generator reads the flat font layout · _v0.4.0 (setup/notices.py)
+
+The bundled fonts sit flat in `frontend/public/fonts` with `Arimo-OFL.txt` and `Tinos-OFL.txt`, but the generator only looked for `fonts/full/<family>/OFL.txt`, so THIRD-PARTY-NOTICES.txt carried no font licences. It now reads both layouts (a `Family-OFL.txt` file and an optional `Family-VERSION` file beside the fonts, or the old folder), and the notices were regenerated with both families. The licence is SIL OFL 1.1: Arimo and Tinos moved from `apache/` to `ofl/` in google/fonts in April 2026, so the Apache-2.0 named in the brief and in the first FORMAT.md is out of date; OFL allows bundling with software as long as the licence and copyright travel with the files.

@@ -35,6 +35,12 @@ export interface ShellCommandDeps {
   selectAll(): unknown;
   showGrid(): unknown;
   helpGithub(): unknown;
+  saveDocument(): unknown;
+  saveAs(): unknown;
+  saveCopy(): unknown;
+  closeDocument(): unknown;
+  insertSmiles(smiles?: string): unknown;
+  hasDocument(): boolean;
   canUndo?(): boolean;
   canRedo?(): boolean;
   gridOn?(): boolean;
@@ -87,6 +93,16 @@ function fieldEdit(kind: 'cut' | 'copy' | 'paste'): boolean {
   return true;
 }
 
+export const FIELD_NATIVE = new Set(['undo', 'redo', 'cut', 'copy', 'paste', 'select-all']);
+const NO_DRAWING = 'Open or create a drawing first';
+
+function fieldHistory(kind: 'undo' | 'redo'): boolean {
+  const f = focusedField();
+  if (!f) return false;
+  document.execCommand(kind);
+  return true;
+}
+
 function fieldSelectAll(): boolean {
   const f = focusedField();
   if (!f) return false;
@@ -127,9 +143,9 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'open-recent', label: () => t('Open Recent'), group: 'File', icon: 'history', description: 'Opens a drawing from the Home library; without a path it shows Home.', params: { path: { type: 'string', description: 'Path of the drawing to open' } }, run: openRecent },
     { id: 'new-window', label: () => t('New Window'), group: 'File', icon: 'newWindow', run: () => deps.newWindow() },
     { id: 'close-window', label: () => t('Close Window'), group: 'File', run: () => deps.closeWindow() },
-    later('save', 'Save', 'File', '0.3.0', 'save'),
-    later('save-as', 'Save As...', 'File', '0.3.0'),
-    later('save-copy', 'Save a Copy...', 'File', '0.3.0'),
+    { id: 'save', label: () => t('Save'), group: 'File', keys: ['Mod+S'], icon: 'save', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveDocument() },
+    { id: 'save-as', label: () => t('Save As...'), group: 'File', keys: ['Shift+Mod+S'], when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveAs() },
+    { id: 'save-copy', label: () => t('Save a Copy...'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveCopy() },
     later('import', 'Import...', 'File', '0.7.0', 'upload'),
     later('export-png', 'Export as PNG...', 'File', '0.7.0', 'fileImage'),
     later('export-svg', 'Export as SVG...', 'File', '0.7.0'),
@@ -139,10 +155,10 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('export-smiles', 'Export as SMILES...', 'File', '0.7.0'),
     later('print', 'Print...', 'File', '0.7.0'),
     { id: 'preferences', label: preferencesLabel, group: 'File', keys: ['Mod+,'], icon: 'settings', run: () => deps.preferences() },
-    later('close-document', 'Close Drawing', 'File', '0.3.0'),
+    { id: 'close-document', label: () => t('Close Drawing'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.closeDocument() },
 
-    { id: 'undo', label: () => t('Undo'), group: 'Edit', icon: 'undo', enabled: () => deps.canUndo?.() ?? false, run: () => deps.undo() },
-    { id: 'redo', label: () => t('Redo'), group: 'Edit', icon: 'redo', enabled: () => deps.canRedo?.() ?? false, run: () => deps.redo() },
+    { id: 'undo', label: () => t('Undo'), group: 'Edit', keys: ['Mod+Z'], icon: 'undo', mutates: true, enabled: () => !!focusedField() || (deps.canUndo?.() ?? false), run: () => (fieldHistory('undo') ? undefined : deps.undo()) },
+    { id: 'redo', label: () => t('Redo'), group: 'Edit', keys: ['Shift+Mod+Z', 'Mod+Y'], icon: 'redo', mutates: true, enabled: () => !!focusedField() || (deps.canRedo?.() ?? false), run: () => (fieldHistory('redo') ? undefined : deps.redo()) },
     { id: 'cut', label: () => t('Cut'), group: 'Edit', icon: 'cut', when: 'A text field has focus', enabled: () => { const f = focusedField(); return !!f && hasSelection(f); }, run: fieldOr('cut', deps.cut) },
     { id: 'copy', label: () => t('Copy'), group: 'Edit', icon: 'copy', when: 'A text field has focus', enabled: () => { const f = focusedField(); return !!f && hasSelection(f); }, run: fieldOr('copy', deps.copy) },
     later('copy-smiles', 'Copy as SMILES', 'Edit', '0.7.0'),
@@ -150,17 +166,11 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('copy-inchi', 'Copy as InChI', 'Edit', '0.7.0'),
     later('copy-svg', 'Copy as SVG', 'Edit', '0.7.0'),
     { id: 'paste', label: () => t('Paste'), group: 'Edit', icon: 'paste', when: 'A text field has focus', enabled: () => !!focusedField(), run: fieldOr('paste', deps.paste) },
-    later('duplicate', 'Duplicate', 'Edit', '0.4.0', 'duplicate'),
-    later('delete', 'Delete', 'Edit', '0.4.0', 'delete'),
-    { id: 'select-all', label: () => t('Select All'), group: 'Edit', icon: 'selectAll', run: () => (fieldSelectAll() ? undefined : deps.selectAll()) },
-    later('find', 'Find...', 'Edit', '0.4.0', 'find'),
+    { id: 'select-all', label: () => t('Select All'), group: 'Edit', keys: ['Mod+A'], icon: 'selectAll', run: () => (fieldSelectAll() ? undefined : deps.selectAll()) },
+    later('find', 'Find...', 'Edit', '0.5.0', 'find'),
 
-    later('zoom-in', 'Zoom In', 'View', '0.4.0', 'zoomIn'),
-    later('zoom-out', 'Zoom Out', 'View', '0.4.0', 'zoomOut'),
-    later('zoom-fit', 'Zoom to Fit', 'View', '0.4.0', 'zoomFit'),
-    later('zoom-100', 'Actual Size', 'View', '0.4.0'),
     { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', checked: () => deps.gridOn?.() ?? true, run: () => deps.showGrid() },
-    later('show-rulers', 'Show Rulers', 'View', '0.4.0', 'ruler'),
+    later('show-rulers', 'Show Rulers', 'View', '0.5.0', 'ruler'),
     { id: 'toggle-analysis', label: () => t('Analysis Panel'), group: 'View', icon: 'panelProps', checked: () => deps.analysisOpen(), run: () => deps.toggleAnalysis() },
     { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', checked: () => deps.terminalOpen?.() ?? false, run: () => deps.terminal() },
     { id: 'new-terminal', label: () => t('New Terminal'), group: 'View', icon: 'terminal', run: () => deps.newTerminal() },
@@ -169,25 +179,19 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'command-palette', label: () => t('Find a Command...'), group: 'View', keys: ['Shift+Mod+P'], icon: 'commandPalette', run: () => deps.palette() },
     { id: 'menus-in-window', label: () => t('Menus in Window'), group: 'View', when: 'macOS desktop only', enabled: () => inTauri() && IS_MAC, checked: menusInWindowOn, run: () => deps.menusInWindow() },
 
-    later('insert-smiles', 'Structure from SMILES...', 'Insert', '0.4.0'),
+    { id: 'insert-smiles', label: () => t('Structure from SMILES...'), group: 'Insert', mutates: true, description: 'Adds the structure of a SMILES string to the active drawing (a new one when none is open) at the middle of the visible page, selected, as one undo step. With smiles it inserts that string; without it asks the person for one.', params: { smiles: { type: 'string', description: 'SMILES to insert, such as c1ccccc1O; leave it out to ask the person', example: 'c1ccccc1O' } }, run: (params) => deps.insertSmiles(typeof params?.smiles === 'string' ? params.smiles : undefined) },
     later('insert-name', 'Structure from Name...', 'Insert', '0.9.0'),
-    later('insert-template', 'Template...', 'Insert', '0.4.0', 'template'),
-    later('insert-text', 'Text', 'Insert', '0.4.0', 'textBox'),
+    later('insert-template', 'Template...', 'Insert', '0.5.0', 'template'),
     later('insert-arrow', 'Arrow', 'Insert', '0.5.0', 'arrow'),
     later('insert-shape', 'Shape', 'Insert', '0.5.0', 'shapes'),
     later('insert-table', 'Table', 'Insert', '0.5.0', 'table'),
     later('insert-image', 'Image...', 'Insert', '0.5.0', 'image'),
 
-    later('clean-structure', 'Clean Up Structure', 'Structure', '0.4.0', 'magic'),
-    later('layout-structure', 'Lay Out Structure', 'Structure', '0.4.0', 'layout'),
-    later('check-structure', 'Check Structure', 'Structure', '0.6.0', 'approve'),
     later('expand-abbreviation', 'Expand Abbreviation', 'Structure', '0.6.0'),
     later('contract-abbreviation', 'Contract Abbreviation', 'Structure', '0.6.0'),
-    later('add-hydrogens', 'Add Explicit Hydrogens', 'Structure', '0.4.0'),
-    later('remove-hydrogens', 'Remove Explicit Hydrogens', 'Structure', '0.4.0'),
+    later('add-hydrogens', 'Add Explicit Hydrogens', 'Structure', '0.6.0'),
+    later('remove-hydrogens', 'Remove Explicit Hydrogens', 'Structure', '0.6.0'),
     later('show-stereo', 'Show Stereochemistry', 'Structure', '0.6.0'),
-    later('flip-horizontal', 'Flip Horizontal', 'Structure', '0.4.0', 'flipH'),
-    later('flip-vertical', 'Flip Vertical', 'Structure', '0.4.0', 'flipV'),
 
     later('add-reaction-arrow', 'Add Reaction Arrow', 'Reaction', '0.5.0', 'arrow'),
     later('set-reaction-roles', 'Set Reaction Roles', 'Reaction', '0.5.0'),
@@ -195,23 +199,13 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('clear-mapping', 'Clear Atom Mapping', 'Reaction', '0.5.0'),
     later('stoichiometry-grid', 'Stoichiometry Grid', 'Reaction', '0.5.0', 'table'),
 
-    later('bring-front', 'Bring to Front', 'Arrange', '0.4.0', 'bringFront'),
-    later('bring-forward', 'Bring Forward', 'Arrange', '0.4.0', 'bringForward'),
-    later('send-backward', 'Send Backward', 'Arrange', '0.4.0', 'sendBackward'),
-    later('send-back', 'Send to Back', 'Arrange', '0.4.0', 'sendBack'),
-    later('align-left', 'Align Left', 'Arrange', '0.4.0', 'alignLeftEdge'),
-    later('align-center', 'Align Centre', 'Arrange', '0.4.0', 'alignHcenterEdge'),
-    later('align-right', 'Align Right', 'Arrange', '0.4.0', 'alignRightEdge'),
-    later('align-top', 'Align Top', 'Arrange', '0.4.0', 'alignTopEdge'),
-    later('align-middle', 'Align Middle', 'Arrange', '0.4.0', 'alignVcenterEdge'),
-    later('align-bottom', 'Align Bottom', 'Arrange', '0.4.0', 'alignBottomEdge'),
-    later('distribute-h', 'Distribute Horizontally', 'Arrange', '0.4.0', 'distributeH'),
-    later('distribute-v', 'Distribute Vertically', 'Arrange', '0.4.0', 'distributeV'),
-    later('group', 'Group', 'Arrange', '0.4.0', 'group'),
-    later('ungroup', 'Ungroup', 'Arrange', '0.4.0', 'ungroup'),
-    later('rotate-90', 'Rotate 90 Degrees', 'Arrange', '0.4.0', 'rotate'),
+    later('bring-front', 'Bring to Front', 'Arrange', '0.5.0', 'bringFront'),
+    later('bring-forward', 'Bring Forward', 'Arrange', '0.5.0', 'bringForward'),
+    later('send-backward', 'Send Backward', 'Arrange', '0.5.0', 'sendBackward'),
+    later('send-back', 'Send to Back', 'Arrange', '0.5.0', 'sendBack'),
+    later('group', 'Group', 'Arrange', '0.5.0', 'group'),
+    later('ungroup', 'Ungroup', 'Arrange', '0.5.0', 'ungroup'),
 
-    later('show-analysis', 'Show Analysis', 'Analysis', '0.6.0'),
     later('compute-properties', 'Compute Properties', 'Analysis', '0.6.0'),
     later('copy-analysis', 'Copy Analysis', 'Analysis', '0.6.0', 'copy'),
 

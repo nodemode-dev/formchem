@@ -1,6 +1,6 @@
 ---
 name: extensions
-description: "FormChem as a host of the Form Extension Contract, API 1: the vendored host bridge and engine host module, the FormChem extensions pane and menu, the engine's extensions router (file server, listing, net fetch, file save, agent endpoints), FormPortal's enabled.json and form.ext's dev.json, permissions, and docs/EXTENSIONS.md. Use when an extension does not appear, a permission or API call fails, a new host API surface is added, or the agent tools extensions_list and extension_command change."
+description: "FormChem as a host of the Form Extension Contract, API 1: the vendored host bridge and engine host module, the FormChem extensions pane and menu, the engine's extensions router (file server, listing, net fetch, file save, agent endpoints), FormPortal's enabled.json and form.ext's dev.json, permissions, the drawing an extension reads and changes (document.read, document.apply, app.run, document events), and docs/EXTENSIONS.md. Use when an extension does not appear, a permission or API call fails, an extension cannot read or change the open drawing, a new host API surface is added, or the agent tools extensions_list and extension_command change."
 ---
 
 # Extensions
@@ -24,7 +24,9 @@ Let Form extensions installed by FormPortal, or run from a folder by form.ext, a
 
 - The product id is `formchem`; a manifest names `"product": "formchem"` and `"api": "1"`.
 - FormPortal's root is `FORMPORTAL_ROOT`, else the platform folder; under it `extensions/formchem/enabled.json` and `dev.json`.
-- Permissions are the contract's set (document, files-read, files-write, network, models, native-code). In 0.2.0 there is no drawing model: `document.read` answers an empty, read-only document, `document.apply` is refused with -32004, and no document events fire (`docs/EXTENSIONS.md`, "The document today"). The formats are fixed in 0.3.0 with the document format; never fake a document before then.
+- Permissions are the contract's set (document, files-read, files-write, network, models, native-code).
+- From 0.3.0 the document is the active drawing (`host.ts` is wired with `document: () => session.active`). `document.read {what}` answers a head (`id`, `title`, `rev`, `dirty`, `path`, `page`, `writable`, `mode`, `format`, `format_version`) plus `document` (and `derived` when it matches `rev`), `page`, `selection` or `json`. `document.apply {label, ops: [{command, args}]}` maps each entry to one FORMAT.md op (`command` set, ins, del or move with the op's fields in `args`, or `op` with the whole op) and commits them as one transaction; a validation refusal is -32004 with the first error. `app.run` runs one enabled registry command as one undo step. Events: `document.changed`, `document.opened`, and `selection.changed` once the canvas selection is wired. `docs/EXTENSIONS.md` is the extension author's page; change it with the code.
+- With no drawing open `document.read` answers `writable: false` and `page: null`, and `document.apply` is -32004. Never fake a document.
 - Agents reach extensions only through `mcp.py` `extensions_list` (read-only) and `extension_command` (approval-gated), which call `agent_list()` and `agent_command()`; the window asks the person to allow an extension the first time.
 - The Extensions menu is a top-level menu between Window and Help: one item per contributed command, then Extensions Panel, Reload Extensions and Manage in FormPortal (shared command ids `ext-panel`, `ext-reload`, `ext-manage`).
 
@@ -32,4 +34,5 @@ Let Form extensions installed by FormPortal, or run from a folder by form.ext, a
 
 - [ ] A dev extension listed in `dev.json` appears in the pane and in `extensions_list`.
 - [ ] Its command runs from the menu and through `extension_command`, with the consent prompt the first time.
+- [ ] A `document.apply` from it is one undo step in the open drawing; a bond to a missing atom answers -32004 and changes nothing.
 - [ ] `host-bridge.ts` and `formext_host.py` are byte for byte the family's copies.

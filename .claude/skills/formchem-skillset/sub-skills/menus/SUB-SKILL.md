@@ -17,6 +17,7 @@ One menu definition drives both the in-window menu bar and the native macOS menu
 | `frontend/src/ui/menu.ts` | `MenuBar`, `PopupMenu`, `menuCap` (height cap), `barFloor`, `moreHint` (scroll hint), `modalOpen` |
 | `frontend/src/ui/native-menu.ts` | `NativeMenus` (Tauri), `accelerator(combo)`, `menusInWindow`, `setMenusInWindow`, `wantsNativeMenus` (macOS desktop only) |
 | `frontend/src/ui/context-menu.ts` | Context menus on the same popup |
+| `frontend/src/canvas/context.ts` | The canvas right-click menus (atom, bond, selection, background); rows are command ids, and atom and bond rows register short-lived `canvas-menu:*` commands while the menu is open. Owned with the `canvas` sub-skill |
 | `frontend/src/styles/menu.css` | Menu styles from tokens |
 
 ## Rules

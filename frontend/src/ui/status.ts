@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import type { LiveClient, LiveStatus } from '../io/live';
 import { VERSION } from '../version';
 import { PRODUCT_NAME } from './brand';
-import { q, setAttr, setClass, setText } from './dom';
+import { q, setAttr, setClass, setHidden, setText } from './dom';
 
 export interface StatusHosts {
   status: HTMLElement;
@@ -11,6 +11,7 @@ export interface StatusHosts {
 }
 
 let hintNode: HTMLElement | null = null;
+let formulaNode: HTMLElement | null = null;
 let pinned = '';
 let flashTimer: number | undefined;
 
@@ -39,7 +40,16 @@ export function flashHint(text: string, ms = 2400): void {
   flashTimer = window.setTimeout(() => { flashTimer = undefined; showHint(); }, ms);
 }
 
+export function setStatusFormula(text: string, pending = false): void {
+  if (!formulaNode) return;
+  setText(formulaNode, text);
+  setHidden(formulaNode, !text);
+  setClass(formulaNode, 'is-pending', !!text && pending);
+  setAttr(formulaNode, 'title', text ? (pending ? t('Formula (the engine is still checking it)') : t('Formula')) : null);
+}
+
 export function mountStatus(h: StatusHosts, live: LiveClient): () => void {
+  formulaNode = h.status.querySelector<HTMLElement>('.fc-st-formula');
   const dot = q(h.status, '.fc-st-engine .fc-st-dot');
   const text = q(h.status, '.fc-st-engine .fc-st-text');
   const engine = q(h.status, '.fc-st-engine');
@@ -62,5 +72,6 @@ export function mountStatus(h: StatusHosts, live: LiveClient): () => void {
     if (flashTimer !== undefined) clearTimeout(flashTimer);
     flashTimer = undefined;
     hintNode = null;
+    formulaNode = null;
   };
 }

@@ -2,6 +2,7 @@
 
 - [Home](Home)
 - [Getting Started](Getting-Started)
+- [Drawing](Drawing)
 - [Agents](Agents)
 - [Terminal](Terminal)
 - [Extensions](Extensions)

@@ -1,0 +1,9 @@
+{
+  "0": "Egy SMILES-karakterlánc szerkezetét hozzáadja az aktív rajzhoz (újhoz, ha egy sincs megnyitva) a látható oldal közepén, kijelölve, egyetlen visszavonási lépésként. A smiles megadásakor azt a karakterláncot szúrja be; nélküle rákérdez a felhasználónál.",
+  "1": "Beszúrandó SMILES, például c1ccccc1O; hagyja el, ha a felhasználótól kérdezné",
+  "2": "Folyóirat-szabvány (1996)",
+  "3": "Folyóirat B változat",
+  "4": "Nagy képernyő",
+  "5": "Új dokumentum",
+  "6": "Az új rajzok az alapértelmezett stílusból indulnak, ezekkel az értékekkel felülírva. Egy stílus kiválasztása ebből tölti ki őket."
+}

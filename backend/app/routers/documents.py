@@ -1,0 +1,209 @@
+import asyncio
+from pathlib import Path
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from starlette.datastructures import UploadFile as StarletteUpload
+
+from app.core import config, files, window_key
+from app.routers.live import HANDLERS
+from app.services import importers, package
+from app.services import ops as opsmod
+from app.services.hub import Client
+from app.services.store import STORE, StoreError
+
+router = APIRouter()
+IMPORTS = "Imports"
+UPLOAD_LIMIT = 50 * 1024 * 1024
+
+
+def _guard(request: Request) -> None:
+    window_key.require(request)
+
+
+GUARD = [Depends(_guard)]
+
+
+def _session(doc_id: str):
+    try:
+        return STORE.get(doc_id)
+    except KeyError:
+        raise HTTPException(404, f"No open drawing has the id {doc_id}.")
+
+
+def _rejected(exc: opsmod.OpError) -> HTTPException:
+    return HTTPException(409, {"message": str(exc), "errors": exc.errors})
+
+
+def _client(body: dict) -> str | None:
+    found = body.get("client")
+    return found if isinstance(found, str) and found else None
+
+
+@router.get("/api/documents")
+def list_documents() -> dict:
+    return {"documents": STORE.listing()}
+
+
+@router.get("/api/documents/recovery")
+def recovery() -> dict:
+    items = STORE.recovery()
+    return {"recovery": items, "count": len(items)}
+
+
+@router.post("/api/documents/recovery/{doc_id}", dependencies=GUARD)
+async def recover(doc_id: str) -> dict:
+    try:
+        return await STORE.recover(doc_id)
+    except StoreError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@router.post("/api/documents/new", dependencies=GUARD)
+async def new_document(body: dict = Body(default={})) -> dict:
+    title = body.get("title") if isinstance(body.get("title"), str) else None
+    preset = body.get("preset") if isinstance(body.get("preset"), str) else "journal-1996"
+    style = body.get("style") if isinstance(body.get("style"), dict) else None
+    return await STORE.new(title, preset, style)
+
+
+@router.post("/api/documents/open", dependencies=GUARD)
+async def open_document(body: dict = Body(...)) -> dict:
+    path = body.get("path")
+    if not isinstance(path, str) or not path.strip():
+        raise HTTPException(400, "Give the absolute path of the file to open.")
+    try:
+        return await STORE.open(path.strip())
+    except StoreError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/api/documents/upload", dependencies=GUARD)
+async def upload_document(request: Request) -> dict:
+    form = await request.form()
+    found = [v for key in ("file", "files") for v in form.getlist(key) if isinstance(v, StarletteUpload)]
+    if not found:
+        raise HTTPException(400, "Send the drawing as a multipart field named file.")
+    upload = found[0]
+    name = files.safe_name(Path(upload.filename or "").name, "Imported")
+    suffix = Path(name).suffix.lower()
+    if suffix != package.EXT and not importers.can_import(name):
+        raise HTTPException(400, f"FormChem cannot open {suffix or 'this kind of'} files.")
+    data = await upload.read(UPLOAD_LIMIT + 1)
+    if len(data) > UPLOAD_LIMIT:
+        raise HTTPException(413, f"{name} is larger than {UPLOAD_LIMIT // (1024 * 1024)} MB.")
+    folder = config.data_dir() / IMPORTS
+    target = files.free_name(folder, name)
+    await asyncio.to_thread(files.write_atomic, target, data)
+    try:
+        info = await STORE.open(str(target))
+    except StoreError as exc:
+        files.remove_quietly(target)
+        raise HTTPException(400, str(exc))
+    return {**info, "uploaded": str(target)}
+
+
+@router.get("/api/documents/{doc_id}")
+async def get_document(doc_id: str) -> dict:
+    _session(doc_id)
+    out = STORE.snapshot(doc_id)
+    if "derived" not in out:
+        try:
+            derived = await asyncio.to_thread(STORE.derive_now, doc_id)
+        except Exception:
+            derived = None
+        if derived is not None and derived.get("rev") == out["rev"]:
+            out["derived"] = derived
+    return out
+
+
+@router.post("/api/documents/{doc_id}/tx", dependencies=GUARD)
+async def apply_tx(doc_id: str, body: dict = Body(...)) -> dict:
+    _session(doc_id)
+    origin = body.get("origin") if body.get("origin") in ("user", "system") else "user"
+    try:
+        return await STORE.apply(doc_id, body.get("tx"), origin, client=_client(body))
+    except opsmod.OpError as exc:
+        raise _rejected(exc)
+
+
+@router.post("/api/documents/{doc_id}/undo", dependencies=GUARD)
+async def undo(doc_id: str, body: dict = Body(default={})) -> dict:
+    s = _session(doc_id)
+    try:
+        result = await STORE.undo(doc_id, _client(body))
+    except opsmod.OpError as exc:
+        raise _rejected(exc)
+    return {"tx": result["tx"], "rev": result["rev"]} if result else {"nothing": True, "rev": s.rev}
+
+
+@router.post("/api/documents/{doc_id}/redo", dependencies=GUARD)
+async def redo(doc_id: str, body: dict = Body(default={})) -> dict:
+    s = _session(doc_id)
+    try:
+        result = await STORE.redo(doc_id, _client(body))
+    except opsmod.OpError as exc:
+        raise _rejected(exc)
+    return {"tx": result["tx"], "rev": result["rev"]} if result else {"nothing": True, "rev": s.rev}
+
+
+@router.post("/api/documents/{doc_id}/save", dependencies=GUARD)
+async def save(doc_id: str, body: dict = Body(default={})) -> dict:
+    _session(doc_id)
+    path = body.get("path") if isinstance(body.get("path"), str) and body.get("path").strip() else None
+    name = body.get("name") if isinstance(body.get("name"), str) and body.get("name").strip() else None
+    try:
+        if body.get("copy") is True:
+            return await STORE.save_copy(doc_id, path.strip() if path else None, name.strip() if name else None)
+        return await STORE.save(doc_id, path.strip() if path else None, name.strip() if name else None)
+    except StoreError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/api/documents/{doc_id}/close", dependencies=GUARD)
+async def close(doc_id: str) -> dict:
+    _session(doc_id)
+    return await STORE.close(doc_id)
+
+
+@router.get("/api/documents/{doc_id}/versions")
+def versions(doc_id: str) -> dict:
+    _session(doc_id)
+    items = STORE.versions(doc_id)
+    return {"versions": items, "count": len(items)}
+
+
+@router.post("/api/documents/{doc_id}/restore", dependencies=GUARD)
+async def restore(doc_id: str, body: dict = Body(...)) -> dict:
+    _session(doc_id)
+    version = body.get("version")
+    if not isinstance(version, str) or not version:
+        raise HTTPException(400, "Name the version to restore.")
+    try:
+        return await STORE.restore(doc_id, version)
+    except StoreError as exc:
+        raise HTTPException(404, str(exc))
+    except opsmod.OpError as exc:
+        raise _rejected(exc)
+
+
+async def live_tx(client: Client, msg: dict) -> None:
+    tx = msg.get("tx")
+    sent = tx.get("id") if isinstance(tx, dict) else None
+    doc_id = msg.get("doc")
+    if not isinstance(doc_id, str) or doc_id not in STORE.sessions:
+        await client.send({"t": "txReject", "id": sent, "doc": doc_id, "errors": [f"no open drawing has the id {doc_id}"]})
+        return
+    client.docs.add(doc_id)
+    agent = client.kind != "window"
+    try:
+        result = await STORE.apply(doc_id, tx, "agent" if agent else "user", agent=client.name if agent else None, client=client.id)
+    except opsmod.OpError as exc:
+        await client.send({"t": "txReject", "id": sent, "doc": doc_id, "errors": exc.errors})
+        return
+    except KeyError:
+        await client.send({"t": "txReject", "id": sent, "doc": doc_id, "errors": [f"the drawing {doc_id} was closed"]})
+        return
+    await client.send({"t": "txAck", "id": sent, "doc": doc_id, "rev": result["rev"], "tx": result["tx"]["id"]})
+
+
+HANDLERS["tx"] = live_tx

@@ -15,7 +15,31 @@ FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at 
 
 ## Tools
 
-Six tools: `get_context` (version, window, agent access, catalogue size, your last handoff), `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff` (working, ready or question, with a note). The first three read; `run_command`, `extension_command` and `handoff` with a state change something and go through the consent question. There is no document to draw in until 0.3.0, and the chemistry tools arrive with the chemistry phases. One command catalogue feeds the menus, Find a Command, the keyboard map, `./formchem cli list|describe|run|batch` and the MCP tools, so anything a person can click an agent can run.
+Six tools: `get_context` (version, window, agent access, the open drawings, catalogue size, your last handoff), `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff` (working, ready or question, with a note). The first three read; `run_command`, `extension_command` and `handoff` with a state change something and go through the consent question. One command catalogue feeds the menus, Find a Command, the keyboard map, `./formchem cli list|describe|run|batch` and the MCP tools, so anything a person can click an agent can run.
+
+## Working on drawings
+
+`get_context` lists every drawing open in the window, oldest first, as text and in `structuredContent.documents`:
+
+```
+Documents: 1 open in the window (change them with run_command and the window's commands; dedicated drawing tools arrive in 0.8.0)
+- d4n2k8q0z "Untitled" (unsaved changes) · rev 1 · 1 fragment · C6H6O · not saved yet
+```
+
+Each entry has `id`, `title`, `path`, `dirty`, `rev`, `fragments` and `formula` (the fragments' formulas from the engine's derived cache, or `null` while the engine is still working out the latest revision).
+
+An agent changes drawings with the window's own commands, so every change is one undo step the person sees and can undo:
+
+| Goal | Call |
+| --- | --- |
+| Add a structure | `run_command {id: "insert-smiles", params: {smiles: "c1ccccc1O"}}`: into the active drawing (a new one when none is open), centred in view, selected; the answer names the new fragment ids |
+| Open a file | `run_command {id: "open-recent", params: {path: "/abs/path/file.mol"}}` (a `.fchem`, or a structure file as a new drawing) |
+| Tidy or lay out | `clean-structure` or `layout-structure`: the selection, or every structure on the page |
+| Arrange the selection | `select-all`, then `delete`, `duplicate`, `flip-horizontal`, `flip-vertical`, `rotate-90`, `align-*`, `distribute-h`, `distribute-v` |
+| Check | `check-structure` opens a dialog for the person; formula and masses are in the Analysis panel (`show-analysis`) |
+| Undo, save | `undo`, `redo`, `save` (a drawing without a file asks the person for a name) |
+
+Form extensions with the document permission read a drawing (with its derived SMILES, InChIKey and valence errors) and apply transactions to it by id. Dedicated drawing tools for agents (atoms and bonds by id, reading structures back, rendering, conversion) arrive in 0.8.0.
 
 ## Consent
 
