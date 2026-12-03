@@ -1,3 +1,4 @@
+import { darkPageOn, initDarkPage, onDarkPage, setDarkPage, toggleDarkPage } from '../canvas/dark-page';
 import { fragmentsTouched, isEmpty } from '../canvas/selection';
 import { align, distribute, flipHorizontal, flipVertical, rotate90, type AlignHow } from '../canvas/tools';
 import { atomsOfSelection, commitDraft, draftFor } from '../canvas/tools/common';
@@ -15,6 +16,7 @@ import { post } from '../io/api';
 import { setAnalysisOpen } from '../ui/analysis-panel';
 import type { FindBar } from '../ui/find-bar';
 import { toast } from '../ui/toast';
+import { commandStateChanged } from './commands-shell';
 
 export interface CanvasCommandDeps {
   view: CanvasView;
@@ -28,6 +30,16 @@ function rulerCommands(rulers: Rulers): CommandDef[] {
     { id: 'show-rulers', label: () => t('Show Rulers'), group: 'View', icon: 'ruler', description: 'Shows or hides rulers along the top and left canvas edges, in the drawing units (click the corner to switch units). Drag from a ruler to place a guide; drag a guide back onto a ruler to remove it. The choice is remembered.', checked: () => rulers.shown(), run: () => rulers.toggle() },
     { id: 'clear-guides', label: () => t('Clear Guides'), group: 'View', icon: 'guides', description: 'Removes every ruler guide from the active drawing in this window. Guides are never saved in the document.', when: 'Drag a guide out of a ruler first', enabled: () => rulers.guideCount() > 0, run: () => rulers.clearGuides() },
   ];
+}
+
+function darkPageCommand(): CommandDef {
+  return {
+    id: 'dark-page', label: () => t('Dark Page'), group: 'View', icon: 'moon',
+    description: 'Shows the drawing page dark with light bonds and labels, keeping element colours recognisable and pictures as they are. It only changes how the page looks on screen in this window and the others on this device; exports, printing and copies keep the real colours. On by default; the choice is remembered.',
+    params: { on: { type: 'boolean', description: 'Turn the dark page on or off instead of toggling' } },
+    checked: darkPageOn,
+    run: (p) => ({ on: typeof p?.on === 'boolean' ? setDarkPage(p.on) : toggleDarkPage() }),
+  };
 }
 
 function findCommands(bar: FindBar, open: () => boolean): CommandDef[] {
@@ -184,6 +196,10 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
     tool('add-reaction-arrow', 'Add Reaction Arrow', 'arrow', 'arrow-forward', 'Reaction'),
     ...(deps.find ? findCommands(deps.find, open) : []),
     ...(deps.rulers ? rulerCommands(deps.rulers) : []),
+    darkPageCommand(),
   ];
-  return commands.register(...defs);
+  initDarkPage(view.root);
+  const offDark = onDarkPage(() => commandStateChanged());
+  const off = commands.register(...defs);
+  return () => { offDark(); off(); };
 }
