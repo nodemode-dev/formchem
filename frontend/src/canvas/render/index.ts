@@ -6,6 +6,5 @@ export { objectBox, objectBoxById } from './bounds';
 export { OBJECT_KINDS, objectView, docCtx, type ObjectCtx, type ObjectView, type ChemGeometry } from './objects';
 export { anchorPoint, arrowEnds } from './anchors';
 export { arrowShape, bentCurve, type Curve } from './arrow';
-export { computeStoich, findStep, type StoichGrid, type StoichRow } from './stoich';
 export { mediaCache, setMediaUrl, type MediaUrl } from './image';
 export { tlcLayout, spotGeom } from './tlc';

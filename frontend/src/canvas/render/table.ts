@@ -1,8 +1,8 @@
+import { computeStoich, findStep, sig, type StoichResult } from '../../chem/stoich';
 import type { Align, FormChemDocument, Id, Run, TableObject } from '../../engine/model';
 import { fmt, type Box } from './geom';
 import { measure } from './measure';
 import type { ObjectCtx, ObjectKindDef, ObjectView } from './objects';
-import { computeStoich, findStep, sig, type StoichGrid } from './stoich';
 import type { NodeSpec } from './svg';
 import { textView } from './text';
 
@@ -49,28 +49,28 @@ function gridSpecs(g: Grid, ctx: ObjectCtx): ObjectView {
 const cell = (t: string, opts: { i?: boolean; align?: Align; formula?: boolean } = {}): GridCell =>
   ({ runs: [opts.i ? { t, i: true } : { t }], align: opts.align, formula: opts.formula });
 
-function numCell(v: number | undefined, given: boolean): GridCell {
-  return cell(sig(v), { i: !given && v !== undefined, align: 'r' });
+function numCell(v: number | null, given: boolean): GridCell {
+  return cell(sig(v), { i: !given && v !== null, align: 'r' });
 }
 
-function stoichRows(grid: StoichGrid): GridCell[][] {
+function stoichRows(grid: StoichResult): GridCell[][] {
   const out: GridCell[][] = [STOICH_COLUMNS.map((t, i) => cell(t, { align: i >= 2 ? 'r' : 'l' }))];
   for (const r of grid.rows) {
     const role = r.role === 'reactant' ? (r.limiting ? 'limiting' : 'reactant') : r.role === 'agent' ? 'reagent' : 'product';
     out.push([
-      cell(r.label, { formula: r.label === r.formula }),
+      cell(r.name, { formula: r.name === r.formula }),
       cell(role),
-      cell(r.mw !== undefined ? r.mw.toFixed(2) : '', { align: 'r' }),
-      r.role === 'product' ? cell('') : numCell(r.equiv, r.given.has('equiv')),
+      cell(r.mw !== null ? r.mw.toFixed(2) : '', { align: 'r' }),
+      r.role === 'product' ? cell('') : numCell(r.equiv, r.typed.equiv !== undefined),
       numCell(r.mmol, false),
-      numCell(r.mass_mg, r.given.has('mass')),
-      numCell(r.volume_ml, r.given.has('volume')),
+      numCell(r.massMg, r.typed.mass_mg !== undefined),
+      numCell(r.volumeMl, r.typed.volume_ml !== undefined),
     ]);
   }
-  if (grid.theoMg !== undefined || grid.theoMmol !== undefined) {
+  if (grid.theoMg !== null || grid.theoMmol !== null) {
     out.push([cell('Theoretical yield'), cell(''), cell(''), cell(''), cell(sig(grid.theoMmol), { i: true, align: 'r' }), cell(sig(grid.theoMg), { i: true, align: 'r' }), cell('')]);
   }
-  if (grid.yieldPct !== undefined) {
+  if (grid.yieldPct !== null) {
     out.push([cell('Yield'), cell(''), cell(''), cell(''), cell(''), cell(sig(grid.isolatedMg), { align: 'r' }), cell(`${grid.yieldPct.toFixed(1)} %`, { i: true, align: 'r' })]);
   }
   return out;
@@ -78,13 +78,10 @@ function stoichRows(grid: StoichGrid): GridCell[][] {
 
 function stoichGrid(obj: TableObject, ctx: ObjectCtx): Grid | null {
   if (!obj.stoich) return null;
-  const step = findStep(ctx.doc, obj.stoich.reaction, obj.stoich.step);
+  const page = ctx.doc.pages.find((p) => p.reactions?.some((r) => r.id === obj.stoich!.reaction));
+  const step = page ? findStep(ctx.doc, { page: page.id, ...obj.stoich }) : null;
   if (!step) return null;
-  const computed = computeStoich(step, (id) => {
-    const d = ctx.derived?.fragments[id];
-    return { mw: d?.mw, formula: d?.formula, name: ctx.doc.objects[id]?.name };
-  });
-  const cells = stoichRows(computed);
+  const cells = stoichRows(computeStoich(ctx.doc, step, ctx.derived));
   const pad = obj.padding ?? 3;
   const font = ctx.style.caption_font;
   const rowH = font.size * 1.2 + 2 * pad;
@@ -113,10 +110,11 @@ function tableView(obj: TableObject, ctx: ObjectCtx): ObjectView {
 
 function tableDeps(obj: TableObject, doc: FormChemDocument): unknown[] {
   if (!obj.stoich) return [];
-  const step = findStep(doc, obj.stoich.reaction, obj.stoich.step);
+  const page = doc.pages.find((p) => p.reactions?.some((r) => r.id === obj.stoich!.reaction));
+  const step = page ? findStep(doc, { page: page.id, ...obj.stoich }) : null;
   if (!step) return [null];
   const ids: Id[] = [...step.reactants, ...step.agents, ...step.products];
-  return [step, ...ids.map((id) => doc.objects[id]?.name)];
+  return [step, ...ids.map((id) => doc.objects[id])];
 }
 
 export const tableKind: ObjectKindDef<'table'> = { view: tableView, deps: tableDeps, derived: true };
