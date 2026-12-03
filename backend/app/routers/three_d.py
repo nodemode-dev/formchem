@@ -1,18 +1,24 @@
 import asyncio
+import base64
+import binascii
 import copy
 import math
+from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.datastructures import UploadFile as StarletteUpload
 
 from app.core import window_key
+from app.services import model as docmodel
 from app.services import ops as opsmod
-from app.services.store import STORE
-from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, export, measure, method_of,
-                                  minimise, molecule, scan, stale)
+from app.services.store import STORE, StoreError
+from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, export, ligand, measure, method_of,
+                                  minimise, molecule, readers, scan, stale, structure)
 
 router = APIRouter()
+UPLOAD_LIMIT = 50 * 1024 * 1024
 
 
 def _guard(request: Request) -> None:
@@ -229,3 +235,172 @@ async def molblock_3d(doc_id: str, object: str, conformer: str | None = None, fo
                    "x-content-type-options": "nosniff"}
         return Response(out["text"].encode("utf-8"), media_type=f"{out['mime']}; charset=utf-8", headers=headers)
     return JSONResponse({k: v for k, v in out.items() if k != "mime"} | {"engine": ENGINE})
+
+
+async def _payload(request: Request) -> tuple[bytes, str, dict]:
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        form = await request.form()
+        found = [v for v in form.getlist("file") if isinstance(v, StarletteUpload)]
+        if not found:
+            raise HTTPException(400, "Send the structure file as a multipart field named file.")
+        data = await found[0].read(UPLOAD_LIMIT + 1)
+        fields = {k: v for k, v in form.items() if isinstance(v, str)}
+        name = Path(found[0].filename or "").name
+    else:
+        try:
+            fields = await request.json()
+        except ValueError:
+            raise HTTPException(422, "Send JSON with text or base64, or a multipart file.")
+        if not isinstance(fields, dict):
+            raise HTTPException(422, "Send JSON with text or base64, or a multipart file.")
+        packed, text = fields.get("base64"), fields.get("text")
+        if isinstance(packed, str) and packed:
+            if len(packed) > UPLOAD_LIMIT * 4 // 3 + 4:
+                raise HTTPException(413, "The file is too large.")
+            try:
+                data = base64.b64decode(packed, validate=True)
+            except (ValueError, binascii.Error):
+                raise HTTPException(422, "base64 is not valid base64")
+        elif isinstance(text, str) and text.strip():
+            data = text.encode("utf-8")
+        else:
+            raise HTTPException(422, "text or base64 is required")
+        name = Path(fields.get("name")).name if isinstance(fields.get("name"), str) else ""
+    if len(data) > UPLOAD_LIMIT:
+        raise HTTPException(413, f"The file is larger than {UPLOAD_LIMIT // (1024 * 1024)} MB.")
+    return data, name, fields
+
+
+def _text_field(fields: dict, key: str) -> str | None:
+    value = fields.get(key)
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _truthy(value: object) -> bool:
+    return value is True or (isinstance(value, str) and value.strip().lower() in ("1", "true", "yes"))
+
+
+def _page(doc: dict, wanted: object, near: str | None = None) -> str:
+    pages = [p for p in doc.get("pages") or [] if isinstance(p, dict)]
+    if isinstance(wanted, str) and wanted:
+        if not any(p.get("id") == wanted for p in pages):
+            raise HTTPException(404, f"The drawing has no page {wanted}.")
+        return wanted
+    if near:
+        found = docmodel.page_of(doc, near)
+        if found is not None:
+            return found["id"]
+    return pages[0]["id"]
+
+
+def _place_ops(doc: dict, page: str, objects: list[dict], media: tuple[str, dict] | None = None) -> list[dict]:
+    ops: list[dict] = []
+    if media is not None:
+        if isinstance(doc.get("media"), dict):
+            ops.append({"op": "set", "path": ["media", media[0]], "value": media[1]})
+        else:
+            ops.append({"op": "set", "path": ["media"], "value": {media[0]: media[1]}})
+    for obj in objects:
+        ops.append({"op": "set", "path": ["objects", obj["id"]], "value": obj})
+        ops.append({"op": "ins", "path": ["pages", {"id": page}, "order"], "value": obj["id"]})
+    return ops
+
+
+def _public(out: dict) -> dict:
+    keep = {k: v for k, v in out.items() if k not in ("structure", "molecules")}
+    if "molecules" in out:
+        keep["molecules"] = [{k: m[k] for k in ("name", "fragment", "three_d", "warnings")} for m in out["molecules"]]
+    return keep
+
+
+@router.post("/api/3d/parse", dependencies=GUARD)
+async def parse_3d(request: Request) -> dict:
+    data, name, fields = await _payload(request)
+    return _public(await _run(readers.read, data, name, _text_field(fields, "format")))
+
+
+@router.post("/api/documents/{doc_id}/3d/open", dependencies=GUARD)
+async def open_3d(doc_id: str, request: Request) -> dict:
+    s, doc = _snapshot(doc_id)
+    data, name, fields = await _payload(request)
+    x, y = _number(fields, "x", 72.0, -1e6, 1e6), _number(fields, "y", 72.0, -1e6, 1e6)
+    page = _page(doc, fields.get("page"))
+    style = docmodel.resolve_style(doc)
+    out = await _run(readers.read, data, name, _text_field(fields, "format"), float(style["bond_length"]), (x, y), readers.used_ids(doc))
+    fmt = out["format"]
+    mode = _text_field(fields, "as") or ("fragment" if fmt in ("sdf", "mol") else "model")
+    if mode not in ("model", "fragment"):
+        raise HTTPException(422, "as must be model or fragment")
+    if mode == "fragment":
+        if fmt not in ("sdf", "mol"):
+            raise HTTPException(422, "Only SDF and MOL files open as structures; PDB and mmCIF open as a 3D model.")
+        frags = [m["fragment"] for m in out["molecules"] if m["fragment"]]
+        done = await commit(doc_id, "Open 3D structure", _place_ops(doc, page, frags), fields, s.rev)
+        return {**done, "format": fmt, "fragments": [f["id"] for f in frags], "summary": out["summary"],
+                "warnings": out["summary"]["warnings"], "engine": ENGINE}
+    kept = STORE.add_file_media(doc_id, data, name or f"structure.{fmt}", structure.MIMES[fmt])
+    obj = readers.model_object(kept["id"], fmt, out["summary"], x, y)
+    answer = {**_public(out), "id": kept["id"], "media": kept["media"], "object": obj}
+    if not _truthy(fields.get("place")):
+        return {**answer, "changed": False, "tx": None, "rev": s.rev}
+    done = await commit(doc_id, "Open 3D structure", _place_ops(doc, page, [obj], (kept["id"], kept["media"])), fields, s.rev)
+    return {**answer, **done}
+
+
+def _media_source(doc_id: str, doc: dict, oid: object, mid: object) -> tuple[bytes, str, str | None, str | None]:
+    fmt, near = None, None
+    if isinstance(oid, str) and oid:
+        obj = (doc.get("objects") or {}).get(oid)
+        if not isinstance(obj, dict) or obj.get("kind") != "model3d":
+            raise HTTPException(404, f"The drawing has no 3D model {oid}.")
+        source = obj.get("source") if isinstance(obj.get("source"), dict) else {}
+        mid, fmt, near = source.get("media"), source.get("format"), oid
+        if not isinstance(mid, str):
+            raise HTTPException(422, f"{oid} shows a structure on the page, not a file.")
+    if not isinstance(mid, str) or not mid:
+        raise HTTPException(422, "Name the 3D model (object) or its media file (media).")
+    try:
+        data, _ = STORE.media_bytes(doc_id, mid)
+    except StoreError as exc:
+        raise HTTPException(404, str(exc))
+    entry = (doc.get("media") or {}).get(mid) if isinstance(doc.get("media"), dict) else None
+    name = entry.get("name") if isinstance(entry, dict) and isinstance(entry.get("name"), str) else ""
+    return data, name, fmt if isinstance(fmt, str) else None, near
+
+
+@router.get("/api/documents/{doc_id}/3d/structure")
+async def structure_3d(doc_id: str, object: str) -> dict:
+    _, doc = _snapshot(doc_id)
+    obj = (doc.get("objects") or {}).get(object)
+    if isinstance(obj, dict) and obj.get("kind") == "fragment":
+        return {"format": "fragment", "atoms": len(obj.get("atoms") or {}), "conformers": len(obj.get("conformers") or []),
+                "conformer": obj.get("conformer")}
+    if isinstance(obj, dict) and obj.get("kind") == "model3d" and isinstance((obj.get("source") or {}).get("fragment"), str):
+        frag = (doc.get("objects") or {}).get(obj["source"]["fragment"])
+        return {"format": "fragment", "fragment": obj["source"]["fragment"],
+                "atoms": len((frag or {}).get("atoms") or {}), "conformers": len((frag or {}).get("conformers") or [])}
+    data, name, fmt, _ = _media_source(doc_id, doc, object, None)
+    out = await _run(readers.read, data, name, fmt)
+    return {**_public(out), "media": obj["source"]["media"]}
+
+
+@router.post("/api/documents/{doc_id}/3d/extract-ligand", dependencies=GUARD)
+async def extract_ligand(doc_id: str, body: dict = Body(...)) -> dict:
+    s, doc = _snapshot(doc_id)
+    data, name, fmt, near = _media_source(doc_id, doc, body.get("object"), body.get("media"))
+    page = _page(doc, body.get("page"), near)
+    x, y = _number(body, "x", 72.0, -1e6, 1e6), _number(body, "y", 72.0, -1e6, 1e6)
+    style = docmodel.resolve_style(doc)
+    want = body.get("ligand") if isinstance(body.get("ligand"), str) else ""
+
+    def work() -> dict:
+        found = readers.read(data, name, fmt)
+        if "structure" not in found:
+            raise ThreeDError("Ligands are extracted from PDB and mmCIF files; this model is an SDF or MOL file.")
+        return ligand.extract(found["structure"], want, float(style["bond_length"]), (x, y), readers.used_ids(doc))
+
+    out = await _run(work)
+    frag = out["fragment"]
+    done = await commit(doc_id, "Extract ligand", _place_ops(doc, page, [frag]), body, s.rev)
+    return {**done, "fragment": frag["id"], "ligand": out["ligand"], "bonds": out["bonds"], "smiles": out["smiles"],
+            "warnings": out["warnings"], "engine": out["engine"]}
