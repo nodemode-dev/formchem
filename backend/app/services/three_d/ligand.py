@@ -1,3 +1,5 @@
+from itertools import combinations
+
 import numpy as np
 from rdkit import Chem
 from rdkit.Chem import AllChem, rdDetermineBonds
@@ -16,6 +18,8 @@ TEMPLATES = {
     "SAM": "C[S+](CCC(N)C(=O)O)CC1OC(n2cnc3c(N)ncnc32)C(O)C1O",
     "SAH": "NC(CCSCC1OC(n2cnc3c(N)ncnc32)C(O)C1O)C(=O)O",
     "PLP": "Cc1ncc(COP(=O)(O)O)c(C=O)c1O",
+    "FOL": "Nc1nc2ncc(CNc3ccc(C(=O)NC(CCC(=O)O)C(=O)O)cc3)nc2c(=O)[nH]1",
+    "MTX": "CN(Cc1cnc2nc(N)nc(N)c2n1)c1ccc(C(=O)NC(CCC(=O)O)C(=O)O)cc1",
     "BEN": "NC(=N)c1ccccc1",
     "STI": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
     "NAG": "CC(=O)NC1C(O)OC(CO)C(O)C1O",
@@ -44,6 +48,11 @@ LENGTH_RULES = {
 }
 BT = Chem.BondType
 ORDER = {1: BT.SINGLE, 2: BT.DOUBLE, 3: BT.TRIPLE}
+RING_LENGTHS = (1.22, 1.55)
+RING_MEAN = 1.44
+PLANAR_RMS = 0.12
+CARBONYL_MAX = 1.40
+MAX_TAUTOMER_TRIES = 512
 
 
 def _block(atoms: list[Atom], conect: dict[int, set[int]]) -> str:
@@ -62,38 +71,80 @@ def _block(atoms: list[Atom], conect: dict[int, set[int]]) -> str:
 
 def _planar(pos: np.ndarray) -> bool:
     centred = pos - pos.mean(axis=0)
-    return float(np.linalg.svd(centred, compute_uv=False)[-1]) / np.sqrt(len(pos)) < 0.1
+    return float(np.linalg.svd(centred, compute_uv=False)[-1]) / np.sqrt(len(pos)) < PLANAR_RMS
+
+
+def _protonate(mol: Chem.RWMol) -> bool:
+    def lactam(a: Chem.Atom) -> bool:
+        return any(b.GetBondType() == BT.DOUBLE and b.GetOtherAtom(n).GetSymbol() == "O" for n in a.GetNeighbors() for b in n.GetBonds())
+
+    found = [a for a in mol.GetAtoms() if a.GetIsAromatic() and a.GetSymbol() == "N" and a.GetDegree() == 2 and not a.GetNumExplicitHs()]
+    sites = [a.GetIdx() for a in sorted(found, key=lambda a: (not lactam(a), a.GetIdx()))]
+    tried = 0
+    for k in range(len(sites) + 1):
+        for chosen in combinations(sites, k):
+            tried += 1
+            if tried > MAX_TAUTOMER_TRIES:
+                return False
+            work = Chem.RWMol(mol)
+            for i in chosen:
+                work.GetAtomWithIdx(i).SetNumExplicitHs(1)
+            try:
+                Chem.SanitizeMol(work)
+            except Exception:
+                continue
+            for i in chosen:
+                mol.GetAtomWithIdx(i).SetNumExplicitHs(1)
+            Chem.SanitizeMol(mol)
+            return True
+    return False
 
 
 def _from_lengths(mol: Chem.RWMol) -> None:
     conf = mol.GetConformer()
     pos = np.asarray(conf.GetPositions())
-    Chem.FastFindRings(mol)
     aromatic: set[int] = set()
-    for ring in mol.GetRingInfo().BondRings():
-        atoms = {mol.GetBondWithIdx(b).GetBeginAtomIdx() for b in ring} | {mol.GetBondWithIdx(b).GetEndAtomIdx() for b in ring}
+    for cycle in Chem.GetSymmSSSR(mol):
+        order = list(cycle)
+        ring = [mol.GetBondBetweenAtoms(p, q).GetIdx() for p, q in zip(order, order[1:] + order[:1])]
+        atoms = set(order)
         if len(ring) not in (5, 6) or any(mol.GetAtomWithIdx(i).GetSymbol() not in ("C", "N", "O", "S") for i in atoms):
             continue
         lengths = [float(np.linalg.norm(pos[mol.GetBondWithIdx(b).GetBeginAtomIdx()] - pos[mol.GetBondWithIdx(b).GetEndAtomIdx()])) for b in ring]
-        if _planar(pos[sorted(atoms)]) and all(1.33 <= d <= 1.45 for d in lengths):
+        if _planar(pos[sorted(atoms)]) and all(RING_LENGTHS[0] <= d <= RING_LENGTHS[1] for d in lengths) and sum(lengths) / len(lengths) <= RING_MEAN:
             aromatic.update(ring)
+    for k in aromatic:
+        b = mol.GetBondWithIdx(k)
+        b.SetBondType(BT.AROMATIC)
+        b.SetIsAromatic(True)
+        b.GetBeginAtom().SetIsAromatic(True)
+        b.GetEndAtom().SetIsAromatic(True)
     for b in mol.GetBonds():
         if b.GetIdx() in aromatic:
-            b.SetBondType(BT.AROMATIC)
-            b.SetIsAromatic(True)
-            b.GetBeginAtom().SetIsAromatic(True)
-            b.GetEndAtom().SetIsAromatic(True)
             continue
         i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
-        pair = frozenset((mol.GetAtomWithIdx(i).GetSymbol(), mol.GetAtomWithIdx(j).GetSymbol()))
+        ai, aj = mol.GetAtomWithIdx(i), mol.GetAtomWithIdx(j)
+        pair = frozenset((ai.GetSymbol(), aj.GetSymbol()))
+        if ai.GetIsAromatic() or aj.GetIsAromatic():
+            other = aj if ai.GetIsAromatic() else ai
+            if other.GetSymbol() not in ("O", "S") or other.GetDegree() != 1:
+                continue
         d = float(np.linalg.norm(pos[i] - pos[j]))
         for limit, order in LENGTH_RULES.get(pair, ()):
             if d <= limit:
                 b.SetBondType(ORDER[order])
                 break
     for a in mol.GetAtoms():
+        if a.GetSymbol() != "C" or a.GetIsAromatic() or a.GetDegree() != 3 or any(b.GetBondType() != BT.SINGLE for b in a.GetBonds()):
+            continue
+        ends = [b for b in a.GetBonds() if b.GetOtherAtom(a).GetSymbol() == "O" and b.GetOtherAtom(a).GetDegree() == 1]
+        near = [(float(np.linalg.norm(pos[a.GetIdx()] - pos[b.GetOtherAtomIdx(a.GetIdx())])), b) for b in ends]
+        near = [(d, b) for d, b in near if d <= CARBONYL_MAX and not any(x.GetBondType() != BT.SINGLE for x in b.GetOtherAtom(a).GetBonds())]
+        if near:
+            min(near, key=lambda t: t[0])[1].SetBondType(BT.DOUBLE)
+    for a in mol.GetAtoms():
         top = MAX_VALENCE.get(a.GetSymbol())
-        if top is None:
+        if top is None or a.GetIsAromatic():
             continue
         while sum(b.GetBondTypeAsDouble() for b in a.GetBonds()) > top + 1e-6:
             multiple = [b for b in a.GetBonds() if b.GetBondType() in (BT.DOUBLE, BT.TRIPLE)]
@@ -101,21 +152,8 @@ def _from_lengths(mol: Chem.RWMol) -> None:
                 break
             worst = max(multiple, key=lambda b: float(np.linalg.norm(pos[b.GetBeginAtomIdx()] - pos[b.GetEndAtomIdx()])))
             worst.SetBondType(BT.SINGLE if worst.GetBondType() == BT.DOUBLE else BT.DOUBLE)
-    for _ in range(3):
-        try:
-            Chem.SanitizeMol(mol)
-            return
-        except Chem.KekulizeException:
-            fixed = False
-            for a in mol.GetAtoms():
-                if a.GetIsAromatic() and a.GetSymbol() == "N" and a.GetDegree() == 2 and a.GetNumExplicitHs() == 0 and a.IsInRingSize(5):
-                    a.SetNumExplicitHs(1)
-                    fixed = True
-                    break
-            if not fixed:
-                break
-        except Exception:
-            break
+    if _protonate(mol):
+        return
     for b in mol.GetBonds():
         if b.GetBondType() == BT.AROMATIC:
             b.SetBondType(BT.SINGLE)
