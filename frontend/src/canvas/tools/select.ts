@@ -1,6 +1,7 @@
-import { bondBetween, bondsOf, isFragment, neighbours, newId, type Bond, type Fragment, type Id, type Point, type ShapeObject, type LineObject } from '../../engine/model';
+import { bondBetween, bondsOf, isFragment, neighbours, newId, type Bond, type FormChemDocument, type Fragment, type Id, type Point, type ShapeObject, type LineObject } from '../../engine/model';
 import { atomPath, bondPath, objectPath, pagePath, type Op } from '../../engine/ops';
 import { angleFrom, dist, inRect, pointInPolygon, polar, rectFrom, rectInside, rectsTouch, rectCentre, snapAngle, type Rect } from '../geom';
+import { snapPoint, snapShift } from '../grid';
 import { selectionKey, type Band, type Hit, type Selection, type Tool, type ToolContext, type ToolPointer } from '../types';
 import { MERGE_FRACTION } from './build';
 import { atomsOfSelection, commitDraft, draftFor, EMPTY_SELECTION, makeSelection, moved, objectBounds, previewDraft, selectFragment, selectionEmpty, splitKey, topLevelObjects } from './common';
@@ -29,6 +30,25 @@ type Mode =
 
 function readout(ctx: ToolContext, r: Readout | null, at?: Point): void {
   (ctx as Partial<ViewToolContext>).readout?.(r, at);
+}
+
+function grabPoint(doc: FormChemDocument, h: Hit, at: Point): Point | null {
+  const near = (pts: Point[]): Point | null => (pts.length ? pts.reduce((a, b) => (dist(a, at) <= dist(b, at) ? a : b)) : null);
+  if (h.kind === 'atom' || h.kind === 'bond') {
+    const f = doc.objects[h.frag];
+    if (!isFragment(f)) return null;
+    const ids = h.kind === 'atom' ? [h.atom] : [f.bonds[h.bond]?.a, f.bonds[h.bond]?.b];
+    return near(ids.map((id) => (id ? f.atoms[id] : undefined)).filter((a) => !!a).map((a) => [a!.x, a!.y] as Point));
+  }
+  if (h.kind !== 'object') return null;
+  const o = doc.objects[h.object];
+  if (!o) return null;
+  if (isFragment(o)) return near(Object.values(o.atoms).map((a) => [a.x, a.y] as Point));
+  if (o.kind === 'arrow') return near([[o.x1, o.y1], [o.x2, o.y2]]);
+  if (o.kind === 'line') return near(o.points.map((q) => [q[0], q[1]] as Point));
+  if (o.kind === 'plus' || o.kind === 'orbital') return [o.x, o.y];
+  const r = objectBounds(doc, o);
+  return r ? near([[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) : null;
 }
 
 function hitSelected(sel: Selection, h: Hit): boolean {
@@ -320,7 +340,7 @@ export class SelectTool implements Tool {
         const c = d.pos(at.frag, nb[0]);
         const angle = p.alt ? angleFrom(c, p.doc) : snapAngle(angleFrom(c, p.doc), 15);
         target = polar(c, angle, dist(c, orig));
-      }
+      } else target = snapPoint(ctx, target, p.alt);
       const skip = new Set<Id>([at.atom, ...nb]);
       const into = d.nearestAtom(target, style.bond_length * MERGE_FRACTION, { skip });
       if (into) {
@@ -333,6 +353,9 @@ export class SelectTool implements Tool {
     if (p.shift) {
       if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
       else dx = 0;
+    } else {
+      const ref = grabPoint(d.doc, m.start.hit, m.start.doc);
+      if (ref) [dx, dy] = snapShift(ctx, ref, dx, dy, { free: p.alt, keepClass: true });
     }
     translateSelection(d, sel, dx, dy);
     return { d, sel };
@@ -340,7 +363,8 @@ export class SelectTool implements Tool {
 
   private handleDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'handle' }>, p: ToolPointer): Draft {
     const d = draftFor(ctx, [m.handle.object]);
-    dragHandle(d, m.handle, p.doc, { shift: p.shift, alt: p.alt });
+    const at = p.shift || m.handle.kind === 'bend' ? p.doc : snapPoint(ctx, p.doc, p.alt);
+    dragHandle(d, m.handle, at, { shift: p.shift, alt: p.alt });
     return d;
   }
 
