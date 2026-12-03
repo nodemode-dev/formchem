@@ -94,6 +94,11 @@ def _with_baseline(sp: jcamp.Spectrum, how: str | None) -> jcamp.Spectrum:
     return dataclasses.replace(sp, y=measure.corrected(sp, measure.baseline(sp)))
 
 
+def _method(sp: jcamp.Spectrum, file: jcamp.JcampFile | None) -> str:
+    named = sp.metadata.get("METHOD") if file is None else None
+    return named if isinstance(named, str) and named else READER
+
+
 def _data(doc_id: str, obj_id: str, lo: float | None, hi: float | None, n: int | None, y_mode: str | None, imag: bool, baseline: str | None) -> dict:
     got = _resolve(doc_id, obj_id)
     sp = _with_baseline(got.spectrum, baseline)
@@ -109,7 +114,7 @@ def _data(doc_id: str, obj_id: str, lo: float | None, hi: float | None, n: int |
             "technique": sp.technique, "nucleus": sp.nucleus, "kind": sp.kind, "title": sp.title, "frequency": sp.frequency,
             **out, "view": view, "metadata": sp.metadata, "comments": sp.comments,
             "report": (got.file.issues.as_list() if got.file else []) + sp.report(),
-            "baseline": "auto" if sp is not got.spectrum else "none", "method": READER}
+            "baseline": "auto" if sp is not got.spectrum else "none", "method": _method(sp, got.file), "predicted": got.file is None}
 
 
 @router.get("/api/documents/{doc_id}/spectra/{obj_id}/data")
