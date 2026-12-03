@@ -102,6 +102,8 @@
     {
       "name": "formchem-harness",
       "sub_skills": [
+        "drawing",
+        "edit-by-id",
         "extension-drawings",
         "handoff",
         "reactions",
