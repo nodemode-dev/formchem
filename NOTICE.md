@@ -58,6 +58,13 @@ The Linux AppImage also carries the build machine's WebKitGTK, GTK and GLib (LGP
 | cairosvg, Pillow (run by `assets/icon_src/build.py` in a throwaway environment to draw the icon set; the icons are shipped, the tools are not) | LGPL-3.0-or-later, MIT-CMU |
 | PyInstaller | GPL-2.0 with the bootloader exception, which permits distributing the frozen engine; the bootloader is inside the engine, so its licence text is in `THIRD-PARTY-NOTICES.txt` |
 
+## FormChem's own data
+
+These ship with the engine and are FormChem's own work under Apache-2.0; no third-party database or list was copied to make them:
+
+- The names dictionary in `backend/app/data/names/` (common names with SMILES written for FormChem and InChIKeys computed with RDKit), read by the offline name engine.
+- The NMR increments in `backend/app/services/nmr/` (rounded base values and substituent terms of textbook additive methods), and the reference shifts in `backend/app/services/nmr/reference.py`, approximate typical values used only to measure the predictor's error. NMRShiftDB2 data is not used.
+
 ## Trademarks
 
 Other vendors' product names appear in FormChem, its documentation and its interface only to name the file formats it reads and writes. They are the trademarks of their owners. FormChem is independent and not affiliated with or endorsed by any of them, and it carries none of their code, text, icons, templates or styles.
