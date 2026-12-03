@@ -3,6 +3,7 @@ import { isFragment, resolveStyle } from '../../engine/model';
 import { arrowKind } from './arrow';
 import { plusKind } from './plus';
 import { bracketKind } from './bracket';
+import { shapeKind } from './shape';
 import type { Box, V } from './geom';
 import type { NodeSpec } from './svg';
 
@@ -39,6 +40,7 @@ export const OBJECT_KINDS: Registry = {
   arrow: arrowKind,
   plus: plusKind,
   bracket: bracketKind,
+  shape: shapeKind,
 };
 
 export function kindDef(kind: string): ObjectKindDef<ObjectKind> | undefined {
