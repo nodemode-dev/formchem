@@ -26,20 +26,21 @@ SERVER = {"name": "formchem", "title": "FormChem", "version": config.VERSION}
 CAPS = {"tools": {}, "resources": {}}
 LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
 INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, running on this computer; the person watches it in the FormChem window. "
-                "Drawings exist: get_context lists the documents open in the window (id, title, path, unsaved changes, revision, fragments, formula). "
-                f"Change them through run_command with the window's own commands (list_commands first; insert-smiles {{smiles}} adds a structure, clean-structure, align and the rest act on the person's selection) "
-                "and through Form extensions. Reaction tools work on a drawing directly: perceive_reactions and map_reaction write the reaction steps and the atom mapping (one undo step each); "
-                "export_reaction and reaction_stoichiometry read them. Analysis tools read a drawing: properties, check_structure, stereo (CIP labels and enhanced stereo groups) and substructure (SMARTS or a drawn query). "
-                f"Tools that add atoms and bonds by id arrive in {DRAWING_FROM}. "
-                "Workflow: get_context first; list_commands and run_command reach the window's menu commands; extensions_list and extension_command reach Form extensions; "
-                "handoff {state: ready or question, note} tells the person where your work stands in the window. Commands, extensions and a handoff change what the person sees, "
-                "so the first one asks the person in the window to allow agents. Details: resource formchem://guide.")
+                "get_context (or list_open_documents) lists the drawings open (id, title, path, unsaved changes, revision, fragments, formula). "
+                "Draw directly: draw_from_smiles {smiles} (reaction SMILES draws a scheme) and draw_from_molfile {molfile} lay a structure out and place it clear of the page content as one undo step, "
+                "and answer with the new ids, SMILES, InChIKey, formula, warnings and a picture. Check your work with render (a PNG or SVG of objects, the selection or the page, drawn by the window's own renderer when it is open), "
+                "get_structure (SMILES, CXSMILES, InChI, InChIKey, molfile, formula, masses) and validate (the structure check). new_document, open_document, save_document and close_document handle drawings; "
+                "convert and batch_convert convert files with the same code as ./formchem convert and batch. "
+                "The window's own commands stay reachable through list_commands and run_command; reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and analysis tools "
+                "(compute_properties, stereo, substructure) work on a drawing directly; extensions_list and extension_command reach Form extensions; handoff {state: ready or question, note} tells the person where your work stands. "
+                "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
 WORKFLOW = [
     "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
-    "2. list_commands {text} -> command ids; run_command {id} runs one in the window as the person's click would",
-    "3. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: properties, check_structure, stereo, substructure",
-    "4. extensions_list -> Form extensions and their commands; extension_command {id, command} runs one in the window",
-    "5. handoff {state: ready, note} when you are done; state question when you need the person's input",
+    "2. draw_from_smiles {smiles} or draw_from_molfile {molfile} -> new object ids, structure and a picture (one undo step); new_document, open_document {path}, save_document, close_document",
+    "3. check: render {ids | scope} -> picture; get_structure {object} -> SMILES, InChIKey, molfile; validate -> issues by atom and bond id",
+    "4. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: compute_properties, stereo, substructure; files: convert, batch_convert",
+    "5. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
+    "6. handoff {state: ready, note} when you are done; state question when you need the person's input",
 ]
 GUIDE = f"""# FormChem agent guide
 
@@ -48,15 +49,28 @@ FormChem is a chemical structure drawing suite and a member of the FormAI family
 ## What exists in this version
 FormChem {config.VERSION} draws. Drawings are documents the engine owns (docs/FORMAT.md): the person opens them in the window, draws on the canvas with the tool rail and hover keys, and the engine's chemistry (RDKit) works out SMILES, InChIKey, formula, masses, elemental analysis and CIP labels after every change, shown in the Analysis panel with the calculated properties and the isotope pattern. Drawings hold reaction schemes with perceived or hand-set roles, stereo groups, query atoms and bonds, abbreviations and R-group definitions. Files in molfile, SDF, RXN, SMILES, CML and CDXML open as new drawings.
 
-How an agent changes a drawing today:
+How an agent works on drawings:
+- Drawing tools (since {DRAWING_FROM}): draw_from_smiles and draw_from_molfile put a structure or a reaction scheme on a drawing as one undo step, in free space right of or below what is there, and answer with the new object ids, the structure in machine form and a picture. With no drawing open they make one and show it in the window.
+- Checking tools: render draws objects, the person's selection or the page as PNG or SVG (the window's own renderer when a window is open, so it is what the person sees; otherwise the engine's drawing of the structures). get_structure gives SMILES, CXSMILES, InChI, InChIKey, a molfile, formula and masses. validate runs the structure check. None of them change anything.
+- Document tools: list_open_documents, new_document, open_document, save_document (never over another existing file) and close_document (never a drawing with unsaved changes).
+- File tools: convert and batch_convert run the same conversion code as ./formchem convert and ./formchem batch, so their output is identical.
 - run_command with the window's own commands, the same ones the menus run. Call list_commands first: it gives each id, its params and whether it is on right now. insert-smiles {{"smiles": "c1ccccc1O"}} adds a structure to the active drawing (or a new one) and selects it; new-document, open-recent {{"path"}}, save, undo, redo, select-all, delete, duplicate, flip-horizontal, flip-vertical, rotate-90, scale-selection {{"percent"}} or {{"bond_length"}} (makes structures larger or smaller on the sheet; zoom only changes the view), scale-up, scale-down, align-*, distribute-*, clean-structure, layout-structure, check-structure and the zoom commands act on the active drawing and the person's selection. Chemistry commands work the same way: add-hydrogens, remove-hydrogens, expand-abbreviation, contract-abbreviation, assign-wedges, set-stereo-group-and, set-atom-list, define-rgroup, enumerate-markush, set-reaction-roles {{"role", "objects"}}, copy-smarts and compute-properties. Each command is one undo step.
 - The reaction tools below write reaction steps and atom mapping straight into a drawing and read reactions and stoichiometry back.
 - The analysis tools below read a drawing: properties, the structure check, CIP stereo and substructure hits. They never change it.
 - Form extensions, through extension_command: an extension may read the drawing and apply transactions to it.
-Tools that add atoms and bonds by id and read the whole document arrive in {DRAWING_FROM}. Until then, say plainly what you can do with the commands and tools above.
+Every change an agent makes is one undo step, so the person undoes a whole call with one Undo in the window. Ids of objects, atoms and bonds are stable: use the ids a tool returned, never positions.
 
 ## Tools
 - get_context: app, version, whether a window is open, whether agents are allowed, the documents open in the window (id, title, path, unsaved changes, revision, fragment count, formula), the size of the command catalogue and your last handoff. Call it first.
+- draw_from_smiles {{smiles, doc?, x?, y?, name?}}: draws SMILES, CXSMILES or reaction SMILES (a scheme with arrow and plus signs) with the scored 2D layout, as one undo step. x and y place the top-left corner in points; left out, FormChem finds free space. Returns ids, structure and a picture.
+- draw_from_molfile {{molfile, doc?, x?, y?}}: draws a V2000 or V3000 molfile (or SD records), keeping its coordinates, as one undo step. Returns ids, structure and a picture.
+- render {{doc?, scope?, ids?, format?, width?, height?, dpi?}}: a PNG (image) or SVG (text) of objects, the selection or the page, and which renderer drew it. Read only.
+- get_structure {{doc?, object? | selection?}}: SMILES, CXSMILES, InChI, InChIKey, molfile (V3000 only when needed), formula, average and monoisotopic mass, m/z and elemental analysis per fragment. Read only.
+- validate {{doc?, object?}}: the structure check (valence, charges, undefined stereo, overlaps, wedges, isotopes, query features, R-groups) with a valid verdict; check_structure is the same check under its older name. Read only.
+- compute_properties {{doc?, object?}}: the calculated properties with their methods; properties is the same list under its older name. Read only.
+- list_open_documents: the open drawings and which one the window shows. Read only.
+- new_document {{title?}}, open_document {{path}}, save_document {{doc?, path?}}, close_document {{doc?}}: make, open, save and close drawings; new and opened drawings show in the window.
+- convert {{input, from?, to, output?, v3000?, standardise?}}: converts structure text or a file; the result comes back as text or goes to output. batch_convert {{input_dir, to, output_dir?, standardise?, recursive?, v3000?}}: converts a folder with a failure report, as ./formchem batch does.
 - list_commands {{text?, group?, id?, limit?}}: the window's command catalogue (the same commands as the menus, the title bar and the palette): id, label, group, what it does. Commands that arrive in a later version are listed as off.
 - run_command {{id, params?, confirm?}}: runs one command in the open window, exactly as the person's click would. A command marked risky needs confirm true.
 - extensions_list: the Form extensions FormChem found (installed by FormPortal or run from a folder by form.ext), their state and their commands.
@@ -72,7 +86,7 @@ Tools that add atoms and bonds by id and read the whole document arrive in {DRAW
 - substructure {{doc?, smarts | query_object, objects?, chirality?, max_hits?}}: substructure hits across the drawing's fragments by atom and bond id. Read only.
 
 ## Asking the person
-run_command, extension_command and handoff with a state change what the person sees, so the first such call from an agent asks the person in the FormChem window: Deny, Allow once or Always allow. With no window open there is nobody to ask, and the call is refused with a sentence saying so. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
+Tools that change a drawing or what the person sees (the drawing and document tools, run_command, extension_command, the reaction writers and handoff with a state), and convert or batch_convert writing outside the temporary folder, ask the person in the FormChem window the first time: Deny, Allow once or Always allow. Read-only tools never ask. With no window open there is nobody to ask, and the call is refused with a sentence saying so, unless the person chose Always allow earlier. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
 
 ## Errors
 Every error names the next step. Read it, do that, retry once. If get_context itself fails, the problem is the connection or the engine: ask the person to run ./formchem (or open the app).
@@ -105,8 +119,8 @@ _DOC = {"type": "string", "description": "Drawing id from list_open_documents; m
 _IDS = {"type": "array", "items": {"type": "string"}, "description": "Object ids: fragments, arrows, plus signs, text or groups"}
 TOOLS = [
     _tool("get_context", "FormChem's version, whether a window is open, whether agents are allowed, the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula), "
-          f"the command catalogue size and your last handoff. Change drawings with run_command and the window's commands; perceive_reactions and map_reaction write reactions; "
-          f"properties, check_structure, stereo and substructure read chemistry; tools that add atoms and bonds by id arrive in {DRAWING_FROM}.", {}, read=True),
+          "the command catalogue size and your last handoff. Draw with draw_from_smiles and draw_from_molfile and check with render, get_structure and validate; "
+          "run_command reaches the window's own commands; perceive_reactions and map_reaction write reactions; compute_properties, stereo and substructure read chemistry.", {}, read=True),
     _tool("render", "A picture of what the person sees: objects by id, the person's selection in the window or the whole page, as PNG (an image) or SVG (text). With a FormChem window open, the window's own "
           "renderer draws it, arrows, plus signs and text included; with none open the engine draws the structures in the journal style. The answer says which renderer drew it.",
           {"doc": _DOC, "scope": {"type": "string", "enum": ["object", "selection", "page"], "description": "object (the ids given), selection (what the person selected in the window) or page; default object when ids are given, else page"},
@@ -338,11 +352,11 @@ async def t_get_context(a: Agent, args: dict) -> dict:
         lines.append("Agents: " + ("blocked by the person (Preferences)" if blocked else "allowed" if allowed else "not yet allowed (your first change asks the person in the window)"))
     docs = _documents()
     if docs:
-        lines.append(f"Documents: {len(docs)} open in the window (change them with run_command and the window's commands, write reactions with perceive_reactions and map_reaction, "
-                     f"read them with export_reaction, reaction_stoichiometry, properties, check_structure, stereo and substructure; atom and bond tools arrive in {DRAWING_FROM})")
+        lines.append(f"Documents: {len(docs)} open (draw on them with draw_from_smiles and draw_from_molfile, check them with render, get_structure and validate, "
+                     "write reactions with perceive_reactions and map_reaction, read them with export_reaction, reaction_stoichiometry, compute_properties, stereo and substructure)")
         lines.extend(_document_line(d) for d in docs)
     else:
-        lines.append("Documents: none open (run_command new-document, insert-smiles {smiles} or open-recent {path} opens one)")
+        lines.append("Documents: none open (draw_from_smiles makes one as it draws; new_document makes an empty one; open_document {path} opens a file)")
     count = cat.size()
     lines.append(f"Commands: {count} in the catalogue (list_commands)" if count else "Commands: the catalogue is empty until a window has opened (list_commands)")
     mine = HANDOFFS.get(a.name)
@@ -351,7 +365,7 @@ async def t_get_context(a: Agent, args: dict) -> dict:
     lines.append("Workflow:")
     lines.extend(WORKFLOW)
     return _ok("\n".join(lines), {"app": config.APP_NAME, "version": config.VERSION, "window": bool(wins), "windows": len(wins), "agentsAllowed": allowed, "agentsBlocked": blocked,
-                                  "inapp": a.inapp, "documents": docs, "drawingTools": False, "drawingFrom": DRAWING_FROM, "commands": count, "handoff": mine})
+                                  "inapp": a.inapp, "documents": docs, "drawingTools": True, "drawingFrom": DRAWING_FROM, "commands": count, "handoff": mine})
 
 
 async def _active_doc() -> str | None:
