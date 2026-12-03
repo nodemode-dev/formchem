@@ -62,6 +62,12 @@ let stubMod: Promise<StubModule> | null = null;
 const stub = (): Promise<StubModule> => (stubMod ??= import('./spectra-stub'));
 
 const spectrumUrl = (doc: Id, object: Id, tail: string): string => docUrl(doc, `spectra/${encodeURIComponent(object)}/${tail}`);
+
+function sourceDoc(doc: FormChemDocument): Id {
+  const meta = (doc.meta ?? {}) as Record<string, unknown>;
+  const from = (k: string): string => (isRec(meta[k]) && typeof (meta[k] as Rec).from === 'string' ? (meta[k] as Rec).from as string : '');
+  return from('embedded') || from('clipboard') || doc.id;
+}
 const withClient = (body: Rec): Rec => (live.clientId ? { ...body, client: live.clientId } : body);
 
 function extent(xs: number[]): [number, number] {
@@ -117,7 +123,7 @@ export const spectraApi = {
     if (q.from !== undefined) p.set('from', String(q.from));
     if (q.to !== undefined) p.set('to', String(q.to));
     if (q.yMode) p.set('y_mode', q.yMode);
-    const r = await get<Rec>(`${spectrumUrl(doc.id, obj.id, 'data')}?${p}`, signal);
+    const r = await get<Rec>(`${spectrumUrl(sourceDoc(doc), obj.id, 'data')}?${p}`, signal);
     return readSpectrumData(isRec(r) ? r : {}, obj.technique);
   },
 
@@ -145,7 +151,7 @@ export const spectraApi = {
     if (stubOn()) return (await stub()).stubExport(doc, obj, format);
     const p = new URLSearchParams({ format });
     if (original) p.set('original', '1');
-    const res = await request(`${spectrumUrl(doc.id, obj.id, 'export')}?${p}`);
+    const res = await request(`${spectrumUrl(sourceDoc(doc), obj.id, 'export')}?${p}`);
     if (!res.ok) {
       const body = await res.json().catch(() => ({})) as { detail?: unknown };
       throw new ApiError(typeof body.detail === 'string' ? body.detail : res.statusText || `HTTP ${res.status}`, res.status);
