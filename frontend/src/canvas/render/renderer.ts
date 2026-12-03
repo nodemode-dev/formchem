@@ -8,7 +8,7 @@ import { fmt, union, type Box, type V } from './geom';
 import { mediaCache } from './image';
 import type { Neighbour, ShownStyle } from './label';
 import { measure } from './measure';
-import { docChem, kindDef, objectDeps, type ChemGeometry, type ObjectCtx } from './objects';
+import { docChem, kindDef, objectDeps, OBJECT_KINDS, type ChemGeometry, type ObjectCtx } from './objects';
 import { MarkLayer, type Geometry, type Mark } from './overlay';
 import { perceive, type Topology } from './rings';
 import { Keyed, setAttrs, svgEl, type NodeSpec } from './svg';
@@ -162,6 +162,8 @@ export function createRenderer(): FormChemRenderer {
   let objNodes: Keyed | null = null;
   let derivedNow: Derived | null = null;
   let mediaWatch: (() => void) | null = null;
+  let kindWatch: (() => void)[] = [];
+  let scaleNow = 1;
   let selection: MarkLayer | null = null;
   let hover: MarkLayer | null = null;
   let warnings: MarkLayer | null = null;
@@ -410,6 +412,7 @@ export function createRenderer(): FormChemRenderer {
     derived: derivedNow,
     boxOf: (id) => geometry.objectBox(id),
     media: (m) => mediaCache.ref(doc!, m),
+    scale: scaleNow,
   });
 
   function syncObject(id: Id, obj: DocObject, recs: Map<Id, ObjRec>, nodes: Keyed): number {
@@ -423,6 +426,7 @@ export function createRenderer(): FormChemRenderer {
     const st = styleFor(doc!, obj, prev);
     const deps = objectDeps(obj, doc!);
     if (def.derived) deps.push(derivedNow);
+    if (def.scaled) deps.push(scaleNow);
     if (prev && prev.ref === obj && prev.styleKey === st.styleKey && prev.epoch === measure.epoch && sameList(prev.deps, deps)) return 0;
     let view: { specs: NodeSpec[]; box: Box | null };
     try {
@@ -667,6 +671,9 @@ export function createRenderer(): FormChemRenderer {
       mediaWatch = mediaCache.subscribe(() => {
         if (last) render(last);
       });
+      for (const def of Object.values(OBJECT_KINDS)) {
+        if (def?.watch) kindWatch.push(def.watch(() => { if (last) render(last); }));
+      }
       chemMarks = new ChemMarks(layers.stereo);
       selection = new MarkLayer(layers.selection, 'fc-sel');
       hover = new MarkLayer(layers.hover, 'fc-hover');
@@ -689,6 +696,11 @@ export function createRenderer(): FormChemRenderer {
       const zoom = String(v.zoom * (window.devicePixelRatio || 1));
       svg.style.setProperty('--fc-zoom', zoom);
       marksSvg?.style.setProperty('--fc-zoom', zoom);
+      const scale = 2 ** Math.round(Math.log2(Math.max(1e-3, v.zoom * (window.devicePixelRatio || 1))));
+      if (scale !== scaleNow) {
+        scaleNow = scale;
+        if (last) render(last);
+      }
     },
     labelBox(frag: Id, atom: Id) {
       const b = frags.get(frag)?.atoms.get(atom)?.view.box;
@@ -716,6 +728,8 @@ export function createRenderer(): FormChemRenderer {
       fontWatch = null;
       mediaWatch?.();
       mediaWatch = null;
+      for (const off of kindWatch) off();
+      kindWatch = [];
       root?.remove();
       svg?.classList.remove('fc-canvas');
       svg?.style.removeProperty('--fc-zoom');
