@@ -4,9 +4,9 @@ from dataclasses import dataclass, field
 
 from fastapi import APIRouter, HTTPException
 
-from app.routers.chem import _bond_length, _expansions, _fragment, _num
+from app.routers.chem import MAX_TEXT, _bond_length, _expansions, _fragment, _num
 from app.services import ops as opsmod
-from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, props, stereo, superatom
+from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, markush, props, query, search, stereo, superatom, v3000
 from app.services.store import STORE
 
 router = APIRouter()
@@ -230,3 +230,90 @@ async def remove_h(body: dict) -> dict:
     src = source(body, single=True)
     out = await run(hydrogens.remove_hydrogens, src.one, src.expansions, _atoms(body))
     return await finish(body, src, out)
+
+
+def _text(body: dict) -> str:
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(422, "text is required")
+    if len(text) > MAX_TEXT:
+        raise HTTPException(413, "text is too large")
+    return text
+
+
+def _origin(body: dict) -> tuple[float, float]:
+    origin = body.get("origin")
+    if isinstance(origin, list) and len(origin) == 2 and all(_num(v) for v in origin):
+        return float(origin[0]), float(origin[1])
+    return 72.0, 72.0
+
+
+def _limit(body: dict, key: str, default: int, top: int) -> int:
+    value = body.get(key, default)
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= top:
+        raise HTTPException(422, f"{key} must be a whole number from 1 to {top}")
+    return value
+
+
+@router.post("/api/analysis/smarts/export")
+async def smarts_export(body: dict) -> dict:
+    src = source(body, single=True)
+    text, notes = await run(query.to_smarts, src.one, src.expansions, _atoms(body))
+    return {"smarts": text, "warnings": notes, "engine": ENGINE}
+
+
+@router.post("/api/analysis/smarts/import")
+async def smarts_import(body: dict) -> dict:
+    frag, notes = await run(query.from_smarts, _text(body), _bond_length(body), _origin(body))
+    return {"format": "smarts", "fragments": [frag], "warnings": notes}
+
+
+@router.post("/api/analysis/substructure")
+async def substructure(body: dict) -> dict:
+    smarts = body.get("smarts")
+    if smarts is not None and (not isinstance(smarts, str) or not smarts.strip()):
+        raise HTTPException(422, "smarts must be a SMARTS string")
+    pattern = None
+    src = source({k: v for k, v in body.items() if k != "object"}) if body.get("doc") is not None else None
+    if smarts is None:
+        named = body.get("query_object")
+        if src is not None and isinstance(named, str):
+            if named not in src.members:
+                raise HTTPException(404, f"{named} is not a fragment of {src.doc}.")
+            pattern = src.members[named]
+        elif isinstance(body.get("query"), dict):
+            pattern = _fragment({"fragment": body["query"]})
+        else:
+            raise HTTPException(422, "give query (a fragment), query_object (a fragment of doc) or smarts")
+    if src is not None:
+        targets = {k: f for k, f in src.fragments.items() if not pattern or k != pattern.get("id")}
+        expansions = src.expansions
+    else:
+        given = body.get("fragments")
+        if not isinstance(given, dict) or not given:
+            raise HTTPException(422, "give doc (with optional objects) or fragments, a map of fragment id to fragment")
+        targets = {k: _fragment({"fragment": {"id": k, **f}}) for k, f in given.items() if isinstance(f, dict)}
+        expansions = _expansions(body)
+    return await run(search.substructure, targets, pattern, smarts, expansions, _limit(body, "max_hits", search.MAX_HITS, 100_000), body.get("chirality") is True)
+
+
+@router.post("/api/analysis/molfile")
+async def molfile(body: dict) -> dict:
+    src = source(body, single=True)
+    text, notes = await run(v3000.write, src.one, src.expansions, src.members)
+    return {"to": "molfile3000", "text": text, "warnings": notes, "engine": ENGINE}
+
+
+@router.post("/api/analysis/molfile/import")
+async def molfile_import(body: dict) -> dict:
+    frags, notes = await run(v3000.read, _text(body), _bond_length(body), _origin(body))
+    return {"format": "molfile3000", "fragments": frags, "warnings": notes}
+
+
+@router.post("/api/analysis/markush")
+async def enumerate_markush(body: dict) -> dict:
+    src = source(body, single=True)
+    limit = _limit(body, "limit", markush.LIMIT, markush.HARD_LIMIT)
+    out = await run(markush.enumerate_structures, src.one, src.members, src.expansions, limit, body.get("force") is True)
+    out["groups"] = markush.describe(src.one, src.members)["groups"]
+    return out
