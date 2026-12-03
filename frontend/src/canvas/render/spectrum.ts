@@ -81,7 +81,7 @@ function overlayMap(main: SpectrumData | null, o: SpectrumData): (y: number) => 
   return (y) => a0 + (y - b0) * k;
 }
 
-function rotated(text: string, at: V, paint: PlotPaint, anchor: 'start' | 'middle' | 'end', colour: string, cls = 'fc-text fc-spec-peak'): { spec: NodeSpec; box: Box; w: number } {
+function rotated(text: string, at: V, paint: PlotPaint, anchor: 'start' | 'middle' | 'end', colour: string, cls = 'fc-spec-text fc-spec-peak'): { spec: NodeSpec; box: Box; w: number } {
   const lab = label(text, [0, 0], paint.font, paint.size, colour, anchor, { cls });
   const face = measure.face(paint.font.family, !!paint.font.bold, !!paint.font.italic);
   const tx = at[0] + face.cap * paint.size * 0.5;
@@ -110,13 +110,13 @@ function axisSpecs(inp: PlotInput, boxes: Box[]): NodeSpec[] {
   for (const t of xt) {
     const px = sx(f, t.v);
     td += `M${fmt(px)} ${fmt(y1)}V${fmt(y1 + tl)}`;
-    const lab = label(t.text, [px, y1 + tl + paint.size * 0.95], paint.font, paint.size, c, 'middle', { cls: 'fc-text fc-spec-tick' });
+    const lab = label(t.text, [px, y1 + tl + paint.size * 0.95], paint.font, paint.size, c, 'middle', { cls: 'fc-spec-text fc-spec-tick' });
     out.push(lab.spec);
     boxes.push(lab);
   }
   const ints = obj.technique === 'nmr' && (obj.integrals?.length ?? 0) > 0;
-  const titleY = y1 + tl + paint.size * (ints ? 3.6 : 2.25);
-  const xl = label(xTitle(obj, inp.data), [x0 + box.w / 2, titleY], paint.font, paint.size * 1.05, c, 'middle', { cls: 'fc-text fc-spec-title' });
+  const titleY = y1 + tl + paint.size * (ints ? 4.0 : 2.45);
+  const xl = label(xTitle(obj, inp.data), [x0 + box.w / 2, titleY], paint.font, paint.size * 1.05, c, 'middle', { cls: 'fc-spec-text fc-spec-title' });
   out.push(xl.spec);
   boxes.push(xl);
   if (yAxis) {
@@ -125,12 +125,12 @@ function axisSpecs(inp: PlotInput, boxes: Box[]): NodeSpec[] {
     for (const t of yt) {
       const py = sy(f, t.v);
       td += `M${fmt(x0)} ${fmt(py)}H${fmt(x0 - tl)}`;
-      const lab = label(t.text, [x0 - tl - paint.size * 0.3, py + paint.size * 0.35], paint.font, paint.size, c, 'end', { cls: 'fc-text fc-spec-tick' });
+      const lab = label(t.text, [x0 - tl - paint.size * 0.3, py + paint.size * 0.35], paint.font, paint.size, c, 'end', { cls: 'fc-spec-text fc-spec-tick' });
       widest = Math.max(widest, lab.w);
       out.push(lab.spec);
       boxes.push(lab);
     }
-    const r = rotated(yTitle(obj, inp.data, f), [x0 - tl - paint.size * 1.1 - widest, y0 + box.h / 2], { ...paint, size: paint.size * 1.05 }, 'middle', c, 'fc-text fc-spec-title');
+    const r = rotated(yTitle(obj, inp.data, f), [x0 - tl - paint.size * 1.45 - widest, y0 + box.h / 2], { ...paint, size: paint.size * 1.05 }, 'middle', c, 'fc-spec-text fc-spec-title');
     out.push(r.spec);
     boxes.push(r.box);
   }
@@ -144,7 +144,7 @@ function headerSpecs(inp: PlotInput, boxes: Box[]): NodeSpec[] {
   const y = f.box.y - paint.size * 0.55;
   const size = paint.size * 1.05;
   if (!inp.overlays.length) {
-    const lab = label(spectrumTitle(obj, data), [f.box.x, y], paint.font, size, paint.ink, 'start', { cls: 'fc-text fc-spec-name' });
+    const lab = label(spectrumTitle(obj, data), [f.box.x, y], paint.font, size, paint.ink, 'start', { cls: 'fc-spec-text fc-spec-name' });
     out.push(lab.spec);
     boxes.push(lab);
     return out;
@@ -154,7 +154,7 @@ function headerSpecs(inp: PlotInput, boxes: Box[]): NodeSpec[] {
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
     const w = measure.width(e.title, size, paint.font.family);
-    const lab = label(e.title, [x, y], paint.font, size, paint.ink, 'end', { cls: 'fc-text fc-spec-legend' });
+    const lab = label(e.title, [x, y], paint.font, size, paint.ink, 'end', { cls: 'fc-spec-text fc-spec-legend' });
     out.push(lab.spec);
     boxes.push(lab);
     x -= w + paint.size * 0.4;
@@ -174,7 +174,7 @@ function msAutoLabels(inp: PlotInput, specs: NodeSpec[], boxes: Box[]): void {
   for (const i of idx) {
     if (n >= MS_LABELS) break;
     const px = sx(f, d.x[i]), py = sy(f, d.y[i]);
-    const lab = label(formatX(inp.obj, d.x[i]), [px, Math.max(f.box.y + paint.size, py - paint.size * 0.3)], paint.font, paint.size, paint.ink, 'middle', { cls: 'fc-text fc-spec-mz' });
+    const lab = label(formatX(inp.obj, d.x[i]), [px, Math.max(f.box.y + paint.size, py - paint.size * 0.3)], paint.font, paint.size, paint.ink, 'middle', { cls: 'fc-spec-text fc-spec-mz' });
     if (taken.some((b) => b.x < lab.x + lab.w + 1 && lab.x < b.x + b.w + 1 && b.y < lab.y + lab.h && lab.y < b.y + b.h)) continue;
     taken.push(lab);
     specs.push(lab.spec);
@@ -200,7 +200,7 @@ function peakSpecs(inp: PlotInput, specs: NodeSpec[], boxes: Box[], marks: PlotM
   const rowBase = top + widest + paint.size * 0.3;
   let leaders = '';
   peaks.forEach(({ p, px, y }, i) => {
-    const py = sy(f, y);
+    const py = Math.max(f.box.y, Math.min(f.box.y + f.box.h, sy(f, y)));
     const at: V = [px, py];
     const x = lx[i];
     let r;
@@ -249,7 +249,7 @@ function integralSpecs(inp: PlotInput, specs: NodeSpec[], boxes: Box[], marks: P
   if (!list.length) return;
   const maxV = Math.max(...list.map((g) => g.value ?? 1), 1e-9);
   const y0 = f.box.y + f.box.h * 0.86;
-  const rowY = f.box.y + f.box.h + paint.size * 0.35 + paint.size * 2.35;
+  const rowY = f.box.y + f.box.h + paint.size * 0.35 + paint.size * 2.6;
   const c = paint.integral;
   for (const g of list) {
     const h = ((g.value ?? 1) / maxV) * f.box.h * 0.42;
@@ -260,7 +260,7 @@ function integralSpecs(inp: PlotInput, specs: NodeSpec[], boxes: Box[], marks: P
     const br = rowY - paint.size * 0.95;
     specs.push({ tag: 'path', a: { d: `M${fmt(lo)} ${fmt(br - paint.size * 0.25)}V${fmt(br)}H${fmt(hi)}V${fmt(br - paint.size * 0.25)}`, fill: 'none', stroke: c, 'stroke-width': fmt(paint.lineWidth * 0.8), class: 'fc-ln fc-spec-ibracket' } });
     const text = g.value === undefined ? '' : g.value >= 10 ? g.value.toFixed(1) : g.value.toFixed(2);
-    const lab = label(text, [(lo + hi) / 2, rowY], paint.font, paint.size, c, 'middle', { cls: 'fc-text fc-spec-ivalue' });
+    const lab = label(text, [(lo + hi) / 2, rowY], paint.font, paint.size, c, 'middle', { cls: 'fc-spec-text fc-spec-ivalue' });
     if (text) {
       lab.spec.a['data-mark'] = g.id;
       specs.push(lab.spec);
@@ -282,7 +282,7 @@ function multipletSpecs(inp: PlotInput, specs: NodeSpec[], boxes: Box[], marks: 
     d += `M${fmt(lo)} ${fmt(y + paint.size * 0.3)}V${fmt(y)}H${fmt(hi)}V${fmt(y + paint.size * 0.3)}`;
     const j = m.j?.length ? `, J = ${m.j.map((v) => v.toFixed(1)).join(', ')}` : '';
     const text = `${formatX(obj, m.shift)} (${m.kind ?? 'm'}${j})`;
-    const lab = label(text, [(lo + hi) / 2, y - paint.size * 0.3], paint.font, paint.size * 0.9, paint.ink, 'middle', { cls: 'fc-text fc-spec-mult' });
+    const lab = label(text, [(lo + hi) / 2, y - paint.size * 0.3], paint.font, paint.size * 0.9, paint.ink, 'middle', { cls: 'fc-spec-text fc-spec-mult' });
     lab.spec.a['data-mark'] = m.id;
     specs.push(lab.spec);
     boxes.push(lab);
@@ -311,7 +311,7 @@ export function plotSpecs(inp: PlotInput): PlotOutput {
   msAutoLabels(inp, ann, boxes);
   const status: NodeSpec[] = [];
   if (inp.status) {
-    const lab = label(inp.status, [f.box.x + f.box.w / 2, f.box.y + f.box.h / 2], paint.font, paint.size * 1.05, paint.ink, 'middle', { cls: 'fc-text fc-spec-status' });
+    const lab = label(inp.status, [f.box.x + f.box.w / 2, f.box.y + f.box.h / 2], paint.font, paint.size * 1.05, paint.ink, 'middle', { cls: 'fc-spec-text fc-spec-status' });
     lab.spec.a['fill-opacity'] = '0.5';
     status.push(lab.spec);
   }
