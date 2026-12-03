@@ -253,10 +253,30 @@ TOOLS = [
            "replacement": {"type": "string", "description": "SMILES of what to put in, such as O, OC or *N(C)C"},
            "object": {"type": "string", "description": "Fragment or group to change; absent: every structure"},
            "all": {"type": "boolean", "description": "Replace every match (default: the first only)"}}, ["smarts", "replacement"]),
+    _tool("delete", "Deletes atoms, bonds and objects by id as one undo step, as the window's Delete does: an atom takes its bonds, a fragment left without atoms goes, and a group whose members all go is removed.",
+          {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Atom, bond and object ids (get_atoms, get_structure)"}}, ["ids"], destructive=True),
+    _tool("move", "Moves atoms and objects by dx, dy points as one undo step (x right, y down); captions anchored to a moved structure follow it.",
+          {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Object ids (fragments, arrows, text) or atom ids"},
+           "dx": {"type": "number", "description": "Points to the right (negative: left)"}, "dy": {"type": "number", "description": "Points down (negative: up)"}}, ["ids"]),
+    _tool("scale", "Makes structures larger or smaller on the sheet as one undo step, without a window: by percent or to a median bond length, each about its own centre; with ids the chosen objects "
+          "scale together, without them every structure of the drawing. labels true scales line widths, labels and text too. Zoom only changes the view; this changes the drawing.",
+          {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Object or atom ids; absent: every structure"},
+           "percent": {"type": "number", "description": "New size in percent of the current size, 5 to 2000, such as 150"},
+           "bond_length": {"type": "number", "description": "Wanted median bond length in points, such as 14.4 or 20"},
+           "labels": {"type": "boolean", "description": "Scale line widths, atom labels and text too (default false)"}}),
+    _tool("align", "Lines up two or more objects (or groups of atoms of different fragments) as one undo step: left, centre or right edges, top, middle or bottom, "
+          "or spaces three or more evenly with distribute_h or distribute_v.",
+          {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Object or atom ids"},
+           "mode": {"type": "string", "enum": ["left", "centre", "right", "top", "middle", "bottom", "distribute_h", "distribute_v"]}}, ["ids", "mode"]),
+    _tool("clean_layout", "Tidies structures as one undo step with the window's scored layout: mode clean (Clean Up: even bond lengths and angles, keeping place and shape; atom ids clean only those atoms) "
+          "or layout (Lay Out: fresh 2D coordinates). Wedges the new geometry would invert are flipped; returns the layout score before and after (0 is best).",
+          {"doc": _DOC, "objects": {"type": "array", "items": {"type": "string"}, "description": "Fragment, group or atom ids; absent: every structure"},
+           "mode": {"type": "string", "enum": ["clean", "layout"], "description": "Default clean"}}),
 ]
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
-            "draw_from_smiles", "draw_from_molfile", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure"}
+            "draw_from_smiles", "draw_from_molfile", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
+            "delete", "move", "scale", "align", "clean_layout"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -1157,6 +1177,46 @@ async def t_replace_substructure(a: Agent, args: dict) -> dict:
                          + (f" (RDKit ReplaceSubstructs reads {d['rdkit']})" if d.get("rdkit") else "") + ";")
         return " ".join(parts).rstrip(";") + "."
     return await _edit(a, args, agent_edits.replace_substructure, "Replace substructure", say)
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+async def t_delete(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    def say(i: dict) -> str:
+        parts = ([_plural(i["atoms"], "atom")] if i["atoms"] else []) + ([_plural(i["bonds"], "bond")] if i["bonds"] else []) + \
+            ([f"the object{'' if len(i['objects']) == 1 else 's'} {', '.join(i['objects'])}"] if i["objects"] else [])
+        return "Deleted " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]) + "."
+    return await _edit(a, args, agent_edits.delete, "Delete", say)
+
+
+async def t_move(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    return await _edit(a, args, agent_edits.move, "Move", lambda i: f"Moved {', '.join(i['moved'][:12])}{' and more' if len(i['moved']) > 12 else ''} by ({i['dx']:g}, {i['dy']:g}) pt.")
+
+
+async def t_scale(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    return await _edit(a, args, agent_edits.scale, "Scale",
+                       lambda i: f"Scaled {_plural(i['targets'], 'structure')} to {i['percent']:g}%" + (f", median bond length now {i['bond_length']:.2f} pt." if i.get("bond_length") else "."))
+
+
+async def t_align(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    return await _edit(a, args, agent_edits.align, "Align", lambda i: f"{i['mode'].replace('_', ' ').capitalize()}: {_plural(i['units'], 'object')} lined up.")
+
+
+async def t_clean_layout(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+
+    def say(i: dict) -> str:
+        scores = "; ".join(f"{fid} score {s['before']:g} -> {s['after']:g}" for fid, s in i["scores"].items())
+        return (f"{'Cleaned up' if i['mode'] == 'clean' else 'Laid out'} {', '.join(i['fragments'])}" + (f" ({scores})" if scores else "") + "."
+                + "".join(f" Note: {n}" for n in i["notes"]))
+    label = "Lay Out Structure" if str(args.get("mode") or "clean").strip().lower() == "layout" else "Clean Up Structure"
+    return await _edit(a, args, agent_edits.clean_layout, label, say)
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:
