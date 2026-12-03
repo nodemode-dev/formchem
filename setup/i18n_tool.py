@@ -28,6 +28,8 @@ NOT_TEXT_RE = re.compile(r"((Shift|Mod|Alt|Ctrl|Cmd|Option)\+)+\S+|Key[A-Z]|X-[A
 FILL_TEMPLATE = re.compile(r"\{[a-z]+\}")
 
 TOKEN = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`")
+EXPR = re.compile(r"\$\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}")
+T_CALL = re.compile(r"\bt\(\s*(?:'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\")\s*\)")
 
 
 def languages() -> list[str]:
@@ -47,13 +49,15 @@ def locale_of(lang: str, part: str) -> dict[str, str]:
     return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
 
 
-def keep(s: str) -> str | None:
+def keep(s: str, called: bool = False) -> str | None:
     s = s.strip()
     if len(s) < 2 or len(s) > 400 or not re.search(r"[A-Za-z]{2}", s):
         return None
     if s in NOT_TEXT or NOT_TEXT_RE.fullmatch(s) or FILL_TEMPLATE.search(s):
         return None
-    if re.search(r"[{};=]\s*$|^[a-z0-9_.:/-]+$|^#|^\.|^--|^\$|https?://|^[a-z]+\(|=>|\bconst\b|\breturn\b|querySelector|\bfc-|\bnm-|\.json$|\.ts$|\.css$", s):
+    if called and re.fullmatch(r"[a-z]+", s):
+        return s
+    if re.search(r"(?:[{;=]|(?<!\{\d)\})\s*$|^[a-z0-9_.:/-]+$|^#|^\.|^--|^\$|https?://|^[a-z]+\(|=>|\bconst\b|\breturn\b|querySelector|\bfc-|\bnm-|\.json$|\.ts$|\.css$", s):
         return None
     if re.fullmatch(r"[A-Za-z]+[A-Z][a-z]+[A-Za-z]*", s) and " " not in s:
         return None
@@ -81,22 +85,24 @@ def source_strings() -> list[str]:
     found: list[str] = []
     seen: set[str] = set()
 
-    def push(s: str) -> None:
-        k = keep(s)
+    def push(s: str, called: bool = False) -> None:
+        k = keep(s, called)
         if k and k not in seen:
             seen.add(k)
             found.append(k)
 
-    for f in sorted(SRC.rglob("*.ts")):
-        if any(d in f.relative_to(SRC).parts for d in SKIP):
-            continue
-        text = re.sub(r"^\s*import .*$", "", f.read_text(encoding="utf-8"), flags=re.M)
+    def visit(text: str) -> None:
+        for m in T_CALL.finditer(text):
+            s = m.group(1) if m.group(1) is not None else m.group(2)
+            push(s.replace("\\'", "'").replace('\\"', '"'), True)
         for m in TOKEN.finditer(text):
             s = m.group(1) if m.group(1) is not None else m.group(2)
             if s is not None:
                 push(s.replace("\\'", "'").replace('\\"', '"'))
                 continue
             body = m.group(3)
+            for expr in EXPR.findall(body):
+                visit(expr)
             if "<" in body:
                 for seg in re.findall(r">([^<>]+)<", body):
                     seg = seg.strip()
@@ -107,6 +113,11 @@ def source_strings() -> list[str]:
                     push(html.unescape(template_text(a)))
             else:
                 push(template_text(body))
+
+    for f in sorted(SRC.rglob("*.ts")):
+        if any(d in f.relative_to(SRC).parts for d in SKIP):
+            continue
+        visit(re.sub(r"^\s*import .*$", "", f.read_text(encoding="utf-8"), flags=re.M))
     return found
 
 
