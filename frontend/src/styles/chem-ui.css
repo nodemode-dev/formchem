@@ -125,3 +125,12 @@
 .fc-iso-ion dd { min-width: 10ch; margin: 0; color: var(--text-primary); font: var(--fc-12)/1.35 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; user-select: text; -webkit-user-select: text; }
 .fc-iso-ion.is-empty dd { color: var(--text-muted); }
 .fc-apx.is-shown .fc-iso-plot, .fc-apx.is-shown .fc-iso-ion dd { opacity: 0.5; }
+
+.fc-markush { display: grid; gap: var(--space-2); }
+.fc-markush-sum { margin: 0; color: var(--text-secondary); font-size: var(--fc-12); }
+.fc-markush-list { display: grid; align-content: start; height: 280px; overflow-y: auto; padding: 4px; border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-field); }
+.fc-markush-row { display: grid; grid-template-columns: 4ch 12ch minmax(0, 1fr); column-gap: var(--space-3); align-items: baseline; min-height: 24px; padding: 2px 4px; font: var(--fc-12)/1.4 var(--font-mono); }
+.fc-markush-n { color: var(--text-muted); text-align: right; }
+.fc-markush-formula { color: var(--text-secondary); }
+.fc-markush-smiles { overflow: hidden; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+.fc-markush-note[hidden] { display: none; }
