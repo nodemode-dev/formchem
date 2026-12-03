@@ -14,12 +14,25 @@ import { t } from '../i18n';
 import { post } from '../io/api';
 import { setAnalysisOpen } from '../ui/analysis-panel';
 import { Dialog } from '../ui/dialogs';
+import type { FindBar } from '../ui/find-bar';
 import { el, setText } from '../ui/dom';
 import { toast } from '../ui/toast';
 
 export interface CanvasCommandDeps {
   view: CanvasView;
   homeOpen(): boolean;
+  find?: FindBar;
+}
+
+function findCommands(bar: FindBar, open: () => boolean): CommandDef[] {
+  const NEED_DRAWING = 'Open or create a drawing first';
+  const NEED_QUERY = 'Open the find bar and type what to find first';
+  return [
+    { id: 'find', label: () => t('Find...'), group: 'Edit', keys: ['Mod+F'], icon: 'find', description: 'Opens the find bar over the canvas. It finds text, captions, table cells, atom labels and abbreviations, element symbols, formulas such as C2H6O and SMILES in the active drawing; Enter or F3 goes to the next match and selects it.', when: NEED_DRAWING, enabled: open, run: () => bar.open() },
+    { id: 'find-next', label: () => t('Find Next'), group: 'Edit', keys: ['F3'], description: 'Selects the next find match and pans to it when it is off screen.', when: NEED_QUERY, enabled: () => open() && (!bar.isOpen() || bar.count() > 0), run: () => bar.next() },
+    { id: 'find-previous', label: () => t('Find Previous'), group: 'Edit', keys: ['Shift+F3'], description: 'Selects the previous find match and pans to it when it is off screen.', when: NEED_QUERY, enabled: () => open() && (!bar.isOpen() || bar.count() > 0), run: () => bar.previous() },
+    { id: 'replace', label: () => t('Replace...'), group: 'Edit', keys: ['Alt+Mod+F'], icon: 'replace', mutates: true, description: 'Opens the find bar with its Replace row. Replace changes the current text match; Replace All changes every text match in one undo step.', when: NEED_DRAWING, enabled: open, run: () => bar.open(true) },
+  ];
 }
 
 interface LayoutAnswer { coords?: Record<Id, [number, number]>; stereo?: Record<Id, string>; warnings?: { text?: string }[] }
@@ -219,6 +232,7 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
     tool('insert-table', 'Table', 'table', 'table', 'Insert'),
     { id: 'insert-image', label: () => t('Image...'), group: 'Insert', icon: 'image', mutates: true, description: 'Asks the person for a PNG, JPEG, GIF, WebP or SVG picture and places it in the middle of the visible page as one undo step.', when: NEED_DRAWING, enabled: open, run: () => { void placeImage(view.context, visibleCentre(view), null); } },
     tool('add-reaction-arrow', 'Add Reaction Arrow', 'arrow', 'arrow-forward', 'Reaction'),
+    ...(deps.find ? findCommands(deps.find, open) : []),
   ];
   return commands.register(...defs);
 }

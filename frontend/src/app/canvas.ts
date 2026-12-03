@@ -8,6 +8,7 @@ import type { EngineDocumentClient } from '../engine/client';
 import type { Fragment, Id, Point, StyleOverride } from '../engine/model';
 import { session } from '../engine/session';
 import { setAnalysisScope } from '../ui/analysis-panel';
+import { mountFindBar } from '../ui/find-bar';
 import { drawStyleOverride, drawStylePreset, loadSettings, pref, PREFS_EVENT } from '../ui/prefs/store';
 import { setStoichScope } from '../ui/stoich-panel';
 import { mountToolRail, type ToolRail } from '../ui/tool-rail';
@@ -43,7 +44,9 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   const rail = mountToolRail(h.stageCol, view);
   const open = (): boolean => !!view.client && !homeOpen();
   commands.register(...rail.commands().map((c) => ({ ...c, enabled: open })));
-  registerCanvasCommands({ view, homeOpen });
+  const find = mountFindBar(h.stage, view);
+  find.onChange(() => commandStateChanged());
+  registerCanvasCommands({ view, homeOpen, find });
   commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
   registerReactionCommands({ view, homeOpen });
 

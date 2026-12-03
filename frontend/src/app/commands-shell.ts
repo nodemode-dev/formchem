@@ -171,7 +171,6 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('copy-svg', 'Copy as SVG', 'Edit', '0.7.0'),
     { id: 'paste', label: () => t('Paste'), group: 'Edit', icon: 'paste', when: 'A text field has focus', enabled: () => !!focusedField(), run: fieldOr('paste', deps.paste) },
     { id: 'select-all', label: () => t('Select All'), group: 'Edit', keys: ['Mod+A'], icon: 'selectAll', run: () => (fieldSelectAll() ? undefined : deps.selectAll()) },
-    later('find', 'Find...', 'Edit', '0.11.0', 'find', 'Arrives in 0.11.0 with structure search'),
 
     { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', checked: () => deps.gridOn?.() ?? true, run: () => deps.showGrid() },
     later('show-rulers', 'Show Rulers', 'View', '0.12.0', 'ruler', 'Arrives in 0.12.0 with page layout'),
