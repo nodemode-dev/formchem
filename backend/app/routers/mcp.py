@@ -127,6 +127,14 @@ TOOLS = [
           "charged structures and elemental analysis, per fragment. For one object (a fragment or a group), the person's selection in the window (selection true) or every fragment. Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; left out: every fragment"},
            "selection": {"type": "boolean", "description": "True: the fragments the person has selected in the FormChem window"}}, read=True),
+    _tool("validate", "Checks the structures of a drawing (spec 9.1 name for check_structure, the same check): valence errors, unusual charges, undefined stereocentres and double bonds, wedge problems, "
+          "overlapping or crossing atoms and bonds, uncommon isotopes, query features in a plain drawing and R-group gaps. Each issue has a code, a severity (error, warning, info) and the atom and bond ids; "
+          "valid is true when no fragment has an error. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}}, read=True),
+    _tool("compute_properties", "The calculated properties of a drawing's structures per fragment, each with the RDKit method behind it (spec 9.1 name for properties, the same list): formula, MW, exact mass, "
+          "cLogP and molar refractivity (Crippen), TPSA, H-bond donors and acceptors, rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis. "
+          "Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}}, read=True),
     _tool("list_open_documents", "The drawings open in FormChem: id, title, path, unsaved changes, revision, fragment count and formula, and which one the window shows. get_context gives the same list with the rest of the context.",
           {}, read=True),
     _tool("new_document", "Makes a new empty drawing and shows it in the FormChem window. Returns its id for the drawing tools.",
@@ -545,6 +553,28 @@ async def t_get_structure(a: Agent, args: dict) -> dict:
     if len(frags) > STRUCTURE_ROWS:
         lines.append(f"{len(frags) - STRUCTURE_ROWS} more fragments left out; ask for one object at a time.")
     return _ok("\n".join(lines), {"doc": doc_id, "fragments": rows, "more": max(0, len(frags) - STRUCTURE_ROWS)})
+
+
+async def _same_as(a: Agent, args: dict, fn) -> dict:
+    doc_id, _ = await _doc_id(args)
+    out = await fn(a, {"doc": doc_id, **({"object": args["object"]} if args.get("object") else {})})
+    return {**out, "structuredContent": {"doc": doc_id, **(out.get("structuredContent") or {})}}
+
+
+async def t_validate(a: Agent, args: dict) -> dict:
+    out = await _same_as(a, args, t_check_structure)
+    frags = out["structuredContent"].get("fragments") or {}
+    errors = sum((r.get("counts") or {}).get("error", 0) for r in frags.values() if isinstance(r, dict))
+    unread = [k for k, r in frags.items() if isinstance(r, dict) and "error" in r]
+    valid = not errors and not unread
+    head = "Valid: no errors." if valid else f"Not valid: {errors} error{'' if errors == 1 else 's'}" + (f", {len(unread)} fragment(s) could not be read" if unread else "") + "."
+    out["content"] = [{"type": "text", "text": head + "\n" + out["content"][0]["text"]}]
+    out["structuredContent"]["valid"] = valid
+    return out
+
+
+async def t_compute_properties(a: Agent, args: dict) -> dict:
+    return await _same_as(a, args, t_properties)
 
 
 async def t_draw_from_molfile(a: Agent, args: dict) -> dict:
