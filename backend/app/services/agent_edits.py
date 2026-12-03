@@ -1110,3 +1110,187 @@ def replace_substructure(doc: dict, args: dict) -> tuple[list[dict], dict]:
         why = f" ({skipped} hit(s) fall inside abbreviations; expand them first with run_command expand-abbreviation)" if skipped else ""
         raise EditError(f"Nothing in {given or 'the drawing'} matches {smarts}{why}; the substructure tool shows what a pattern finds.")
     return ops, {"smarts": smarts, "replacement": text, "replaced": count, "fragments": list(done), "detail": done}
+
+
+ARROW_TYPES = ("forward", "equilibrium", "equilibrium_unbalanced", "reversible", "resonance", "retro", "nogo_cross", "nogo_slash", "dashed",
+               "curved", "fishhook", "arc", "plain", "fragmentation", "dissociation")
+ARROW_HEADS = ("full", "half_left", "half_right", "open", "hollow", "none")
+CURVED = ("curved", "fishhook")
+CURVED_BEND = 90.0
+ANCHOR_GAP = 0.15
+END_GAP = 0.5
+ARROW_BONDS = 4.0
+
+
+def _end(doc: dict, value: object, name: str) -> tuple[Point | None, geometry.Box | None, dict | None]:
+    if isinstance(value, (list, tuple)) and len(value) == 2 and all(_num(v) for v in value):
+        return (float(value[0]), float(value[1])), None, None
+    ref = str(value or "").strip()
+    if not ref:
+        return None, None, None
+    objects = doc.get("objects") or {}
+    if ref in objects:
+        box = geometry.object_box(doc, ref, model.resolve_style(doc))
+        if box is None:
+            raise EditError(f"{name} {ref} has no extent on the page to point at; give [x, y] instead.")
+        return None, box, None
+    for fid, frag in fragments(doc).items():
+        if ref in (frag.get("atoms") or {}):
+            a = frag["atoms"][ref]
+            return (a["x"], a["y"]), None, {"object": fid, "atom": ref}
+        if ref in (frag.get("bonds") or {}):
+            b = frag["bonds"][ref]
+            p, q = frag["atoms"][b["a"]], frag["atoms"][b["b"]]
+            return ((p["x"] + q["x"]) / 2, (p["y"] + q["y"]) / 2), None, {"object": fid, "bond": ref}
+    raise EditError(f"{name} is [x, y] in points, or the id of an object, atom or bond; {ref} is none of these ({LIST_ATOMS}).")
+
+
+def _exit(box: geometry.Box, towards: Point, gap: float) -> Point:
+    c = geometry.centre(box)
+    dx, dy = towards[0] - c[0], towards[1] - c[1]
+    n = math.hypot(dx, dy)
+    if n < 1e-9:
+        return c
+    ux, uy = dx / n, dy / n
+    hw, hh = (box[2] - box[0]) / 2, (box[3] - box[1]) / 2
+    t = min(hw / abs(ux) if abs(ux) > 1e-9 else math.inf, hh / abs(uy) if abs(uy) > 1e-9 else math.inf)
+    return (c[0] + ux * (t + gap), c[1] + uy * (t + gap))
+
+
+def add_arrow(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    kind = str(args.get("kind") or args.get("type") or "forward").strip().lower()
+    if kind not in ARROW_TYPES:
+        raise EditError(f"kind is one of {', '.join(ARROW_TYPES)}.")
+    length = float(model.resolve_style(doc).get("bond_length") or DEFAULT_BOND_LENGTH)
+    tail, tail_box, tail_anchor = _end(doc, args.get("from"), "from")
+    head, head_box, head_anchor = _end(doc, args.get("to"), "to")
+    if tail is None and tail_box is None:
+        raise EditError("Give from: [x, y] in points, or the id of the object, atom or bond the arrow starts at.")
+    if head is None and head_box is None:
+        if tail is None:
+            tail = (tail_box[2] + END_GAP * length, geometry.centre(tail_box)[1])
+        head = (tail[0] + ARROW_BONDS * length, tail[1])
+    if tail is None:
+        tail = _exit(tail_box, head if head is not None else geometry.centre(head_box), END_GAP * length)
+    if head is None:
+        head = _exit(head_box, tail, END_GAP * length)
+    if tail_anchor or head_anchor:
+        span = math.hypot(head[0] - tail[0], head[1] - tail[1])
+        k = ANCHOR_GAP * length / span if span > 3 * ANCHOR_GAP * length else 0.0
+        t0, h0 = tail, head
+        if tail_anchor:
+            tail = (t0[0] + (h0[0] - t0[0]) * k, t0[1] + (h0[1] - t0[1]) * k)
+        if head_anchor:
+            head = (h0[0] + (t0[0] - h0[0]) * k, h0[1] + (t0[1] - h0[1]) * k)
+    if math.hypot(head[0] - tail[0], head[1] - tail[1]) < 1.0:
+        raise EditError("from and to are at the same place; give two different points or objects.")
+    obj: dict = {"id": fresh_id(used_ids(doc), "o"), "kind": "arrow", "type": kind, "x1": _r(tail[0]), "y1": _r(tail[1]), "x2": _r(head[0]), "y2": _r(head[1])}
+    bend = args.get("bend")
+    if bend is not None and (not _num(bend) or not -345 <= bend <= 345):
+        raise EditError("bend is the arc sweep in degrees from -345 to 345 (0 is straight; positive bulges to the left of tail to head).")
+    if bend is None and kind in CURVED:
+        bend = CURVED_BEND
+    if bend:
+        obj["bend"] = float(bend)
+    for key in ("head", "tail"):
+        if args.get(key) is not None:
+            if args[key] not in ARROW_HEADS:
+                raise EditError(f"{key} is one of {', '.join(ARROW_HEADS)}.")
+            obj[key] = args[key]
+    if tail_anchor or head_anchor:
+        obj["anchors"] = {k: v for k, v in (("tail", tail_anchor), ("head", head_anchor)) if v}
+    page = first_page(doc, str(args.get("page") or "") or None)
+    for ref in (args.get("from"), args.get("to")):
+        if isinstance(ref, str) and ref.strip() in (doc.get("objects") or {}):
+            page = page_of(doc, ref.strip())
+            break
+    if tail_anchor:
+        page = page_of(doc, tail_anchor["object"])
+    ops = [{"op": "set", "path": object_path(obj["id"]), "value": obj}, {"op": "ins", "path": page_path(page["id"], "order"), "value": obj["id"]}]
+    return ops, {"object": obj["id"], "kind": kind, "tail": [obj["x1"], obj["y1"]], "head": [obj["x2"], obj["y2"]], "page": page["id"]}
+
+
+TEXT_STYLES = ("plain", "formula", "bold", "italic")
+
+
+def add_text(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    text = str(args.get("text") or "")
+    if not text.strip():
+        raise EditError("Give text, the words to place (\\n breaks a line).")
+    if len(text) > 4000:
+        raise EditError("text is at most 4000 characters.")
+    style = str(args.get("style") or "plain").strip().lower()
+    if style not in TEXT_STYLES:
+        raise EditError("style is plain, formula (chemical subscripts such as H2SO4 written automatically), bold or italic.")
+    align = str(args.get("align") or "l").strip().lower()[:1]
+    if align not in ("l", "c", "r"):
+        raise EditError("align is left, centre or right.")
+    size = args.get("size")
+    if size is not None and (not _num(size) or not 4 <= size <= 72):
+        raise EditError("size is the font size in points, from 4 to 72.")
+    run: dict = {"t": text}
+    if style == "bold":
+        run["b"] = True
+    if style == "italic":
+        run["i"] = True
+    if size is not None:
+        run["size"] = float(size)
+    used = used_ids(doc)
+    obj: dict = {"id": fresh_id(used, "o"), "kind": "text", "x": 0.0, "y": 0.0, "runs": [run]}
+    if align != "l":
+        obj["align"] = align
+    if style == "formula":
+        obj["formula"] = True
+    target = str(args.get("below") or "").strip()
+    has_xy = _num(args.get("x")) and _num(args.get("y"))
+    length = float(model.resolve_style(doc).get("bond_length") or DEFAULT_BOND_LENGTH)
+    if target:
+        box = geometry.object_box(doc, target, model.resolve_style(doc)) if target in (doc.get("objects") or {}) else None
+        if box is None:
+            raise EditError(f"below is the id of an object on the page to caption, such as a fragment; {target} is not one ({LIST_ATOMS}).")
+        page = page_of(doc, target)
+        obj.update({"kind": "caption", "target": target, "offset": [0.0, _r(END_GAP * length)], "align": "c"})
+        obj["x"], obj["y"] = _r((box[0] + box[2]) / 2), _r(box[3] + END_GAP * length)
+    else:
+        page = first_page(doc, str(args.get("page") or "") or None)
+        if has_xy:
+            obj["x"], obj["y"] = _r(args["x"]), _r(args["y"])
+        else:
+            from app.services.chem import scheme
+            obj["x"], obj["y"] = scheme.free_origin(doc, page)
+    ops = [{"op": "set", "path": object_path(obj["id"]), "value": obj}, {"op": "ins", "path": page_path(page["id"], "order"), "value": obj["id"]}]
+    return ops, {"object": obj["id"], "kind": obj["kind"], "x": obj["x"], "y": obj["y"], "page": page["id"]}
+
+
+def add_reaction(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    text = str(args.get("reaction_smiles") or "").strip()
+    if not text:
+        raise EditError("Give reaction_smiles, such as CCO.CC(=O)O>[H+]>CC(=O)OCC.O (reactants>agents>products).")
+    if text.split()[0].count(">") != 2:
+        raise EditError(f"{text} is not reaction SMILES: it needs reactants>agents>products, such as CCO.CC(=O)O>>CC(=O)OCC.O; draw_from_smiles draws one structure.")
+    x, y = args.get("x"), args.get("y")
+    if (x is not None and not _num(x)) or (y is not None and not _num(y)):
+        raise EditError("x and y are the top-left of the scheme in points; leave them out to place it in free space.")
+    page_id = str(args.get("page") or "").strip() or None
+    first_page(doc, page_id)
+    try:
+        from app.services import agent_draw
+    except ImportError:
+        agent_draw = None
+    if agent_draw is not None:
+        try:
+            ops, objects, reaction, notes = agent_draw.reaction_ops(doc, text, "smiles", page_id, x, y)
+        except agent_draw.DrawError as exc:
+            raise EditError(f"{exc} Check the reaction SMILES (reactants>agents>products).") from None
+    else:
+        from app.services.chem import scheme
+        from app.services.chem.reactions import ReactionError
+        page = first_page(doc, page_id)
+        try:
+            ops, found = scheme.insert_ops(doc, page, text, "smiles", (float(x), float(y)) if x is not None and y is not None else None)
+        except ReactionError as exc:
+            raise EditError(f"{exc} Check the reaction SMILES (reactants>agents>products).") from None
+        objects, reaction, notes = [o["id"] for o in found["objects"]], found["reaction"], found.get("warnings") or []
+    frags = [o for o in objects if (doc.get("objects") or {}).get(o) is None and any(op.get("value", {}).get("kind") == "fragment" for op in ops
+                                                                                     if isinstance(op.get("value"), dict) and op["value"].get("id") == o)]
+    return ops, {"objects": objects, "fragments": frags, "reaction": reaction, "notes": [n.get("text") for n in notes if isinstance(n, dict) and n.get("text")]}
