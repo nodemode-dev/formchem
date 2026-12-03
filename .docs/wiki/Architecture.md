@@ -1,13 +1,16 @@
 # Architecture
 
 ```
-frontend/  vanilla TypeScript and Vite: engine/ (model, ops, document client, session, reactions-api), chem/ (valence, rings, formula, stoich),
-           canvas/ (view, hit testing, tools, render/ with one module per object kind), app/ (menus, shell, canvas, object and reaction commands,
-           documents, window tools, agent-window, agent-calls, agent-activity), ui/ (shell, menus, Home, Preferences, tool rail, Analysis and
-           Stoichiometry panels, template library, Agent activity panel, agent chip), dock/, extensions/, styles/
+frontend/  vanilla TypeScript and Vite: engine/ (model, ops, document client, session, reactions-api, names-api, nmr-api, spectra-api),
+           chem/ (valence, rings, formula, stoich, spectrum-ops), canvas/ (view, hit testing, tools, spectrum-links, render/ with one module
+           per object kind, spectrum and its data cache included), app/ (menus, shell, canvas, object and reaction commands, documents, window
+           tools, agent-window, agent-calls, agent-activity, name, nmr and spectrum commands), ui/ (shell, menus, Home, Preferences, tool rail,
+           Analysis and Stoichiometry panels, template library, Agent activity panel, agent chip, name dialog, Spectrum editor), dock/,
+           extensions/, styles/
 backend/   FastAPI engine: core/ (config, guard, window key, seal, agent token), routers/ (system, live, library, commands, documents, chem, reactions,
-           templates, terminal, chat, extensions, mcp, agent_activity), services/ (model, ops, store, history, package, importers, templates,
-           agent_out, agent_draw, agent_edits, agent_convert, agent_log, chem/ on RDKit and Indigo), data/templates/
+           templates, terminal, chat, extensions, mcp, agent_activity, names, nmr, spectra), services/ (model, ops, store, history, package,
+           importers, templates, agent_out, agent_draw, agent_edits, agent_convert, agent_log, chem/ on RDKit and Indigo, names/ (the name
+           engines), nmr/ (the increment predictor), spectra/ (the JCAMP-DX reader and spectrum service)), data/templates/, data/names/
 src-tauri/ the desktop shell; the frozen engine runs from a folder inside the app on macOS and as a sidecar elsewhere
 ```
 
@@ -39,6 +42,16 @@ Every write answers with `agent_out.write_result`: the touched structures read b
 ## The agent call log
 
 Every tool call passes through `call_tool` in `routers/mcp.py`, which logs it in `services/agent_log.py` before and after it runs. A context variable set for the call flows through `STORE.apply` into the store's after-change hooks (`store.AFTER_CHANGE`), so each transaction is credited to the call that made it; a window command's transaction, which the window posts itself, is credited to the one writing window-tool call that is running or ended less than 1.5 seconds ago. After every change, undo and redo the hook checks which call owns the top of that drawing's undo stack and tells the windows (`agentUndoable`), so Agent Activity offers Undo on exactly that call. The log is mirrored live to every window (`agentCall`), kept in memory and appended to files in the data folder, and served under `/api/agents` ([Agent Activity](Agent-Activity)). A stopped agent is refused in `call_tool` before any tool runs.
+
+## Names, predictions and spectra
+
+From 0.9.0 three engine services sit beside the chemistry core, each behind a registry so a later engine can take its place without touching the routes, the window or the agent tools.
+
+- **Names** (`services/names/`, routes under `/api/names`): a registry of name engines that all meet one protocol. The only one at 0.9.0 is FormChem's offline engine: a dictionary of 629 common names, then a systematic parser and builder, and a namer whose names are shown only when they parse back to the same InChIKey. OPSIN or an online lookup would be registered in front of it ([`docs/NAMES.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/NAMES.md)).
+- **NMR prediction** (`services/nmr/`, routes under `/api/nmr`): a chain of predictors where the first answer for each atom wins, at 0.9.0 FormChem's own increments for 1H and 13C. A predicted spectrum is a document object that stores its settings and its links to atoms, never its points.
+- **Spectra** (`services/spectra/`, routes under `/api/documents/{doc}/spectra`): the JCAMP-DX reader, decimation, peaks, integrals and export. A measured spectrum's file lives in the drawing as media; a predicted one is answered by the predictor registered for its method (`spectra.source.PREDICTORS`), so the data, peaks, integrals and export routes serve both the same way.
+
+The window never holds spectrum points in the document: its spectrum kind asks the data route for about as many points as the plot has pixels at the current zoom, keeps them in a cache keyed by range and zoom bucket, and patches only the trace path when finer data arrives. Peak picking and integration run in the engine and come back as transactions; links, the view range and the y mode are ordinary window transactions. Atom and peak highlights live in their own overlay layer, so they never reach an export.
 
 ## Guarding the engine
 
