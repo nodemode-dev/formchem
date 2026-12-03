@@ -1,4 +1,5 @@
 import { mountCanvas } from './app/canvas';
+import { gridShown, onGridChange, setGridShown } from './canvas/grid';
 import { mirrorCatalogue } from './app/catalogue';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
 import { DocumentActions } from './app/documents';
@@ -89,7 +90,6 @@ function isTyping(t: EventTarget | null): boolean {
   return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
 }
 
-const GRID_KEY = 'formchem.showGrid';
 const RECENT_IN_MENU = 10;
 const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', 'export-eps', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
 
@@ -118,12 +118,8 @@ async function nextWindow(): Promise<void> {
   await all[(at + 1) % all.length].setFocus();
 }
 
-function gridOn(): boolean {
-  try { return localStorage.getItem(GRID_KEY) !== '0'; } catch { return true; }
-}
-
 function syncGrid(stage: HTMLElement): void {
-  setClass(stage, 'is-gridless', !gridOn());
+  setClass(stage, 'is-gridless', !gridShown());
 }
 
 function recentCommands(lib: Library, open: (item: LibraryItem) => void): { ids: string[]; off: () => void } {
@@ -201,6 +197,7 @@ export function startApp(): ShellHosts {
   });
 
   syncGrid(h.stage);
+  onGridChange(() => syncGrid(h.stage));
   let home: Home | null = null;
   const canvas = mountCanvas(h, () => !!home?.isOpen());
   const tplHooks: TemplateHooks = {
@@ -296,12 +293,8 @@ export function startApp(): ShellHosts {
     copy: () => undefined,
     paste: () => undefined,
     selectAll: () => { if (canvas.view.client && !home?.isOpen()) canvas.view.selectAll(); },
-    showGrid: () => {
-      try { localStorage.setItem(GRID_KEY, gridOn() ? '0' : '1'); } catch { return; }
-      syncGrid(h.stage);
-      commandStateChanged();
-    },
-    gridOn,
+    showGrid: (on?: boolean) => ({ on: setGridShown(on ?? !gridShown()) }),
+    gridOn: gridShown,
     helpGithub: openGitHub,
   });
 

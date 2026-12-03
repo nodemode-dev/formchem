@@ -37,7 +37,7 @@ export interface ShellCommandDeps {
   copy(): unknown;
   paste(): unknown;
   selectAll(): unknown;
-  showGrid(): unknown;
+  showGrid(on?: boolean): unknown;
   helpGithub(): unknown;
   saveDocument(): unknown;
   saveAs(): unknown;
@@ -164,7 +164,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'paste', label: () => t('Paste'), group: 'Edit', icon: 'paste', when: 'A text field has focus', enabled: () => !!focusedField(), run: fieldOr('paste', deps.paste) },
     { id: 'select-all', label: () => t('Select All'), group: 'Edit', keys: ['Mod+A'], icon: 'selectAll', run: () => (fieldSelectAll() ? undefined : deps.selectAll()) },
 
-    { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', checked: () => deps.gridOn?.() ?? true, run: () => deps.showGrid() },
+    { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', description: 'Shows or hides the drawing grid on the page in this window. View > Grid > Grid Settings chooses its type, spacing, major lines and strength. On by default; the choice is remembered.', params: { on: { type: 'boolean', description: 'Show or hide the grid instead of toggling' } }, checked: () => deps.gridOn?.() ?? true, run: (p) => deps.showGrid(typeof p?.on === 'boolean' ? p.on : undefined) },
     { id: 'toggle-analysis', label: () => t('Analysis Panel'), group: 'View', icon: 'panelProps', checked: () => deps.analysisOpen(), run: () => deps.toggleAnalysis() },
     { id: 'show-stoichiometry', label: () => t('Stoichiometry Panel'), group: 'View', icon: 'table', checked: () => deps.stoichOpen(), run: () => deps.toggleStoich() },
     { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', checked: () => deps.terminalOpen?.() ?? false, run: () => deps.terminal() },
