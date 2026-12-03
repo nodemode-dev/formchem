@@ -190,7 +190,8 @@ export class View3dPanel {
       if (b?.dataset.del) this.removeMark(b.dataset.del);
     });
     this.dragging();
-    new ResizeObserver(() => this.viewer?.resize()).observe(q(this.root, '.fc-v3d-stage'));
+    const stage = q(this.root, '.fc-v3d-stage');
+    new ResizeObserver(() => { if (this.isOpen && stage.clientWidth > 0 && stage.clientHeight > 0) this.viewer?.resize(); }).observe(stage);
     const bg = (): void => this.viewer?.setBackground(getComputedStyle(q(this.root, '.fc-v3d-stage')).backgroundColor);
     new MutationObserver(() => requestAnimationFrame(bg)).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme', 'data-oled'] });
     this.reduced.addEventListener('change', () => { if (this.reduced.matches) this.setSpin(false); this.paintControls(); });
@@ -268,6 +269,7 @@ export class View3dPanel {
       this.clientOff = client ? client.on((e: DocEvent) => { if (e.type === 'tx' || e.type === 'reset') this.queueSync(); }) : null;
     }
     if (object !== this.object) this.flushWrite();
+    if (object !== this.object || fragment !== this.fragment) this.say('');
     this.object = object;
     if (object && client) {
       const o = client.doc.objects[object];
