@@ -192,12 +192,12 @@ def _owner(tx: dict) -> dict | None:
     return waiting[-1] if len(waiting) == 1 else None
 
 
-def _stacks(doc_id: str) -> tuple[str | None, set[str]]:
-    s =STORE.sessions.get(doc_id)
+def _stacks(doc_id: str) -> tuple[str | None, set[str], set[str]]:
+    s = STORE.sessions.get(doc_id)
     if s is None:
-        return None, set()
+        return None, set(), set()
     with s.lock:
-        return (s.undo[-1].get("id") if s.undo else None), {e.get("id") for e in s.redo}
+        return (s.undo[-1].get("id") if s.undo else None), {e.get("id") for e in s.redo}, {e.get("id") for e in s.undo}
 
 
 async def after_change(doc_id: str, result: dict) -> None:
@@ -218,11 +218,12 @@ async def after_change(doc_id: str, result: dict) -> None:
         await _send(entry)
         if entry["id"] in _settling:
             _settled(entry["id"])
-    top, redo = _stacks(doc_id)
+    top, redo, done = _stacks(doc_id)
     if tx.get("origin") == "history":
         for e in list(_calls):
-            if e["doc"] == doc_id and e["tx"] and e["undone"] != (e["tx"] in redo):
-                e["undone"] = e["tx"] in redo
+            now = e["tx"] in redo or (e["undone"] and e["tx"] not in done)
+            if e["doc"] == doc_id and e["tx"] and e["undone"] != now:
+                e["undone"] = now
                 await _send(e)
     owner = _owners.get((doc_id, top)) if top else None
     if _undoable.get(doc_id) != owner:
@@ -235,7 +236,7 @@ def find(cid: str) -> dict | None:
 
 
 def undoable(doc_id: str) -> str | None:
-    top, _ = _stacks(doc_id)
+    top, _, _ = _stacks(doc_id)
     return _owners.get((doc_id, top)) if top else None
 
 
