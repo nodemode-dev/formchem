@@ -1,14 +1,36 @@
+import io as stdio
+import re
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import IO, Iterator
+from typing import IO, Callable, Iterator
 
-from rdkit import Chem
+from rdkit import Chem, RDLogger, rdBase
 
 from app.services.chem import ids, io
 
 STREAMED = ("sdf", "smiles", "cxsmiles", "inchi", "rdf", "molfile")
 TARGETS = ("smiles", "cxsmiles", "inchi", "inchikey", "sdf", "molfile")
+NOISE = ("****", "Violation occurred", "Failed Expression", "Stacktrace", "----------", "Post-condition", "Pre-condition", "Invariant Violation")
+
+
+def explain(parse: Callable[[], object]) -> str:
+    buf = stdio.StringIO()
+    old = sys.stderr
+    rdBase.LogToPythonStderr()
+    RDLogger.EnableLog("rdApp.error")
+    sys.stderr = buf
+    try:
+        parse()
+    except Exception as exc:
+        buf.write(f"\n{exc}\n")
+    finally:
+        sys.stderr = old
+        RDLogger.DisableLog("rdApp.*")
+    lines = [re.sub(r"^\[\d\d:\d\d:\d\d\]\s*", "", l).strip() for l in buf.getvalue().splitlines()]
+    kept = [l for l in lines if l and not l.startswith(NOISE)]
+    return "; ".join(dict.fromkeys(kept))[:240]
 
 
 @dataclass
@@ -56,7 +78,8 @@ def _molblock(i: int, block: str) -> Record:
     mol = Chem.MolFromMolBlock(text, strictParsing=False)
     name = text.split("\n", 1)[0].strip()
     if mol is None:
-        return Record(i, None, name, text, _why(text))
+        why = explain(lambda: Chem.MolFromMolBlock(text, strictParsing=False))
+        return Record(i, None, name, text, why or _why(text))
     return Record(i, mol, name, text)
 
 
@@ -102,13 +125,17 @@ def iter_records(source: str | Path | IO[str], fmt: str | None = None) -> Iterat
             yield _molblock(i, block)
     elif kind in ("smiles", "cxsmiles"):
         params = io._smiles_params(True)
-        for i, line in enumerate(l for l in lines if l.strip()):
+        for i, line in enumerate(l for l in lines if l.strip() and not l.lstrip().startswith("#")):
             text = line.strip()
             mol = Chem.MolFromSmiles(text, params)
             name = mol.GetProp("_Name").strip() if mol is not None and mol.HasProp("_Name") else ""
             if mol is None:
-                raw = Chem.MolFromSmiles(text, io._smiles_params(False))
-                yield Record(i, None, "", text, "not a valid SMILES" if raw is None else _sanitize_error(raw))
+                why = explain(lambda: Chem.MolFromSmiles(text, params))
+                if not why:
+                    raw = Chem.MolFromSmiles(text, io._smiles_params(False))
+                    why = "not a valid SMILES" if raw is None else _sanitize_error(raw)
+                parts = text.split(None, 1)
+                yield Record(i, None, parts[1].strip() if len(parts) > 1 else "", text, why)
             else:
                 yield Record(i, mol, name, "")
     elif kind == "inchi":
