@@ -91,6 +91,8 @@ export function choicesOf(flavours: Flavour[], opts: { bondLength?: number } = {
   const drawing = (doc: FormChemDocument | null, format = 'formchem'): Payload | null => (doc ? { kind: 'drawing', doc, keepStyle: true, notes: [], format } : null);
   if (native) out.push({ id: 'native', label: t('FormChem drawing'), detail: '', load: async () => drawing(readClip(native)) });
   if (fromHtml) out.push({ id: 'html-native', label: t('FormChem drawing (from HTML)'), detail: '', load: async () => drawing(readClip(fromHtml)) });
+  const htmlImage = html ? imageFromHtml(html) : null;
+  if (htmlImage && !fromHtml) out.push({ id: 'html-image-source', label: t('Picture with FormChem drawing'), detail: t('from HTML'), load: async () => { const b = await dataUrlBlob(htmlImage); return b ? drawing(await sourceOfPicture(b), 'picture') : null; } });
   const images = flavours.filter((f) => f.blob && IMAGE_MIME.test(f.blob.type || f.type));
   for (const f of images) {
     out.push({ id: `source-${f.type}`, label: t('Picture with FormChem drawing'), detail: `${f.type}, ${kb(f.blob!.size)}`, load: async () => drawing(await sourceOfPicture(f.blob!), 'picture') });
@@ -112,11 +114,7 @@ export function choicesOf(flavours: Flavour[], opts: { bondLength?: number } = {
   }
   for (const f of images) out.push({ id: `image-${f.type}`, label: t('Picture'), detail: `${f.type}, ${kb(f.blob!.size)}`, load: async () => ({ kind: 'image', blob: f.blob! }) });
   if (!images.length && svgText) out.push({ id: 'image-svg-text', label: t('Picture'), detail: 'image/svg+xml', load: async () => ({ kind: 'image', blob: new Blob([svgText], { type: 'image/svg+xml' }) }) });
-  const htmlImage = html ? imageFromHtml(html) : null;
-  if (htmlImage && !images.length) {
-    out.push({ id: 'html-image-source', label: t('Picture with FormChem drawing'), detail: t('from HTML'), load: async () => { const b = await dataUrlBlob(htmlImage); return b ? drawing(await sourceOfPicture(b), 'picture') : null; } });
-    out.push({ id: 'html-image', label: t('Picture'), detail: t('from HTML'), load: async () => { const b = await dataUrlBlob(htmlImage); return b ? { kind: 'image', blob: b } : null; } });
-  }
+  if (htmlImage && !images.length) out.push({ id: 'html-image', label: t('Picture'), detail: t('from HTML'), load: async () => { const b = await dataUrlBlob(htmlImage); return b ? { kind: 'image', blob: b } : null; } });
   if (plain) out.push({ id: 'text', label: t('Text'), detail: short(plain), load: async () => ({ kind: 'text', text: plain }) });
   return out;
 }
@@ -361,7 +359,8 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
     let notes: string[] = [];
     if (format === 'png') {
       const blob = clipPng(clip, client.derived);
-      res = await writeClipboard({}, { 'image/png': blob });
+      const html = blob.then((b) => (b ? blobDataUrl(b) : null)).then((url) => (url ? `<img src="${url}" alt="">` : null));
+      res = await writeClipboard({}, { 'image/png': blob, 'text/html': html });
       if (!res.ok && !(await blob)) { toast(t('Pictures arrive with the export module of this version; it is not available in this build.'), 'error'); return; }
     } else if (format === 'svg') {
       const svg = clipSvg(clip, client.derived);
