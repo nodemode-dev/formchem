@@ -78,21 +78,21 @@ def records(text: str, issues: Issues) -> list[Record]:
     for n, raw in enumerate(text.splitlines(), 1):
         if "\x00" in raw:
             raw = raw.replace("\x00", "")
-        found = _START.match(raw)
-        if found and raw.lstrip().startswith("##"):
+        body, comment = strip_comment(raw)
+        found = _START.match(body)
+        if found and body.lstrip().startswith("##"):
             label = found.group(1).strip()
-            body, comment = strip_comment(found.group(2))
             if not label:
                 current = None
-                if found.group(2).strip():
-                    out.append(Record("", "", found.group(2).strip(), n, comments=[found.group(2).strip()]))
+                note = " ".join(p for p in (found.group(2).strip(), comment) if p)
+                if note:
+                    out.append(Record("", "", note, n))
                 continue
-            current = Record(label.upper(), norm(label), body.strip(), n)
+            current = Record(label.upper(), norm(label), found.group(2).strip(), n)
             if comment:
                 current.comments.append(comment)
             out.append(current)
             continue
-        body, comment = strip_comment(raw)
         if current is None:
             if body.strip():
                 stray += 1
