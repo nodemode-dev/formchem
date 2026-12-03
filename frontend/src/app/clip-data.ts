@@ -153,8 +153,13 @@ export function extractClip(doc: FormChemDocument, page: Page, sel: Selection): 
   const expansions: Record<Id, Expansion> = {};
   for (const o of Object.values(objects)) if (isFragment(o)) expansionsUsed(doc, Object.values(o.atoms), expansions);
   const media: Record<Id, Media> = {};
-  for (const o of Object.values(objects)) if (o.kind === 'image' && doc.media?.[o.media]) media[o.media] = clone(doc.media[o.media]);
-  for (const o of Object.values(objects)) if (o.kind === 'spectrum' && 'media' in o.source && doc.media?.[o.source.media]) media[o.source.media] = clone(doc.media[o.source.media]);
+  for (const o of Object.values(objects)) {
+    const ids = o.kind === 'image' ? [o.media]
+      : o.kind === 'model3d' ? [o.snapshot, 'media' in o.source ? o.source.media : undefined]
+      : o.kind === 'spectrum' && 'media' in o.source ? [o.source.media]
+      : [];
+    for (const m of ids) if (m && doc.media?.[m]) media[m] = clone(doc.media[m]);
+  }
   const reactions: Reaction[] = [];
   const objectIds = new Set(Object.keys(objects));
   for (const r of page.reactions ?? []) {
@@ -350,6 +355,10 @@ export function pastePlan(target: FormChemDocument, pageId: Id, clip: FormChemDo
         }
         o.atoms = atoms;
         o.bonds = bonds;
+        if (o.conformers) {
+          const keys = <T>(rec: Record<Id, T>): Record<Id, T> => Object.fromEntries(Object.entries(rec).map(([a, v]) => [map(a), v]));
+          o.conformers = o.conformers.map((c) => ({ ...c, coords: keys(c.coords), ...(c.h ? { h: keys(c.h) } : {}) }));
+        }
         if (o.stereo_groups) o.stereo_groups = o.stereo_groups.map((g) => ({ ...g, atoms: (g.atoms ?? []).map(map) }));
         if (o.rgroups) {
           for (const def of Object.values(o.rgroups)) {
@@ -406,6 +415,25 @@ export function pastePlan(target: FormChemDocument, pageId: Id, clip: FormChemDo
         if (o.integrals) o.integrals = refs(o.integrals);
         if (o.multiplets) o.multiplets = refs(o.multiplets);
         if (o.overlays) o.overlays = o.overlays.filter((v) => has(v)).map(map);
+        break;
+      }
+      case 'model3d': {
+        if ('fragment' in o.source) {
+          const f = o.source.fragment;
+          if (has(f)) {
+            o.source = { fragment: map(f) };
+            if (o.labels) o.labels = o.labels.map((l) => ({ ...l, atoms: l.atoms.map((a) => { const [atom, h] = a.split(':'); return h ? `${map(atom)}:${h}` : map(atom); }) }));
+          } else if (target.objects[f]?.kind !== 'fragment') { skipped.add(id); continue; }
+        } else {
+          const m = media[o.source.media];
+          if (m) o.source = { ...o.source, media: m.id };
+          else if (!target.media?.[o.source.media]) { skipped.add(id); continue; }
+        }
+        if (o.snapshot) {
+          const s = media[o.snapshot];
+          if (s) o.snapshot = s.id;
+          else if (!target.media?.[o.snapshot]) delete o.snapshot;
+        }
         break;
       }
       default:
