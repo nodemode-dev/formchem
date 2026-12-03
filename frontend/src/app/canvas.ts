@@ -1,4 +1,5 @@
 import { createRenderer } from '../canvas/render';
+import { Rulers } from '../canvas/rulers';
 import { EMPTY_SELECTION, fragmentSelection, fragmentsTouched, isEmpty, union } from '../canvas/selection';
 import { TOOLS } from '../canvas/tools';
 import type { RenderDisplay } from '../canvas/types';
@@ -44,9 +45,11 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   const rail = mountToolRail(h.stageCol, view);
   const open = (): boolean => !!view.client && !homeOpen();
   commands.register(...rail.commands().map((c) => ({ ...c, enabled: open })));
+  const rulers = new Rulers(h.stage, view);
+  rulers.onChange(() => commandStateChanged());
   const find = mountFindBar(h.stage, view);
   find.onChange(() => commandStateChanged());
-  registerCanvasCommands({ view, homeOpen, find });
+  registerCanvasCommands({ view, homeOpen, find, rulers });
   commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
   registerReactionCommands({ view, homeOpen });
 

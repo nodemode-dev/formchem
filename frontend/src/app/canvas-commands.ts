@@ -2,6 +2,7 @@ import { makeSelection, fragmentsTouched, isEmpty } from '../canvas/selection';
 import { align, distribute, flipHorizontal, flipVertical, rotate90, type AlignHow } from '../canvas/tools';
 import { atomsOfSelection, commitDraft, draftFor } from '../canvas/tools/common';
 import { deleteSelection } from '../canvas/tools/edit';
+import type { Rulers } from '../canvas/rulers';
 import { placeImage } from '../canvas/tools/image';
 import { duplicateSelection } from '../canvas/tools/select';
 import { translateSelection } from '../canvas/tools/transform';
@@ -22,6 +23,14 @@ export interface CanvasCommandDeps {
   view: CanvasView;
   homeOpen(): boolean;
   find?: FindBar;
+  rulers?: Rulers;
+}
+
+function rulerCommands(rulers: Rulers): CommandDef[] {
+  return [
+    { id: 'show-rulers', label: () => t('Show Rulers'), group: 'View', icon: 'ruler', description: 'Shows or hides rulers along the top and left canvas edges, in the drawing units (click the corner to switch units). Drag from a ruler to place a guide; drag a guide back onto a ruler to remove it. The choice is remembered.', checked: () => rulers.shown(), run: () => rulers.toggle() },
+    { id: 'clear-guides', label: () => t('Clear Guides'), group: 'View', icon: 'guides', description: 'Removes every ruler guide from the active drawing in this window. Guides are never saved in the document.', when: 'Drag a guide out of a ruler first', enabled: () => rulers.guideCount() > 0, run: () => rulers.clearGuides() },
+  ];
 }
 
 function findCommands(bar: FindBar, open: () => boolean): CommandDef[] {
@@ -233,6 +242,7 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
     { id: 'insert-image', label: () => t('Image...'), group: 'Insert', icon: 'image', mutates: true, description: 'Asks the person for a PNG, JPEG, GIF, WebP or SVG picture and places it in the middle of the visible page as one undo step.', when: NEED_DRAWING, enabled: open, run: () => { void placeImage(view.context, visibleCentre(view), null); } },
     tool('add-reaction-arrow', 'Add Reaction Arrow', 'arrow', 'arrow-forward', 'Reaction'),
     ...(deps.find ? findCommands(deps.find, open) : []),
+    ...(deps.rulers ? rulerCommands(deps.rulers) : []),
   ];
   return commands.register(...defs);
 }
