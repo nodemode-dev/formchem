@@ -2,6 +2,57 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.5.0 · 2026-12-03
+
+Reactions and annotations: draw a scheme with arrows, plus signs and conditions, and FormChem reads it as a reaction, maps its atoms, checks its balance and works out the amounts.
+
+### New
+
+- Reaction arrows of every kind: forward, equilibrium (also unbalanced), reversible, resonance, retrosynthetic, no-go, dashed, plain, fragmentation and dissociation, with full, half, open or hollow heads at either end. `Shift` snaps the angle to 15 degrees and `Alt` draws the arrow's other kind.
+- Electron-pushing and fishhook arrows start on an atom, a lone pair or a bond and end on an atom, a bond or between two atoms where a new bond forms. They bulge away from the structure and follow it when it moves.
+- Plus, equals and adduct dot signs that snap to the centre line of the structure beside them.
+- Round, square and curly brackets. A bracket dragged around a repeat unit with two crossing bonds is labelled `n`; double-click a bracket to change its label.
+- Rectangles, rounded rectangles, ellipses, polygons, lines and smooth polylines, with dashes, solid or gradient fills, opacity and shadows.
+- Tables, TLC plates with lanes, spots and Rf values (click a plate to add a spot), and s, p, d, dz2, sp, sigma and pi orbitals that can sit on an atom.
+- Insert > Image places a PNG, JPEG, GIF, WebP or SVG picture; it is saved inside the `.fchem` file.
+- Captions attach to a structure and move with it; `Ctrl`-click with the caption tool adds the next compound number in bold.
+- The selection tool shows handles: drag an arrow's ends or its bend, a line's points, or the eight handles of a box to resize it.
+- Arrange has Bring to Front, Bring Forward, Send Backward, Send to Back, Group (`Ctrl+G`) and Ungroup (`Ctrl+Shift+G`). A click on a member selects its group; `Alt`-click or a double-click reaches the member.
+- Reaction > Perceive Reactions reads the reactants, products, reagents and conditions from where they sit around each arrow, including schemes of several steps.
+- Map Atoms numbers the reactant atoms onto the product atoms and marks the bonds broken, formed and changed; Clear Atom Mapping removes the numbers.
+- Check Balance shows the element, charge and mass balance of a step and suggests coefficients or a missing co-product such as water or HCl; Balance Reaction applies the coefficients.
+- The Stoichiometry panel (View or Reaction > Stoichiometry Panel): type a mass, a volume with its density, a solution's concentration, equivalents or a scale, and read the moles, the limiting reagent, the theoretical yield and the percent yield. Insert Stoichiometry Table puts the grid on the page, and inserting it again refreshes the same table.
+- Copy a reaction as reaction SMILES or RXN, export it to a file, and Insert Reaction from Clipboard to lay out a pasted reaction as a drawn scheme. RXN files and CML or CDXML files with a reaction open as drawn schemes, with their conditions line kept.
+- A template library of 206 original templates in nine categories (rings, polycycles, heterocycles, amino acids, sugars, nucleotides, protecting groups, reagents and solvents, glassware), from Insert > Template and the Templates section on Home. Your own templates go in the `templates` folder of the FormChem data folder.
+- Edit > Find looks for text in the drawing, steps through the matches with next and previous, and replaces them.
+- View > Show Rulers shows rulers along the canvas, with guides you drag out of them.
+- Agents get four reaction tools: `perceive_reactions`, `map_reaction`, `export_reaction` and `reaction_stoichiometry`.
+
+### Improved
+
+- The tool rail has new groups with their own icons: Arrows (`W`), Symbols (`P`), Brackets (`K`), Shapes (`G`), Table, TLC, Image and Orbitals (`O`).
+- Arrows, lines and outlined shapes are picked by what is drawn, so a click near a curved arrow no longer grabs it from far away.
+
+### Fixed
+
+- A drawing opened from Home stayed blank until the pointer moved over the canvas.
+
+### Known issues
+
+- Set Reaction Roles arrives in 0.6.0; until then Perceive Reactions sets the roles from the drawing.
+- When a structure is the product of one step and the reactant of the next, mapping the second step replaces the first step's map numbers.
+- The balance check counts reactants and products only, so a step whose atoms come from a reagent drawn above the arrow reads as unbalanced.
+- A `.smi` file holding reaction SMILES does not open as a reaction; paste its text with Insert Reaction from Clipboard.
+- `Enter` does not finish a polyline; double-click or click its first point.
+- Templates land in the middle of the view and can overlap what is there, and cannot yet be fused onto an atom or a bond. Insert > Image puts the picture's corner, not its centre, in the middle of the view.
+
+### Under the hood
+
+- Every drawn object kind goes through one registry in the renderer, and a change of stacking order moves only the nodes whose place changed.
+- The engine reads reactions with RDKit and maps atoms with Indigo. The window and the engine work out stoichiometry by one rule: a typed scale wins over the limiting reagent's own amount.
+- The chemistry the engine sends after each change now carries the balance check of every reaction step.
+- The reaction routes, the stoichiometry rules and the template format are documented beside the drawing format.
+
 ## 0.4.0 · 2026-12-02
 
 You can draw. FormChem now has its drawing canvas, so structures can be built with the mouse and the keyboard and look ready for a journal.
