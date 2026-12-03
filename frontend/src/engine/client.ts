@@ -3,6 +3,7 @@ import { live as sharedLive, type LiveClient, type LiveMessage, type LiveStatus 
 import type { DocEvent, DocumentClient } from './client-api';
 import { newId, nowIso, type Derived, type FormChemDocument, type Id } from './model';
 import { applyOps, applyTransaction, inverseOf, makeTransaction, OpError, resolvePath, sameValue, type Op, type Transaction } from './ops';
+import { isConformerDrop, staleConformerOps, watchConformers } from './stale';
 
 export const DOCUMENTS = '/api/documents';
 export const docUrl = (id: Id, tail = ''): string => `${DOCUMENTS}/${encodeURIComponent(id)}${tail ? `/${tail}` : ''}`;
@@ -116,7 +117,12 @@ export class EngineDocumentClient implements DocumentClient {
     if (this.closed || !Array.isArray(ops) || !ops.length) return null;
     let tx: Transaction | null = null;
     try {
+      const watched = watchConformers(this.current, ops);
       tx = makeTransaction(this.current, label, ops, { origin: 'user', coalesce: opts.coalesce });
+      if (watched.size) {
+        const drops = staleConformerOps(applyTransaction(this.current, tx, { validate: false }).doc, watched);
+        if (drops.length) tx = makeTransaction(this.current, label, [...ops, ...drops], { origin: 'user', coalesce: opts.coalesce, id: tx.id });
+      }
       const done = applyTransaction(this.current, tx);
       this.current = done.doc;
       tx = done.tx;
@@ -398,7 +404,7 @@ export class EngineDocumentClient implements DocumentClient {
 
   private take(tx: Transaction): boolean {
     const i = this.pendingIndex(tx.id);
-    if (i >= 0) return this.confirm(tx.id);
+    if (i >= 0) return this.confirm(tx.id, tx);
     try {
       this.confirmed = applyTransaction(this.confirmed, tx, { validate: false }).doc;
     } catch {
@@ -415,17 +421,23 @@ export class EngineDocumentClient implements DocumentClient {
     return true;
   }
 
-  private confirm(id: Id): boolean {
+  private confirm(id: Id, echoed?: Transaction): boolean {
     const i = this.pendingIndex(id);
     if (i < 0) return false;
     const p = this.pending[i];
+    const tail = echoed && Array.isArray(echoed.ops) && echoed.ops.length > p.tx.ops.length ? echoed.ops.slice(p.tx.ops.length) : [];
+    let extra = tail.every(isConformerDrop) ? tail : [];
     try {
-      this.confirmed = applyOps(this.confirmed, p.tx.ops).doc;
+      const own = applyOps(this.confirmed, p.tx.ops).doc;
+      const more = extra.length ? applyOps(own, extra) : null;
+      this.confirmed = more ? more.doc : own;
+      extra = more ? more.ops : [];
     } catch {
       return false;
     }
     this.pending.splice(i, 1);
-    if (i > 0) this.rebase(null);
+    if (extra.length) this.rebase({ ...p.tx, id: newId('x'), label: p.tx.label, origin: 'system', ops: extra, inverse: inverseOf(extra) });
+    else if (i > 0) this.rebase(null);
     return true;
   }
 
