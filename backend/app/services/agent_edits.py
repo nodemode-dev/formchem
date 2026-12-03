@@ -851,3 +851,102 @@ def clean_layout(doc: dict, args: dict) -> tuple[list[dict], dict]:
         if before and after:
             scores[fid] = {"before": round(before.get("total", 0.0), 3), "after": round(after.get("total", 0.0), 3)}
     return ops, {"mode": how, "fragments": list(jobs), "scores": scores, "notes": notes}
+
+
+STEREO_NEXT = "the stereo tool lists the stereocentres and stereogenic double bonds with their labels"
+
+
+def _side(frag: dict, start: str, cut: tuple[str, str]) -> set[str]:
+    adj: dict[str, list[str]] = {}
+    for b in (frag.get("bonds") or {}).values():
+        if {b["a"], b["b"]} == set(cut):
+            continue
+        adj.setdefault(b["a"], []).append(b["b"])
+        adj.setdefault(b["b"], []).append(b["a"])
+    seen, stack = {start}, [start]
+    while stack:
+        for n in adj.get(stack.pop(), []):
+            if n not in seen:
+                seen.add(n)
+                stack.append(n)
+    return seen
+
+
+def _reflect(p: Point, a: Point, b: Point) -> Point:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = dx * dx + dy * dy or 1.0
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n
+    fx, fy = a[0] + t * dx, a[1] + t * dy
+    return (2 * fx - p[0], 2 * fy - p[1])
+
+
+def _centre_stereo(doc: dict, aid: str, label: str) -> tuple[list[dict], dict]:
+    from app.services.chem import stereo
+    frag, _ = locate_atom(doc, aid)
+    try:
+        out = stereo.rewedge(frag, doc.get("expansions"), centres=[aid], cip={aid: label})
+    except ValueError as exc:
+        raise EditError(f"Wedges for {aid} could not be placed ({exc}); clean_layout the structure, then retry.") from None
+    if out["cip"].get(aid) != label:
+        codes = {w["code"] for w in out["warnings"]}
+        why = "it is not a stereocentre, or its label depends on another undefined centre" if "cip_unreachable" in codes else "the wedges could not express it"
+        raise EditError(f"{aid} cannot be set to {label}: {why}; {STEREO_NEXT}, so set the other centres first.")
+    return out["tx"]["ops"], {"fragment": frag["id"], "atom": aid, "label": label, "wedges": out["changed"], "cip": out["cip"]}
+
+
+def _bond_stereo(doc: dict, bid: str, label: str) -> tuple[list[dict], dict]:
+    from app.services.chem import perceive
+    frag, bond = locate_bond(doc, bid)
+    if bond.get("order", 1) != 2:
+        raise EditError(f"{bid} is not a double bond, so it has no E or Z; {STEREO_NEXT}.")
+    expansions = doc.get("expansions")
+    now = perceive.perceive(frag, expansions).cip.get(bid)
+    info = {"fragment": frag["id"], "bond": bid, "label": label, "was": now}
+    either = (bond.get("stereo") or "none") == "either"
+    ops: list[dict] = [{"op": "set", "path": bond_path(frag["id"], bid, "stereo")}] if either else []
+    if now == label and not either:
+        return [], {**info, "moved": []}
+    a, b = bond["a"], bond["b"]
+    side_b, side_a = _side(frag, b, (a, b)), _side(frag, a, (a, b))
+    if a in side_b:
+        raise EditError(f"{bid} lies in a ring, so its geometry cannot be flipped to {label}; redraw the ring (draw_from_smiles with / and \\ bonds) instead.")
+    moving = (side_b - {b}) if len(side_b) <= len(side_a) else (side_a - {a})
+    atoms = frag["atoms"]
+    pa, pb = (atoms[a]["x"], atoms[a]["y"]), (atoms[b]["x"], atoms[b]["y"])
+    moved = {k: dict(v) for k, v in atoms.items()}
+    bonds = {k: dict(v) for k, v in (frag.get("bonds") or {}).items()}
+    if either:
+        bonds[bid].pop("stereo", None)
+    trial = {**frag, "atoms": moved, "bonds": bonds}
+    if perceive.perceive(trial, expansions).cip.get(bid) != label:
+        for k in moving:
+            moved[k]["x"], moved[k]["y"] = (_r(v) for v in _reflect((atoms[k]["x"], atoms[k]["y"]), pa, pb))
+        for k, rec in bonds.items():
+            if rec["a"] in moving and rec["b"] in moving and rec.get("stereo") in ("wedge", "hash"):
+                rec["stereo"] = "hash" if rec["stereo"] == "wedge" else "wedge"
+    else:
+        moving = set()
+    got = perceive.perceive(trial, expansions).cip.get(bid)
+    if got != label:
+        raise EditError(f"{bid} cannot be made {label}: one end carries two equal groups (not stereogenic) or a substituent lies on the bond's line; "
+                        f"clean_layout the structure, then retry ({STEREO_NEXT}).")
+    for k in sorted(moving):
+        ops += [{"op": "set", "path": atom_path(frag["id"], k, "x"), "value": moved[k]["x"]}, {"op": "set", "path": atom_path(frag["id"], k, "y"), "value": moved[k]["y"]}]
+    for k, rec in bonds.items():
+        if (rec.get("stereo") or "none") != ((frag["bonds"][k].get("stereo") or "none") if k != bid or not either else "none"):
+            ops.append({"op": "set", "path": bond_path(frag["id"], k, "stereo"), "value": rec["stereo"]})
+    return ops, {**info, "moved": sorted(moving)}
+
+
+def set_stereo(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    label = str(args.get("label") or "").strip()
+    aid, bid = str(args.get("atom") or "").strip(), str(args.get("bond") or "").strip()
+    if bool(aid) == bool(bid):
+        raise EditError(f"Give atom (a stereocentre, with label R or S) or bond (a double bond, with label E or Z), not both; {STEREO_NEXT}.")
+    if aid:
+        if label.upper() not in ("R", "S"):
+            raise EditError("A stereocentre takes label R or S.")
+        return _centre_stereo(doc, aid, label.upper())
+    if label.upper() not in ("E", "Z"):
+        raise EditError("A double bond takes label E or Z.")
+    return _bond_stereo(doc, bid, label.upper())
