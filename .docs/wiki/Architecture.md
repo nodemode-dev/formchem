@@ -3,9 +3,11 @@
 ```
 frontend/  vanilla TypeScript and Vite: engine/ (model, ops, document client, session, reactions-api), chem/ (valence, rings, formula, stoich),
            canvas/ (view, hit testing, tools, render/ with one module per object kind), app/ (menus, shell, canvas, object and reaction commands,
-           documents, window tools), ui/ (shell, menus, Home, Preferences, tool rail, Analysis and Stoichiometry panels, template library), dock/, extensions/, styles/
-backend/   FastAPI engine: core/ (config, guard, window key, seal), routers/ (system, live, library, commands, documents, chem, reactions, templates,
-           terminal, chat, extensions, mcp), services/ (model, ops, store, history, package, importers, templates, chem/ on RDKit and Indigo), data/templates/
+           documents, window tools, agent-window, agent-calls, agent-activity), ui/ (shell, menus, Home, Preferences, tool rail, Analysis and
+           Stoichiometry panels, template library, Agent activity panel, agent chip), dock/, extensions/, styles/
+backend/   FastAPI engine: core/ (config, guard, window key, seal, agent token), routers/ (system, live, library, commands, documents, chem, reactions,
+           templates, terminal, chat, extensions, mcp, agent_activity), services/ (model, ops, store, history, package, importers, templates,
+           agent_out, agent_draw, agent_edits, agent_convert, agent_log, chem/ on RDKit and Indigo), data/templates/
 src-tauri/ the desktop shell; the frozen engine runs from a folder inside the app on macOS and as a sidecar elsewhere
 ```
 
@@ -28,9 +30,19 @@ Undo and redo are engine operations: the engine applies the recorded inverse as 
 
 Windows and agents talk to the engine over a WebSocket hub. It carries the connection and the engine's state, document transactions and derived caches, the window's command catalogue, the tool calls an agent makes through the engine (`run_command`, the extension tools), consent questions and answers, and handoff notes. Agents reach drawings through the MCP server: `get_context` reads the store's open documents, and `run_command` runs the window's commands, whose changes travel the same flow as the person's.
 
+## Agents draw through the engine
+
+From 0.8.0 the drawing and edit tools build ops in the engine (`services/agent_draw.py` lays SMILES, molfiles and reaction SMILES out and finds free space; `services/agent_edits.py` holds each edit tool as a pure function from the document and the arguments to ops) and apply them with `STORE.apply` as one transaction with origin `agent` and the agent's name. From there the change travels the document flow above: broadcast to every window, which patches its mirror and its SVG, then derived. So an agent's call is one undo step in the window, and it works with no window open.
+
+Every write answers with `agent_out.write_result`: the touched structures read back from the derived cache after the transaction, and a picture. Pictures go through the bridge. The engine sends the document and its derived cache to the window as the window tool `render` (`bridge.window_call` over the live channel); the window cuts out the objects asked for and draws them with the same off-screen renderer as File > Export (`app/agent-window.ts`, `app/picture.ts`), in the person's display preferences, and rasterises the PNG itself without waiting on animation frames, so a background window still answers. With no window, a window error or no answer in 25 seconds, the engine draws the structures in the journal style with RDKit (`services/chem/depict.py`) and says so. The window tools `selection` (the person's selection) and `show` (open and activate a drawing the engine made for an agent) travel the same way. `render` and `selection` are read-only window tools, so a window without the drawing does not hold the call.
+
+## The agent call log
+
+Every tool call passes through `call_tool` in `routers/mcp.py`, which logs it in `services/agent_log.py` before and after it runs. A context variable set for the call flows through `STORE.apply` into the store's after-change hooks (`store.AFTER_CHANGE`), so each transaction is credited to the call that made it; a window command's transaction, which the window posts itself, is credited to the one writing window-tool call that is running or ended less than 1.5 seconds ago. After every change, undo and redo the hook checks which call owns the top of that drawing's undo stack and tells the windows (`agentUndoable`), so Agent Activity offers Undo on exactly that call. The log is mirrored live to every window (`agentCall`), kept in memory and appended to files in the data folder, and served under `/api/agents` ([Agent Activity](Agent-Activity)). A stopped agent is refused in `call_tool` before any tool runs.
+
 ## Guarding the engine
 
-The engine binds to 127.0.0.1. A local guard refuses requests whose Host or Origin is not local, and a window key made at each start lets only the FormChem window change settings, use the terminal dock or answer an agent's question. Saved agent choices are sealed with a key in the system keychain.
+The engine binds to 127.0.0.1. A local guard refuses requests whose Host or Origin is not local, and a window key made at each start lets only the FormChem window change settings, use the terminal dock or answer an agent's question. Saved agent choices are sealed with a key in the system keychain. From 0.8.0 the MCP endpoint also needs the agent token (`core/agent_token.py`, the file `agent-token` in the data folder), which the stdio relay and the agent configs send.
 
 ## The window
 
