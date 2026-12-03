@@ -167,6 +167,12 @@
   --fc-handle: 8px;
   --fc-sel: var(--accent-color);
   --fc-guide: #ff4f7a;
+  --fc-grid-ink: #39404e;
+  --fc-grid-faint: 0.1;
+  --fc-grid-normal: 0.19;
+  --fc-grid-strong: 0.34;
+  --fc-grid-major: 1.9;
+  --fc-grid-dots: 2.3;
   --fc-pasteboard: var(--canvas-bg);
 
   --glass-bg: color-mix(in srgb, var(--surface-2) 82%, transparent);
