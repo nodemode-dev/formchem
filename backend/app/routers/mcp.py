@@ -32,7 +32,7 @@ INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, r
                 "get_structure (SMILES, CXSMILES, InChI, InChIKey, molfile, formula, masses) and validate (the structure check). new_document, open_document, save_document and close_document handle drawings; "
                 "convert and batch_convert convert files with the same code as ./formchem convert and batch. "
                 "The window's own commands stay reachable through list_commands and run_command; reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and analysis tools "
-                "(compute_properties, stereo, substructure) work on a drawing directly; extensions_list and extension_command reach Form extensions; handoff {state: ready or question, note} tells the person where your work stands. "
+                "(compute_properties, stereo, substructure) work on a drawing directly; predict_nmr gives predicted 1H and 13C shifts and predict_spectrum places a predicted spectrum beside its structure;extensions_list and extension_command reach Form extensions; handoff {state: ready or question, note} tells the person where your work stands. "
                 "Edit tools change a drawing by id, one undo step per call, and answer with the structure and a picture: get_atoms lists the atom and bond ids; add_atom, add_bond, set_charge, set_atom, "
                 "set_stereo, replace_substructure, delete, move, scale, align, clean_layout, add_arrow, add_text and add_reaction. "
                 "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
@@ -75,6 +75,8 @@ Every change an agent makes is one undo step, so the person undoes a whole call 
 - get_structure {{doc?, object? | selection?}}: SMILES, CXSMILES, InChI, InChIKey, molfile (V3000 only when needed), formula, average and monoisotopic mass, m/z and elemental analysis per fragment. Read only.
 - validate {{doc?, object?}}: the structure check (valence, charges, undefined stereo, overlaps, wedges, isotopes, query features, R-groups) with a valid verdict; check_structure is the same check under its older name. Read only.
 - compute_properties {{doc?, object?}}: the calculated properties with their methods; properties is the same list under its older name. Read only.
+- predict_nmr {{doc?, object? | smiles, nucleus?, frequency?}}: predicted 1H or 13C shifts with confidence, uncertainty, multiplicity and a journal line (FormChem increments, its own rules and no shift database), each value with its method and version. Read only.
+- predict_spectrum {{doc?, object, nucleus?, frequency?, x?, y?}}: adds a predicted 1H or 13C spectrum beside the structure (one undo step), its multiplets, integrals or peaks linked to the atoms; the points come from the spectra data route, recomputed from the structure.
 - list_open_documents: the open drawings and which one the window shows. Read only.
 - new_document {{title?}}, open_document {{path}}, save_document {{doc?, path?}}, close_document {{doc?}}: make, open, save and close drawings; new and opened drawings show in the window.
 - convert {{input, from?, to, output?, v3000?, standardise?}}: converts structure text or a file; the result comes back as text or goes to output. batch_convert {{input_dir, to, output_dir?, standardise?, recursive?, v3000?}}: converts a folder with a failure report, as ./formchem batch does.
@@ -182,6 +184,21 @@ TOOLS = [
           "cLogP and molar refractivity (Crippen), TPSA, H-bond donors and acceptors, rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis. "
           "Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}}, read=True),
+    _tool("predict_nmr", "Predicted 1H or 13C NMR of a structure with FormChem's own increment rules (method FormChem increments, no shift database): per-atom shifts with a confidence "
+          "(high, medium, low) and an uncertainty in ppm, signals grouped by symmetry with multiplicity, J values and proton counts, a journal-style line, and warnings "
+          "(exchangeable, diastereotopic, second order, rotamers). For a fragment of a drawing (doc, object) or SMILES. Does not change the drawing. Predicted values, never measured data.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Fragment id; may be left out when the drawing has one fragment"},
+           "smiles": {"type": "string", "description": "SMILES instead of a drawing object, such as CCOC(C)=O"},
+           "nucleus": {"type": "string", "enum": ["1H", "13C", "both"], "description": "Default 1H"},
+           "frequency": {"type": "number", "description": "Spectrometer frequency in MHz for this nucleus (default 400 for 1H, 100 for 13C)"}}, read=True),
+    _tool("predict_spectrum", "Adds a predicted 1H or 13C NMR spectrum of a structure to the drawing beside it, as one undo step: a spectrum object whose source names the fragment, "
+          "method, version and frequency, with multiplets and integrals (1H) or peaks (13C) linked to the structure's atoms; the curve is recomputed from the structure, never stored. "
+          "Returns the spectrum id, the journal line and the warnings.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Fragment id from get_atoms or get_structure"},
+           "nucleus": {"type": "string", "enum": ["1H", "13C"], "description": "Default 1H"},
+           "frequency": {"type": "number", "description": "MHz; default 400 for 1H, 100 for 13C"},
+           "x": {"type": "number", "description": "Left edge in points; left out: right of the structure"}, "y": {"type": "number", "description": "Top edge in points"}},
+          ["object"]),
     _tool("convert", "Converts structures between file formats with the same code as ./formchem convert: input is structure text or the absolute path of a file; the result comes back as text, "
           "or is written to output (an absolute path; writing outside the temporary folder asks the person the first time, and an existing file is never written over). "
           "Reads SD, SMILES, CXSMILES, InChI, molfile, RXN, reaction SMILES, RD, CML, CDXML, CDX and .fchem; writes smiles, cxsmiles, sdf, molfile, inchi, inchikey, cml, rxn, rsmiles and fchem. "
@@ -328,7 +345,7 @@ TOOLS = [
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
             "draw_from_smiles", "draw_from_molfile", "draw_from_name", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
-            "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction"}
+            "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction", "predict_spectrum"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -718,6 +735,73 @@ async def t_validate(a: Agent, args: dict) -> dict:
 
 async def t_compute_properties(a: Agent, args: dict) -> dict:
     return await _same_as(a, args, t_properties)
+
+
+async def _snapshot(args: dict) -> tuple[str, dict]:
+    from app.services.store import STORE
+    doc_id, _ = await _doc_id(args)
+    s = STORE.get(doc_id)
+    with s.lock:
+        return doc_id, copy.deepcopy(s.doc)
+
+
+def _number_arg(args: dict, key: str) -> float | None:
+    v = args.get(key)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+async def t_predict_nmr(a: Agent, args: dict) -> dict:
+    from app.services.nmr import predict as nmr_predict
+    nucleus = str(args.get("nucleus") or "1H")
+    if nucleus not in ("1H", "13C", "both"):
+        raise ToolError("nucleus is 1H, 13C or both.")
+    freq = _number_arg(args, "frequency")
+    if str(args.get("smiles") or "").strip():
+        from app.services.chem import DEFAULT_BOND_LENGTH, io
+        try:
+            parsed = io.read_text(str(args["smiles"]).strip(), "smiles", DEFAULT_BOND_LENGTH, (0.0, 0.0))
+        except ValueError as exc:
+            raise ToolError(f"smiles: {exc}") from None
+        frag, exp = next((f for f in parsed.fragments if f.get("atoms")), None), None
+        if frag is None:
+            raise ToolError("The SMILES holds no structure.")
+    else:
+        doc_id, doc = await _snapshot(args)
+        frags = [k for k, o in (doc.get("objects") or {}).items() if isinstance(o, dict) and o.get("kind") == "fragment" and o.get("atoms")]
+        fid = str(args.get("object") or "").strip() or (frags[0] if len(frags) == 1 else "")
+        if fid not in frags:
+            raise ToolError("Give object, a fragment id from get_structure." if not fid else f"{fid} is not a fragment of {doc_id}.")
+        frag, exp = doc["objects"][fid], doc.get("expansions")
+    try:
+        if nucleus == "both":
+            out = await asyncio.to_thread(nmr_predict.predict_both, frag, freq, exp)
+            lines = [out["1H"]["journal"], out["13C"]["journal"]]
+        else:
+            out = await asyncio.to_thread(nmr_predict.predict, frag, nucleus, freq, exp)
+            lines = [out["journal"]] + [f"- {w['code']}: {w['text']}" for w in out["warnings"]]
+    except nmr_predict.PredictError as exc:
+        raise ToolError(str(exc)) from None
+    return _ok("\n".join(lines), out)
+
+
+async def t_predict_spectrum(a: Agent, args: dict) -> dict:
+    from app.services.nmr import document as nmr_document
+    doc_id, doc = await _snapshot(args)
+    nucleus = str(args.get("nucleus") or "1H")
+    if nucleus not in ("1H", "13C"):
+        raise ToolError("nucleus is 1H or 13C.")
+    try:
+        ops, obj, result = await asyncio.to_thread(nmr_document.spectrum_ops, doc, str(args.get("object") or ""), nucleus,
+                                                   _number_arg(args, "frequency"), _number_arg(args, "x"), _number_arg(args, "y"))
+    except nmr_document.DocumentError as exc:
+        raise ToolError(f"{exc} get_structure lists the fragment ids.") from None
+    done = await _apply(a, doc_id, f"Predict {obj['nucleus']} NMR Spectrum", ops)
+    rev = done["rev"] if done else None
+    src = obj["source"]["predicted"]
+    return _ok(f"Added predicted {obj['nucleus']} NMR spectrum {obj['id']} to {doc_id} (rev {rev}, one undo step; {src['method']} {src['version']}, {src['frequency']:g} MHz). "
+               f"spectrum_data reads its points, spectrum_peaks its linked marks.\n{result['journal']}"
+               + "".join(f"\n- {w['code']}: {w['text']}" for w in result["warnings"]),
+               {"doc": doc_id, "id": obj["id"], "rev": rev, "object": obj, "journal": result["journal"], "warnings": result["warnings"]})
 
 
 def _failures(rows: list[dict]) -> list[str]:
