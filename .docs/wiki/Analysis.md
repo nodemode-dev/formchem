@@ -4,7 +4,7 @@ From 0.6.0 the Analysis panel computes drug-like properties and the isotope patt
 
 ## The Analysis panel
 
-Open it with Analysis > Show Analysis. It follows the selection, or the whole page when nothing is selected, and is worked out only while it is open.
+Open it with Analysis > Show Analysis. It follows the selection, or the whole page when nothing is selected, and is worked out only while it is open. From 0.9.0 its Name section shows the common and systematic names above the properties ([Names](Names)), and the Analysis menu also predicts 1H and 13C NMR spectra ([Spectra and NMR](Spectra-and-NMR)).
 
 | Row | Method (the row's tooltip) |
 | --- | --- |
