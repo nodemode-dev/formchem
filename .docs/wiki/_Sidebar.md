@@ -7,6 +7,7 @@
 - [Reactions](Reactions)
 - [Stereo and Queries](Stereo-and-Queries)
 - [Analysis](Analysis)
+- [Formats and Export](Formats-and-Export)
 - [Agents](Agents)
 - [Terminal](Terminal)
 - [Extensions](Extensions)
