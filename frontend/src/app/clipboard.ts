@@ -137,10 +137,6 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
   view.root.addEventListener('contextmenu', (e) => { if (view.client) menuAt = { p: view.toDoc(e.clientX, e.clientY), at: performance.now() }; });
 
   const open = (): boolean => !!view.client && !deps.homeOpen();
-  const hasContent = (): boolean => {
-    const page = view.page();
-    return open() && !!page && (!isEmpty(view.selection()) || page.order.length > 0);
-  };
 
   const snapshot = (): { client: DocumentClient; page: Page; clip: FormChemDocument } | null => {
     const client = view.client;
@@ -411,7 +407,7 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
   }, { capture: true });
 
   const as = (id: string, label: string, format: TextFormat | 'svg' | 'png', description: string): CommandDef => ({
-    id, label: () => t(label), group: 'Edit', icon: 'copy', description, when: NEED_DRAWING, enabled: hasContent, run: () => copyAs(format),
+    id, label: () => t(label), group: 'Edit', icon: 'copy', description, when: NEED_DRAWING, enabled: open, run: () => copyAs(format),
   });
   const SCOPE = 'the selection, or the whole page when nothing is selected';
   commands.register(
@@ -448,7 +444,7 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
     copy,
     cut,
     paste,
-    canCopy: hasContent,
+    canCopy: open,
     canCut: () => open() && !isEmpty(view.selection()),
     canPaste: () => !deps.homeOpen(),
   };
