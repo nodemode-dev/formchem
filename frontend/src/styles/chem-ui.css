@@ -79,7 +79,7 @@
 .fc-check-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; border-radius: var(--radius-md); }
 .fc-check-item.is-active { background: var(--accent-wash); }
 .fc-check-item > .fc-btn[hidden] { display: none; }
-.fc-check-main { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; column-gap: 8px; width: 100%; min-height: 32px; padding: 7px 8px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); font: var(--fc-12)/1.4 var(--font-ui); text-align: left; cursor: pointer; }
+.fc-check-main { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; column-gap: var(--space-2); width: 100%; min-height: 32px; padding: 7px 8px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); font: var(--fc-12)/1.4 var(--font-ui); text-align: left; cursor: pointer; }
 .fc-check-main:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
 .fc-check-main:disabled { cursor: default; }
 .fc-check-main:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
@@ -88,7 +88,8 @@
 .fc-check-item.is-warning .fc-check-icon { color: var(--warn); }
 .fc-check-item.is-info .fc-check-icon { color: var(--text-muted); }
 .fc-check-msg { min-width: 0; overflow-wrap: anywhere; }
-.fc-check-code { color: var(--text-muted); font: var(--fc-10)/1.7 var(--font-mono); }
+.fc-check-code { grid-column: 2; min-width: 0; color: var(--text-muted); font: var(--fc-10)/1.6 var(--font-mono); overflow-wrap: anywhere; }
+.fc-check-code:empty { display: none; }
 .fc-check-status { min-height: 34px; padding: 8px 12px 10px; border-top: 1px solid var(--line-1); }
 .fc-check-panel.is-stale .fc-check-status:not(.is-shown) { visibility: hidden; }
 
