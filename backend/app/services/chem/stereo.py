@@ -41,7 +41,10 @@ def report(frag: dict, expansions: dict | None = None) -> dict:
     except Exception:
         found = []
     centres, double_bonds, axes = [], [], []
+    cumulated = perceive.not_ez_bonds(mol)
     for si in found:
+        if si.type == ST.Bond_Double and si.centeredOn in cumulated:
+            continue
         if si.type == ST.Atom_Tetrahedral:
             i = si.centeredOn
             if not conv.drawn[i]:
