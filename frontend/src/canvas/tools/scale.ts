@@ -164,6 +164,7 @@ function resizeObject(d: Draft, base: FormChemDocument, id: Id, k: number, label
     case 'image':
     case 'bracket':
     case 'tlc':
+    case 'spectrum':
     case 'table': {
       const r = objectBounds(d.doc, cur);
       if (!r) break;

@@ -117,6 +117,9 @@ function mapObject(d: Draft, obj: DocObject, f: Mapper, o: MapOpts, depth = 0): 
       if (r) boxed(r.x, r.y, r.w, r.h);
       return;
     }
+    case 'spectrum':
+      boxed(obj.x, obj.y, obj.w, obj.h);
+      return;
     case 'shape':
     case 'image':
     case 'bracket':
