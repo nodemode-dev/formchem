@@ -135,6 +135,21 @@ TOOLS = [
           "cLogP and molar refractivity (Crippen), TPSA, H-bond donors and acceptors, rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis. "
           "Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}}, read=True),
+    _tool("convert", "Converts structures between file formats with the same code as ./formchem convert: input is structure text or the absolute path of a file; the result comes back as text, "
+          "or is written to output (an absolute path; writing outside the temporary folder asks the person the first time, and an existing file is never written over). "
+          "Reads SD, SMILES, CXSMILES, InChI, molfile, RXN, reaction SMILES, RD, CML, CDXML, CDX and .fchem; writes smiles, cxsmiles, sdf, molfile, inchi, inchikey, cml, rxn, rsmiles and fchem. "
+          "Failures are reported per record.",
+          {"input": {"type": "string", "description": "Structure text, or the absolute path of a structure file"}, "from": {"type": "string", "description": "Input format when it cannot be told from the text or the extension"},
+           "to": {"type": "string", "description": "Output format: smiles, cxsmiles, sdf, molfile, inchi, inchikey, cml, rxn, rsmiles or fchem"},
+           "output": {"type": "string", "description": "Absolute path to write; left out: the result comes back as text"},
+           "v3000": {"type": "boolean", "description": "Write molfiles and SD records as V3000"},
+           "standardise": {"type": "string", "description": "default (strip salts, neutralise, canonical tautomer, largest fragment) or step names, comma separated; left out: none"}}, ["input", "to"]),
+    _tool("batch_convert", "Converts every structure file in a folder with the same code and output as ./formchem batch, into output_dir (default: a converted folder inside input_dir), "
+          "with a CSV report of failed records there. Writing outside the temporary folder asks the person the first time; a folder that already holds files is never written into. Returns a summary per file.",
+          {"input_dir": {"type": "string", "description": "Absolute path of the folder to convert"}, "to": {"type": "string", "description": "Output format, as for convert"},
+           "output_dir": {"type": "string", "description": "Absolute path of a new or empty folder for the results"},
+           "standardise": {"type": "string", "description": "default or step names, comma separated; left out: none"},
+           "recursive": {"type": "boolean", "description": "Also convert files in subfolders"}, "v3000": {"type": "boolean"}}, ["input_dir", "to"]),
     _tool("list_open_documents", "The drawings open in FormChem: id, title, path, unsaved changes, revision, fragment count and formula, and which one the window shows. get_context gives the same list with the rest of the context.",
           {}, read=True),
     _tool("new_document", "Makes a new empty drawing and shows it in the FormChem window. Returns its id for the drawing tools.",
@@ -218,7 +233,16 @@ def _mutating(name: str, args: dict) -> bool:
         return True
     if name == "handoff":
         return bool(args.get("state"))
+    if name == "convert":
+        return bool(args.get("output")) and not _temporary(args.get("output"))
+    if name == "batch_convert":
+        return not _temporary(args.get("output_dir") or f"{args.get('input_dir') or ''}/converted")
     return False
+
+
+def _temporary(path: object) -> bool:
+    from app.services import agent_convert
+    return isinstance(path, str) and bool(path.strip()) and agent_convert.in_temp(path.strip())
 
 
 def _inapp(request: Request) -> tuple[bool, str]:
@@ -575,6 +599,41 @@ async def t_validate(a: Agent, args: dict) -> dict:
 
 async def t_compute_properties(a: Agent, args: dict) -> dict:
     return await _same_as(a, args, t_properties)
+
+
+def _failures(rows: list[dict]) -> list[str]:
+    return [f"  {r['file']} " + (f"record {r['record']}" if r.get("record") != "" else "file") + (f" ({r['name']})" if r.get("name") else "") + f": {r['message']}"
+            for r in rows if r.get("status") == "failed"][:12]
+
+
+async def t_convert(a: Agent, args: dict) -> dict:
+    from app.services import agent_convert
+    try:
+        out = await asyncio.to_thread(agent_convert.convert, str(args.get("input") or ""), str(args.get("from") or "") or None, str(args.get("to") or ""),
+                                      str(args.get("output") or "").strip() or None, args.get("v3000") is True, agent_convert.steps_of(args.get("standardise")))
+    except agent_convert.ConvertError as exc:
+        raise ToolError(str(exc)) from None
+    head = (f"Converted {out['written']:,} of {out['records']:,} record{'' if out['records'] == 1 else 's'} from {out['format_in']} to {out['format_out']}"
+            + (f"; {out['failed']:,} failed" if out["failed"] else "") + (f"; standardise changed {', '.join(f'{n} by {k}' for k, n in out['standardised'].items())}" if out["standardised"] else "")
+            + (f"; wrote {', '.join(out['written_to'][:3])}" + (f" and {len(out['written_to']) - 3} more" if len(out["written_to"]) > 3 else "") if out["written_to"] else "") + ".")
+    lines = [head, *_failures(out["rows"])]
+    if out["text"] is not None:
+        lines.append(out["text"].rstrip("\n"))
+    return _ok("\n".join(lines), out)
+
+
+async def t_batch_convert(a: Agent, args: dict) -> dict:
+    from app.services import agent_convert
+    try:
+        out = await asyncio.to_thread(agent_convert.batch_convert, str(args.get("input_dir") or ""), str(args.get("to") or ""), str(args.get("output_dir") or "").strip() or None,
+                                      agent_convert.steps_of(args.get("standardise")), args.get("recursive") is True, args.get("v3000") is True)
+    except agent_convert.ConvertError as exc:
+        raise ToolError(str(exc)) from None
+    lines = [f"{len(out['files'])} file{'' if len(out['files']) == 1 else 's'}, {out['written']:,} of {out['records']:,} records written to {out['output_dir']} in {out['seconds']:.2f} s"
+             + (f"; {out['failed']:,} failed, listed in {out['report']}" if out["report"] else "") + "."]
+    lines += [f"- {Path(f['source']).name} -> {f['target']}: {f['written']:,} of {f['records']:,}" + (f", {f['failed']:,} failed" if f["failed"] else "") for f in out["files"][:40]]
+    lines += _failures([r for f in out["files"] for r in f["rows"]])
+    return _ok("\n".join(lines), out)
 
 
 async def t_draw_from_molfile(a: Agent, args: dict) -> dict:
