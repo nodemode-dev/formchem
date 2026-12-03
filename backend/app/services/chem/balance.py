@@ -4,8 +4,9 @@ from fractions import Fraction
 
 from rdkit import Chem
 
-from app.services.chem import ids, mass, perceive, warning
-from app.services.chem.reactions import coefficient
+from app.services import model
+from app.services.chem import geometry, ids, mass, perceive, warning
+from app.services.chem.reactions import ROW_BONDS, END_BONDS, _items, _walk, bond_length, coefficient, direction
 from app.services.chem.rxnio import fragments_in, plain_text
 
 PT = Chem.GetPeriodicTable()
@@ -174,6 +175,52 @@ def check(doc: dict, step: dict) -> dict:
     species_rows = [{k: r[k] for k in ("id", "role", "coefficient", "formula", "mw", "charge")} for r in rows]
     return {"step": step.get("id"), "balanced": balanced, "species": species_rows, "elements": elements, "charge": charge,
             "mass": masses, "suggestion": suggestion, "warnings": notes}
+
+
+def _skeleton(doc: dict, oid: str) -> str:
+    parts = []
+    for frag in fragments_in(doc, oid):
+        mol = Chem.RWMol(perceive.prepare(frag, doc.get("expansions")).mol)
+        for b in mol.GetBonds():
+            b.SetBondType(Chem.BondType.SINGLE)
+            b.SetIsAromatic(False)
+        for a in mol.GetAtoms():
+            a.SetFormalCharge(0)
+            a.SetIsAromatic(False)
+            a.SetNumRadicalElectrons(0)
+            a.SetNumExplicitHs(0)
+            a.SetNoImplicit(True)
+            a.SetAtomMapNum(0)
+            a.SetIsotope(0)
+        parts.append(Chem.MolToSmiles(mol, canonical=True))
+    return ".".join(sorted(parts))
+
+
+def resonance(doc: dict, page: dict) -> list[dict]:
+    style = model.resolve_style(doc)
+    out = []
+    for oid in page.get("order") or []:
+        arrow = (doc.get("objects") or {}).get(oid)
+        if not isinstance(arrow, dict) or arrow.get("kind") != "arrow" or arrow.get("type") != "resonance" or geometry.arrow_points(arrow) is None:
+            continue
+        tail, head = direction(arrow)
+        frame = geometry.Frame(tail, head)
+        bl = bond_length(doc)
+        row = [i for i in _items(doc, page, oid, frame, style) if i.t1 >= -ROW_BONDS * bl and i.t0 <= ROW_BONDS * bl]
+        before = _walk([i for i in row if i.s1 <= END_BONDS * bl], False, bl)[-1:]
+        after = _walk([i for i in row if i.s0 >= frame.length - END_BONDS * bl], True, bl)[:1]
+        if not before or not after:
+            continue
+        a, b = species(doc, before[0]), species(doc, after[0])
+        if a is None or b is None:
+            continue
+        if a["counts"] != b["counts"] or a["charge"] != b["charge"]:
+            out.append({**warning("resonance_formula", f"The structures on either side of this resonance arrow differ in formula ({a['formula']} and {b['formula']}), so they are not resonance forms."),
+                        "arrow": oid, "objects": [before[0], after[0]]})
+        elif _skeleton(doc, before[0]) != _skeleton(doc, after[0]):
+            out.append({**warning("resonance_connectivity", "The structures on either side of this resonance arrow are connected differently; resonance forms differ only in where the electrons are."),
+                        "arrow": oid, "objects": [before[0], after[0]]})
+    return out
 
 
 def coefficient_ops(path: list, step: dict, wanted: dict[str, int]) -> list[dict]:
