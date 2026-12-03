@@ -69,7 +69,7 @@ export async function importSpectrumFile(deps: SpectrumImportDeps, given?: strin
   if (box) deps.reveal(got.client, box);
   showImportReport(name, answer.format ?? 'JCAMP-DX', answer.report, true);
   const n = got.plan.objects.filter((id) => got.client.doc.objects[id]?.kind === 'spectrum').length;
-  flashHint(`${t('Inserted spectra')}: ${n}`);
+  flashHint(t(`Inserted spectra: ${n}`));
   if (!n) toast(t('The spectrum could not be placed: its file did not reach the drawing.'), 'error');
   return `Inserted ${n} spectrum object${n === 1 ? '' : 's'} from ${name} into "${got.client.doc.title || 'Untitled'}" (${got.client.id}), one undo step`;
 }
