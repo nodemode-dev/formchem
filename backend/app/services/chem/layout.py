@@ -91,7 +91,7 @@ def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None,
         near = sorted((f for f in found if f[0].hard <= least), key=lambda f: _distance(f[1], reference))
     else:
         floor = min(f[0].total for f in found) + SWITCH_MARGIN
-        near = [f for f in found if f[0].total <= floor]
+        near = [f for f in found if f[0].total <= floor] or found[:1]
     score, chosen, name = near[0]
     conf = Chem.Conformer(chosen.GetConformer())
     if mol.GetNumAtoms() <= CANDIDATE_LIMIT and shape is not None and (score.hard > 0 or not keep):
