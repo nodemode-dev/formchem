@@ -8,6 +8,7 @@ How FormChem reads and writes chemistry files and pictures, what each format kee
 - The formats
 - What each format keeps
 - Pictures and the drawing inside them
+- 3D files (0.10.0)
 - Reports
 - HTTP API
 - The window
@@ -88,6 +89,34 @@ File > Export writes pictures from the document model, never from the screen, so
 The drawing inside a picture is a plain document.json (FORMAT.md) holding one page and only the exported objects, with `meta.embedded = { "scope": "page" | "selection" | "structure", "from": "<document id>" }`. Pictures placed in the drawing are drawn into the export but left out of the embedded drawing, because their bytes are not carried. File > Open reads `.svg`, `.png`, `.pdf` and `.eps` files that hold a drawing and opens it as a new drawing with the file name as its title; the same drawing pastes back from the clipboard. "Keep the editable drawing inside the file" in the export dialog turns it off.
 
 Scope is Whole page (everything on the page, cropped to the drawing plus the margin, 6 pt by default), Selection (partly selected structures keep only the selected atoms and the bonds between them) or Each structure (one file per structure, named after the structure's name or the drawing's title and a number). Scale is a percent of real size: at 100 percent one point of the drawing is one point in the file. Gradients become their mean colour in PDF and EPS, and EPS has no transparency; a warning says so.
+
+## 3D files (0.10.0)
+
+Structure files with 3D coordinates are read by the 3D services (`backend/app/services/three_d/`), not by the formats table, because what they become is a 3D object or a conformer rather than a 2D drawing. The details are in [3D.md](3D.md).
+
+| Format | Extensions | In | Out |
+| --- | --- | --- | --- |
+| PDB | `.pdb`, `.ent` | File > Open (a new drawing), File > Import and 3D > 3D Structure File... (into the open drawing), dropped on Home: one 3D object over the file kept byte for byte, cartoon for a protein, ligands as ball and stick, waters hidden, the primary ligand focused | the original file (Export 3D Structure on the model), or a structure's conformers as PDB with MODEL records |
+| mmCIF | `.cif`, `.mmcif` | as PDB | the original file |
+| SD file with 3D coordinates | `.sdf`, `.sd` | File > Open, File > Import, 3D > 3D Structure File...: one structure per record with a 2D layout and the record's coordinates as its conformer (method `file`) | Export 3D Structure: every conformer as a record with `FORMCHEM_ENERGY`, `FORMCHEM_METHOD` and `FORMCHEM_CONFORMER` data fields, every hydrogen written |
+| Molfile with 3D coordinates | `.mol`, `.mdl` | as SD | Export 3D Structure: the shown conformer, V2000 (V3000 above 999 atoms), every hydrogen written |
+| XYZ | `.xyz` | not read | Export 3D Structure: the shown conformer, or every conformer as frames |
+| glTF binary | `.glb` | not read | 3D > Export 3D View as glTF: atoms and bonds of the 3D View as one mesh in element colours, 1 Å = 1 cm |
+
+An SD or MOL file is read for 3D when its first record has z coordinates that are not all zero and the file holds at most 200 records; any other SD or MOL file goes through the 2D reader as before, and its 3D coordinates are flattened (`coordinates_flattened`). PDB and mmCIF files are read up to 64 MB. The PNG of the 3D View is a plain picture of the view, opaque or transparent, without the drawing inside.
+
+Report items of 3D files:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `structure_3d` | info | the PDB or mmCIF model placed as a 3D object, with its atoms, chains, ligands and hidden waters |
+| `conformers_kept` | info | the file's 3D coordinates kept as the conformers of its structures |
+| `pdb_bad_lines`, `cif_bad_rows` | warn | ATOM or HETATM lines, or `atom_site` rows, with unreadable coordinates were skipped |
+| `cif_asymmetric_unit` | warn | a small-molecule CIF read in its unit cell; symmetry mates are not generated |
+| `flat_record` | warn | an SD record with 2D coordinates only; no conformer was kept |
+| `hydrogens_placed` | warn | hydrogens missing from the file were placed from the geometry |
+| `not_sanitised` | warn | a record with valence problems, read without sanitising |
+| `record_failed` | error | a record could not be read and was skipped |
 
 ## Reports
 
@@ -250,6 +279,6 @@ Timings on a two-core Linux machine: the whole corpus to every format and back i
 
 - CDXML and CDX go through Indigo, which does not carry colours, fonts (it writes Arial and Times), the bond length (it writes 30), line breaks in text (read back as spaces), curved arrows (written straight), shapes, brackets, tables, TLC plates and images, structure names and data, or R-group members on reading. Query structures cannot be written as CDX. Only files written by Indigo were tested, not files from the program that made the format.
 - Enhanced stereo is lost in CML, SMILES, InChI and SMARTS, conditions in SMILES, and every step after the first in RXN: these are limits of the formats. Abbreviations are written as their full structures in every format but `.fchem`.
-- From 0.9.0 a chemical name pasted as text opens Structure from Name with its structure (see [NAMES.md](NAMES.md)); a name the engine cannot read still becomes a text object. JCAMP-DX spectra (`.jdx`, `.dx`, `.jcamp`) open and import as spectrum objects, not structures; they are described in [SPECTRA.md](SPECTRA.md).
+- From 0.9.0 a chemical name pasted as text opens Structure from Name with its structure (see [NAMES.md](NAMES.md)); a name the engine cannot read still becomes a text object. JCAMP-DX spectra (`.jdx`, `.dx`, `.jcamp`) open and import as spectrum objects, not structures; they are described in [SPECTRA.md](SPECTRA.md). From 0.10.0 PDB and mmCIF files open as 3D objects and 3D SD and MOL files keep their coordinates as conformers (above, and [3D.md](3D.md)); XYZ and glTF are written, not read, and mmCIF is written back only as the original file.
 - EPS was checked by reopening its drawing, not by drawing it in a PostScript viewer.
 - In the desktop app the engine writes where the window says the person chose; it cannot prove a save dialog produced the path, and relies on the window key and its list of extensions.
