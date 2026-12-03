@@ -1,6 +1,7 @@
 import { mountCanvas } from './app/canvas';
 import { gridShown, onGridChange, setGridShown } from './canvas/grid';
 import { mirrorCatalogue } from './app/catalogue';
+import { mountClipboard } from './app/clipboard';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
 import { DocumentActions } from './app/documents';
 import { session } from './engine/session';
@@ -205,6 +206,7 @@ export function startApp(): ShellHosts {
     inserted: (c, frags) => canvas.inserted(c, frags),
     createOptions: () => { const preset = canvas.preset(); return { ...(preset ? { preset } : {}), style: canvas.style() }; },
   };
+  const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {} });
   let native: NativeMenus | null = null;
   let recentIds: string[] = [];
   let recentOff: () => void = () => undefined;
@@ -289,9 +291,12 @@ export function startApp(): ShellHosts {
     },
     undo: () => docs.undo(),
     redo: () => docs.redo(),
-    cut: () => undefined,
-    copy: () => undefined,
-    paste: () => undefined,
+    cut: () => clip.cut(),
+    copy: () => clip.copy(),
+    paste: () => clip.paste(),
+    canCopy: () => clip.canCopy(),
+    canCut: () => clip.canCut(),
+    canPaste: () => clip.canPaste(),
     selectAll: () => { if (canvas.view.client && !home?.isOpen()) canvas.view.selectAll(); },
     showGrid: (on?: boolean) => ({ on: setGridShown(on ?? !gridShown()) }),
     gridOn: gridShown,

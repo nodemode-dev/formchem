@@ -36,6 +36,9 @@ export interface ShellCommandDeps {
   cut(): unknown;
   copy(): unknown;
   paste(): unknown;
+  canCopy?(): boolean;
+  canCut?(): boolean;
+  canPaste?(): boolean;
   selectAll(): unknown;
   showGrid(on?: boolean): unknown;
   helpGithub(): unknown;
@@ -155,13 +158,9 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
 
     { id: 'undo', label: () => t('Undo'), group: 'Edit', keys: ['Mod+Z'], icon: 'undo', mutates: true, enabled: () => !!focusedField() || (deps.canUndo?.() ?? false), run: () => (fieldHistory('undo') ? undefined : deps.undo()) },
     { id: 'redo', label: () => t('Redo'), group: 'Edit', keys: ['Shift+Mod+Z', 'Mod+Y'], icon: 'redo', mutates: true, enabled: () => !!focusedField() || (deps.canRedo?.() ?? false), run: () => (fieldHistory('redo') ? undefined : deps.redo()) },
-    { id: 'cut', label: () => t('Cut'), group: 'Edit', icon: 'cut', when: 'A text field has focus', enabled: () => { const f = focusedField(); return !!f && hasSelection(f); }, run: fieldOr('cut', deps.cut) },
-    { id: 'copy', label: () => t('Copy'), group: 'Edit', icon: 'copy', when: 'A text field has focus', enabled: () => { const f = focusedField(); return !!f && hasSelection(f); }, run: fieldOr('copy', deps.copy) },
-    later('copy-smiles', 'Copy as SMILES', 'Edit', '0.7.0'),
-    later('copy-molfile', 'Copy as Molfile', 'Edit', '0.7.0'),
-    later('copy-inchi', 'Copy as InChI', 'Edit', '0.7.0'),
-    later('copy-svg', 'Copy as SVG', 'Edit', '0.7.0'),
-    { id: 'paste', label: () => t('Paste'), group: 'Edit', icon: 'paste', when: 'A text field has focus', enabled: () => !!focusedField(), run: fieldOr('paste', deps.paste) },
+    { id: 'cut', label: () => t('Cut'), group: 'Edit', keys: ['Mod+X'], icon: 'cut', mutates: true, description: 'Cuts the selected text in a text field, or copies the selection on the canvas (in every clipboard flavour Copy writes) and deletes it as one undo step.', when: 'Select something on the canvas first', enabled: () => { const f = focusedField(); return f ? hasSelection(f) : deps.canCut?.() ?? false; }, run: fieldOr('cut', deps.cut) },
+    { id: 'copy', label: () => t('Copy'), group: 'Edit', keys: ['Mod+C'], icon: 'copy', description: 'Copies the selected text in a text field, or the canvas selection (the whole page when nothing is selected) as FormChem data, SMILES or reaction SMILES text, a PNG and an SVG picture that carry the editable drawing, and HTML, as far as the platform allows.', when: NO_DRAWING, enabled: () => { const f = focusedField(); return f ? hasSelection(f) : deps.canCopy?.() ?? false; }, run: fieldOr('copy', deps.copy) },
+    { id: 'paste', label: () => t('Paste'), group: 'Edit', keys: ['Mod+V'], icon: 'paste', mutates: true, description: 'Pastes into a text field, or onto the canvas: FormChem data, a PNG or SVG with an embedded drawing, SMILES, CXSMILES, SMARTS, reaction SMILES, molfile, SDF, RXN, InChI, CDXML or CML text, a picture, or else plain text as a text object; at the pointer or the middle of the view, selected, as one undo step.', enabled: () => !!focusedField() || (deps.canPaste?.() ?? false), run: fieldOr('paste', deps.paste) },
     { id: 'select-all', label: () => t('Select All'), group: 'Edit', keys: ['Mod+A'], icon: 'selectAll', run: () => (fieldSelectAll() ? undefined : deps.selectAll()) },
 
     { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', description: 'Shows or hides the drawing grid on the page in this window. View > Grid > Grid Settings chooses its type, spacing, major lines and strength. On by default; the choice is remembered.', params: { on: { type: 'boolean', description: 'Show or hide the grid instead of toggling' } }, checked: () => deps.gridOn?.() ?? true, run: (p) => deps.showGrid(typeof p?.on === 'boolean' ? p.on : undefined) },
