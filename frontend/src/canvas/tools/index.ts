@@ -137,3 +137,4 @@ export { TlcTool, addSpot, rfAt } from './tlc';
 export { HandTool, ZoomTool } from './view';
 export { HOVER_KEY_MAP, hoverKey, TWO_LETTER_MS } from './hotkeys';
 export * from './transform';
+export * from './scale';
