@@ -13,14 +13,22 @@
       "perceive_reactions",
       "map_reaction",
       "export_reaction",
-      "reaction_stoichiometry"
+      "reaction_stoichiometry",
+      "properties",
+      "check_structure",
+      "stereo",
+      "substructure"
     ],
     "read_only": [
       "get_context",
       "list_commands",
       "extensions_list",
       "export_reaction",
-      "reaction_stoichiometry"
+      "reaction_stoichiometry",
+      "properties",
+      "check_structure",
+      "stereo",
+      "substructure"
     ],
     "approval_gated": [
       "run_command",
