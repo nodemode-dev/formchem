@@ -13,6 +13,7 @@ import { agentCalls, type AgentCall } from './agent-calls';
 import { commandStateChanged } from './commands-shell';
 
 const PANEL_GAP = 24;
+const PENDING_MS = 10_000;
 
 export interface AgentActivityHosts { stage: HTMLElement; docSlot: HTMLElement; view: CanvasView }
 
@@ -62,13 +63,25 @@ export function mountAgentActivity(h: AgentActivityHosts): AgentActivityPanel {
     openActivity: () => { shown.toggle(true); },
   });
 
+  const waiting = new Map<string, { ids: string[]; at: number }>();
   agentCalls.on((e) => {
-    if (e.kind !== 'call' || !e.touched.length || e.call.undone) return;
-    if (!e.call.doc || e.call.doc !== session.active?.id) return;
+    if (e.kind !== 'call' || !e.touched.length || e.call.undone || !e.call.doc) return;
     const ids = e.touched;
+    if (e.call.doc !== session.active?.id) {
+      const had = waiting.get(e.call.doc);
+      waiting.set(e.call.doc, { ids: [...(had?.ids ?? []), ...ids], at: performance.now() });
+      return;
+    }
     requestAnimationFrame(() => marks.flash(ids));
   });
-  session.onActive(() => { marks.clear(); chip.sync(); });
+  session.onActive((c) => {
+    marks.clear();
+    chip.sync();
+    const held = c ? waiting.get(c.id) : undefined;
+    if (!c || !held) return;
+    waiting.delete(c.id);
+    if (performance.now() - held.at < PENDING_MS) requestAnimationFrame(() => marks.flash(held.ids));
+  });
   shown.onToggle(() => commandStateChanged());
 
   commands.register({
