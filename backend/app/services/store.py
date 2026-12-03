@@ -107,6 +107,14 @@ def _locale() -> str | None:
     return found if isinstance(found, str) and found else None
 
 
+def _spectrum_bytes(data: bytes) -> bool:
+    try:
+        from app.services.spectra.document import sniff
+    except Exception:
+        return False
+    return sniff(data)
+
+
 class Store:
     def __init__(self) -> None:
         self.sessions: dict[str, Session] = {}
@@ -147,8 +155,10 @@ class Store:
     def add_media(self, doc_id: str, data: bytes, name: str) -> dict:
         s = self.get(doc_id)
         found = package.sniff_image(data)
+        if found is None and _spectrum_bytes(data):
+            found = {"mime": "chemical/x-jcamp-dx"}
         if found is None:
-            raise StoreError("FormChem places PNG, JPEG, GIF, WebP and SVG pictures.")
+            raise StoreError("FormChem places PNG, JPEG, GIF, WebP and SVG pictures and JCAMP-DX spectra.")
         media = {"name": files.safe_name(name, "Image"), "mime": found["mime"], "bytes": len(data),
                  **({"w": found["w"], "h": found["h"]} if "w" in found else {}), "sha256": hashlib.sha256(data).hexdigest()}
         with s.lock:
@@ -206,10 +216,10 @@ class Store:
             return await self.recover(recovered)
         if importers.can_import(p):
             try:
-                doc, warnings = await asyncio.to_thread(importers.import_file, p)
+                doc, media, warnings = await asyncio.to_thread(importers.import_with_media, p)
             except importers.ImportFailed as exc:
                 raise StoreError(str(exc)) from exc
-            s = self.add(doc, dirty=True)
+            s = self.add(doc, media, dirty=True)
             _remember(p)
             await self._announce("opened", s)
             return {**self.info(s), "imported": str(p), "warnings": warnings, "report": doc["meta"]["imported"].get("report", [])}
