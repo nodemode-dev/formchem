@@ -1,8 +1,15 @@
-import type { Units } from '../engine/model';
+import { newId, type Units } from '../engine/model';
 import { t } from '../i18n';
 import { el, q, setClass, setHidden, setStyleVar, setText, setTitle } from '../ui/dom';
 import { local, setLocal } from '../ui/prefs/store';
+import { fmt } from './render/geom';
+import { Keyed, svgEl } from './render/svg';
 import type { CanvasView } from './view';
+
+export interface Guide { id: string; axis: 'x' | 'y'; at: number }
+
+const GRAB_PX = 4;
+const GUIDE_REACH = 1e5;
 
 export const RULERS_KEY = 'formchem.showRulers';
 export const RULER_UNITS_KEY = 'formchem.rulerUnits';
@@ -32,6 +39,7 @@ interface Axis {
   minor: string;
   mid: string;
   markerAt: number;
+  notches: Map<string, { node: HTMLElement; pos: number }>;
 }
 
 export function niceStep(min: number): number {
@@ -56,15 +64,27 @@ export class Rulers {
   private override: Units | 'doc' = 'doc';
   private offClient: (() => void) | null = null;
   private pointerIn = false;
+  private readonly guides = new Map<string, Guide[]>();
+  private readonly guideLayer: SVGGElement;
+  private readonly guideNodes: Keyed<SVGGElement>;
+  private drag: { pointer: number; guide: Guide; ruler: HTMLElement } | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly view: CanvasView) {
     this.root = el(HTML);
     this.corner = q<HTMLButtonElement>(this.root, '.fc-ruler-corner');
     const axis = (sel: string, horizontal: boolean): Axis => {
       const ruler = q(this.root, sel);
-      return { horizontal, ruler, ticks: q(ruler, '.fc-ruler-ticks'), marker: q(ruler, '.fc-ruler-marker'), pool: [], key: '', major: '', minor: '', mid: '', markerAt: NaN };
+      return { horizontal, ruler, ticks: q(ruler, '.fc-ruler-ticks'), marker: q(ruler, '.fc-ruler-marker'), pool: [], key: '', major: '', minor: '', mid: '', markerAt: NaN, notches: new Map() };
     };
     this.axes = [axis('.fc-ruler.is-h', true), axis('.fc-ruler.is-v', false)];
+    this.guideLayer = view.docLayer('fc-guides is-off');
+    this.guideNodes = new Keyed(this.guideLayer, (id) => svgEl('g', { 'data-guide': id }));
+    for (const a of this.axes) {
+      a.ruler.addEventListener('pointerdown', (e) => this.down(e, a));
+      a.ruler.addEventListener('pointermove', (e) => this.move(e));
+      a.ruler.addEventListener('pointerup', (e) => this.up(e));
+      a.ruler.addEventListener('pointercancel', (e) => this.up(e));
+    }
     const saved = local(RULER_UNITS_KEY);
     if (saved && (UNIT_CYCLE as string[]).includes(saved)) this.override = saved as Units | 'doc';
     setStyleVar(host, '--fc-ruler-size', `${RULER_PX}px`);
@@ -96,7 +116,107 @@ export class Rulers {
     for (const a of this.axes) a.key = '';
     if (on) this.layout();
     setClass(this.host, 'has-rulers', on);
+    setClass(this.guideLayer, 'is-off', !on);
     setHidden(this.root, !on);
+    this.emit();
+  }
+
+  guideCount(): number { return this.list().length; }
+
+  clearGuides(): void {
+    this.list().length = 0;
+    this.syncGuides();
+    this.emit();
+  }
+
+  private list(): Guide[] {
+    const key = this.view.client?.id ?? '';
+    let l = this.guides.get(key);
+    if (!l) this.guides.set(key, (l = []));
+    return l;
+  }
+
+  private syncGuides(): void {
+    const keep = new Set<string>();
+    const [h, v] = this.axes;
+    for (const g of this.list()) {
+      keep.add(g.id);
+      const at = fmt(g.at);
+      const a = g.axis === 'x'
+        ? { x1: at, x2: at, y1: String(-GUIDE_REACH), y2: String(GUIDE_REACH), class: 'fc-guide' }
+        : { x1: String(-GUIDE_REACH), x2: String(GUIDE_REACH), y1: at, y2: at, class: 'fc-guide' };
+      this.guideNodes.patch(g.id, [{ tag: 'line', a }]);
+      const ax = g.axis === 'x' ? h : v;
+      if (!ax.notches.has(g.id)) {
+        const node = el('<div class="fc-ruler-notch"></div>');
+        ax.ruler.appendChild(node);
+        ax.notches.set(g.id, { node, pos: NaN });
+      }
+    }
+    this.guideNodes.keep(keep);
+    for (const ax of this.axes) {
+      for (const [id, n] of ax.notches) if (!keep.has(id)) { n.node.remove(); ax.notches.delete(id); }
+    }
+    this.placeNotches();
+  }
+
+  private placeNotches(): void {
+    const v = this.view.viewport();
+    const byId = new Map(this.list().map((g) => [g.id, g]));
+    for (const ax of this.axes) {
+      for (const [id, n] of ax.notches) {
+        const g = byId.get(id);
+        if (!g) continue;
+        const pos = Math.round(g.at * v.zoom + (ax.horizontal ? v.x : v.y));
+        if (pos === n.pos) continue;
+        n.pos = pos;
+        n.node.style.transform = ax.horizontal ? `translate3d(${pos}px,0,0)` : `translate3d(0,${pos}px,0)`;
+      }
+    }
+  }
+
+  private down(e: PointerEvent, a: Axis): void {
+    if (e.button !== 0 || this.drag || !this.view.client) return;
+    e.preventDefault();
+    const r = this.view.root.getBoundingClientRect(), v = this.view.viewport();
+    const s = a.horizontal ? e.clientX - r.left : e.clientY - r.top;
+    const pick: Guide['axis'] = a.horizontal ? 'x' : 'y';
+    let g = this.list().find((x) => x.axis === pick && Math.abs(x.at * v.zoom + (pick === 'x' ? v.x : v.y) - s) <= GRAB_PX);
+    if (!g) {
+      const p = this.view.toDoc(e.clientX, e.clientY);
+      g = a.horizontal ? { id: newId('g'), axis: 'y', at: p[1] } : { id: newId('g'), axis: 'x', at: p[0] };
+      this.list().push(g);
+    }
+    a.ruler.setPointerCapture(e.pointerId);
+    this.drag = { pointer: e.pointerId, guide: g, ruler: a.ruler };
+    setClass(this.root, 'is-dragging', true);
+    this.syncGuides();
+  }
+
+  private move(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || d.pointer !== e.pointerId) { this.track(e); return; }
+    const p = this.view.toDoc(e.clientX, e.clientY);
+    d.guide.at = Math.round((d.guide.axis === 'x' ? p[0] : p[1]) * 100) / 100;
+    this.syncGuides();
+    this.track(e);
+  }
+
+  private up(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || d.pointer !== e.pointerId) return;
+    this.drag = null;
+    setClass(this.root, 'is-dragging', false);
+    if (d.ruler.hasPointerCapture(e.pointerId)) d.ruler.releasePointerCapture(e.pointerId);
+    const r = this.view.root.getBoundingClientRect();
+    const s = d.guide.axis === 'x' ? e.clientX - r.left : e.clientY - r.top;
+    const max = d.guide.axis === 'x' ? r.width : r.height;
+    if (e.type === 'pointercancel' || s < RULER_PX || s > max) {
+      const l = this.list();
+      const i = l.indexOf(d.guide);
+      if (i >= 0) l.splice(i, 1);
+    }
+    this.syncGuides();
     this.emit();
   }
 
@@ -117,6 +237,7 @@ export class Rulers {
     this.offClient?.();
     const c = this.view.client;
     this.offClient = c ? c.on((e) => { if (e.type === 'tx' || e.type === 'reset') this.layout(); }) : null;
+    this.syncGuides();
     this.layout();
   }
 
@@ -137,6 +258,7 @@ export class Rulers {
     setTitle(this.corner, this.override === 'doc' ? t('Ruler units follow the drawing; click to change') : t('Ruler units; click to change'));
     this.layoutAxis(this.axes[0], v.x, v.zoom, size.w, unit);
     this.layoutAxis(this.axes[1], v.y, v.zoom, size.h, unit);
+    this.placeNotches();
   }
 
   private layoutAxis(a: Axis, origin: number, zoom: number, length: number, unit: Units): void {
