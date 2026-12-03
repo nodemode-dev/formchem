@@ -1,9 +1,12 @@
 import gzip
+import io as stdio
+import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
-from rdkit import Chem
+from rdkit import Chem, RDLogger, rdBase
 from rdkit.Chem import rdChemReactions
 
 from app.services.chem import ids, io, perceive
@@ -94,6 +97,27 @@ def _first_line(text: str) -> str:
     return next((l.strip() for l in text.splitlines()), "")
 
 
+NOISE = ("****", "Violation occurred", "Failed Expression", "Stacktrace", "----------", "Post-condition", "Pre-condition", "Invariant Violation")
+
+
+def explain(parse: Callable[[], object]) -> str:
+    buf = stdio.StringIO()
+    old = sys.stderr
+    rdBase.LogToPythonStderr()
+    RDLogger.EnableLog("rdApp.error")
+    sys.stderr = buf
+    try:
+        parse()
+    except Exception as exc:
+        buf.write(f"\n{exc}\n")
+    finally:
+        sys.stderr = old
+        RDLogger.DisableLog("rdApp.*")
+    lines = [re.sub(r"^\[\d\d:\d\d:\d\d\]\s*", "", l).strip() for l in buf.getvalue().splitlines()]
+    kept = [l for l in lines if l and not l.startswith(NOISE)]
+    return "; ".join(dict.fromkeys(kept))[:240]
+
+
 def _problem(mol: Chem.Mol | None) -> str:
     if mol is None:
         return "not readable"
@@ -114,8 +138,8 @@ def _sdf(text: str, start: int) -> Iterator[Record]:
             yield Record(start + i, mol, name, io._data(mol))
             continue
         block = supplier.GetItemText(i)
-        loose = Chem.MolFromMolBlock(block, sanitize=False, strictParsing=False)
-        yield Record(start + i, None, _first_line(block), {}, _problem(loose))
+        why = explain(lambda: Chem.MolFromMolBlock(block, sanitize=True, strictParsing=False))
+        yield Record(start + i, None, _first_line(block), {}, why or _problem(Chem.MolFromMolBlock(block, sanitize=False, strictParsing=False)))
 
 
 def _smiles(text: str, start: int) -> Iterator[Record]:
@@ -129,9 +153,9 @@ def _smiles(text: str, start: int) -> Iterator[Record]:
             name = mol.GetProp("_Name").strip() if mol.HasProp("_Name") else ""
             yield Record(start + n, mol, name)
             continue
-        loose = Chem.MolFromSmiles(line, io._smiles_params(False))
         parts = line.split(None, 1)
-        yield Record(start + n, None, parts[1].strip() if len(parts) > 1 else "", {}, "not a valid SMILES" if loose is None else _problem(loose))
+        why = explain(lambda: Chem.MolFromSmiles(line, params))
+        yield Record(start + n, None, parts[1].strip() if len(parts) > 1 else "", {}, why or "not a valid SMILES")
 
 
 def _inchi(text: str, start: int) -> Iterator[Record]:
@@ -211,7 +235,8 @@ def _own_records(path: str | Path, fmt: str | None = None) -> Iterator[Record]:
         text = read_text(path)
         mol = Chem.MolFromMolBlock(text, sanitize=True, removeHs=True, strictParsing=False)
         if mol is None:
-            yield Record(0, None, _first_line(text), {}, _problem(Chem.MolFromMolBlock(text, sanitize=False, strictParsing=False)))
+            why = explain(lambda: Chem.MolFromMolBlock(text, sanitize=True, strictParsing=False))
+            yield Record(0, None, _first_line(text), {}, why or _problem(Chem.MolFromMolBlock(text, sanitize=False, strictParsing=False)))
         else:
             yield Record(0, mol, mol.GetProp("_Name").strip() if mol.HasProp("_Name") else "")
         return
