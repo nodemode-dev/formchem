@@ -677,7 +677,9 @@ export class CanvasView {
       }
       const corners = at ? scaleHandles(this.doc, this.sel, this.vp.zoom).map((h) => this.toScreen(h.at)) : [];
       for (const [x, y] of corners) d += `M${(x - s).toFixed(1)} ${(y - s).toFixed(1)}h${2 * s}v${2 * s}h${-2 * s}Z`;
-      if (corners.length === 4) {
+      const only = this.sel.objects.size === 1 ? `${[...this.sel.objects][0]}/` : '';
+      const boxed = !!only && [...this.sel.atoms, ...this.sel.bonds].every((k) => k.startsWith(only));
+      if (corners.length === 4 && !boxed) {
         frame = corners.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('') + 'Z';
       }
     }

@@ -12,7 +12,7 @@ export const SCALE_MAX = 20;
 export const SCALE_STEP = 1.1;
 export const SCALE_HANDLE_PAD_PX = 8;
 const MIN_EXTENT = 0.5;
-const EPS = 1e-3;
+const EPS = 0.006;
 
 export type ScaleCorner = 'nw' | 'ne' | 'se' | 'sw';
 export interface ScaleHandle { corner: ScaleCorner; fx: 0 | 1; fy: 0 | 1; base: Point; at: Point }
@@ -40,7 +40,7 @@ const LABELS: Partial<Record<string, StyleKey[]>> = {
   orbital: ['line_width'],
 };
 
-const round = (v: number): number => Math.round(v * 1000) / 1000;
+const round = (v: number): number => Math.round(v * 100) / 100;
 export const clampScale = (k: number): number => Math.min(SCALE_MAX, Math.max(SCALE_MIN, k));
 
 function holdsFragment(doc: FormChemDocument, id: Id, depth = 0): boolean {
