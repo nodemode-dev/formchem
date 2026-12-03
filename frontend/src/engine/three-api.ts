@@ -55,6 +55,8 @@ export interface ChainInfo { id: string; residues: number; polymer: string; sequ
 export interface StructureSummary { models: number; atoms: number; residues: number; chains: ChainInfo[]; ligands: LigandInfo[]; waters: number; warnings: Warning3d[] }
 export interface ParseAnswer { format: string; name: string; title: string; idCode: string; summary: StructureSummary }
 export interface OpenAnswer extends Changed3d { media: Id | null; format: string; summary: StructureSummary | null; object: Model3dObject | null }
+export interface LigandAnswer extends Changed3d { fragment: Id | null; ligand: LigandInfo | null; bonds: string; smiles: string; engine: string; warnings: Warning3d[] }
+export interface FileAnswer { format: string; text: string; filename: string; count: number; conformer: string | null }
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -243,6 +245,27 @@ export const threeApi = {
       summary: isRec(r.summary) ? summary(r.summary) : null,
       object: isRec(r.object) ? (r.object as unknown as Model3dObject) : null,
     };
+  },
+
+  async extractLigand(doc: Id, object: Id, opts: { ligand?: string; page?: Id; x?: number; y?: number } = {}): Promise<LigandAnswer> {
+    const r = await post<Rec>(base(doc, 'extract-ligand'), withClient({ object, ...opts }));
+    const l = isRec(r.ligand) ? r.ligand : null;
+    return {
+      ...changed(r),
+      fragment: typeof r.fragment === 'string' ? r.fragment : null,
+      ligand: l ? { het: str(l.het), chain: str(l.chain), resseq: num(l.resseq) ?? 0, name: str(l.name), atoms: num(l.atoms) ?? 0, key: str(l.key, str(l.het)) } : null,
+      bonds: str(r.bonds),
+      smiles: str(r.smiles),
+      engine: str(r.engine),
+      warnings: warnings(r.warnings),
+    };
+  },
+
+  async file(doc: Id, object: Id, format: MolFormat, conformer?: Id | 'all'): Promise<FileAnswer> {
+    const q = [`object=${seg(object)}`, `format=${format}`, 'as=json'];
+    if (conformer) q.push(`conformer=${seg(conformer)}`);
+    const r = await get<Rec>(`${base(doc, 'molblock')}?${q.join('&')}`);
+    return { format: str(r.format, format), text: str(r.text), filename: str(r.filename), count: num(r.count) ?? 1, conformer: typeof r.conformer === 'string' ? r.conformer : null };
   },
 };
 
