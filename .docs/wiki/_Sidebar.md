@@ -9,6 +9,7 @@
 - [Stereo and Queries](Stereo-and-Queries)
 - [Analysis](Analysis)
 - [Names](Names)
+- [Spectra and NMR](Spectra-and-NMR)
 - [Formats and Export](Formats-and-Export)
 - [Clipboard](Clipboard)
 - [Command Line](Command-Line)
