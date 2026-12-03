@@ -317,7 +317,10 @@ function commitCell(input: HTMLInputElement): void {
     if (parsed === undefined || (key === 'purity_pct' && parsed !== null && (parsed <= 0 || parsed > 100))) { input.value = typedOf(row, key); return; }
     value = parsed === 0 && key !== 'equiv' ? null : parsed;
   }
-  commit(componentEdit(source.doc, view.entry.ref, comp, key, value), t('Edit Stoichiometry'));
+  const ops = componentEdit(source.doc, view.entry.ref, comp, key, value);
+  const scaleSet = view.entry.step.stoich?.scale_mmol !== undefined;
+  if (ops.length && row.limiting && scaleSet && value !== null && (key === 'mass_mg' || key === 'volume_ml')) ops.push(...stepEdit(source.doc, view.entry.ref, 'scale_mmol', null));
+  commit(ops, t('Edit Stoichiometry'));
 }
 
 function commitStep(control: HTMLInputElement | HTMLSelectElement): void {
@@ -386,7 +389,7 @@ export function insertStoichTable(): Id | null {
 }
 
 function engineUrl(docId: Id, ref: StepRef): string {
-  return `/api/docs/${encodeURIComponent(docId)}/reactions/${encodeURIComponent(ref.reaction)}/steps/${encodeURIComponent(ref.step)}/stoich`;
+  return `/api/documents/${encodeURIComponent(docId)}/reactions/${encodeURIComponent(ref.reaction)}/steps/${encodeURIComponent(ref.step)}/stoich`;
 }
 
 function engineWeights(raw: unknown): Record<Id, number> {

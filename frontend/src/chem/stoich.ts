@@ -178,8 +178,9 @@ export function computeStoich(
     lim = measured.sort((a, b) => (a.mmol as number) / a.coef - (b.mmol as number) / b.coef)[0] ?? reactants[0];
   }
   const scale = pos(data.scale_mmol);
-  if (lim && lim.mmol === null && scale !== null) { lim.mmol = scale; lim.source = 'scale'; }
-  const ref = lim?.mmol ?? null;
+  const limEquiv = lim ? pos(lim.typed.equiv) : null;
+  const ref = scale ?? (lim && lim.mmol !== null ? lim.mmol / (limEquiv ?? 1) : null);
+  if (lim && scale !== null) { lim.mmol = scale * (limEquiv ?? 1); lim.source = 'scale'; }
   if (lim) lim.limiting = true;
 
   for (const r of inputs) {
