@@ -28,30 +28,28 @@
 
 ## Features
 
-FormChem 0.2.0 is the FormAI family shell on a local engine: it looks and behaves like the other apps before the first bond is drawn.
+FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas with the mouse or the keyboard, and the chemistry engine checks and measures every change.
 
 <table>
   <tr>
-    <td width="33%" valign="top"><h3>Home</h3>Start, Recent, Templates, Databases and Trash in one overlay, opened from the brand in the title bar, with a hero you can drop a structure file on.</td>
-    <td width="33%" valign="top"><h3>Preferences</h3>One dialog with a section rail for General, Interface, Drawing, Chemistry, 3D, Files, Network and Plugins, kept by the engine between launches.</td>
-    <td width="33%" valign="top"><h3>Menus</h3>Twelve menus in the window with full keyboard use and right-click menus, or on macOS the native menu bar with a Menus in Window switch.</td>
+    <td width="33%" valign="top"><h3>Drawings</h3><code>.fchem</code> documents kept by the engine, with undo per drawing (one step per gesture, command or agent call), autosave, Save, Save As, Save a Copy and Recent on Home. Molfile, SDF, RXN, SMILES, InChI, CML and CDXML files open as new drawings.</td>
+    <td width="33%" valign="top"><h3>Canvas and tools</h3>A tool rail with selection and lasso, ten bond kinds, chains, benzene and rings of 3 to 8, atom labels, text, eraser, hand and zoom. Structures render in the 1996 journal style with bundled Arimo, and the canvas patches only what changed.</td>
+    <td width="33%" valign="top"><h3>Hover keys</h3>Point at an atom or a bond and press a key: elements and two-letter symbols, charges, radicals, chains of 1 to 9 carbons, rings, phenyl, bond orders, wedges, hashes and double-bond placement. Arrow keys and Enter draw without the mouse.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><h3>Find a Command</h3>One palette over the single command catalogue that also feeds the menus, the keyboard map and the agents. Commands for later versions show as off.</td>
-    <td width="33%" valign="top"><h3>Terminal and agent dock</h3>Shell, Claude Code, Codex, Cursor and Antigravity tabs and a Chat pane, with a question before an outside agent changes anything.</td>
-    <td width="33%" valign="top"><h3>Form extensions</h3>Extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel, and ask before they read a document.</td>
+    <td width="33%" valign="top"><h3>Chemistry engine</h3>RDKit in the engine works out canonical SMILES, CXSMILES, InChI, InChIKey, formula and masses after each change, flags valence problems on the canvas, and powers Clean Up, Lay Out and Check Structure.</td>
+    <td width="33%" valign="top"><h3>Analysis panel</h3>Formula, molecular weight, exact mass, m/z for charged species and elemental analysis for the selection or the whole page, with the formula in the status bar.</td>
+    <td width="33%" valign="top"><h3>Arrange and style</h3>Duplicate, delete, flip, rotate, align and distribute the selection; Drawing preferences set the default style and its bond length, widths and label size; element colours, carbon labels and stereo labels on request.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><h3>MCP server</h3>Six tools over HTTP and stdio let Claude Code, Codex, Cursor and Antigravity read the window's commands and run them as you would.</td>
-    <td width="33%" valign="top"><h3>26 interface languages</h3>The window follows your language across English and 25 others; a string not yet translated shows in English.</td>
-    <td width="33%" valign="top"><h3>Help and updates</h3>About, Keyboard Shortcuts, System Info, Report an Issue and Check for Updates, with the choice to skip a version.</td>
+    <td width="33%" valign="top"><h3>MCP server</h3>Six tools over HTTP and stdio: agents see the open drawings with their formulas, insert structures from SMILES and run the same commands as the menus.</td>
+    <td width="33%" valign="top"><h3>The family shell</h3>Home, Preferences, twelve menus with full keyboard use, Find a Command, the terminal and agent dock, Help and updates, in 26 interface languages.</td>
+    <td width="33%" valign="top"><h3>Form extensions</h3>Extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel, and ask before they read or change a drawing.</td>
   </tr>
 </table>
 
 ### Coming next
 
-- The `.fchem` document format and the chemistry engine
-- A drawing canvas for structures, bonds, rings and labels
 - Reactions, arrows and annotations
 - Stereochemistry, query structures and analysis
 - Reading and writing the common chemical file formats
@@ -61,7 +59,7 @@ FormChem 0.2.0 is the FormAI family shell on a local engine: it looks and behave
 
 ## Built for agents
 
-The engine's MCP server drives the same command catalogue as the window through six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`. Reading is always open; the window asks before an outside agent changes anything. The chemistry tools arrive with the chemistry.
+The engine's MCP server drives the same command catalogue as the window through six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`. Reading is always open; the window asks before an outside agent changes anything. `get_context` lists the open drawings with their formulas, and `run_command insert-smiles {"smiles": "c1ccccc1O"}` puts a structure on the canvas as one undo step. Dedicated drawing tools for agents arrive in 0.8.0.
 
 ```sh
 ./formchem agents install    # writes .mcp.json, .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
@@ -80,7 +78,7 @@ FormChem hosts Form extensions (Form Extension Contract, API 1): FormPortal inst
 - **Engine:** a FastAPI service holds every document; each change is a JSON op with an inverse, broadcast to every window and agent. RDKit and Indigo are the chemistry core.
 - **Window:** vanilla TypeScript and Vite, with an inline-SVG icon set and no UI framework.
 - **Desktop:** a Tauri 2 shell around the same window, with the engine frozen as a sidecar.
-- **Format:** `.fchem` is a zip package around `document.json`, to be specified in `docs/FORMAT.md` before the engine model is written.
+- **Format:** `.fchem` is a zip package around `document.json`, specified in [`docs/FORMAT.md`](docs/FORMAT.md), which both the engine and the window implement.
 
 ## Run it from source
 
@@ -98,7 +96,7 @@ cd formchem
 `./formchem desktop dev` opens the desktop window instead. On Windows use `formchem.bat install` and `formchem.bat`. The engine listens on `127.0.0.1:8220` (MCP at `/mcp`); `FORMCHEM_DATA_DIR` moves the data folder from `~/formchem`.
 
 > [!IMPORTANT]
-> **Status:** in development, and the repository is private until the first release. This version is the family skeleton and shell: Home, Preferences, menus, the dock and extensions work, and there is no chemistry drawing yet. Nothing is built or released for download yet.
+> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures; reactions, export, stereo tools and 3D come in later versions. Nothing is built or released for download yet.
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to FormCompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`.docs/BRANCHING.md`](.docs/BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
 
@@ -107,7 +105,7 @@ cd formchem
 | Path | What it is |
 |---|---|
 | `backend/` | FastAPI engine: documents, live channel, terminal dock, extensions, MCP |
-| `frontend/` | Vanilla TypeScript and Vite window: shell, menus, Home, Preferences, dock |
+| `frontend/` | Vanilla TypeScript and Vite window: the drawing canvas and tools, shell, menus, Home, Preferences, dock |
 | `setup/` | Install, boot, build, freeze and agent setup scripts |
 | `src-tauri/` | Desktop shell and the engine sidecar |
 
