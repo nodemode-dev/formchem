@@ -35,7 +35,7 @@ function rulerCommands(rulers: Rulers): CommandDef[] {
 function darkPageCommand(): CommandDef {
   return {
     id: 'dark-page', label: () => t('Dark Page'), group: 'View', icon: 'moon',
-    description: 'Shows the drawing page dark with light bonds and labels, keeping element colours recognisable and pictures as they are. It only changes how the page looks on screen in this window and the others on this device; exports, printing and copies keep the real colours. On by default; the choice is remembered.',
+    description: 'Shows the drawing page dark with light bonds and labels, keeping element colours recognisable and pictures close to their real colours. It only changes how the page looks on screen in this window and the others on this device; exports, printing and copies keep the real colours. On by default; the choice is remembered.',
     params: { on: { type: 'boolean', description: 'Turn the dark page on or off instead of toggling' } },
     checked: darkPageOn,
     run: (p) => ({ on: typeof p?.on === 'boolean' ? setDarkPage(p.on) : toggleDarkPage() }),
