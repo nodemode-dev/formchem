@@ -2,7 +2,7 @@ import { fragmentsTouched, isEmpty } from '../canvas/selection';
 import { commands } from '../commands/registry';
 import type { FormChemDocument, Id } from '../engine/model';
 import { STANDARDISE_STEPS, standardiseApi, type StandardiseResult } from '../engine/standardise-api';
-import { t } from '../i18n';
+import { language, t } from '../i18n';
 import { askStandardise } from '../ui/standardise-dialog';
 import { toast } from '../ui/toast';
 import type { ChemHost } from './chem-commands';
@@ -40,7 +40,7 @@ function stepsOf(v: unknown): string[] | null {
 }
 
 function summary(res: StandardiseResult): string {
-  const changed = res.steps.filter((s) => s.changed).map((s) => t(s.label).toLowerCase());
+  const changed = res.steps.filter((s) => s.changed).map((s) => (language() === 'en' ? s.label.toLowerCase() : t(s.label)));
   return `${t('Standardised')}: ${changed.join(', ')}`;
 }
 
