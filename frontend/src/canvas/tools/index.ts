@@ -123,6 +123,7 @@ export { CaptionTool, nextCompoundNumber } from './caption';
 export { ChainTool } from './chain';
 export { CurvedArrowTool, arcMid, bendThrough, anchorPoint } from './curved';
 export { EraserTool } from './eraser';
+export { dragHandle, handleAt, handledObject, objectHandles, HANDLE_CURSORS, type HandleKind, type ObjectHandle } from './handles';
 export { ImageTool, placeImage, setMediaUploader, uploadMedia, type MediaUpload, type MediaUploader } from './image';
 export { ElementTool, LabelTool, TextTool } from './label';
 export { LineTool } from './line';
