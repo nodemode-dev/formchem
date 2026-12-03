@@ -254,7 +254,7 @@ function backgroundItems(host: CanvasMenuHost, temp: Temp[]): MenuItem[] {
   const zout = cmdOr('zoom-out', temp, { label: () => t('Zoom Out'), run: () => host.zoomOut() });
   const fit = cmdOr('zoom-fit', temp, { label: () => t('Fit to Window'), run: () => host.zoomFit() });
   const actual = cmdOr('zoom-100', temp, { label: () => t('Actual Size'), run: () => host.zoom100() });
-  return ['paste', all, '-', zin, zout, fit, actual, '-', 'show-grid'];
+  return ['paste', all, '-', zin, zout, fit, actual, '-', 'show-grid', 'dark-page'];
 }
 
 export function canvasMenuItems(host: CanvasMenuHost, hit: Hit): { items: MenuItem[]; temp: Temp[] } {
