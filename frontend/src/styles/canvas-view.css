@@ -3,13 +3,18 @@
 .fc-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-line); }
 .fc-canvas-paper { position: absolute; left: 0; top: 0; z-index: var(--z-base); width: 0; height: 0; transform-origin: 0 0; background-color: #ffffff; box-shadow: 0 0 0 1px var(--line-0), var(--shadow-md); pointer-events: none; will-change: transform; }
 .fc-canvas-paper[hidden] { display: none; }
-.fc-stage:not(.is-gridless) .fc-canvas-paper {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--grid-color) 30%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--grid-color) 30%, transparent) 1px, transparent 1px);
-  background-size: var(--fc-grid-step, 9.6px) var(--fc-grid-step, 9.6px);
-  background-position: -0.5px -0.5px;
-}
+.fc-canvas-grid { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; color: var(--fc-grid-ink); pointer-events: none; --fc-grid-a: var(--fc-grid-normal); }
+.fc-canvas-grid[data-off], .fc-stage.is-gridless .fc-canvas-grid, .fc-canvas-grid[data-mode="page"] .fc-grid-tiles { display: none; }
+.fc-canvas-grid[data-strength="faint"] { --fc-grid-a: var(--fc-grid-faint); }
+.fc-canvas-grid[data-strength="strong"] { --fc-grid-a: var(--fc-grid-strong); }
+.fc-canvas-grid path { fill: none; stroke: currentColor; stroke-width: 1; }
+.fc-canvas-grid[data-crisp] path { shape-rendering: crispEdges; }
+.fc-canvas-grid .fc-grid-minor { opacity: var(--fc-grid-a); }
+.fc-canvas-grid .fc-grid-major { opacity: min(1, calc(var(--fc-grid-a) * var(--fc-grid-major))); }
+.fc-canvas-grid[data-marks="dots"] path { fill: currentColor; stroke: none; }
+.fc-canvas-grid[data-marks="dots"] .fc-grid-minor { opacity: min(1, calc(var(--fc-grid-a) * var(--fc-grid-dots))); }
+.fc-canvas-grid[data-marks="dots"] .fc-grid-major { opacity: min(1, calc(var(--fc-grid-a) * var(--fc-grid-dots) * var(--fc-grid-major))); }
+.fc-canvas-grid[data-marks="crosses"] .fc-grid-minor { opacity: min(1, calc(var(--fc-grid-a) * 1.6)); }
 @media screen {
   :root[data-page-dark] .fc-canvas-paper { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), 0 10px 36px rgba(255, 255, 255, 0.4); }
   :root[data-page-dark] .fc-canvas-paper, :root[data-page-dark] .fc-canvas-svg { filter: invert(0.9) hue-rotate(180deg); }

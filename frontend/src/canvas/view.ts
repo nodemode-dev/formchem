@@ -3,9 +3,11 @@ import { bondBetween, emptyDocument, neighbours, newId, type Atom, type FormChem
 import { atomPath, bondPath, objectPath, pagePath, type Op } from '../engine/ops';
 import { t } from '../i18n';
 import { contextMenuOpen } from '../ui/context-menu';
-import { el, isMac, overlayRoot, q, setClass, setHidden, setStyleVar, setText } from '../ui/dom';
+import { el, isMac, overlayRoot, q, setClass, setHidden, setText } from '../ui/dom';
 import { menuBarOpen, modalOpen } from '../ui/menu';
 import { openCanvasMenu } from './context';
+import { onGridChange, resolveGrid } from './grid';
+import { GridLayer } from './grid-layer';
 import { fmt } from './render/geom';
 import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, visibleOrder, type Box } from './hit';
 import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
@@ -20,7 +22,6 @@ export const ZOOM_MAX = 64;
 const ZOOM_STEPS = [5, 10, 25, 33.3, 50, 66.7, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3200, 4800];
 const FIT_PAD = 28;
 const KEEP_VISIBLE = 48;
-const GRID_PT = 7.2;
 const WHEEL_ZOOM = 0.006;
 const CLICK_MS = 420;
 const CLICK_PX = 5;
@@ -159,6 +160,7 @@ export class CanvasView {
   readonly renderer: Renderer;
   readonly editor: TextEditor;
   private readonly paper: HTMLElement;
+  private readonly grid: GridLayer;
   private readonly overlay: SVGSVGElement;
   private readonly bandPath: SVGPathElement;
   private readonly cursorPath: SVGPathElement;
@@ -208,7 +210,8 @@ export class CanvasView {
     this.renderer = opts.renderer;
     this.root = el(`<div class="fc-canvas" tabindex="0" role="application" aria-roledescription="${t('drawing canvas')}" aria-label="${t('Drawing')}"><div class="fc-canvas-paper" aria-hidden="true"></div></div>`);
     this.paper = q(this.root, '.fc-canvas-paper');
-    this.svg = document.createElementNS(SVG_NS, 'svg');
+    this.grid = new GridLayer(this.paper);
+    this.svg =document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('class', 'fc-canvas-svg');
     this.svg.setAttribute('aria-hidden', 'true');
     this.overlay = document.createElementNS(SVG_NS, 'svg');
@@ -646,7 +649,10 @@ export class CanvasView {
       this.placeKeyCursor();
       this.emit('viewport');
     }
-    if (handle) this.placeHandle();
+    if (handle) {
+      this.placeHandle();
+      this.placeGrid();
+    }
     if (this.renderDirty) {
       this.renderDirty = false;
       const pid = this.doc_ ? this.page()?.id ?? null : null;
@@ -718,9 +724,7 @@ export class CanvasView {
     const bg = page?.background ?? this.style().background;
     const x = Math.round(this.vp.x + b.x * z), y = Math.round(this.vp.y + b.y * z);
     const w = Math.round(b.w * z), h = Math.round(b.h * z);
-    let step = GRID_PT * z;
-    while (step < 6) step *= 5;
-    const key = `${x},${y},${w},${h},${bg},${step.toFixed(2)},${this.doc_ ? 1 : 0}`;
+    const key = `${x},${y},${w},${h},${bg},${this.doc_ ? 1 : 0}`;
     if (key === this.placed) return;
     this.placed = key;
     this.paper.style.transform = `translate(${x}px, ${y}px)`;
@@ -728,7 +732,17 @@ export class CanvasView {
     this.paper.style.height = `${h}px`;
     this.paper.style.backgroundColor = bg;
     this.paper.hidden = !this.doc_;
-    setStyleVar(this.paper, '--fc-grid-step', `${step.toFixed(2)}px`);
+  }
+
+  private placeGrid(): void {
+    const z = this.vp.zoom, b = this.pageBox();
+    const ox = this.vp.x - Math.round(this.vp.x + b.x * z), oy = this.vp.y - Math.round(this.vp.y + b.y * z);
+    this.grid.update(this.doc_ ? resolveGrid(this.doc) : null, z, ox, oy, Math.round(b.w * z), Math.round(b.h * z));
+  }
+
+  gridChanged(): void {
+    this.viewDirty = true;
+    this.invalidate();
   }
 
   private pointer(e: PointerEvent, button: number): ViewPointer {
@@ -1206,6 +1220,7 @@ export class CanvasView {
     const ro = new ResizeObserver(() => this.onResize());
     ro.observe(r);
     this.off.push(() => ro.disconnect());
+    this.off.push(onGridChange(() => this.gridChanged()));
   }
 
   private onResize(): void {
