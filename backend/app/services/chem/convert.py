@@ -68,6 +68,13 @@ def _order_key(order: Any) -> Any:
     return order
 
 
+def _query_label(a: dict) -> str:
+    q = a.get("query") if isinstance(a.get("query"), dict) else {}
+    if q.get("list"):
+        return ("not" if q.get("not") else "") + "[" + ",".join(str(s) for s in q["list"]) + "]"
+    return str(q.get("generic") or "")
+
+
 def _new_atom(a: dict, conv: Conversion) -> Chem.Atom:
     aid = a["id"]
     el = a.get("element", "C")
@@ -81,11 +88,12 @@ def _new_atom(a: dict, conv: Conversion) -> Chem.Atom:
         conv.generic.append(aid)
     elif el == "*" or el not in ELEMENTS:
         atom = Chem.Atom(0)
-        label = a.get("label") or a.get("generic") or ""
+        asked = _query_label(a)
+        label = a.get("label") or a.get("generic") or asked
         if label:
             atom.SetProp("dummyLabel", label)
             atom.SetProp("atomLabel", label)
-        if a.get("generic") or label in ("R", "R'", "R''", "X", "Ar", "Alk", "Het", "Hal", "M", "G"):
+        if a.get("generic") or asked or label in ("R", "R'", "R''", "X", "Ar", "Alk", "Het", "Hal", "M", "G"):
             conv.generic.append(aid)
         else:
             conv.unknown.append(aid)
