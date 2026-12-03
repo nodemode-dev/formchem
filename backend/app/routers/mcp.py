@@ -272,11 +272,30 @@ TOOLS = [
           "or layout (Lay Out: fresh 2D coordinates). Wedges the new geometry would invert are flipped; returns the layout score before and after (0 is best).",
           {"doc": _DOC, "objects": {"type": "array", "items": {"type": "string"}, "description": "Fragment, group or atom ids; absent: every structure"},
            "mode": {"type": "string", "enum": ["clean", "layout"], "description": "Default clean"}}),
+    _tool("add_arrow", "Adds an arrow as one undo step. from and to are [x, y] in points or ids: an object (the arrow starts and stops half a bond length outside it, on the line between the two), "
+          "an atom or a bond (the end is anchored to it, for electron pushing). Without to, a straight arrow four bond lengths long points right. Reaction arrows become steps with perceive_reactions.",
+          {"doc": _DOC, "kind": {"type": "string", "enum": ["forward", "equilibrium", "equilibrium_unbalanced", "reversible", "resonance", "retro", "nogo_cross", "nogo_slash", "dashed",
+                                                             "curved", "fishhook", "arc", "plain", "fragmentation", "dissociation"], "description": "Default forward"},
+           "from": {"description": "Tail: [x, y] in points, or an object, atom or bond id"}, "to": {"description": "Head: [x, y] in points, or an object, atom or bond id"},
+           "bend": {"type": "number", "description": "Arc sweep in degrees, positive bulges left of tail to head; curved and fishhook default 90"},
+           "head": {"type": "string", "enum": ["full", "half_left", "half_right", "open", "hollow", "none"]}, "tail": {"type": "string", "enum": ["full", "half_left", "half_right", "open", "hollow", "none"]},
+           "page": {"type": "string", "description": "Page id for an arrow between points; default the first page"}}, ["from"]),
+    _tool("add_text", "Adds text as one undo step: at x, y (top-left, points), as a caption under a structure with below, or in free space. style formula writes chemical subscripts "
+          "(H2SO4) automatically; \\n breaks a line. Text above or below a reaction arrow becomes its conditions with perceive_reactions.",
+          {"doc": _DOC, "text": {"type": "string", "description": "The words to place"}, "x": {"type": "number", "description": "Left in points"}, "y": {"type": "number", "description": "Top in points"},
+           "style": {"type": "string", "enum": ["plain", "formula", "bold", "italic"]}, "size": {"type": "number", "description": "Font size in points (default the caption font)"},
+           "align": {"type": "string", "enum": ["left", "centre", "right"]}, "below": {"type": "string", "description": "Fragment or object id to caption; the caption moves with it"},
+           "page": {"type": "string", "description": "Page id; default the first page"}}, ["text"]),
+    _tool("add_reaction", "Draws a reaction scheme from reaction SMILES (reactants>agents>products) as one undo step: structures, plus signs, the arrow with agents above it, "
+          "and the reaction step recorded with its roles. Placed in free space, or with its top-left at x, y. Makes a drawing when none is open.",
+          {"doc": _DOC, "reaction_smiles": {"type": "string", "description": "Such as CCO.CC(=O)O>[H+]>CC(=O)OCC.O"},
+           "x": {"type": "number", "description": "Left in points"}, "y": {"type": "number", "description": "Top in points"}, "page": {"type": "string", "description": "Page id; default the first page"}},
+          ["reaction_smiles"]),
 ]
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
             "draw_from_smiles", "draw_from_molfile", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
-            "delete", "move", "scale", "align", "clean_layout"}
+            "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -1217,6 +1236,28 @@ async def t_clean_layout(a: Agent, args: dict) -> dict:
                 + "".join(f" Note: {n}" for n in i["notes"]))
     label = "Lay Out Structure" if str(args.get("mode") or "clean").strip().lower() == "layout" else "Clean Up Structure"
     return await _edit(a, args, agent_edits.clean_layout, label, say)
+
+
+async def t_add_arrow(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    return await _edit(a, args, agent_edits.add_arrow, "Add arrow",
+                       lambda i: f"Added {i['kind']} arrow {i['object']} from ({i['tail'][0]:.1f}, {i['tail'][1]:.1f}) to ({i['head'][0]:.1f}, {i['head'][1]:.1f}) on page {i['page']}.")
+
+
+async def t_add_text(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    return await _edit(a, args, agent_edits.add_text, "Add text", lambda i: f"Added {i['kind']} {i['object']} at ({i['x']:.1f}, {i['y']:.1f}) on page {i['page']}.")
+
+
+async def t_add_reaction(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+
+    def say(i: dict) -> str:
+        r = i["reaction"] or {}
+        step = (r.get("steps") or [{}])[0]
+        roles = "; ".join(f"{k} {', '.join(step[k])}" for k in ("reactants", "agents", "products") if step.get(k))
+        return (f"Drew reaction {r.get('id')} (step {step.get('id')}, arrow {step.get('arrow')}): {roles}." + "".join(f" Note: {n}" for n in i["notes"][:3]))
+    return await _edit(a, args, agent_edits.add_reaction, "Add reaction", say, create=True)
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:
