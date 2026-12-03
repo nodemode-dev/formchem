@@ -10,6 +10,7 @@ FormChem is in development. 0.1.0 is the family skeleton (dispatcher, engine, wi
 | [Drawing](Drawing) | The tools, the hover keys, drawing with the keyboard alone, and styles |
 | [Annotations](Annotations) | Arrows, symbols, brackets, shapes, tables, TLC plates, orbitals, pictures, captions, arranging and grouping, templates, Find and rulers |
 | [Reactions](Reactions) | Reaction schemes, roles, atom mapping, balance, stoichiometry, RXN and reaction SMILES |
+| [Stereo and Queries](Stereo-and-Queries) | CIP labels, enhanced stereo groups, wedges, abbreviations, query atoms and bonds, substructure search, SMARTS, R-groups and Markush structures |
 | [Agents](Agents) | The MCP server, agent configs, skills and consent |
 | [Terminal](Terminal) | The terminal and agent dock |
 | [Extensions](Extensions) | Form extensions in FormChem |

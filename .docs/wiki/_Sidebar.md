@@ -5,6 +5,7 @@
 - [Drawing](Drawing)
 - [Annotations](Annotations)
 - [Reactions](Reactions)
+- [Stereo and Queries](Stereo-and-Queries)
 - [Agents](Agents)
 - [Terminal](Terminal)
 - [Extensions](Extensions)
