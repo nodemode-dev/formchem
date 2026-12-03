@@ -1,9 +1,12 @@
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 from app import __version__
+
+_SETTINGS_LOCK = threading.Lock()
 
 APP_NAME = "formchem"
 APP_TITLE = "FormChem"
@@ -104,6 +107,11 @@ def read_settings() -> dict:
 
 
 def write_settings(patch: dict) -> dict:
+    with _SETTINGS_LOCK:
+        return _write_settings(patch)
+
+
+def _write_settings(patch: dict) -> dict:
     from app.core import seal
 
     stored = stored_settings()
