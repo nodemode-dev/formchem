@@ -83,8 +83,25 @@ export function objectBounds(doc: FormChemDocument, obj: DocObject, depth = 0): 
       const longest = Math.max(1, ...lines.map((l) => l.length));
       return { x: obj.x, y: obj.y, w: obj.w ?? longest * size * 0.6, h: lines.length * size * 1.2 };
     }
-    case 'arrow':
-      return { x: Math.min(obj.x1, obj.x2), y: Math.min(obj.y1, obj.y2), w: Math.abs(obj.x2 - obj.x1), h: Math.abs(obj.y2 - obj.y1) };
+    case 'arrow': {
+      const pts: Rect[] = [{ x: obj.x1, y: obj.y1, w: 0, h: 0 }, { x: obj.x2, y: obj.y2, w: 0, h: 0 }];
+      const c = Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1);
+      if (obj.bend && c > 0) {
+        const lx = (obj.y2 - obj.y1) / c;
+        const ly = -(obj.x2 - obj.x1) / c;
+        const s = (c / 2) * Math.tan((obj.bend * Math.PI) / 720);
+        const mx = (obj.x1 + obj.x2) / 2 + lx * s;
+        const my = (obj.y1 + obj.y2) / 2 + ly * s;
+        pts.push({ x: mx, y: my, w: 0, h: 0 });
+        if (Math.abs(obj.bend) > 180) {
+          const r = c / (2 * Math.sin((Math.abs(obj.bend) * Math.PI) / 360));
+          const ox = mx - lx * Math.sign(s) * r;
+          const oy = my - ly * Math.sign(s) * r;
+          pts.push({ x: ox - r, y: oy - r, w: 2 * r, h: 2 * r });
+        }
+      }
+      return unionRect(pts);
+    }
     case 'plus': {
       const s = obj.size ?? resolveStyle(doc, obj).bond_length * 0.6;
       return { x: obj.x - s / 2, y: obj.y - s / 2, w: s, h: s };
