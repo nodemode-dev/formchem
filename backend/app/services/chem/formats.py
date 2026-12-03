@@ -57,10 +57,10 @@ TABLE: list[dict] = [
      "loses": ["text", "graphics", "layout", "enhanced_stereo", "query", "rgroups", "abbreviations", "maps", "styles"]},
     {"id": "cdxml", "name": "CDXML drawing", "extensions": [".cdxml"], "mime": "chemical/x-cdxml", "read": True, "write": True,
      "multi": True, "reactions": True, "options": {},
-     "loses": ["abbreviations", "data", "styles"]},
+     "loses": ["rgroups", "abbreviations", "data", "names", "styles"]},
     {"id": "cdx", "name": "CDX drawing", "extensions": [".cdx"], "mime": "chemical/x-cdx", "read": True, "write": True, "binary": True,
      "multi": True, "reactions": True, "options": {},
-     "loses": ["abbreviations", "data", "styles"]},
+     "loses": ["rgroups", "abbreviations", "data", "names", "styles"]},
 ]
 BY_ID = {f["id"]: f for f in TABLE}
 ALIASES = {"mol": "molfile", "mdl": "molfile", "v3000": "molfile3000", "sd": "sdf", "rd": "rdf", "smi": "smiles", "cxsmi": "cxsmiles",

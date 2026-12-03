@@ -8,6 +8,7 @@ from rdkit import Chem
 
 from app.services.chem import DEFAULT_BOND_LENGTH, convert, geometry, query, report, warning
 from app.services.chem.reactions import fresh_id
+from app.services.model import ELEMENTS
 
 CDXML_UNIT = 30.0
 PX_PER_PT = 1.5
@@ -20,7 +21,7 @@ ARROW_TO_KET = {
     "fishhook": "elliptical-arc-arrow-open-half-angle",
 }
 KET_TO_ARROW = {
-    "open-angle": ("forward", "open"), "filled-triangle": ("forward", "full"), "filled-bow": ("forward", "full"),
+    "open-angle": ("forward", "full"), "filled-triangle": ("forward", "full"), "filled-bow": ("forward", "full"),
     "dashed-open-angle": ("dashed", "open"), "failed": ("nogo_cross", "full"), "retrosynthetic": ("retro", "open"),
     "both-ends-filled-triangle": ("resonance", "full"), "equilibrium-filled-half-bow": ("equilibrium", "half_left"),
     "equilibrium-filled-triangle": ("reversible", "full"), "equilibrium-open-angle": ("equilibrium", "half_left"),
@@ -62,7 +63,7 @@ def _load(ind, source: str | bytes, is_path: bool):
         source, is_path = tmp, True
     try:
         last = None
-        for name in ("loadReaction", "loadMolecule", "loadQueryReaction", "loadQueryMolecule"):
+        for name in ("loadMolecule", "loadReaction", "loadQueryMolecule", "loadQueryReaction"):
             fn = getattr(ind, name + ("FromFile" if is_path else ""))
             try:
                 return fn(source)
@@ -97,7 +98,9 @@ def _runs(content: str) -> list[dict]:
                 if style.startswith(FONT_SIZE):
                     digits = style[len(FONT_SIZE):].rstrip("px")
                     try:
-                        marks[i]["size"] = round(float(digits) / PX_PER_PT, 2)
+                        size = round(float(digits) / PX_PER_PT, 2)
+                        if abs(size - geometry.DEFAULT_FONT) > 0.05:
+                            marks[i]["size"] = size
                     except ValueError:
                         pass
                 else:
@@ -229,6 +232,16 @@ def read(source: str | bytes, is_path: bool, fmt: str, bond_length: float = DEFA
             if mol is None:
                 continue
             frag = convert.from_mol(mol, bond_length, (0.0, 0.0), used=used)
+        for a in frag["atoms"].values():
+            listed = str(a.get("label") or "").split(",")
+            if a.get("element") == "*" and len(listed) > 1 and all(s in ELEMENTS for s in listed):
+                a.pop("label")
+                a.pop("hydrogens", None)
+                a["query"] = {"list": listed}
+        groups = frag.get("stereo_groups") or []
+        if groups and all(g.get("kind") == "abs" for g in groups):
+            frag.pop("stereo_groups")
+            frag["chiral"] = "absolute"
         xs = [_xy(a["location"]) for a in m.get("atoms") or [] if "location" in a]
         if xs:
             left, top = frame.page(min(p[0] for p in xs), max(p[1] for p in xs))
@@ -283,6 +296,8 @@ def _mol_node(ind, frag: dict, expansions: dict | None, members: dict | None, bl
     else:
         mol, more = io._writable(frag, expansions)
         notes.extend(more)
+        if frag.get("chiral") not in ("relative", "racemic"):
+            mol.SetIntProp("_MolFileChiralFlag", 1)
         block = Chem.MolToV3KMolBlock(mol, includeStereo=True, kekulize=True)
         loaders = ("loadMolecule", "loadQueryMolecule")
     block = _rescale(block, frag)
@@ -290,12 +305,27 @@ def _mol_node(ind, frag: dict, expansions: dict | None, members: dict | None, bl
     for name in loaders:
         try:
             ket = json.loads(getattr(ind, name)(block).json())
-            return [ket[n["$ref"]] for n in ket["root"]["nodes"] if n.get("$ref") in ket] + [
-                {"$rg": ket[k]} for k in ket if k.startswith("rg")]
         except Exception as exc:
             last = exc
+            continue
+        mols = [ket[n["$ref"]] for n in ket["root"]["nodes"] if (ket.get(n.get("$ref")) or {}).get("type") == "molecule"]
+        return _joined(mols) + [{"$rg": ket[k]} for k in ket if k.startswith("rg")]
     notes.append(warning("structure_dropped", f"A structure could not be converted ({last})."))
     return []
+
+
+def _joined(mols: list[dict]) -> list[dict]:
+    if len(mols) < 2 or any(set(m) - {"type", "atoms", "bonds", "stereoFlagPosition"} for m in mols):
+        return mols
+    out: dict = {"type": "molecule", "atoms": [], "bonds": []}
+    for m in mols:
+        base = len(out["atoms"])
+        out["atoms"].extend(m.get("atoms") or [])
+        for b in m.get("bonds") or []:
+            out["bonds"].append({**b, "atoms": [i + base for i in b.get("atoms") or []]})
+    if mols[0].get("stereoFlagPosition"):
+        out["stereoFlagPosition"] = mols[0]["stereoFlagPosition"]
+    return [out]
 
 
 def _rescale(block: str, frag: dict) -> str:
@@ -345,8 +375,13 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
     for key, body in rgroups.items():
         ket[key] = body
         ket["root"]["nodes"].append({"$ref": key})
+    from app.services.chem import io
+    split = sum(1 for f in fragments if len(io.split_components(dict(f))) > 1)
+    if split:
+        notes.append(report.item("components_split", split, f"{split} structure{'s have' if split > 1 else ' has'} disconnected parts (a salt or a mixture); reading the file back gives one structure per part.", severity="info"))
     has_arrow = False
     lost: dict[str, list[str]] = {}
+    bent: list[str] = []
     base = float((style.get("caption_font") or {}).get("size") or geometry.DEFAULT_FONT)
     for obj in objects:
         kind = obj.get("kind")
@@ -364,6 +399,8 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
                 mode = "open-angle"
             ket["root"]["nodes"].append({"type": "arrow", "data": {"mode": mode, "pos": [_ket_point(*pts[0]), _ket_point(*pts[1])]}})
             has_arrow = True
+            if obj.get("bend") or obj.get("type") in ("curved", "arc", "fishhook"):
+                bent.append(obj["id"])
         elif kind in TEXT_KINDS:
             runs = [r for r in obj.get("runs") or [] if isinstance(r, dict)]
             if not _plain(runs).strip():
@@ -378,6 +415,8 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
                 lost.setdefault("text font or colour", []).append(obj["id"])
         elif kind not in ("fragment", "group"):
             lost.setdefault(str(kind), []).append(obj["id"])
+    if bent:
+        notes.append(report.item("arrow_straightened", len(bent), f"{len(bent)} curved arrow{'s are' if len(bent) > 1 else ' is'} written straight; reading the file back can see {'them' if len(bent) > 1 else 'it'} as a reaction arrow.", objects=bent))
     for name, ids_ in sorted(lost.items()):
         notes.append(report.item("graphics_dropped", len(ids_), f"{len(ids_)} {name}{'s' if len(ids_) > 1 else ''} not written: the format bridge cannot store {'it' if len(ids_) == 1 else 'them'}.", objects=ids_))
     if any(f.get("data") for f in fragments):
@@ -406,6 +445,8 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
         if doc is None:
             raise ValueError("the drawing could not be converted")
     notes.append(report.item("styles_dropped", 1, "Colours, fonts, bond styles and the page setup are not written; Indigo writes its own defaults."))
-    if binary:
-        return base64.b64decode(doc.b64cdx()), notes
-    return doc.cdxml(), notes
+    try:
+        out = base64.b64decode(doc.b64cdx()) if binary else doc.cdxml()
+    except Exception as exc:
+        raise ValueError(f"Indigo cannot write this drawing ({exc})") from exc
+    return out, notes
