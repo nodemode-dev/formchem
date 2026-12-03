@@ -1,4 +1,5 @@
 import type { LipinskiRule, Properties, PropertyKey } from '../engine/analysis-api';
+import type { IsotopePattern } from '../engine/client-api';
 import { t } from '../i18n';
 
 export type RowKey = PropertyKey | 'elemental' | 'lipinski';
@@ -69,7 +70,15 @@ export function rowMethod(def: PropertyRowDef, p: Properties | null): string {
   return p?.values[def.key]?.method ?? def.method;
 }
 
-export interface AnalysisTextOptions { title?: string; methods?: boolean; smiles?: string }
+export function isotopeLines(p: IsotopePattern | null | undefined, methods = false): string[] {
+  if (!p?.peaks.length) return [];
+  const peaks = p.peaks.map((k) => `${k.mz.toFixed(4)} (${k.abundance.toFixed(1)}%)`).join(', ');
+  const lines = [methods ? `${t('Isotope pattern')}: ${peaks} [${p.method}]` : `${t('Isotope pattern')}: ${peaks}`];
+  for (const a of p.adducts) lines.push(`${a.ion}: ${a.mz.toFixed(4)}`);
+  return lines;
+}
+
+export interface AnalysisTextOptions { title?: string; methods?: boolean; smiles?: string; isotopes?: IsotopePattern | null }
 
 export function formatAnalysisText(p: Properties, opts: AnalysisTextOptions = {}): string {
   const lines: string[] = [];
@@ -80,6 +89,7 @@ export function formatAnalysisText(p: Properties, opts: AnalysisTextOptions = {}
     if (!v) continue;
     lines.push(opts.methods ? `${t(def.label)}: ${v} [${rowMethod(def, p)}]` : `${t(def.label)}: ${v}`);
   }
+  lines.push(...isotopeLines(opts.isotopes, opts.methods));
   for (const w of p.warnings) lines.push(`${t('Note')}: ${w.text}`);
   return lines.join('\n');
 }

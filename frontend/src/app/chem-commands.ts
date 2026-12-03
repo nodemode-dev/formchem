@@ -402,13 +402,14 @@ export async function copyAnalysis(host: ChemHost, props?: Properties | null): P
   const sel = selectedAtoms(host);
   const fids = sel.size ? [...sel.keys()] : pageFragmentIds(host);
   let p = props ?? null;
+  const src = mergedSource(client.doc, fids);
+  if (!src) { toast(t('There is no structure to analyse.')); return; }
+  const isotopes = analysisApi.isotopePattern(src).catch(() => null);
   if (!p) {
-    const src = mergedSource(client.doc, fids);
-    if (!src) { toast(t('There is no structure to analyse.')); return; }
     try { p = await analysisApi.properties(src); } catch (e) { toast(`${t('Copy Analysis')}: ${errText(e)}`, 'error'); return; }
   }
   const smiles = fids.length === 1 ? client.derived?.fragments[fids[0]]?.smiles : undefined;
-  const ok = await copyText(formatAnalysisText(p, { title: client.doc.title, smiles, methods: true }));
+  const ok = await copyText(formatAnalysisText(p, { title: client.doc.title, smiles, methods: true, isotopes: await isotopes }));
   toast(ok ? t('Analysis copied') : t('Could not copy to the clipboard'), ok ? 'info' : 'error');
 }
 
