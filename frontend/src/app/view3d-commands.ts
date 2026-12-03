@@ -221,7 +221,7 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
   async function exportFile(params?: Record<string, unknown>): Promise<unknown> {
     const client = view.client;
     if (!client) return null;
-    const model = fileModel();
+    const model = selectedModel() || !selectedFragment() ? fileModel() : null;
     const m = model ? client.doc.objects[model] : null;
     try {
       if (m?.kind === 'model3d' && 'media' in m.source) {
