@@ -14,6 +14,7 @@ FormChem is in development. 0.1.0 is the family skeleton (dispatcher, engine, wi
 | [Analysis](Analysis) | Calculated properties with their methods, the isotope pattern, Copy Analysis and Check Structure |
 | [Formats and Export](Formats-and-Export) | Opening chemistry files and the import report, File > Import, exporting pictures that keep the drawing inside, exporting chemistry files, printing |
 | [Clipboard](Clipboard) | Copy, Cut, Paste and Paste Special, Copy As, what goes on the clipboard and what each platform can do |
+| [Command Line](Command-Line) | Converting files and folders, properties to CSV and pictures of every record, with standardising and the failure report |
 | [Agents](Agents) | The MCP server, agent configs, skills and consent |
 | [Terminal](Terminal) | The terminal and agent dock |
 | [Extensions](Extensions) | Form extensions in FormChem |

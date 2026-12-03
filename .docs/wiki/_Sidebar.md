@@ -9,6 +9,7 @@
 - [Analysis](Analysis)
 - [Formats and Export](Formats-and-Export)
 - [Clipboard](Clipboard)
+- [Command Line](Command-Line)
 - [Agents](Agents)
 - [Terminal](Terminal)
 - [Extensions](Extensions)
