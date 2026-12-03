@@ -1,0 +1,9 @@
+{
+  "0": "Menambahkan struktur dari string SMILES ke gambar aktif (gambar baru jika tidak ada yang terbuka) di tengah halaman yang terlihat, dalam keadaan terpilih, sebagai satu langkah urungkan. Dengan smiles, string itu disisipkan; tanpanya, pengguna ditanyai.",
+  "1": "SMILES yang akan disisipkan, misalnya c1ccccc1O; kosongkan untuk menanyakannya kepada pengguna",
+  "2": "Standar jurnal (1996)",
+  "3": "Jurnal varian B",
+  "4": "Layar besar",
+  "5": "Dokumen baru",
+  "6": "Gambar baru dimulai dari gaya bawaan dengan nilai-nilai ini di atasnya. Memilih gaya akan mengisinya dari gaya tersebut."
+}

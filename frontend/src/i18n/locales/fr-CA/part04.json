@@ -1,0 +1,9 @@
+{
+  "0": "Ajoute la structure d'une chaîne SMILES au dessin actif (un nouveau s'il n'y en a aucun d'ouvert) au milieu de la page visible, sélectionnée, en une seule étape d'annulation. Avec smiles, elle insère cette chaîne; sans, elle en demande une à la personne.",
+  "1": "SMILES à insérer, par exemple c1ccccc1O; à omettre pour le demander à la personne",
+  "2": "Standard de revue (1996)",
+  "3": "Variante B de revue",
+  "4": "Grand écran",
+  "5": "Nouveau document",
+  "6": "Les nouveaux dessins partent du style par défaut avec ces valeurs par-dessus. Le choix d'un style les remplit à partir de celui-ci."
+}

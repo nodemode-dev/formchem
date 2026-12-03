@@ -1,0 +1,9 @@
+{
+  "0": "Lisää SMILES-merkkijonon rakenteen aktiiviseen piirtoon (uuteen, jos mitään ei ole auki) näkyvän sivun keskelle valittuna yhtenä kumoamisvaiheena. Kun smiles annetaan, se lisää kyseisen merkkijonon; ilman sitä se kysyy sellaista käyttäjältä.",
+  "1": "Lisättävä SMILES, esimerkiksi c1ccccc1O; jätä pois, jos haluat kysyä käyttäjältä",
+  "2": "Lehden vakiotyyli (1996)",
+  "3": "Lehden vaihtoehto B",
+  "4": "Suuri näyttö",
+  "5": "Uusi asiakirja",
+  "6": "Uudet piirrot alkavat oletustyylistä, ja näiden arvojen päälle. Tyylin valinta täyttää ne sen mukaan."
+}
