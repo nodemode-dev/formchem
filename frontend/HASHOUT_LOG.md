@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.5.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.6.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -27,9 +27,17 @@ src/app/                    also object-commands.ts (z-order, group, align) and 
 src/ui/                     also stoich-panel.ts, template-dialog.ts, template-thumb.ts, home-templates.ts
 src/app/                    also documents.ts (DocumentActions), canvas.ts (mountCanvas), canvas-commands.ts
 src/ui/                     also tool-rail.ts
+src/engine/analysis-api.ts  the only caller of /api/analysis (0.6.0)
+src/canvas/render/          also marks-layer.ts, marks-stereo.ts, marks-query.ts (stereo and query marks, 0.6.0);
+                            canvas/marks-options.ts holds their view toggles
+src/app/                    also chem-commands.ts, chem-edits.ts, analysis-text.ts (0.6.0)
+src/chem/reaction-roles.ts  the ops behind Set Reaction Roles (0.6.0)
+src/ui/                     also periodic-grid.ts, atom-list-dialog.ts, rgroup-dialog.ts, abbreviation-dialog.ts, stereo-popover.ts,
+                            query-menus.ts, structure-check.ts, analysis-properties.ts, isotope-plot.ts, markush-dialog.ts,
+                            roles-dialog.ts (0.6.0)
 public/fonts/               Arimo and Tinos (SIL OFL 1.1) with their licences
 src/styles/                 tokens.css (the only z-index source), base.css, shell.css, canvas.css, canvas-view.css, tool-rail.css,
-                            stoich.css, templates.css
+                            stoich.css, templates.css, chem-marks.css, chem-ui.css
 public/                     favicon.svg, manifest.webmanifest, splash.html
 index.html                  pre-paint script: theme, overlay title bar, native menus, dock reservation
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs
@@ -171,6 +179,22 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 130. A drawing draws as soon as it becomes active · canvas/view.ts setClient
 131. The derived reactions slot in the window model · engine/model.ts
 132. Strings of 0.5.0 are not keyed yet · i18n/keys
+133. The Tauri CLI is a pinned dev dependency · package.json, package-lock.json
+134. One client for the analysis routes, read defensively · engine/analysis-api.ts
+135. The analysis replies are typed in the contract · engine/client-api.ts, engine/model.ts, canvas/types.ts
+136. Stereo and query marks are one keyed layer · canvas/render/marks-layer.ts, marks-stereo.ts, marks-query.ts, renderer.ts
+137. Marks take the widest free gap and turn aside from labels · canvas/render/marks-stereo.ts, marks-query.ts
+138. The mark toggles go through the display state · canvas/marks-options.ts, canvas/types.ts, app/canvas.ts
+139. Query, stereo group and R-group edits are made in the window · app/chem-edits.ts
+140. The chemistry commands, their menus and the canvas menu · app/chem-commands.ts, app/menus.ts, app/commands-shell.ts, canvas/context.ts
+141. Engine commands commit the reply's transaction once · app/chem-commands.ts
+142. The query and stereo dialogs are built once · ui/periodic-grid.ts, atom-list-dialog.ts, rgroup-dialog.ts, abbreviation-dialog.ts, stereo-popover.ts, query-menus.ts, markush-dialog.ts
+143. The structure check is a keyed panel with named fixes · ui/structure-check.ts, app/canvas-commands.ts
+144. The properties section shows each method · ui/analysis-properties.ts, app/analysis-text.ts, ui/analysis-panel.ts
+145. The isotope plot is keyed by offset from the monoisotopic peak · ui/isotope-plot.ts
+146. Set Reaction Roles rewrites only the lists that changed · chem/reaction-roles.ts, ui/roles-dialog.ts, app/reaction-commands.ts
+147. SMARTS export copies in the desktop shell · app/chem-commands.ts exportSmarts
+148. Icons, stylesheets and strings of 0.6.0 · ui/icons.ts, styles/chem-marks.css, styles/chem-ui.css, index.html, i18n/keys/part06.json
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -700,6 +724,70 @@ reactions-api.ts is a typed client for every reaction route and sends the live c
 
 About a hundred new strings (tool labels, rail groups, panel headings, Reaction command labels and toasts, template dialog text) go through `t()` but have no key in i18n/keys, and a few are plain literals still to wrap: the drawn grid's column headers and role words in canvas/render/table.ts (`STOICH_COLUMNS`), the disabled reasons of the reaction commands, and the undo labels the tools and the engine write. `./formchem i18n scan` finds the first group. The drawn grid's words are written into the document, so translating them is a product decision (journal output is usually English). Unit words and template names are `translate="no"`.
 
+## 133. The Tauri CLI is a pinned dev dependency · _v0.6.0 (package.json, package-lock.json)
+
+Entry 1 left `@tauri-apps/cli` out on the idea that the build scripts call the CLI themselves. They call `frontend/node_modules/.bin/tauri`, which only exists when package.json lists the CLI, so `./build_app` on a fresh Mac stopped at "the Tauri CLI did not install" (backend log 97). The CLI is now `devDependencies["@tauri-apps/cli"] = "2.12.6"`, pinned exactly like the rest. The rule for every future bump: the CLI's major.minor equals the `tauri` crate's in `src-tauri/Cargo.lock` (2.12.7 today), because Tauri refuses to build across minor versions; build_app and `desktop_check` enforce it. package-lock.json gained the CLI and its per-platform binary packages (218 lines); the CLI ships under Apache-2.0 or MIT, like @tauri-apps/api, and is a build tool, not part of the bundle.
+
+## 134. One client for the analysis routes, read defensively · _v0.6.0 (engine/analysis-api.ts)
+
+`analysisApi` is the only module that calls `/api/analysis/*` (abbreviations, properties, cip, stereo groups, wedges, check, expand, contract, hydrogens, substructure, isotope pattern, Markush, SMARTS export), and `sourceFor(doc, fid)` builds the request (the fragment, the document's expansions and the R-group member fragments). The window and the engine were written in parallel, so the replies are read through small readers (`propertiesOf`, `stereoOf`, `checkOf`, `txOf`, `warningsOf`) that accept the draft and the final shapes; at integration they were reconciled against the live routes: properties from `rows` (the method tooltip is "note (RDKit call)", units `A2` and `cm3/mol` shown as Å² and cm³/mol) with `values` as fallback, stereo from `atoms` plus `bonds`, and an issue's `fix` kept as the command name (`fixCommand`). A shape change in the router is fixed here and nowhere else.
+
+## 135. The analysis replies are typed in the contract · _v0.6.0 (engine/client-api.ts, engine/model.ts, canvas/types.ts)
+
+client-api.ts gained the wire types of the analysis replies (`PerFragmentReply`, `PropRow`, `RuleVerdict`, `FragmentProps`, `StereoUnit`, `StereoReport`, `CheckIssueReply`, `CheckReply`, `IsotopePeak`, `IsotopeAdduct`, `IsotopePattern`, `EngineTxReply`, `MarkushReply`, `SmartsReply`). model.ts gained `AtomQuery.smarts` (an opaque SMARTS atom query, written by SMARTS import) and `RGroupDef.attach` (member fragment id to its attachment atom ids), following FORMAT, and the engine's model.py the same `RGroupDef`. `RenderDisplay` gained optional `enhancedStereo`, `queryMarks` and `groupColours` (entry 138). The model already had `stereo_groups`, `chiral`, `rgroups`, bond `query` and `topology` and `Expansion.source` from 0.3.0, so no other contract change was needed.
+
+## 136. Stereo and query marks are one keyed layer · _v0.6.0 (canvas/render/marks-layer.ts ChemMarks, marks-stereo.ts, marks-query.ts, renderer.ts syncStereo)
+
+`ChemMarks` replaces the CIP-only stereo layer (canvas/render/stereo.ts is deleted). It owns one `Keyed` group in the stereo layer and caches each fragment's mark specs by the fragment record, its `cip`, style, colour, the options and the font epoch (and the objects map when the fragment has R-groups, because member labels depend on other fragments). A change re-specs only the fragments whose inputs changed and patches only marks whose spec key changed; an unchanged fragment costs a list comparison. `stereoMarkSpecs` draws (R)/(S) under the label, E/Z beside the bond, the group label (abs, and1, or2) as a second line and the chiral flag under the structure; `queryMarkSpecs` draws haloed tags for atom queries (`[C,N,O]`, `not [Cl,Br]`, A, Q, X, M, rb2, s*, u, H1, arom or aliph), bond queries (S/D, S/A, D/A, any, ring, chain), the R-group summary under the scaffold, `R1 =` beside each member and wavy attachment marks, in `QUERY_COLOUR` purple. Marks carry explicit fill attributes, not CSS colours, so an SVG export later carries them. `syncStereo` still runs after `syncFragment`, so label boxes are current; the cache does not key on boxes.
+
+## 137. Marks take the widest free gap and turn aside from labels · _v0.6.0 (canvas/render/marks-stereo.ts, canvas/render/marks-query.ts)
+
+A mark goes into the widest angular gap around its atom after the slots `atom.ts` already takes (charge, radical, lone pairs, map number), then steps outward until it clears every neighbouring label box. After contracting ibuprofen's acid to CO2H, the (S) and and1 marks landed on the CO2H label, because stepping outward along a crowded gap never left the label's side; marks now first turn up to 50 degrees within the free gap, then step out. A query tag and a stereo mark on the same atom take different gaps, and on a very crowded atom a tag can still touch a bond (its halo keeps it legible).
+
+## 138. The mark toggles go through the display state · _v0.6.0 (canvas/marks-options.ts, canvas/types.ts RenderDisplay, app/canvas.ts display)
+
+Show Enhanced Stereo Groups, group colours and Show Query Features are per-window view choices stored in localStorage `formchem.marks` (`marksView`, `setMarksView`, `onMarksView`, event `fc:marks-options`), not document data. A toggle must reach the renderer through `setDisplay`, which ignores a display whose values did not change, so the three flags are fields of `RenderDisplay` and `app/canvas.ts display()` fills them; `onMarksView` calls `view.setDisplay(display())`. The renderer falls back to `marksView()` when the display lacks them. Show Stereochemistry is still the style's `stereo_labels`; `cip_enhanced` turns the group labels on regardless of the toggle.
+
+## 139. Query, stereo group and R-group edits are made in the window · _v0.6.0 (app/chem-edits.ts)
+
+Atom lists and not-lists, generic atom queries and their flags, query bonds and topology, stereo groups (set, join, clear), the chiral flag, R-group definitions and R# atoms are plain field edits FORMAT fully defines, so pure op builders make them in the window as one transaction with no engine round trip (`atomQueryOps`, `atomListOps`, `bondQueryOps`, `bondTopologyOps`, `stereoGroupOps`, `clearStereoGroupOps`, `chiralFlagOps`, `rgroupOps`, `rgroupAtomOps`). They emit only sets that change something. Stereo group ops never leave an empty and/or group; an `abs` group without atoms means every other centre (FORMAT's example), so assigning atoms to abs only removes them from and/or groups. `setAtomList` sets the element to the first list member for an include list, so the drawing and the SMILES show a sensible member (a known oddity: [S, N] on an O draws SH); a not-list keeps the element. Defining an R-group on an ordinary atom converts it to `R#` with the lowest free number in the document and drops its label and query in the same transaction.
+
+## 140. The chemistry commands, their menus and the canvas menu · _v0.6.0 (app/chem-commands.ts registerChemCommands, CHEM_MENU_ITEMS, chemContextItems; app/menus.ts; app/commands-shell.ts; canvas/context.ts)
+
+`registerChemCommands({host, homeOpen})` registers 25 commands plus the per-kind query bond ids (`set-query-bond-any` and the rest). Their ids were later() placeholders in commands-shell.ts (expand-abbreviation, contract-abbreviation, add-hydrogens, remove-hydrogens, show-stereo, compute-properties, copy-analysis, and set-reaction-roles for entry 146); registering both throws `duplicate command`, so the placeholders and the unused `'0.6.0'` LATER text were removed. `CHEM_MENU_ITEMS` places them: Edit gets Find Substructure and Copy as SMARTS; View the three Show toggles (Show Stereochemistry moved there from Structure); Structure gets the abbreviation and hydrogen commands, Assign Wedges and the Enhanced Stereo and Query submenus between Lay Out and Check Structure; Analysis gets Compute Properties and Copy Analysis. The macOS native menu is built from the same `buildMenus` definitions. `chemContextItems(host, hit, temp)` adds the Atom Query, Enhanced Stereo, Query Bond and R-group items to the atom and bond right-click menus, and a multi-atom selection gets Contract Abbreviation; temporary ids use the prefix `canvas-menu:chem-`. `CanvasMenuHost` was widened with `page()`, `style()`, `toClient()` and `focus()` so the view passes as a `ChemHost` without a cast. Find Substructure with atoms of one fragment selected uses them (and the bonds among them) as the query and searches the other fragments; with nothing selected it asks for SMARTS.
+
+## 141. Engine commands commit the reply's transaction once · _v0.6.0 (app/chem-commands.ts)
+
+Hydrogens, expand, contract, wedges and the check's fixes ask the engine, which answers `tx.ops`. The window collects the ops of every fragment asked, then, before committing, checks that the client is the same and that every fragment record it sent is still the current one; if the person drew meanwhile, it commits nothing and says "The drawing changed while the engine worked; try again." Otherwise it commits all the ops as one transaction, so one command is one undo step across several fragments, and shows the first engine warning as a toast. Expand is sent in document mode (the document id and the fragment), because the window sent the fragment alone at first and the engine then could neither delete the expansion record after its last use nor check new ids against the other fragments. Properties for several fragments are asked as one merged fragment (ids are unique in a document), so masses and counts sum the engine's way.
+
+## 142. The query and stereo dialogs are built once · _v0.6.0 (ui/periodic-grid.ts, ui/atom-list-dialog.ts, ui/rgroup-dialog.ts, ui/abbreviation-dialog.ts, ui/stereo-popover.ts, ui/query-menus.ts, ui/markush-dialog.ts)
+
+`createPeriodicGrid(onPick)` builds 118 buttons by period and group with the f-block rows once, moves with the arrow keys and patches only the pressed state (`set(selected)`). `askAtomList` resolves `{list, not}` (an empty list clears) or null; `askRGroup` resolves `{n, def}` (def null removes) and validates occurrence (`1`, `1-3`, `>0`, comma lists) before Apply. `askAbbreviation` reserves its library list at nine rows and shows placeholder rows only after 200 ms, so the dialog's height is the same loading and loaded (278 px measured). `openStereoPopover` is non-modal, in `#overlay-root` at `--z-menu`, with an abs/and/or segment, a group number stepper and the existing groups as chips; it closes on Escape, an outside pointerdown and window blur. `query-menus.ts` builds the canvas menu's submenus in its temporary-command shape, with checked states read from the live fragment. The Markush dialog is a keyed list of fixed height with Copy SMILES.
+
+## 143. The structure check is a keyed panel with named fixes · _v0.6.0 (ui/structure-check.ts showStructureCheck; app/canvas-commands.ts)
+
+The 0.4.0 check (entry 104) was a modal dialog that rebuilt its body on every open; `showStructureCheck({run, select, fix, scopeLabel})` is a non-modal panel with issue rows keyed by fragment, code and ids, grouped by severity. A click selects the atoms and bonds and leaves the panel open; Check Again re-runs and patches the rows (zero element mutations when nothing changed, the row node reused). The engine names the repairing command (`fix: "wedges"` or `"expand"`) instead of sending a transaction, so a Fix button calls that route for the issue's atoms and commits its reply as one "Fix Structure" step; reading a tx there first meant Fix never showed. When `/api/analysis/check` answers 404 or 405 the panel falls back to the derived cache's valence errors and warnings. canvas-commands.ts lost the old `check-structure` def, `problemRows`, `checkDialog` and `checkStructure`.
+
+## 144. The properties section shows each method · _v0.6.0 (ui/analysis-properties.ts mountAnalysisProperties, app/analysis-text.ts PROPERTY_ROWS, formatAnalysisText; ui/analysis-panel.ts)
+
+`mountAnalysisProperties(host)` is mounted once under the Analysis panel body and returns `{update, current, copyText, destroy}`. Updates are debounced 120 ms, stale requests are aborted, the last values stay in place and are dimmed only after 200 ms (`pendingClass`), and every value cell has a reserved width from `PROPERTY_ROWS`, so the section never jumps (574 px tall across selection changes). Each row's tooltip carries the method. The panel refreshes the section only while it is open (opening triggers a refresh), so a closed panel costs no engine calls. The five 0.4.0 window-side rows are kept for the status bar formula but hidden, because the section repeats them and the window's formula counted D as H. `formatAnalysisText` builds the Copy Analysis text with methods, the Lipinski verdict (derived from MW, cLogP, HBD and HBA when the engine sends no rule list) and the isotope lines.
+
+## 145. The isotope plot is keyed by offset from the monoisotopic peak · _v0.6.0 (ui/isotope-plot.ts mountIsotopePlot)
+
+The plot is one SVG of reserved size (240 by 92) built once. Sticks are keyed by their nominal offset from the monoisotopic peak (M, M+1, M+2), so a new selection with the same number of peaks patches heights and labels instead of replacing nodes; the base peak is in the accent colour, m/z labels are thinned so they never overlap, and each stick has a title tooltip with mass and abundance. Under it sit the monoisotopic mass and three fixed adduct rows ([M+H]+, [M+Na]+, [M-H]-), and old values dim while a request is out. The m/z row of the properties stays a dash for neutral species; the adduct rows carry the useful values.
+
+## 146. Set Reaction Roles rewrites only the lists that changed · _v0.6.0 (chem/reaction-roles.ts reactionRoleOps, canTakeRole; ui/roles-dialog.ts askReactionRoles; app/reaction-commands.ts setRoles)
+
+The command finds the step touching the selection (perceiving first when the page has none) and lists one keyed row per step member and selected object with a role select. Fragments, text, captions, groups, images, shapes and tables can take a role; the step's arrow cannot. `reactionRoleOps` moves each changed id out of every role list and into its new one, sets only the lists that differ, sets `explicit: true` so perception keeps the roles, and in the same transaction drops `coefficients` entries no longer on either side and `stoich` components, `limiting` and `product` that no longer fit, so the grid never points at a non-member. With `{role, objects}` the command acts without the dialog, which is how agents use it through `run_command`. Undo restores the old lists and `explicit: false`.
+
+## 147. SMARTS export copies in the desktop shell · _v0.6.0 (app/chem-commands.ts exportSmarts)
+
+In a browser Export SMARTS downloads a `.sma` Blob. The desktop window has no file writer (the reaction export asks the engine to write the file, frontend entry 128), and the engine has no SMARTS export route that writes, so in Tauri it copies the SMARTS and says that saving arrives with the file formats in 0.7.0.
+
+## 148. Icons, stylesheets and strings of 0.6.0 · _v0.6.0 (ui/icons.ts, styles/chem-marks.css, styles/chem-ui.css, index.html, i18n/keys/part06.json)
+
+Twelve glyphs in the shared 24 box were added: stereoCentre, stereoGroup, hydrogenAdd, hydrogenRemove, expandAbbr, contractAbbr, atomList, queryBond, rgroup, assignWedges, substructure and periodicTable (the last unused so far). chem-marks.css and chem-ui.css load after canvas-view.css and take every z-index from tokens. part06.json keys 154 strings (commands, submenus, dialogs, panels, toasts, undo labels and the property method sentences); plural forms are still built as a number plus a word, as elsewhere in the app.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
@@ -707,3 +795,7 @@ The lasso tool in the real window (its band path is the marquee's), touch pinch 
 ## Not verified at 0.5.0
 
 The macOS native menu with the new Reaction submenus and the desktop export path (no Tauri build here), the frozen sidecar carrying the template data, the rail at window heights under 900 px, rotated-box resizing by handles, bracket tilt for crossing bonds that are not perpendicular, table cell editing, TLC spot dragging, orbital phase and fill choices, and the arrow head-size handles (none of the last five are built). Everything else in entries 108 to 131 was exercised in the built window served by the engine under 4x CPU throttling, with a MutationObserver over the app for the zero-flash rule.
+
+## Not verified at 0.6.0
+
+The macOS native menu with the new Structure, View and Analysis items, Export SMARTS in the desktop shell, and `./build_app` with the pinned CLI through to the bundle step (no Tauri here; the owner's macOS arm64 run with Python 3.14 is the check). The isotope plot with very large molecules in the window (the route was timed, the plot was not). A `data.attach` member atom that is not a stub gets its wavy mark on its first bond; only stubs and declared `attach` ids were drawn and checked. Everything else in entries 134 to 148 was exercised in the built window served by the engine under 4x CPU throttling, through menus, dialogs and canvas clicks, with state read back from the engine and a MutationObserver showing no shell or canvas container removed.
