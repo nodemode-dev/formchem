@@ -36,6 +36,10 @@ Steps whose products are the reactants of another step chain into one reaction, 
 
 Running perception again keeps reaction and step ids (matched by arrow), keeps `coefficients` and `stoich` for the ids still in the step, and writes nothing when the result equals what is stored. A step with `explicit: true` (set by the person, an agent, or read from a reaction file) is kept as it is, even when its arrow is gone; the summary reports it as stale. The whole change is one transaction labelled "Perceive reactions".
 
+### Setting roles by hand
+
+From 0.6.0 Reaction > Set Reaction Roles... changes roles where perception read them wrongly, such as water drawn after the arrow that should be an agent. It acts on the step touching the selection (perceiving first when the page has no step) and lists one row per step member and per selected object, each with a role: reactant, product, agent, condition or none. Fragments, text, captions, groups, images, shapes and tables can take a role; the step's own arrow cannot. Apply is one transaction labelled "Set Reaction Roles", built in the window (`frontend/src/chem/reaction-roles.ts`, `reactionRoleOps`): each changed object moves out of every role list and into its new one, only the lists that differ are set, `explicit` becomes true so later perception keeps the step, and `coefficients` entries for objects no longer reactants or products, and `stoich` components, `limiting` and `product` that no longer fit, are removed in the same transaction. Undo restores the lists and `explicit`. Agents run it without the dialog: `run_command {id: "set-reaction-roles", params: {role: "agent", objects: ["o..."]}}` (`objects` defaults to the selection).
+
 ## Atom mapping
 
 Mapping numbers reactant atoms onto product atoms (`Atom.map`) with Indigo's automapper and marks bonds of the step's fragments with `reacting` (`broken`, `formed`, `order`). Modes:
@@ -115,7 +119,7 @@ The check's parts: `species` is `[{id, role, coefficient, formula, mw, charge}]`
 
 A stoichiometry row is `{id, role, label, formula, mw, mw_source, coefficient, purity_pct, density_g_ml, conc_m, equiv_entered, equiv, mmol, mass_mg, volume_ml, source, actual_mg, limiting, yield_pct}`, where `source` is `mass`, `volume`, `solution` or `equiv` and a product's `mmol` and `mass_mg` are theoretical. `limiting_source` is `entered` or `computed`; `yield` is `{product, theoretical_mmol, theoretical_mg, isolated_mg, percent}`.
 
-Transaction labels: "Perceive reactions", "Map atoms", "Clear mapping", "Insert reaction", "Balance reaction" and "Stoichiometry grid". Amounts, coefficients and hand-set roles are written by the window with ordinary transactions on the step's path (`["pages", {"id": p}, "reactions", {"id": r}, "steps", {"id": s}, "stoich"]` and `... "coefficients"`); setting roles by hand sets `explicit: true` and the role lists in one transaction.
+Transaction labels: "Perceive reactions", "Map atoms", "Clear mapping", "Insert reaction", "Balance reaction" and "Stoichiometry grid". Amounts, coefficients and hand-set roles are written by the window with ordinary transactions on the step's path (`["pages", {"id": p}, "reactions", {"id": r}, "steps", {"id": s}, "stoich"]` and `... "coefficients"`); setting roles by hand ("Set Reaction Roles") sets `explicit: true` and the role lists in one transaction.
 
 ## Agent tools
 
@@ -130,7 +134,7 @@ The MCP server has four reaction tools (`backend/app/routers/mcp.py`); each take
 
 ## The window
 
-The Reaction menu calls these routes: Perceive Reactions, Map Atoms (which perceives first when the page has no step), Clear Atom Mapping, Check Balance (a dialog with the suggestion and a Balance button), Balance Reaction, Stoichiometry Panel and Insert Stoichiometry Table, Insert Reaction from Clipboard, Copy Reaction As SMILES or RXN, and Export Reaction. A command acts on the step whose arrow or roles touch the selection, else the first step on the page. The Stoichiometry panel computes in the window by the rules above and asks the engine only for molecular weights it lacks.
+The Reaction menu calls these routes: Perceive Reactions, Set Reaction Roles (window-side, see Perception), Map Atoms (which perceives first when the page has no step), Clear Atom Mapping, Check Balance (a dialog with the suggestion and a Balance button), Balance Reaction, Stoichiometry Panel and Insert Stoichiometry Table, Insert Reaction from Clipboard, Copy Reaction As SMILES or RXN, and Export Reaction. A command acts on the step whose arrow or roles touch the selection, else the first step on the page. The Stoichiometry panel computes in the window by the rules above and asks the engine only for molecular weights it lacks.
 
 ## Known limits
 
