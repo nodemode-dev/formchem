@@ -27,6 +27,7 @@ This file is the human list, with the reason each work is there. The full licenc
 | httpx 0.28.1 | BSD-3-Clause | engine |
 | starlette, pydantic, pydantic-core | BSD-3-Clause, MIT, MIT | engine, through fastapi |
 | RDKit 2025.9.3 (`rdkit` Python wheel, with the InChI library and CoordGen it carries) | BSD-3-Clause | engine, the chemistry core: structure model, sanitisation, canonical SMILES, InChI, stereo, coordinates; required from 0.1.0 |
+| numpy 2.5.5 (its wheels carry OpenBLAS and LAPACK, BSD-3-Clause, and the GCC runtime libraries, GPL-3.0-or-later WITH GCC-exception-3.1, as separate shared libraries) | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | engine, decoding, decimating, peak picking and integrating JCAMP-DX spectra and simulating predicted NMR spectra; also a dependency of RDKit; pinned from 0.9.0 |
 | Indigo 1.49.0 (`epam.indigo`) | Apache-2.0 | engine, reading and writing chemical drawing formats; required from 0.1.0 |
 | fontTools 4.69.1 (fonttools) | MIT | engine, embeds subsets of the label fonts in exported SVG and draws label outlines in PDF and EPS |
 | Other Python packages frozen into the engine | listed with their licences in `THIRD-PARTY-NOTICES.txt` | read from the installed metadata of `backend/requirements.txt` |
