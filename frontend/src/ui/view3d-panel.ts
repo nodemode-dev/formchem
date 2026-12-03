@@ -407,11 +407,12 @@ export class View3dPanel {
     const v = this.viewer;
     if (!v) return;
     if (obj) {
+      const mine = this.writeTimer !== undefined || this.writing;
       const d = obj.display ?? (v.isStructure ? 'cartoon' : 'ballstick');
-      if (d !== this.display) { this.display = d; v.setDisplay(d); }
+      if (!mine && d !== this.display) { this.display = d; v.setDisplay(d); }
       const s = obj.surface?.kind ?? 'none';
       const esp = obj.surface?.color === 'esp';
-      if (s !== this.surface || esp !== this.esp) { this.surface = s; this.esp = esp; void this.applySurface(); }
+      if (!mine && (s !== this.surface || esp !== this.esp)) { this.surface = s; this.esp = esp; void this.applySurface(); }
       if (!this.userMoved && obj.camera) v.setCamera({ matrix: obj.camera.matrix, zoom: obj.camera.zoom ?? v.camera().zoom });
       else if (fresh && obj.focus?.ligand) v.focusLigand(obj.focus.ligand);
       this.marks.set(this.markScope(), (obj.labels ?? []).map((l) => ({ id: l.id, kind: l.kind, atoms: l.atoms, value: l.value ?? 0 })));
