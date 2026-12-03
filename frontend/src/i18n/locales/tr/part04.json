@@ -1,0 +1,9 @@
+{
+  "0": "Bir SMILES dizesinin yapısını etkin çizime (hiçbiri açık değilse yeni bir çizime) görünen sayfanın ortasına seçili olarak ve tek bir geri alma adımı olarak ekler. smiles verilirse o dizeyi ekler; verilmezse kullanıcıdan ister.",
+  "1": "Eklenecek SMILES, örneğin c1ccccc1O; kullanıcıya sormak için boş bırakın",
+  "2": "Dergi standardı (1996)",
+  "3": "Dergi varyantı B",
+  "4": "Büyük ekran",
+  "5": "Yeni belge",
+  "6": "Yeni çizimler, varsayılan stille ve üzerine bu değerler eklenerek başlar. Bir stil seçmek bunları o stilden doldurur."
+}
