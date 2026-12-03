@@ -53,6 +53,14 @@ else
   warn "could not read the Tauri CLI or crate version; run ./formchem install"
 fi
 
+if [ "$(fc_os)" = macos ] && [ -d src-tauri/engine ]; then
+  if [ ! -x src-tauri/engine/formchem-engine ]; then
+    fail "src-tauri/engine has no formchem-engine program; run ./formchem freeze"
+  elif [ -n "$(find src-tauri/engine -type l | head -1)" ] || [ -n "$(find src-tauri/engine -name '*.framework' | head -1)" ]; then
+    fail "src-tauri/engine holds symbolic links or a .framework, which the app bundle cannot carry; run ./formchem freeze"
+  fi
+fi
+
 if [ "$bad" -ne 0 ]; then
   fc_say "fix the problems above, then run ./formchem desktop build again"
   exit 1
