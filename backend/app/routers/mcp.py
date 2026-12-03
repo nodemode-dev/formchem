@@ -1299,10 +1299,25 @@ async def call_tool(a: Agent, name: str, args: dict) -> dict:
         return _fail(f"{name} failed: {type(exc).__name__}: {_clip(str(exc), 300)}")
 
 
+def _authorised(request: Request) -> bool:
+    from app.core import agent_token, window_key
+    if agent_token.valid(request.headers.get("authorization")) or window_key.valid(request.headers.get(window_key.HEADER)):
+        return True
+    return _inapp(request)[0]
+
+
+def _unauthorised() -> Response:
+    text = ("FormChem's MCP endpoint needs the agent token: send the header Authorization: Bearer <token>, the token being the one line in agent-token in FormChem's data folder. "
+            "Run ./formchem agents install in the FormChem folder to write it into your agent's config, or use the stdio transport (./formchem mcp), which sends it itself.")
+    return Response(status_code=401, content=json.dumps(_err(None, -32001, text)), media_type="application/json", headers={"WWW-Authenticate": 'Bearer realm="FormChem"'})
+
+
 @router.post("/mcp")
 async def mcp(request: Request) -> Response:
     if not local_origin(request.headers.get("origin")):
         return Response(status_code=403, content=json.dumps(_err(None, -32600, "Origin not allowed")), media_type="application/json")
+    if not _authorised(request):
+        return _unauthorised()
     try:
         msg = json.loads(await request.body())
     except ValueError:
@@ -1366,6 +1381,8 @@ def mcp_get() -> Response:
 
 @router.delete("/mcp")
 def mcp_delete(request: Request) -> Response:
+    if not _authorised(request):
+        return _unauthorised()
     SESSIONS.pop(request.headers.get("mcp-session-id") or "", None)
     return Response(status_code=204)
 
