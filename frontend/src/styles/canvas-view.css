@@ -15,6 +15,8 @@
 .fc-canvas-grid[data-marks="dots"] .fc-grid-minor { opacity: min(1, calc(var(--fc-grid-a) * var(--fc-grid-dots))); }
 .fc-canvas-grid[data-marks="dots"] .fc-grid-major { opacity: min(1, calc(var(--fc-grid-a) * var(--fc-grid-dots) * var(--fc-grid-major))); }
 .fc-canvas-grid[data-marks="crosses"] .fc-grid-minor { opacity: min(1, calc(var(--fc-grid-a) * 1.6)); }
+.fc-canvas-grid[data-lattice="hex"][data-marks="lines"] .fc-grid-minor { opacity: min(1, calc(var(--fc-grid-a) * 1.5)); }
+.fc-canvas-grid[data-lattice="hex"][data-marks="dots"] .fc-grid-minor { opacity: min(1, calc(var(--fc-grid-a) * var(--fc-grid-dots) * 1.4)); }
 @media screen {
   :root[data-page-dark] .fc-canvas-paper { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), 0 10px 36px rgba(255, 255, 255, 0.4); }
   :root[data-page-dark] .fc-canvas-paper, :root[data-page-dark] .fc-canvas-svg { filter: invert(0.9) hue-rotate(180deg); }

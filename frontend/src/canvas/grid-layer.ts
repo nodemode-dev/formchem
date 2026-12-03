@@ -7,6 +7,8 @@ const SQ3 = Math.sqrt(3);
 export const GRID_MIN_PX = 4;
 const FULL_MAX = 12000;
 const DOT_R = 1;
+const DOT_R_MAX = 1.5;
+const DOT_GROW = 0.04;
 const DOT_R_MAJOR = 1.6;
 const ARM = 3;
 const ARM_MAJOR = 5;
@@ -35,7 +37,10 @@ const plus = (x: number, y: number, a: number): string => `M${f(x - a)} ${f(y)}h
 
 function mark(p: Paths, marks: GridMarks, major: boolean, x: number, y: number, c: number): void {
   if (marks === 'crosses') p.add(major, plus(x, y, Math.min(major ? ARM_MAJOR : ARM, c * (major ? 0.45 : 0.3))));
-  else p.add(major, dot(x, y, Math.min(major ? DOT_R_MAJOR : DOT_R, c * 0.25)));
+  else {
+    const r = Math.min(DOT_R_MAX, Math.max(DOT_R, c * DOT_GROW));
+    p.add(major, dot(x, y, Math.min((major ? DOT_R_MAJOR : 1) * r, c * 0.25)));
+  }
 }
 
 function range(lo: number, hi: number, fn: (k: number) => void): void {
@@ -215,6 +220,7 @@ export class GridLayer {
     setAttr(oMajor, 'd', 'M0 0');
     setAttr(this.svg, 'data-mode', plan.full ? 'page' : 'tiles');
     setAttr(this.svg, 'data-marks', plan.marks);
+    setAttr(this.svg, 'data-lattice', g.lattice);
     setAttr(this.svg, 'data-strength', g.strength);
     setAttr(this.svg, 'data-crisp', plan.crisp ? '' : null);
     setAttr(this.svg, 'data-off', null);
