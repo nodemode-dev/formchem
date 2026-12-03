@@ -17,8 +17,9 @@ Press a tool's key with the pointer away from atoms and bonds, or click it on th
 | `E` | Eraser | Eraser | Click or drag across atoms, bonds and objects to remove them. |
 | `H` | Hand | Hand | Drag to pan (holding `Space` pans with any tool). |
 | `Z` | Zoom | Zoom | Click to zoom in at the point, `Alt`-click to zoom out. `Ctrl` with the wheel zooms anywhere; View has Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Zoom to Fit (`Ctrl+0`) and Actual Size (`Ctrl+1`). |
+| `W` `P` `K` `G` `O` | Arrows, Symbols, Brackets, Shapes, Orbitals | and Table, TLC, Image, Caption (in Text) | The annotation tools of 0.5.0; see [Annotations](Annotations). Reaction arrows and plus signs make a scheme FormChem can read; see [Reactions](Reactions). |
 
-Right-click an atom, a bond or the paper for its context menu. Structure has Clean Up Structure, Lay Out Structure, Check Structure and the flips; Arrange has align, distribute and Rotate 90 Degrees; Edit has Duplicate (`Ctrl+D`), Delete and Select All (`Ctrl+A`).
+Right-click an atom, a bond or the paper for its context menu. Structure has Clean Up Structure, Lay Out Structure, Check Structure and the flips; Arrange has the stacking order, align, distribute, Rotate 90 Degrees, Group and Ungroup; Edit has Duplicate (`Ctrl+D`), Delete, Select All (`Ctrl+A`) and Find. With the selection tool, a selected arrow, line or box shows handles to reshape it.
 
 ## Hover keys
 
@@ -68,7 +69,7 @@ While the pointer rests on an atom or a bond, its hover keys win over the tool k
 5. Every hover key works on the atom or bond under the cursor: `O` for oxygen, `2` for a double bond, `Shift+6` for a ring, `4` for a chain of four, `Enter` then typing for a label.
 6. The context-menu key or `Shift+F10` opens the menu of the atom or bond under the cursor. `Escape` leaves the cursor.
 
-Structures can also come in without drawing: Insert > Structure from SMILES, or File > Open for molfile, SDF, RXN, SMILES, InChI, CML and CDXML files.
+Structures can also come in without drawing: Insert > Structure from SMILES, Insert > Template... (206 rings, heterocycles, amino acids, sugars, nucleotides, protecting groups, reagents and glassware), Reaction > Insert Reaction from Clipboard, or File > Open for molfile, SDF, RXN, SMILES, InChI, CML and CDXML files (RXN files and reactions in CML or CDXML open as drawn schemes).
 
 ## Styles
 
