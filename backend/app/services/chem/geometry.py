@@ -6,6 +6,7 @@ TEXT_ADVANCE = 0.55
 LINE_HEIGHT = 1.2
 LABEL_PAD = 0.4
 DEFAULT_FONT = 10.0
+HYDRIDE_FIRST = {"O", "S", "Se", "Te", "F", "Cl", "Br", "I"}
 
 
 def _num(v: object) -> bool:
@@ -47,7 +48,13 @@ def fragment_box(frag: dict, style: dict) -> Box | None:
         if a.get("element") != "C" or a.get("label") or a.get("show_carbon") == "always" or len(atoms) == 1:
             shown = str(a.get("label") or a.get("element") or "")
             half = max(1, len(shown)) * size * TEXT_ADVANCE / 2 + LABEL_PAD
-            boxes.append((a["x"] - half, a["y"] - size * 0.6, a["x"] + half, a["y"] + size * 0.6))
+            left = right = half
+            if len(atoms) == 1 and not a.get("label") and a.get("element") not in ("H", "*", "R#"):
+                if a.get("element") in HYDRIDE_FIRST:
+                    left += 2 * size * TEXT_ADVANCE
+                else:
+                    right += 2 * size * TEXT_ADVANCE
+            boxes.append((a["x"] - left, a["y"] - size * 0.6, a["x"] + right, a["y"] + size * 0.6))
         else:
             boxes.append((a["x"], a["y"], a["x"], a["y"]))
     return union(boxes)
