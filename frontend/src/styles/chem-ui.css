@@ -107,6 +107,7 @@
 .fc-apx.is-shown .fc-apx-val { opacity: 0.5; }
 .fc-apx-note { margin-top: 4px; }
 .fc-apx-note[hidden] { display: none; }
+.fc-apx-note-item + .fc-apx-note-item::before { content: ' '; }
 .fc-ap-rows[hidden] { display: none; }
 .fc-ap-rows[hidden] + .fc-apx { margin-top: 0; padding-top: 0; border-top: 0; }
 

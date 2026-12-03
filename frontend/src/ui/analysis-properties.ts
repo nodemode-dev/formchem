@@ -4,7 +4,7 @@ import type { IsotopePattern } from '../engine/client-api';
 import type { FormChemDocument, Fragment } from '../engine/model';
 import { t } from '../i18n';
 import { copyButtonHtml, copyText, flashCopied } from './dialogs';
-import { el, pendingClass, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from './dom';
+import { el, patchList, pendingClass, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from './dom';
 import { mountIsotopePlot } from './isotope-plot';
 import { toast } from './toast';
 
@@ -94,10 +94,17 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
     }
     iso.update(pattern);
     setDisabled(copyBtn, !props);
-    const warn = [...new Set(props?.warnings.map((w) => w.text) ?? [])].join(' ');
-    setText(note, warn);
-    setClass(note, 'is-error', false);
-    setHidden(note, !warn);
+    showNotes([...new Set(props?.warnings.map((w) => w.text) ?? [])], false);
+  };
+
+  const showNotes = (texts: string[], error: boolean): void => {
+    patchList(note, texts, {
+      key: (s) => s,
+      create: (s) => { const n = document.createElement('span'); n.className = 'fc-apx-note-item'; setText(n, s); return n; },
+      update: () => undefined,
+    });
+    setClass(note, 'is-error', error);
+    setHidden(note, !texts.length);
   };
 
   const settle = (): void => {
@@ -122,9 +129,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
     }, (e: unknown) => {
       if (mine !== ticket || c.signal.aborted) return;
       settle();
-      setText(note, `${t('Properties could not be computed')}: ${e instanceof Error ? e.message : String(e)}`);
-      setClass(note, 'is-error', true);
-      setHidden(note, false);
+      showNotes([`${t('Properties could not be computed')}: ${t(e instanceof Error ? e.message : String(e))}`], true);
     });
   };
 
