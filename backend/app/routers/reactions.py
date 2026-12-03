@@ -1,10 +1,11 @@
 import asyncio
 import copy
 import math
+from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
-from app.core import window_key
+from app.core import files, window_key
 from app.services import ops as opsmod
 from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, balance, mapping, reactions, rxnio, scheme, stoich
 from app.services.store import STORE
@@ -136,6 +137,20 @@ def export_step(doc_id: str, reaction_id: str, step_id: str, format: str = "rxn"
     except reactions.ReactionError as exc:
         raise _failed(exc)
     return {"format": format, "text": text, "warnings": warnings, "engine": ENGINE}
+
+
+@router.post(STEP + "/export", dependencies=GUARD)
+async def export_step_file(doc_id: str, reaction_id: str, step_id: str, body: dict = Body(...)) -> dict:
+    path = body.get("path")
+    if not isinstance(path, str) or not Path(path.strip()).expanduser().is_absolute():
+        raise HTTPException(422, "Give the absolute path of the file to write.")
+    fmt = body.get("format") if isinstance(body.get("format"), str) else "rxn"
+    found = export_step(doc_id, reaction_id, step_id, fmt)
+    try:
+        written = await asyncio.to_thread(files.write_atomic, path.strip(), found["text"].encode("utf-8"))
+    except OSError as exc:
+        raise HTTPException(400, f"Could not write {Path(path).name}: {exc.strerror or exc}.")
+    return {**found, "path": str(written)}
 
 
 def _text(body: dict) -> str:
