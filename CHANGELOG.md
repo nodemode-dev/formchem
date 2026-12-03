@@ -2,6 +2,67 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.10.0 · 2026-12-03
+
+3D: a structure you drew becomes a molecule you can turn. Build 3D from 2D keeps every wedge and double bond as drawn, the 3D View shows it in five styles with surfaces and measurements, conformer searches, minimisation and dihedral scans report energies with their force field and version, and a 3D view placed on the page keeps its angle and style in the drawing. PDB and mmCIF files open as proteins in cartoon with the ligand in focus, and a ligand comes out as an editable structure. Agents reach all of it through eight new MCP tools.
+
+### New
+
+- 3D > 3D View (`Mod+3`) opens a floating panel on the selected structure, or on the selected 3D object on the page, and follows the selection. The viewer is 3Dmol.js 3.0.0, loaded the first time a 3D view opens, so starting FormChem loads none of it. Five display styles (Wire, Stick, Ball and Stick, Space Filling, Cartoon), Reset view, Focus the ligand, and Spin (off, with the reason, when the system asks for reduced motion). The panel follows the theme.
+- 3D > Build 3D from 2D makes a 3D conformer of the selected structure as one undo step: ETKDGv3 embedding with a fixed seed, explicit hydrogens, wedges, double-bond geometry and charges kept, then a minimisation with MMFF94 (or MMFF94s or UFF, chosen in the panel; UFF with the reason when MMFF94 has no parameters for an element). The engine then reads the stereo back from the 3D coordinates and compares every CIP label with the drawing; a lost label makes it try again with the next seed. Taxol builds with all 11 of its 11 stereocentres kept and no clashes. The status line names the method and version, for example "Built: ETKDGv3+MMFF94, rdkit 2025.09.3 · -1.34 kcal/mol". Unspecified stereocentres and enhanced stereo groups (the drawn member is built) are named in a warning.
+- 3D > Conformers... generates an ensemble (ETKDGv3, near duplicates pruned by heavy-atom RMSD, each minimised) and keeps those within an energy window of the lowest (default 50 generated, 10 kcal/mol, at most 10 kept), as one undo step. The panel lists them with their energy relative to the lowest and their Boltzmann population at 298.15 K; click one to show it. Butan-1-ol keeps 6 from 30.
+- 3D > Minimise Energy minimises the shown conformer until the RMS gradient is below 0.01 kcal/mol/Å (or 2000 steps) and reports the energy before and after and whether it converged, as one undo step.
+- 3D > Dihedral Scan... runs a relaxed scan of the dihedral of four picked atoms: at each angle the dihedral is held and everything else is minimised, and a plot shows angle against relative energy with the minimum and the barrier. Butane's C-C-C-C scan shows the anti minimum, the gauche minima near plus or minus 65 degrees and the eclipsed maximum at 0 degrees, a barrier of 5.1 kcal/mol with MMFF94. Keep each point as a conformer stores the scan as conformers (one undo step), and clicking a point shows its geometry.
+- 3D > Measure in 3D, or the panel's Measure buttons: click two atoms for a distance (ångström, three decimals), three for an angle or four for a signed dihedral (degrees, one decimal). Ethanol's C-O bond reads 1.420 Å after MMFF94. On a 3D object on the page the measurements are kept with it.
+- 3D > Surface: van der Waals, solvent accessible (1.4 Å probe), solvent excluded, and ESP-mapped: the surface coloured red to blue by an approximate electrostatic potential from Gasteiger partial charges, with a legend that says so and names the method, version and charge range.
+- 3D > Insert 3D View places a 3D object on the page beside the structure (building 3D coordinates first when it has none) and binds the panel to it. Turning, restyling or adding a surface or a measurement writes a new picture of the view, its camera and its style into the drawing as one undo step per burst of changes; the old picture stays on screen until the new one has loaded, so the page never flashes. Double-click the object to open it in the panel again. Exports, print and thumbnails show the 3D object without a 3D renderer.
+- 3D > 3D Structure File... and File > Open or Import read PDB (`.pdb`, `.ent`) and mmCIF (`.cif`, `.mmcif`) files with FormChem's own readers. The file becomes a 3D object over the bytes kept unchanged in the `.fchem` package: a protein shows as cartoon with ligands as ball and stick, waters hidden and the main ligand focused, and the import report names the chains, ligands and waters. Human DHFR (1DRF, 186 residues with folate) reads in 37 ms.
+- 3D > Extract Ligand... turns a ligand of a PDB or mmCIF model into a 2D structure beside it, as one undo step, with the file coordinates kept as its conformer. Bond orders come from a built-in table of 30 common ligands (ATP, NAG, folate, glycerol and others); any other ligand gets bond orders inferred from its geometry, and the toast says "bond orders inferred". With several ligands a dialog asks which, with the focused one chosen.
+- SD and MOL files whose records have 3D coordinates keep them: each record opens or imports as a structure with a 2D layout and the file's coordinates as its conformer, so it shows in 3D without Build 3D.
+- Exports: 3D > Export 3D View as PNG (opaque or transparent) and as glTF (binary `.glb`: atoms as spheres and bonds as cylinders in element colours, 1 Å = 1 cm, for 3D viewers, slides and printing), and File > Export > Export 3D Structure... (MDL molfile of the shown conformer, SD file of every conformer with energy and method fields, PDB or XYZ, every hydrogen written; a PDB or mmCIF model saves its original file).
+- Conformers follow the graph: an edit to a structure's atoms or bonds (element, charge, isotope, label, hydrogens, bond order, wedge, adding or deleting) removes its conformers in the same undo step, in the engine and in the window, and Undo brings them back. Moving atoms, colours and double-bond placement keep them.
+- The MCP server has 60 tools, 8 of them new: `build_3d`, `conformers_3d`, `minimise_3d`, `scan_dihedral` and `measure_3d` for a structure's conformers, `open_3d_structure` for PDB, mmCIF, SDF and MOL files, `extract_ligand`, and `export_3d` for MOL, SDF, PDB or XYZ text. Each answer carries the method and engine version. See `docs/AGENTS.md` and `docs/3D.md`.
+
+### Exit criteria
+
+Checked in the built window under 4x CPU throttling, with Chromium's software WebGL:
+
+- Ethanol drawn in 2D, Build 3D from 2D: shown 1.5 to 2.5 s after the command; Minimise Energy; C-O 1.420 Å from the engine and in the panel (expected 1.41 to 1.44). Pass.
+- Taxol (11 stereocentres): built in 0.6 to 2.4 s with 11 of 11 CIP labels kept and 0 clashes. Pass.
+- A PDB file with a pentapeptide, acetate and a water: File > Import placed a 3D object in cartoon with acetate in ball and stick and the water hidden, focused on the ligand, the file kept byte for byte (3041 bytes). Pass.
+- Startup: the window ready in 0.76 to 1.20 s with no 3D code loaded; the first 3D View loads the panel and 3Dmol.js (581 kB, 170 kB gzip) once. Pass.
+- Zero flash: restyling a 3D object on the page swapped its picture straight from the old one to the new one, with no placeholder or empty image in between, and kept one picture in the drawing. Pass.
+
+### Changed
+
+- The File > Open dialogs and Home's Open list `.pdb`, `.ent`, `.cif` and `.mmcif`. The 3D menu holds the whole 3D set with Display and Surface submenus; Insert gains Insert 3D View and 3D Structure File..., and File > Export gains Export 3D Structure....
+- The media route of a drawing accepts PDB, mmCIF, SDF and MOL files as well as pictures and JCAMP-DX, which is how an imported structure file reaches the drawing.
+- Copy, paste and Duplicate carry conformers and 3D objects, with the conformers' atom keys moved to the new atom ids; picture exports wait for the 3D object's picture.
+- The MCP instructions, the `formchem://guide` resource and the workflow describe the 3D tools.
+
+### Known issues
+
+- xtb and CREST are not offered. Plan question Q9 (optional downloads, or only programs the person installs and points to) is unanswered, so the default applies: user-installed by path only, and that path is not built yet. Every energy is a force-field energy.
+- The model summary inside the import toast ("3041 atoms; chain A: protein, 5 residues; ligand A:ACT:301; 1 water (hidden)") stays in English in every language; the sentence around it is translated.
+- Not verified: the desktop save dialog for the PNG, glTF and 3D structure exports (only the browser download ran); mmCIF in the window (the engine reader was checked with files, the panel was not); very large PDB files through File > Import, which carries the file to the window and back (the limits are 64 MB to read and 50 MB to upload; File > Open has no such round trip); undo of a picture update while the panel is open; the macOS desktop app.
+- Surfaces are computed on the main thread, so a surface on a large protein holds the window for a while. ESP needs a structure's charges and is off for PDB and mmCIF models. glTF holds atoms and bonds only, not surfaces or cartoons.
+- Measurements on a structure that is not placed as a 3D object last only while the panel is open.
+- A 3D change checks that the structure did not change while the engine worked, then applies, without one lock around both; an edit landing in that moment could keep conformers made for the old structure.
+- Ligands outside the 30-entry table get bond orders inferred from geometry; check them. Small-molecule CIF files are read in their unit cell without symmetry mates.
+- Atropisomers and allene axial chirality, moved to this phase, are still not perceived.
+- MMFF94s and UFF were exercised but not compared with reference energies.
+- The desktop file associations do not list `.pdb`, `.cif` or `.ent` yet (the Open dialogs do).
+
+### Under the hood
+
+- New engine package `services/three_d/`: `molecule` (fragments to hydrogen-complete molecules, atom labels `a1`, `a1:h0`, `a5:x0`), `forcefield`, `build`, `verify` (stereo from 3D and clashes), `conformers`, `minimise`, `scan`, `measure` (geometry and partial charges), `export`, `structure`, `pdb`, `mmcif`, `molfile3d`, `ligand`, `readers`, `document` (PDB and mmCIF as drawings) and `stale` (the rule that drops conformers, run inside the store's apply).
+- New routes in `routers/three_d.py`: `POST /api/documents/{id}/3d/build`, `/conformers`, `/active`, `/minimise`, `/scan`, `/open`, `/extract-ligand`; `GET /3d/measure`, `/charges`, `/molblock`, `/structure`; and `POST /api/3d/parse`.
+- The window gains the 3D View panel, the 3Dmol.js wrapper and lazy loader, the Conformers, Dihedral Scan, Export 3D Structure and Extract Ligand dialogs, the model3d page renderer, FormChem's own glTF 2.0 binary writer, the 3D commands, one client for every 3D route (`engine/three-api.ts`) and the stale-conformer rule mirrored from the engine (`engine/stale.ts`).
+- New dependency: `3dmol` 3.0.0 (BSD-3-Clause), with its packages `pako` 2.2.0 and 1.0.11 (MIT AND Zlib), `upng-js` 2.1.0, `iobuffer` 5.4.0 and `netcdfjs` 3.0.0 (all MIT). 3Dmol.js incorporates code from GLmol (taken under MIT), Three.js and jQuery (MIT); `NOTICE.md` quotes them and `THIRD-PARTY-NOTICES.txt` holds every licence text. RDKit's ETKDGv3, MMFF94, UFF and Gasteiger code was already shipped.
+- `setup/notices.py` crashed on the two `pako` versions; it now reads nested npm packages by their path in the lock file.
+- `docs/FORMAT.md` gains the `c` id prefix for conformers, the optional `expanded` and `scan` conformer keys, the `a1:h0` and `a5:x0` atom names, the `file` method, the camera's meaning, `focus.residue`, the snapshot replacement rule and structure files as media.
+- Translations of the new strings into all 25 languages.
+
 ## 0.9.0 · 2026-12-03
 
 Names, predictions and spectra: FormChem reads chemical names and writes them, offline and with no account, predicts 1H and 13C NMR spectra with its own rules, and opens measured spectra from JCAMP-DX files. Type or paste "aspirin" or "(2R)-butan-2-ol" and the structure is drawn; select a structure and the Analysis panel names it; predict its NMR spectrum and it lands beside the structure with every multiplet linked to its atoms; open an IR or NMR file and pick peaks, integrate and link peaks to atoms in the Spectrum editor. Every name and every predicted number says which method and version made it, and agents reach all of it through ten new MCP tools.
