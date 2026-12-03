@@ -1,0 +1,32 @@
+{
+  "category": "protecting-groups",
+  "name": "Protecting groups",
+  "order": 70,
+  "templates": [
+    { "id": "boc", "name": "Boc (tert-butoxycarbonyl)", "tags": ["amine protection", "carbamate", "Boc"], "smiles": "*C(=O)OC(C)(C)C" },
+    { "id": "cbz", "name": "Cbz (benzyloxycarbonyl)", "tags": ["amine protection", "carbamate", "Z", "Cbz"], "smiles": "*C(=O)OCc1ccccc1" },
+    { "id": "fmoc", "name": "Fmoc (fluorenylmethoxycarbonyl)", "tags": ["amine protection", "carbamate", "peptide synthesis"], "smiles": "*C(=O)OCC1c2ccccc2-c2ccccc21" },
+    { "id": "alloc", "name": "Alloc (allyloxycarbonyl)", "tags": ["amine protection", "carbamate"], "smiles": "*C(=O)OCC=C" },
+    { "id": "bn", "name": "Bn (benzyl)", "tags": ["alcohol protection", "amine protection", "ether"], "smiles": "*Cc1ccccc1" },
+    { "id": "pmb", "name": "PMB (p-methoxybenzyl)", "tags": ["alcohol protection", "ether", "MPM"], "smiles": "*Cc1ccc(OC)cc1" },
+    { "id": "ac", "name": "Ac (acetyl)", "tags": ["alcohol protection", "amine protection", "ester", "amide"], "smiles": "*C(C)=O" },
+    { "id": "bz", "name": "Bz (benzoyl)", "tags": ["alcohol protection", "ester"], "smiles": "*C(=O)c1ccccc1" },
+    { "id": "piv", "name": "Piv (pivaloyl)", "tags": ["alcohol protection", "ester", "Pv"], "smiles": "*C(=O)C(C)(C)C" },
+    { "id": "tms", "name": "TMS (trimethylsilyl)", "tags": ["alcohol protection", "silyl ether"], "smiles": "*[Si](C)(C)C" },
+    { "id": "tbs", "name": "TBS (tert-butyldimethylsilyl)", "tags": ["alcohol protection", "silyl ether", "TBDMS"], "smiles": "*[Si](C)(C)C(C)(C)C" },
+    { "id": "tips", "name": "TIPS (triisopropylsilyl)", "tags": ["alcohol protection", "silyl ether"], "smiles": "*[Si](C(C)C)(C(C)C)C(C)C" },
+    { "id": "tbdps", "name": "TBDPS (tert-butyldiphenylsilyl)", "tags": ["alcohol protection", "silyl ether"], "smiles": "*[Si](c1ccccc1)(c1ccccc1)C(C)(C)C" },
+    { "id": "trityl", "name": "Tr (trityl)", "tags": ["alcohol protection", "amine protection", "triphenylmethyl"], "smiles": "*C(c1ccccc1)(c1ccccc1)c1ccccc1" },
+    { "id": "mom", "name": "MOM (methoxymethyl)", "tags": ["alcohol protection", "acetal"], "smiles": "*COC" },
+    { "id": "mem", "name": "MEM (2-methoxyethoxymethyl)", "tags": ["alcohol protection", "acetal"], "smiles": "*COCCOC" },
+    { "id": "sem", "name": "SEM (2-(trimethylsilyl)ethoxymethyl)", "tags": ["alcohol protection", "amine protection", "acetal"], "smiles": "*COCC[Si](C)(C)C" },
+    { "id": "thp", "name": "THP (tetrahydropyranyl)", "tags": ["alcohol protection", "acetal"], "smiles": "*C1CCCCO1" },
+    { "id": "ts", "name": "Ts (tosyl)", "tags": ["amine protection", "sulfonyl", "leaving group"], "smiles": "*S(=O)(=O)c1ccc(C)cc1" },
+    { "id": "ms", "name": "Ms (mesyl)", "tags": ["sulfonyl", "leaving group"], "smiles": "*S(=O)(=O)C" },
+    { "id": "ns", "name": "Ns (2-nitrobenzenesulfonyl)", "tags": ["amine protection", "sulfonyl", "nosyl"], "smiles": "*S(=O)(=O)c1ccccc1[N+](=O)[O-]" },
+    { "id": "acetonide", "name": "Acetonide (isopropylidene)", "tags": ["diol protection", "ketal"], "smiles": "*OC(C)(C)O*" },
+    { "id": "benzylidene", "name": "Benzylidene acetal", "tags": ["diol protection", "acetal"], "smiles": "*OC(O*)c1ccccc1" },
+    { "id": "dioxolane", "name": "1,3-Dioxolane (ketone protection)", "tags": ["carbonyl protection", "ketal", "ethylene glycol"], "smiles": "*C1(*)OCCO1" },
+    { "id": "phthalimide", "name": "Phthalimide (Phth)", "tags": ["amine protection", "imide", "Gabriel"], "smiles": "*N1C(=O)c2ccccc2C1=O" }
+  ]
+}
