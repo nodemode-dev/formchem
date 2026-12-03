@@ -55,7 +55,15 @@
       "clean_layout",
       "add_arrow",
       "add_text",
-      "add_reaction"
+      "add_reaction",
+      "build_3d",
+      "conformers_3d",
+      "minimise_3d",
+      "scan_dihedral",
+      "measure_3d",
+      "open_3d_structure",
+      "extract_ligand",
+      "export_3d"
     ],
     "read_only": [
       "get_context",
@@ -77,7 +85,8 @@
       "check_structure",
       "stereo",
       "substructure",
-      "get_atoms"
+      "get_atoms",
+      "measure_3d"
     ],
     "approval_gated": [
       "draw_from_smiles",
@@ -111,7 +120,14 @@
       "clean_layout",
       "add_arrow",
       "add_text",
-      "add_reaction"
+      "add_reaction",
+      "build_3d",
+      "conformers_3d",
+      "minimise_3d",
+      "scan_dihedral",
+      "open_3d_structure",
+      "extract_ligand",
+      "export_3d"
     ],
     "transports": [
       "stdio",
