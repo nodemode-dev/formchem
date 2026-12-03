@@ -74,7 +74,7 @@ async function fontsReady(): Promise<void> {
 }
 
 async function mediaReady(doc: FormChemDocument): Promise<void> {
-  const media = Object.values(doc.objects).filter((o) => o.kind === 'image').map((o) => (o as { media: Id }).media);
+  const media = Object.values(doc.objects).flatMap((o) => (o.kind === 'image' ? [o.media] : o.kind === 'model3d' && o.snapshot ? [o.snapshot] : []));
   const pending = (): boolean => media.some((m) => { const r = mediaCache.ref(doc, m); return !r.href && !r.failed; });
   if (!pending()) return;
   await new Promise<void>((resolve) => {
