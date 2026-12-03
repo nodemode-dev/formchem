@@ -342,7 +342,7 @@ def _sdf_records(text: str, res: ParseResult, row: _Row, max_records: int) -> No
             frag["data"] = data
         res.fragments.append(frag)
     if total > max_records:
-        res.warnings.append(warning("truncated", f"Read the first {max_records} of {total} records."))
+        res.warnings.append(counted("truncated", f"Read the first {max_records} of {total} records.", total - max_records))
 
 
 def _read_sdf(text: str, res: ParseResult, row: _Row, max_records: int) -> None:

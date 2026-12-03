@@ -1,10 +1,11 @@
+import base64
 import copy
 import statistics
 from pathlib import Path
 
 from app import __version__
 from app.core import config
-from app.services import model
+from app.services import embedded_source, model, package
 
 FORMATS = {
     ".mol": "MDL molfile",
@@ -28,6 +29,10 @@ FORMATS = {
 GAP_BONDS = 2.0
 PAD_BONDS = 0.5
 FRAGMENT_KEYS = ("id", "kind", "atoms", "bonds")
+INSERT_LIMIT = 50
+INSERT_MAX = 1000
+MEDIA_LIMIT = 16 * 1024 * 1024
+PICTURES = {".svg": "SVG picture", ".png": "PNG picture", ".pdf": "PDF picture", ".eps": "EPS picture"}
 
 
 class ImportFailed(ValueError):
@@ -36,6 +41,11 @@ class ImportFailed(ValueError):
 
 def can_import(path: str | Path) -> bool:
     return Path(path).suffix.lower() in FORMATS
+
+
+def can_insert(path: str | Path) -> bool:
+    suffix = Path(path).suffix.lower()
+    return suffix in FORMATS or suffix == package.EXT or embedded_source.can_open(path)
 
 
 def _parser():
@@ -168,6 +178,41 @@ def place(frags: list[dict], page: dict, bond_length: float) -> None:
         top += height + gap
 
 
+def grid(frags: list[dict], page: dict, bond_length: float) -> None:
+    _scale(frags, bond_length)
+    size = page.get("size") if isinstance(page.get("size"), dict) else model.page_size_for(None)
+    margin = float(page.get("margins", 36))
+    pad = PAD_BONDS * bond_length
+    gap = GAP_BONDS * bond_length
+    boxes = [model.fragment_bounds(f) or {"x": 0, "y": 0, "w": 0, "h": 0} for f in frags]
+    if not boxes:
+        return
+    cell_w = max(b["w"] for b in boxes) + 2 * pad
+    cell_h = max(b["h"] for b in boxes) + 2 * pad
+    usable = max(size["w"] - 2 * margin, cell_w)
+    cols = max(1, int((usable + gap) // (cell_w + gap)))
+    for i, (f, b) in enumerate(zip(frags, boxes)):
+        row, col = divmod(i, cols)
+        cx = margin + col * (cell_w + gap) + cell_w / 2
+        cy = margin + row * (cell_h + gap) + cell_h / 2
+        _shift(f, cx - (b["x"] + b["w"] / 2), cy - (b["y"] + b["h"] / 2))
+
+
+def _left_out(warnings: list, kept: int, cut: int, exact: bool) -> list:
+    rest = [w for w in warnings if not (isinstance(w, dict) and w.get("code") == "truncated")]
+    skipped = [w for w in warnings if isinstance(w, dict) and w.get("code") == "truncated"]
+    left = cut + sum(int(w.get("count") or 1) for w in skipped)
+    if not left:
+        return warnings
+    if exact:
+        text = f"Inserted {kept} of {kept + left} structures; {left} {'was' if left == 1 else 'were'} left out."
+    else:
+        text = f"Inserted the first {kept} structures; the rest of the file was left out."
+    rest.append({"code": "left_out", "count": left, "severity": "warn",
+                 "text": f"{text} Use File > Open to open the whole file as a drawing of its own."})
+    return rest
+
+
 def _reaction(doc: dict, page: dict, result: object, bond_length: float, ids: _Ids, warnings: list, source: Path) -> bool:
     margin = float(page.get("margins", 36))
     reactions = getattr(result, "reactions", None) or [result.reaction]
@@ -222,15 +267,17 @@ def _drawing(doc: dict, page: dict, result: object, ids: _Ids, warnings: list) -
     return True
 
 
-def import_file(path: str | Path) -> tuple[dict, list[str]]:
+def import_file(path: str | Path, bond_length: float | None = None, limit: int | None = None) -> tuple[dict, list[str]]:
     p = Path(path).expanduser()
     if not can_import(p):
         raise ImportFailed(f"FormChem cannot import {p.suffix or 'this kind of'} files.")
     read_file = _parser()
     doc = model.empty_document(p.stem or "Untitled", _locale(), f"formchem {__version__}")
+    if bond_length:
+        doc["style"]["bond_length"] = float(bond_length)
     bond_length = float(model.resolve_style(doc).get("bond_length", 14.4))
     try:
-        result = read_file(str(p), bond_length=bond_length)
+        result = read_file(str(p), bond_length=bond_length, **({"max_records": limit} if limit else {}))
     except ImportFailed:
         raise
     except Exception as exc:
@@ -250,7 +297,13 @@ def import_file(path: str | Path) -> tuple[dict, list[str]]:
         warnings.extend({"code": "bad_bond", "text": t} for t in texts)
         if not frags:
             raise ImportFailed(f"{p.name} holds no structures FormChem can draw.")
-        place(frags, page, bond_length)
+        if limit:
+            cut = max(0, len(frags) - limit)
+            frags = frags[:limit]
+            warnings = _left_out(warnings, len(frags), cut, p.suffix.lower() not in (".rdf", ".rd"))
+            grid(frags, page, bond_length)
+        else:
+            place(frags, page, bond_length)
         for f in frags:
             doc["objects"][f["id"]] = f
             page["order"].append(f["id"])
@@ -261,3 +314,67 @@ def import_file(path: str | Path) -> tuple[dict, list[str]]:
     if errors:
         raise ImportFailed(f"{p.name} could not be turned into a FormChem drawing: {errors[0]}.")
     return doc, report.lines(items)
+
+
+def _reachable(doc: dict, order: list) -> list[dict]:
+    seen: set[str] = set()
+    out: list[dict] = []
+    todo = list(order)
+    while todo:
+        oid = todo.pop()
+        obj = doc.get("objects", {}).get(oid)
+        if oid in seen or not isinstance(obj, dict):
+            continue
+        seen.add(oid)
+        out.append(obj)
+        if obj.get("kind") == "group" and isinstance(obj.get("children"), list):
+            todo.extend(obj["children"])
+    return out
+
+
+def _carried_media(doc: dict, blobs: dict[str, bytes]) -> dict[str, str]:
+    listed = doc.get("media") if isinstance(doc.get("media"), dict) else {}
+    out: dict[str, str] = {}
+    total = 0
+    for mid, data in blobs.items():
+        total += len(data)
+        if total > MEDIA_LIMIT:
+            break
+        mime = (listed.get(mid) or {}).get("mime") or "application/octet-stream"
+        out[mid] = f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+    return out
+
+
+def read_for_insert(path: str | Path, bond_length: float | None = None, limit: int = INSERT_LIMIT) -> dict:
+    p = Path(path).expanduser()
+    suffix = p.suffix.lower()
+    media: dict[str, str] = {}
+    if suffix in FORMATS:
+        doc, _ = import_file(p, bond_length, max(1, min(int(limit), INSERT_MAX)))
+        items = list(doc["meta"]["imported"].get("report") or [])
+        fmt, keep_style = FORMATS[suffix], False
+    elif suffix == package.EXT:
+        doc, blobs = package.read(p)
+        media = _carried_media(doc, blobs)
+        items, fmt, keep_style = [], "FormChem drawing", True
+    elif embedded_source.can_open(p):
+        doc, _ = embedded_source.open_picture(p)
+        items, fmt, keep_style = [], PICTURES.get(suffix, "picture"), True
+    else:
+        raise ImportFailed(f"FormChem cannot import {suffix or 'this kind of'} files.")
+    pages = [pg for pg in doc.get("pages") or [] if pg.get("order")]
+    if not pages:
+        raise ImportFailed(f"{p.name} holds nothing FormChem can draw.")
+    if len(pages) > 1:
+        n = len(pages) - 1
+        items.append({"code": "pages_left_out", "count": n, "severity": "warn",
+                      "text": f"Only the first page with content was inserted; {n} other {'page was' if n == 1 else 'pages were'} left out."})
+    lost = [o for o in _reachable(doc, pages[0]["order"]) if o.get("kind") == "image" and o.get("media") not in media]
+    if lost:
+        items.append({"code": "pictures_left_out", "count": len(lost), "severity": "warn",
+                      "text": f"{len(lost)} {'picture' if len(lost) == 1 else 'pictures'} inside the drawing could not be carried over.", "objects": [o["id"] for o in lost if isinstance(o.get("id"), str)]})
+    from app.services.chem import report
+    items = report.collect(items)
+    structures = sum(1 for o in _reachable(doc, pages[0]["order"]) if o.get("kind") == "fragment")
+    return {"name": p.name, "format": fmt, "document": doc, "media": media, "keep_style": keep_style,
+            "structures": structures, "report": items, "warnings": report.lines(items)}
