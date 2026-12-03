@@ -15,7 +15,6 @@ import { askAbbreviation } from '../ui/abbreviation-dialog';
 import { setAnalysisOpen, refreshAnalysis } from '../ui/analysis-panel';
 import { askAtomList } from '../ui/atom-list-dialog';
 import { copyText, promptName } from '../ui/dialogs';
-import { inTauri } from '../ui/dom';
 import { showMarkushResults } from '../ui/markush-dialog';
 import type { MenuItem } from '../ui/menu';
 import { pref, setPref } from '../ui/prefs/store';
@@ -26,6 +25,7 @@ import { showStructureCheck, type CheckRow } from '../ui/structure-check';
 import { toast } from '../ui/toast';
 import { formatAnalysisText } from './analysis-text';
 import { atomListOps, atomQueryOps, bondQueryOps, bondTopologyOps, clearStereoGroupOps, rgroupAtomOps, rgroupOps, stereoGroupOps, usedRGroups, type GroupKind } from './chem-edits';
+import { safeFileName, saveFile } from './save-file';
 
 export interface ChemHost {
   readonly client: DocumentClient | null;
@@ -514,19 +514,8 @@ export async function exportSmarts(host: ChemHost): Promise<void> {
   try {
     const out = await smartsOf(host);
     if (!out) { toast(t('There is no structure to write as SMARTS.')); return; }
-    if (inTauri()) {
-      const ok = await copyText(out.text);
-      toast(ok ? t('Saving SMARTS files arrives with the file formats in 0.7.0; the SMARTS was copied instead.') : t('Could not copy to the clipboard'), ok ? 'info' : 'error');
-      return;
-    }
-    const name =`${(host.client?.doc.title || 'query').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'query'}.sma`;
-    const url = URL.createObjectURL(new Blob([`${out.text}\n`], { type: 'text/plain' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`${t('Exported the SMARTS to')} ${name}`);
+    const done = await saveFile({ name: `${safeFileName(host.client?.doc.title || 'query', 'query')}.sma`, mime: 'text/plain', data: `${out.text}\n`, kind: 'SMARTS' });
+    if (done.saved) toast(`${t('Exported the SMARTS to')} ${done.name}`);
   } catch (e) {
     toast(`${t('Export SMARTS')}: ${errText(e)}`, 'error');
   }
