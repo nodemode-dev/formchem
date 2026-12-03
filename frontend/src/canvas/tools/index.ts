@@ -7,6 +7,7 @@ import { ChainTool } from './chain';
 import { CurvedArrowTool } from './curved';
 import { EraserTool } from './eraser';
 import { ElementTool, LabelTool, TextTool } from './label';
+import { LineTool } from './line';
 import { PlusTool } from './plus';
 import { RingTool } from './ring';
 import { SelectTool } from './select';
@@ -82,6 +83,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'shape-round-rect', label: 'Rounded rectangle', icon: 'shapeRoundRect', group: 'shape', create: () => new ShapeTool('shape-round-rect', 'round_rect') },
   { id: 'shape-ellipse', label: 'Ellipse', icon: 'shapeEllipse', group: 'shape', create: () => new ShapeTool('shape-ellipse', 'ellipse') },
   { id: 'shape-polygon', label: 'Polygon', icon: 'shapePolygon', group: 'shape', create: () => new ShapeTool('shape-polygon', 'polygon') },
+  { id: 'line', label: 'Line and polyline', icon: 'line', group: 'shape', create: () => new LineTool('line') },
   { id: 'hand', label: 'Hand', icon: 'hand', group: 'hand', keys: ['H'], create: () => new HandTool() },
   { id: 'zoom', label: 'Zoom', icon: 'zoomIn', group: 'zoom', keys: ['Z'], create: () => new ZoomTool() },
 ];
@@ -97,6 +99,7 @@ export { ChainTool } from './chain';
 export { CurvedArrowTool, arcMid, bendThrough, anchorPoint } from './curved';
 export { EraserTool } from './eraser';
 export { ElementTool, LabelTool, TextTool } from './label';
+export { LineTool } from './line';
 export { PlusTool } from './plus';
 export { RingTool } from './ring';
 export { SelectTool } from './select';
