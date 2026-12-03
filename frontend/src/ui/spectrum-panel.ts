@@ -160,6 +160,15 @@ export function selectSpectrumMark(id: Id | null): void {
   refreshSoon();
 }
 
+export function spectrumEditorMark(): Id | null { return open ? selected : null; }
+
+export function spectrumEditorRange(): Range | null { return open ? currentRange() : null; }
+
+export function setSpectrumEditorMode(next: PlotMode): void {
+  mode = next;
+  refreshSoon();
+}
+
 function refreshSoon(): void {
   if (queued) return;
   queued = true;
@@ -526,9 +535,9 @@ function startLinking(id: Id): void {
   refreshSoon();
 }
 
-export function linkSelectedMark(): boolean {
-  if (!selected) return false;
-  startLinking(selected);
+export function linkSpectrumMark(id: Id | null = selected): boolean {
+  if (!id || !obj() || !findMark(obj()!, id)) return false;
+  startLinking(id);
   return true;
 }
 
