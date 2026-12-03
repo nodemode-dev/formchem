@@ -532,8 +532,30 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
         if stereo:
             rec["stereo"] = stereo[0]
         frag["bonds"][bid] = rec
+    groups = groups_from_mol(mol, ids)
+    if groups:
+        frag["stereo_groups"] = groups
+    if mol.HasProp("_MolFileChiralFlag") and mol.GetIntProp("_MolFileChiralFlag") == 1:
+        frag["chiral"] = "absolute"
     _pin_hydrogens(mol, frag, ids)
     return frag
+
+
+def groups_from_mol(mol: Chem.Mol, ids: list[str]) -> list[dict]:
+    out: list[dict] = []
+    counters = {"and": 0, "or": 0}
+    for g in mol.GetStereoGroups():
+        kind = GROUP_KINDS.get(g.GetGroupType())
+        atoms = [ids[a.GetIdx()] for a in g.GetAtoms() if a.GetIdx() < len(ids)]
+        if kind is None or not atoms:
+            continue
+        rec: dict = {"kind": kind}
+        if kind != "abs":
+            counters[kind] += 1
+            rec["n"] = g.GetReadId() or g.GetWriteId() or counters[kind]
+        rec["atoms"] = atoms
+        out.append(rec)
+    return out
 
 
 def _pin_hydrogens(mol: Chem.Mol, frag: dict, ids: list[str]) -> None:
