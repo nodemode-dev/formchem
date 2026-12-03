@@ -28,7 +28,7 @@
 
 ## Features
 
-FormChem draws structures and reactions: draw on the canvas with the mouse or the keyboard, annotate with arrows, brackets, shapes, tables and TLC plates, and the chemistry engine checks every change, reads reaction schemes, maps their atoms, works out the amounts, labels stereochemistry and computes properties with the method behind each number. Drawings go out as chemistry files and as pictures that open again as the drawing, through the clipboard to other programs, and whole files convert on the command line.
+FormChem draws structures and reactions: draw on the canvas with the mouse or the keyboard, annotate with arrows, brackets, shapes, tables and TLC plates, and the chemistry engine checks every change, reads reaction schemes, maps their atoms, works out the amounts, labels stereochemistry and computes properties with the method behind each number. Drawings go out as chemistry files and as pictures that open again as the drawing, through the clipboard to other programs, and whole files convert on the command line. Agents draw in the same window: they draw and edit structures and reactions through 42 MCP tools, check their work with a picture of what you see, and every call is one undo step you can review, undo or stop.
 
 <table>
   <tr>
@@ -62,7 +62,7 @@ FormChem draws structures and reactions: draw on the canvas with the mouse or th
     <td width="33%" valign="top"><h3>Size on the sheet</h3>Drag a corner handle, or use Arrange > Scale, Scale Up and Scale Down, to make structures larger or smaller on the page by percent or bond length, with their labels and line widths or without.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><h3>MCP server</h3>Fourteen tools over HTTP and stdio: agents see the open drawings with their formulas, run the same commands as the menus, perceive, map, export and measure reactions, and read properties, structure checks, stereo and substructure hits.</td>
+    <td width="33%" valign="top"><h3>MCP server</h3>42 tools over HTTP (with an agent token) and stdio: agents open and save drawings, draw from SMILES, reaction SMILES or molfiles, build and edit atom by atom by id, read structures back as SMILES, InChIKey and molfiles, render what you see, validate, convert files as the command line does, and run every menu command. Agent Activity lists each call with undo and Stop.</td>
     <td width="33%" valign="top"><h3>The family shell</h3>Home, Preferences, twelve menus with full keyboard use (those that do not fit fold into More menus), Find a Command, the terminal and agent dock, Help and updates, in 26 interface languages.</td>
     <td width="33%" valign="top"><h3>Form extensions</h3>Extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel, and ask before they read or change a drawing.</td>
   </tr>
@@ -70,22 +70,24 @@ FormChem draws structures and reactions: draw on the canvas with the mouse or th
 
 ### Coming next
 
-- Drawing tools for agents: atoms and bonds by id, rendering and conversion (0.8.0)
-- Names, predicted spectra and spectrum viewing
+- Names (also as an agent tool), predicted spectra and spectrum viewing
 - 3D models of molecules
 - A local structure database with search
 
 ## Built for agents
 
-The engine's MCP server drives the same command catalogue as the window through `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`, plus four reaction tools (`perceive_reactions`, `map_reaction`, `export_reaction`, `reaction_stoichiometry`) and four analysis tools (`properties`, `check_structure`, `stereo`, `substructure`). Reading is always open; the window asks before an outside agent changes anything. `get_context` lists the open drawings with their formulas, and `run_command insert-smiles {"smiles": "c1ccccc1O"}` puts a structure on the canvas as one undo step. The 0.7.0 commands run the same way: exports and Print, Copy As, Standardise, Scale, Dark Page and the grid commands. Dedicated drawing tools for agents arrive in 0.8.0.
+Claude Code, Codex, Cursor, Antigravity or any MCP client draws in the window you have open. `draw_from_smiles {"smiles": "CC(=O)Oc1ccccc1C(=O)O"}` lays aspirin out in free space on the page and answers with its ids, SMILES, InChIKey, formula and a picture drawn by the window's own renderer; `render`, `get_structure` and `validate` check the work; `get_atoms` and 14 edit tools (`add_atom`, `add_bond`, `set_charge`, `set_stereo`, `replace_substructure`, `move`, `scale`, `add_arrow`, `add_reaction` and more) build and change structures by id; `new_document`, `open_document`, `save_document` and `close_document` handle drawings; `convert` and `batch_convert` give the command line's exact output. The window's commands (`list_commands`, `run_command`), Form extensions, handoffs and the reaction and analysis tools are there as before.
+
+Every change is one undo step, labelled with the tool in Edit > Undo. Reading is always open; the window asks before an outside agent changes anything, the title bar shows which agent is editing with a Stop button, and Window > Agent Activity lists every call with undo for the latest one. The HTTP endpoint needs the agent token, which `./formchem agents install` writes into the agent configs; stdio clients send it themselves. An agent set up for 0.7.0 over HTTP needs `./formchem agents install` once more.
 
 ```sh
-./formchem agents install    # writes .mcp.json, .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
+./formchem agents install    # writes .mcp.json (with the agent token), .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
+./formchem agents token      # prints the agent token for HTTP MCP (Authorization: Bearer <token>)
+./formchem mcp               # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Claude Desktop
 ./formchem cli list          # the window's command catalogue; run needs the window open and counts as an outside agent (it asks there)
-./formchem mcp               # MCP server on stdio for Claude Code, Codex, Cursor and Antigravity
 ```
 
-See [`AGENTS.md`](AGENTS.md).
+Every tool, its arguments and its result: [`docs/AGENTS.md`](docs/AGENTS.md). Instructions for coding agents in this repository: [`AGENTS.md`](AGENTS.md).
 
 ## Extensions
 
@@ -97,6 +99,7 @@ FormChem hosts Form extensions (Form Extension Contract, API 1): FormPortal inst
 - **Window:** vanilla TypeScript and Vite, with an inline-SVG icon set and no UI framework.
 - **Desktop:** a Tauri 2 shell around the same window, with the engine frozen by PyInstaller. On macOS it ships as a folder inside the app, so nothing is unpacked at launch (the one-file engine it replaces made the app take about 30 seconds to open); on Linux and Windows it is still a one-file sidecar.
 - **Pictures:** built from the drawing off screen, never from the canvas; PDF and EPS come from FormChem's own writer, with fontTools for the label fonts.
+- **Agents:** the drawing and edit tools build JSON ops in the engine and apply them as one transaction, so they work with or without a window; pictures for agents come from the window's own renderer over the live channel, with an RDKit fallback when no window is open. One function logs every call for Agent Activity.
 - **Format:** `.fchem` is a zip package around `document.json`, specified in [`docs/FORMAT.md`](docs/FORMAT.md), which both the engine and the window implement.
 
 ## Run it from source
@@ -115,7 +118,7 @@ cd formchem
 `./formchem desktop dev` opens the desktop window instead. On Windows use `formchem.bat install` and `formchem.bat`. The engine listens on `127.0.0.1:8220` (MCP at `/mcp`); `FORMCHEM_DATA_DIR` moves the data folder from `~/formchem`.
 
 > [!IMPORTANT]
-> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures and reactions, with stereochemistry, query structures and calculated properties, and from 0.7.0 reads and writes the common chemistry files, exports pictures, prints, copies and pastes, and converts files on the command line; agent drawing tools, names, spectra and 3D come in later versions. The 0.7.0 desktop app has not been run on a Mac yet. Nothing is built or released for download yet.
+> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures and reactions, with stereochemistry, query structures and calculated properties, from 0.7.0 reads and writes the common chemistry files, exports pictures, prints, copies and pastes, and converts files on the command line, and from 0.8.0 lets agents draw, edit, check and convert directly; names, spectra and 3D come in later versions. The 0.7.0 and 0.8.0 desktop apps have not been run on a Mac yet, and 0.8.0's agent tools were checked over stdio and HTTP, not yet with a real Claude Code or Codex client. Nothing is built or released for download yet.
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to FormCompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`.docs/BRANCHING.md`](.docs/BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
 
@@ -123,12 +126,12 @@ cd formchem
 
 | Path | What it is |
 |---|---|
-| `backend/` | FastAPI engine: documents, chemistry, reactions and analysis, file formats and pictures, the conversion command line, templates, live channel, terminal dock, extensions, MCP |
+| `backend/` | FastAPI engine: documents, chemistry, reactions and analysis, file formats and pictures, the conversion command line, templates, live channel, terminal dock, extensions, MCP and the agent tools, the agent call log |
 | `frontend/` | Vanilla TypeScript and Vite window: the drawing canvas and tools, export, print and clipboard, shell, menus, Home, Preferences, dock |
 | `setup/` | Install, boot, build, freeze, convert and agent setup scripts |
 | `src-tauri/` | Desktop shell; it starts the engine folder on macOS and the engine sidecar elsewhere |
 
-Docs: [`.docs/wiki`](.docs/wiki) · Formats: [`docs/FORMATS.md`](docs/FORMATS.md) · Command line: [`docs/CLI.md`](docs/CLI.md) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) · Contributing: [`.docs/BRANCHING.md`](.docs/BRANCHING.md)
+Docs: [`.docs/wiki`](.docs/wiki) · Formats: [`docs/FORMATS.md`](docs/FORMATS.md) · Command line: [`docs/CLI.md`](docs/CLI.md) · Agent tools: [`docs/AGENTS.md`](docs/AGENTS.md) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) · Contributing: [`.docs/BRANCHING.md`](.docs/BRANCHING.md)
 
 <br>
 
