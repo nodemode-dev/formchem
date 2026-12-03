@@ -24,6 +24,7 @@ EXT_BY_MIME = {
     "image/tiff": ".tif",
     "image/bmp": ".bmp",
     "application/pdf": ".pdf",
+    "chemical/x-jcamp-dx": ".jdx",
 }
 
 
