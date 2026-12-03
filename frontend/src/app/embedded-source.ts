@@ -94,7 +94,6 @@ export function subsetDocument(doc: FormChemDocument, page: Id, pick: Selection 
   const p = doc.pages.find((x) => x.id === page) ?? doc.pages[0];
   if (!p) return { ...doc, pages: [], objects: {}, media: undefined };
   const { ids, trimmed } = pickObjects(doc, p, pick);
-  for (const id of [...ids]) if (doc.objects[id]?.kind === 'image') ids.delete(id);
   const objects: Record<Id, DocObject> = {};
   for (const id of ids) {
     const o = trimmed.get(id) ?? doc.objects[id];
@@ -108,12 +107,24 @@ export function subsetDocument(doc: FormChemDocument, page: Id, pick: Selection 
   const pageOut: Page = { ...p, order };
   if (reactions.length) pageOut.reactions = reactions;
   else delete pageOut.reactions;
-  const out: FormChemDocument = { ...doc, pages: [pageOut], objects, meta: { ...doc.meta, embedded: { scope, from: doc.id } } };
+  return { ...doc, pages: [pageOut], objects, meta: { ...doc.meta, embedded: { scope, from: doc.id } } };
+}
+
+function portable(doc: FormChemDocument): FormChemDocument {
+  const images = new Set(Object.keys(doc.objects).filter((id) => doc.objects[id].kind === 'image'));
+  if (!images.size && !doc.media) return doc;
+  const objects: Record<Id, DocObject> = {};
+  for (const [id, o] of Object.entries(doc.objects)) {
+    if (images.has(id)) continue;
+    objects[id] = o.kind === 'group' ? { ...o, children: o.children.filter((k) => !images.has(k)) } : o;
+  }
+  const pages = doc.pages.map((p) => ({ ...p, order: p.order.filter((id) => !images.has(id)) }));
+  const out: FormChemDocument = { ...doc, pages, objects };
   delete out.media;
   return out;
 }
 
-export const sourceText = (doc: FormChemDocument): string => JSON.stringify(doc);
+export const sourceText = (doc: FormChemDocument): string => JSON.stringify(portable(doc));
 
 export function readSourceText(text: string): EmbeddedSource | null {
   let raw: unknown;
