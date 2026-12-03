@@ -23,8 +23,20 @@ NOT_TEXT = {
     "Separator", "Services", "Quit", "Minimize", "Maximize", "Fullscreen", "Plus",
     "Antigravity", "Apache License 2.0", "Apache-2.0", "Copyright 2026 NodeAgentc, Inc. ·",
     "Copyright 2026 NodeAgentc, Inc. Apache-2.0", "by nodemode.ai", "FormChem",
+    "{0} Copyright 2026 NodeAgentc, Inc. · {1}", "Cmd", "in",
+    "web {0}", "no {0}", "image/svg+xml, {0}", "HTTP {0}", "claude mcp add --transport http formchem {0}",
+    "IEND", "IHDR", "Software", "Software\\0FormChem", "/Subtype /application#2Fx-formchem+json", "font-weight:400 700",
+    "duplicate command: {0}", "missing element: {0}", "no fragment {0}", "no atom {0}", "unhandled: {0}", "(none given)",
+    "SMILES: {0}", "not {0}", "occ {0}", "if R{0} then R{1}",
+    "FormChem {0}", "FormChem {0}{1}", "FormChem {0} {1} {2}{3}", "Claude Code {0} {1} {2}{3}", "(desktop app)",
+    "Engine {0} · Python {1} · {2}", "RDKit {0} · Indigo {1}", "{0} {1} · Python {2} · RDKit {3} · Indigo {4}",
+    "OS {0}", "Browser {0}", "Language {0}", "Theme {0} · accent {1} · density {2}", "{0}\\n\\nSession errors:\\n{1}",
 }
-NOT_TEXT_RE = re.compile(r"((Shift|Mod|Alt|Ctrl|Cmd|Option)\+)+\S+|Key[A-Z]|X-[A-Za-z-]+|U\+[0-9A-Fa-f-]+")
+NOT_TEXT_RE = re.compile(
+    r"((Shift|Mod|Alt|Ctrl|Cmd|Option)\+)+\S+|Key[A-Z]|X-[A-Za-z-]+|U\+[0-9A-Fa-f-]+"
+    r"|[A-Z][a-z]+\|\d\|\d|[\w-]+\.(ttf|otf|woff2?)|((bold|italic) )+\d+px \"[^\"]+\"|\[(\"[^\"]*\"(, )?)+\]"
+    r"|(\{\d+\}|[\s:,.%x]|p[tx]\b)+"
+)
 FILL_TEMPLATE = re.compile(r"\{[a-z]+\}")
 
 TOKEN = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`")
