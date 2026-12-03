@@ -7,13 +7,13 @@ from rdkit import Chem
 from rdkit.Chem import rdChemReactions
 from rdkit.Geometry import Point3D
 
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, ids, perceive, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, ids, perceive, report, warning
 
-FORMATS = ("smiles", "cxsmiles", "rsmiles", "molfile", "sdf", "rxn", "cml", "cdxml", "cdx", "inchi")
+FORMATS = ("smiles", "cxsmiles", "rsmiles", "smarts", "molfile", "sdf", "rxn", "rdf", "cml", "cdxml", "cdx", "inchi")
 EXTENSIONS = {
     ".smi": "smiles", ".smiles": "smiles", ".cxsmi": "cxsmiles", ".cxsmiles": "cxsmiles", ".txt": None,
-    ".mol": "molfile", ".mdl": "molfile", ".sdf": "sdf", ".sd": "sdf", ".rxn": "rxn", ".cml": "cml",
-    ".cdxml": "cdxml", ".cdx": "cdx", ".inchi": "inchi",
+    ".mol": "molfile", ".mdl": "molfile", ".sdf": "sdf", ".sd": "sdf", ".rxn": "rxn", ".rdf": "rdf", ".rd": "rdf",
+    ".cml": "cml", ".cdxml": "cdxml", ".cdx": "cdx", ".inchi": "inchi", ".sma": "smarts", ".smarts": "smarts",
 }
 MAX_RECORDS = 1000
 ROLE_TAGS = {"reactant": "reactants", "product": "products", "spectator": "agents", "substance": "agents", "agent": "agents"}
@@ -25,11 +25,26 @@ class ParseResult:
     fragments: list[dict] = field(default_factory=list)
     warnings: list[dict] = field(default_factory=list)
     reaction: dict | None = None
+    reactions: list[dict] = field(default_factory=list)
+    objects: list[dict] = field(default_factory=list)
+
+    @property
+    def report(self) -> list[dict]:
+        return report.collect(self.warnings)
+
+    def add_reaction(self, roles: dict) -> None:
+        self.reactions.append(roles)
+        if self.reaction is None:
+            self.reaction = roles
 
     def as_dict(self) -> dict:
-        out = {"format": self.format, "fragments": self.fragments, "warnings": self.warnings}
+        out = {"format": self.format, "fragments": self.fragments, "warnings": self.warnings, "report": self.report}
         if self.reaction:
             out["reaction"] = self.reaction
+        if len(self.reactions) > 1:
+            out["reactions"] = self.reactions
+        if self.objects:
+            out["objects"] = self.objects
         return out
 
 
@@ -37,13 +52,33 @@ class _Row:
     def __init__(self, bond_length: float, origin: tuple[float, float]):
         self.bond_length = bond_length
         self.x, self.y = origin
+        self.x0 = origin[0]
         self.used: set[str] = set()
 
     def place(self, mol: Chem.Mol, name: str | None = None) -> dict:
         frag = convert.from_mol(mol, self.bond_length, (self.x, self.y), name=name, used=self.used)
+        return self.advance(frag)
+
+    def advance(self, frag: dict) -> dict:
         xs = [a["x"] for a in frag["atoms"].values()] or [self.x]
         self.x = max(xs) + 2 * self.bond_length
         return frag
+
+    def take(self, frags: list[dict]) -> list[dict]:
+        dx = self.x - min((a["x"] for f in frags for a in f["atoms"].values()), default=self.x)
+        dy = self.y - min((a["y"] for f in frags[:1] for a in f["atoms"].values()), default=self.y)
+        for f in frags:
+            for a in f["atoms"].values():
+                a["x"], a["y"] = round(a["x"] + dx, 3), round(a["y"] + dy, 3)
+            self.used.update([f["id"], *f["atoms"], *f["bonds"]])
+        if frags:
+            self.advance(frags[0])
+        return frags
+
+    def newline(self, frags: list[dict]) -> None:
+        bottom = max((a["y"] for f in frags for a in f["atoms"].values()), default=self.y)
+        self.x = self.x0
+        self.y = round(bottom + 4 * self.bond_length, 3)
 
     def gap(self, width: float) -> tuple[float, float]:
         start = self.x
@@ -53,6 +88,8 @@ class _Row:
 
 def detect(text: str) -> str:
     head = text.lstrip()[:4096]
+    if head.startswith("$RDFILE") or head.startswith("$RFMT") or head.startswith("$MFMT") or head.startswith("$DATM"):
+        return "rdf"
     if head.startswith("$RXN"):
         return "rxn"
     if "$$$$" in text or text.count("M  END") > 1:
@@ -98,26 +135,74 @@ def _smiles_params(sanitize: bool) -> Chem.SmilesParserParams:
     return params
 
 
+def counted(code: str, text: str, n: int, atoms: list[str] | tuple = ()) -> dict:
+    out = warning(code, text, atoms)
+    out["count"] = max(1, n)
+    return out
+
+
+def _fixed(mol: Chem.Mol, raw: Chem.Mol | None, where: str, warnings: list[dict]) -> Chem.Mol:
+    if raw is None or raw.GetNumAtoms() != mol.GetNumAtoms():
+        return mol
+    changed = sum(1 for a in mol.GetAtoms() if a.GetFormalCharge() != raw.GetAtomWithIdx(a.GetIdx()).GetFormalCharge())
+    if changed:
+        warnings.append(counted("valence_fixed", f"{where}: {changed} atom{'s' if changed > 1 else ''} had charges rearranged to fit valence rules (for example a nitro group).", changed))
+    return mol
+
+
+def mol_notes(mol: Chem.Mol, where: str, warnings: list[dict], coords_expected: bool = True) -> None:
+    if mol.GetNumAtoms() > 1:
+        if not mol.GetNumConformers():
+            if coords_expected:
+                warnings.append(counted("coordinates_generated", f"{where}: no coordinates; a 2D layout was generated.", 1))
+        else:
+            conf = mol.GetConformer()
+            if conf.Is3D() and any(abs(conf.GetAtomPosition(i).z) > 1e-4 for i in range(mol.GetNumAtoms())):
+                warnings.append(counted("coordinates_flattened", f"{where}: 3D coordinates were flattened to a 2D layout.", 1))
+            elif all(abs(conf.GetAtomPosition(i).x) + abs(conf.GetAtomPosition(i).y) < 1e-4 for i in range(mol.GetNumAtoms())):
+                warnings.append(counted("coordinates_generated", f"{where}: all coordinates were zero; a 2D layout was generated.", 1))
+    unknown = sum(1 for b in mol.GetBonds() if b.GetBondDir() == Chem.BondDir.UNKNOWN or b.GetStereo() == Chem.BondStereo.STEREOANY)
+    unknown += sum(1 for a in mol.GetAtoms() if a.HasProp("_UnknownStereo") and a.GetIntProp("_UnknownStereo"))
+    if unknown:
+        warnings.append(counted("stereo_unknown", f"{where}: {unknown} stereo element{'s are' if unknown > 1 else ' is'} marked unknown (wavy or crossed bonds).", unknown))
+    try:
+        groups = Chem.GetMolSubstanceGroups(mol)
+    except Exception:
+        groups = []
+    kinds: dict[str, int] = {}
+    for g in groups:
+        kind = g.GetProp("TYPE") if g.HasProp("TYPE") else "?"
+        kinds[kind] = kinds.get(kind, 0) + 1
+    if kinds:
+        names = {"SUP": "abbreviation", "DAT": "data", "SRU": "polymer repeat", "MUL": "multiple group", "GEN": "bracket", "COP": "copolymer", "MON": "monomer", "MIX": "mixture", "FOR": "formulation", "COM": "component"}
+        listed = ", ".join(f"{n} {names.get(k, k)}" for k, n in sorted(kinds.items()))
+        warnings.append(counted("sgroups_dropped", f"{where}: Sgroups not kept ({listed}); their atoms are kept as drawn.", sum(kinds.values())))
+
+
 def _smiles_mol(text: str, where: str, warnings: list[dict]) -> Chem.Mol | None:
     mol = Chem.MolFromSmiles(text, _smiles_params(True))
+    raw = Chem.MolFromSmiles(text, _smiles_params(False))
     if mol is not None:
-        return mol
-    mol = Chem.MolFromSmiles(text, _smiles_params(False))
-    if mol is None:
+        return _fixed(mol, raw, where, warnings)
+    if raw is None:
         warnings.append(warning("parse_failed", f"{where}: not a valid SMILES."))
         return None
-    return _soft(mol, where, warnings)
+    return _soft(raw, where, warnings)
+
+
+def is_query_mol(mol: Chem.Mol) -> bool:
+    return any(a.HasQuery() for a in mol.GetAtoms()) or any(b.HasQuery() for b in mol.GetBonds())
 
 
 def _molblock_mol(block: str, where: str, warnings: list[dict]) -> Chem.Mol | None:
     mol = Chem.MolFromMolBlock(block, sanitize=True, removeHs=False, strictParsing=False)
+    raw = Chem.MolFromMolBlock(block, sanitize=False, removeHs=False, strictParsing=False)
     if mol is not None:
-        return mol
-    mol = Chem.MolFromMolBlock(block, sanitize=False, removeHs=False, strictParsing=False)
-    if mol is None:
+        return _fixed(mol, raw, where, warnings)
+    if raw is None:
         warnings.append(warning("parse_failed", f"{where}: not a readable molfile."))
         return None
-    return _soft(mol, where, warnings)
+    return _soft(raw, where, warnings)
 
 
 def _name(mol: Chem.Mol) -> str | None:
@@ -132,30 +217,127 @@ def _data(mol: Chem.Mol) -> dict:
     return {k: v if isinstance(v, (int, float, str, bool)) else str(v) for k, v in props.items()}
 
 
+def _is_reaction_line(line: str) -> bool:
+    first = line.split()[0] if line.split() else ""
+    return first.count(">") == 2
+
+
 def _read_smiles(text: str, res: ParseResult, row: _Row) -> None:
+    generated = 0
     for n, line in enumerate(l.strip() for l in text.splitlines() if l.strip()):
+        if _is_reaction_line(line):
+            _read_rsmiles(line, res, row)
+            continue
         mol = _smiles_mol(line, f"line {n + 1}", res.warnings)
-        if mol is not None:
-            res.fragments.append(row.place(mol, _name(mol)))
+        if mol is None:
+            continue
+        if mol.GetNumAtoms() > 1 and not mol.GetNumConformers():
+            generated += 1
+        res.fragments.append(row.place(mol, _name(mol)))
+    if generated:
+        res.warnings.append(counted("coordinates_generated", f"{generated} structure{'s' if generated > 1 else ''} got a generated 2D layout (SMILES has no coordinates).", generated))
+
+
+def _query_frags(block: str, where: str, res: ParseResult, row: _Row) -> list[dict] | None:
+    from app.services.chem import v3000
+    raw = Chem.MolFromMolBlock(block, sanitize=False, removeHs=False, strictParsing=False)
+    rgroups = "BEGIN RGROUP" in block
+    if raw is None and not rgroups:
+        return None
+    if not rgroups and not is_query_mol(raw):
+        return None
+    text = block if "V3000" in block[:2000] else Chem.MolToV3KMolBlock(raw)
+    try:
+        frags, notes = v3000.read(text, row.bond_length, (row.x, row.y))
+    except ValueError as exc:
+        res.warnings.append(warning("parse_failed", f"{where}: {exc}"))
+        return []
+    res.warnings.extend(notes)
+    name = _name(raw) if raw is not None else None
+    if name and frags:
+        frags[0]["name"] = name
+    return row.take(frags)
 
 
 def _read_molfile(text: str, res: ParseResult, row: _Row) -> None:
+    found = _query_frags(text, "molfile", res, row)
+    if found is not None:
+        res.fragments.extend(found)
+        return
     mol = _molblock_mol(text, "molfile", res.warnings)
     if mol is not None:
-        frag = row.place(mol, _name(mol))
-        res.fragments.append(frag)
+        mol_notes(mol, "molfile", res.warnings)
+        res.fragments.append(row.place(mol, _name(mol)))
 
 
-def _sdf_records(supplier: Chem.SDMolSupplier, res: ParseResult, row: _Row, max_records: int) -> None:
-    total = len(supplier)
-    for i in range(min(total, max_records)):
-        mol = supplier[i]
-        if mol is None:
-            mol = _molblock_mol(supplier.GetItemText(i), f"record {i + 1}", res.warnings)
-            if mol is None:
+def sd_records(text: str):
+    start = 0
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if line.rstrip() == "$$$$":
+            block = "\n".join(lines[start:i])
+            start = i + 1
+            if block.strip():
+                yield block
+    rest = "\n".join(lines[start:])
+    if rest.strip():
+        yield rest
+
+
+def sd_fields(block: str) -> tuple[str, dict]:
+    end = block.find("M  END")
+    if end < 0:
+        return block, {}
+    cut = block.find("\n", end)
+    ctab, tail = (block, "") if cut < 0 else (block[:cut + 1], block[cut + 1:])
+    data: dict = {}
+    name = None
+    value: list[str] = []
+    for line in tail.split("\n"):
+        if line.startswith(">"):
+            if name is not None:
+                data[name] = "\n".join(value).strip("\n")
+            m = re.search(r"<([^>]*)>", line)
+            name = m.group(1) if m else line[1:].strip()
+            value = []
+        elif name is not None:
+            if line.strip() == "" and value and value[-1].strip() == "":
                 continue
+            value.append(line)
+    if name is not None:
+        data[name] = "\n".join(value).strip("\n")
+    return ctab, data
+
+
+def _record_mol(block: str, where: str, res: ParseResult) -> Chem.Mol | None:
+    found: list[dict] = []
+    mol = _molblock_mol(block, where, found)
+    if mol is None:
+        res.warnings.append(counted("record_failed", f"{where} could not be read and was skipped.", 1))
+        return None
+    res.warnings.extend(found)
+    return mol
+
+
+def _sdf_records(text: str, res: ParseResult, row: _Row, max_records: int) -> None:
+    total = 0
+    for i, block in enumerate(sd_records(text)):
+        total += 1
+        if i >= max_records:
+            continue
+        where = f"record {i + 1}"
+        ctab, data = sd_fields(block)
+        found = _query_frags(ctab, where, res, row)
+        if found is not None:
+            if found and data:
+                found[0]["data"] = data
+            res.fragments.extend(found)
+            continue
+        mol = _record_mol(ctab, where, res)
+        if mol is None:
+            continue
+        mol_notes(mol, where, res.warnings)
         frag = row.place(mol, _name(mol))
-        data = _data(mol)
         if data:
             frag["data"] = data
         res.fragments.append(frag)
@@ -164,14 +346,14 @@ def _sdf_records(supplier: Chem.SDMolSupplier, res: ParseResult, row: _Row, max_
 
 
 def _read_sdf(text: str, res: ParseResult, row: _Row, max_records: int) -> None:
-    supplier = Chem.SDMolSupplier()
-    supplier.SetData(text, sanitize=True, removeHs=False, strictParsing=False)
-    _sdf_records(supplier, res, row, max_records)
+    _sdf_records(text, res, row, max_records)
 
 
 def _reaction(rxn: rdChemReactions.ChemicalReaction, res: ParseResult, row: _Row) -> None:
     roles = {"reactants": [], "products": [], "agents": []}
     centres: list[float] = []
+    if res.reactions:
+        row.newline(res.fragments)
 
     def add(role: str, template: Chem.Mol, n: int) -> None:
         mol = _soft(Chem.Mol(template), f"{role} {n + 1}", res.warnings)
@@ -201,9 +383,10 @@ def _reaction(rxn: rdChemReactions.ChemicalReaction, res: ParseResult, row: _Row
         frag = next(f for f in res.fragments if f["id"] == fid)
         for a in frag["atoms"].values():
             a["y"] = round(a["y"] - lift, 3)
-    res.reaction = {"reactants": roles["reactants"], "products": roles["products"], "agents": roles["agents"],
-                    "arrow": {"x1": round(tail - row.bond_length, 3), "y1": round(y, 3), "x2": round(arrow_left - row.bond_length, 3), "y2": round(y, 3)}}
-    res.warnings.append(warning("reaction_arrow", "The reaction arrow and plus signs are left for the window to draw."))
+    res.add_reaction({"reactants": roles["reactants"], "products": roles["products"], "agents": roles["agents"],
+                      "arrow": {"x1": round(tail - row.bond_length, 3), "y1": round(y, 3), "x2": round(arrow_left - row.bond_length, 3), "y2": round(y, 3)}})
+    if not any(w.get("code") == "reaction_arrow" for w in res.warnings):
+        res.warnings.append(warning("reaction_arrow", "The reaction arrow and plus signs are left for the window to draw."))
 
 
 def _read_rxn(text: str, res: ParseResult, row: _Row) -> None:
@@ -213,26 +396,91 @@ def _read_rxn(text: str, res: ParseResult, row: _Row) -> None:
         res.warnings.append(warning("parse_failed", f"RXN: {exc}"))
         return
     _reaction(rxn, res, row)
+    lines = text.lstrip("\n").split("\n")
+    comment = lines[3].strip() if len(lines) > 3 and lines[0].startswith("$RXN") else ""
+    if comment and res.reactions:
+        res.reactions[-1]["conditions"] = comment
+    name = lines[1].strip() if len(lines) > 1 and lines[0].startswith("$RXN") else ""
+    if name and res.reactions:
+        res.reactions[-1]["name"] = name
 
 
 def _read_rsmiles(text: str, res: ParseResult, row: _Row) -> None:
-    try:
-        rxn = rdChemReactions.ReactionFromSmarts(text.split()[0], useSmiles=True)
-    except Exception as exc:
-        res.warnings.append(warning("parse_failed", f"reaction SMILES: {exc}"))
-        return
-    _reaction(rxn, res, row)
+    for line in (l.strip() for l in text.splitlines() if l.strip()):
+        try:
+            rxn = rdChemReactions.ReactionFromSmarts(line.split()[0], useSmiles=True)
+        except Exception as exc:
+            res.warnings.append(warning("parse_failed", f"reaction SMILES: {exc}"))
+            continue
+        _reaction(rxn, res, row)
+        res.warnings.append(counted("coordinates_generated", "Reaction SMILES has no coordinates; a 2D layout was generated.", 1))
 
 
 def _read_inchi(text: str, res: ParseResult, row: _Row) -> None:
+    n_read = 0
     for n, line in enumerate(l.strip() for l in text.splitlines() if l.strip()):
-        mol = Chem.MolFromInchi(line, sanitize=True, removeHs=True)
+        token = line.split()[0]
+        if not token.startswith("InChI="):
+            continue
+        mol = Chem.MolFromInchi(token, sanitize=True, removeHs=True)
         if mol is None:
             res.warnings.append(warning("parse_failed", f"line {n + 1}: not a readable InChI."))
             continue
-        res.fragments.append(row.place(mol))
-    if res.fragments:
-        res.warnings.append(warning("inchi_normalised", "InChI may normalise tautomers and charges; the structure can differ from the original drawing."))
+        name = line[len(token):].strip() or None
+        res.fragments.append(row.place(mol, name))
+        n_read += 1
+    if n_read:
+        res.warnings.append(counted("inchi_normalised", "InChI may normalise tautomers and charges; the structure can differ from the original drawing.", n_read))
+        res.warnings.append(counted("coordinates_generated", f"{n_read} structure{'s' if n_read > 1 else ''} got a generated 2D layout (InChI has no coordinates).", n_read))
+
+
+def _read_smarts(text: str, res: ParseResult, row: _Row) -> None:
+    from app.services.chem import query
+    for n, line in enumerate(l.strip() for l in text.splitlines() if l.strip()):
+        token, _, name = line.partition(" ")
+        if line.startswith("#"):
+            continue
+        try:
+            frag, notes = query.from_smarts(token, row.bond_length, (row.x, row.y))
+        except ValueError:
+            res.warnings.append(counted("record_failed", f"line {n + 1}: not valid SMARTS.", 1))
+            continue
+        if name.strip():
+            frag["name"] = name.strip()
+        res.warnings.extend(notes)
+        res.fragments.extend(row.take([frag]))
+
+
+def _read_rdf(text: str, res: ParseResult, row: _Row, max_records: int) -> None:
+    from app.services.chem import rdfio
+    for i, rec in enumerate(rdfio.parse(text)):
+        if i >= max_records:
+            res.warnings.append(warning("truncated", f"Read the first {max_records} records."))
+            break
+        where = f"record {i + 1}"
+        if rec.kind == "rxn":
+            before = len(res.reactions)
+            _read_rxn(rec.block, res, row)
+            if len(res.reactions) > before:
+                if rec.conditions:
+                    res.reactions[-1]["conditions"] = rec.conditions
+                if rec.data:
+                    res.reactions[-1]["data"] = rec.data
+            else:
+                res.warnings.append(counted("record_failed", f"{where}: the reaction could not be read.", 1))
+            continue
+        if res.reactions and res.fragments and row.x > row.x0:
+            row.newline(res.fragments)
+        found = _query_frags(rec.block, where, res, row)
+        if found is None:
+            mol = _record_mol(rec.block, where, res)
+            if mol is None:
+                continue
+            mol_notes(mol, where, res.warnings)
+            found = [row.place(mol, _name(mol))]
+        if found and rec.data:
+            found[0]["data"] = rec.data
+        res.fragments.extend(found)
 
 
 def _local(tag: str) -> str:
@@ -254,6 +502,8 @@ def _cml_atoms(el: ET.Element) -> list[dict]:
                 for child in a:
                     if _local(child.tag) in ("scalar", "string", "integer", "float") and child.get("builtin"):
                         rec[child.get("builtin")] = (child.text or "").strip()
+                    elif _local(child.tag) == "label" and (child.get("value") or child.text):
+                        rec["label"] = (child.get("value") or child.text or "").strip()
                 out.append(rec)
         else:
             idl = _cml_list(arr, "atomID") or []
@@ -317,6 +567,12 @@ def _cml_mol(el: ET.Element, warnings: list[dict]) -> Chem.Mol | None:
         spin = int(_num(a.get("spinMultiplicity"), 1))
         if spin > 1:
             atom.SetNumRadicalElectrons(spin - 1)
+        if a.get("label"):
+            found = re.fullmatch(r"R(\d+)", a["label"])
+            if z == 0:
+                atom.SetProp("atomLabel", f"_R{found.group(1)}" if found else a["label"])
+            else:
+                atom.SetProp("molFileAlias", a["label"])
         idx = rw.AddAtom(atom)
         index[a.get("id", f"a{idx}")] = idx
         if a.get("hydrogenCount") is not None:
@@ -379,59 +635,97 @@ def _read_cml(text: str, res: ParseResult, row: _Row) -> None:
         res.warnings.append(warning("parse_failed", f"CML: {exc}"))
         return
     parent = {c: p for p in root.iter() for c in p}
-    roles = {"reactants": [], "products": [], "agents": []}
-    found_reaction = any(_local(e.tag) == "reaction" for e in root.iter())
+    by_id: dict[str, str] = {}
+    reaction_of: dict[int, dict] = {}
+    order: list[dict] = []
+    for el in root.iter():
+        if _local(el.tag) == "reaction":
+            rec = {"reactants": [], "products": [], "agents": []}
+            texts = [(c.get("value") or c.text or "").strip() for cl in el if _local(cl.tag) == "conditionList" for c in cl.iter()
+                     if _local(c.tag) in ("scalar", "label", "string", "condition") and (c.get("value") or (c.text or "").strip())]
+            if texts:
+                rec["conditions"] = "; ".join(t for t in texts if t)
+            if el.get("title") or el.get("name"):
+                rec["name"] = el.get("title") or el.get("name")
+            reaction_of[id(el)] = rec
+            order.append(rec)
     for el in root.iter():
         if _local(el.tag) != "molecule":
             continue
-        up, role, nested = parent.get(el), None, False
+        up, role, nested, owner = parent.get(el), None, False, None
         while up is not None:
             name = _local(up.tag)
             if name == "molecule":
                 nested = True
                 break
             role = role or ROLE_TAGS.get(name)
+            if name == "reaction" and owner is None:
+                owner = reaction_of.get(id(up))
             up = parent.get(up)
         if nested:
+            continue
+        ref = el.get("ref")
+        if ref and not any(_local(c.tag) == "atomArray" for c in el):
+            fid = by_id.get(ref)
+            if fid and owner is not None and role:
+                owner[role].append(fid)
+            elif not fid:
+                res.warnings.append(warning("cml_bond_skipped", f"CML molecule reference {ref} names no molecule."))
             continue
         mol = _cml_mol(el, res.warnings)
         if mol is None:
             continue
+        mol_notes(mol, f"CML molecule {el.get('id') or len(res.fragments) + 1}", res.warnings)
         frag = row.place(mol, _name(mol))
+        data = _cml_properties(el)
+        if data:
+            frag["data"] = data
         res.fragments.append(frag)
-        if role:
-            roles[role].append(frag["id"])
-    if found_reaction:
-        res.reaction = {k: v for k, v in roles.items()}
+        if el.get("id"):
+            by_id[el.get("id")] = frag["id"]
+        if role and owner is not None:
+            owner[role].append(frag["id"])
+    for rec in order:
+        if rec["reactants"] or rec["products"]:
+            res.add_reaction(rec)
+    if res.reactions:
         res.warnings.append(warning("reaction_arrow", "The reaction arrow and plus signs are left for the window to draw."))
-    dropped = sorted({_local(e.tag) for e in root.iter()} & {"spectrum", "peakList", "crystal", "propertyList"})
+    dropped = sorted({_local(e.tag) for e in root.iter()} & {"spectrum", "peakList", "crystal"})
     if dropped:
-        res.warnings.append(warning("cml_dropped", f"Not read: {', '.join(dropped)}."))
+        res.warnings.append(counted("unsupported_object", f"Not read: {', '.join(dropped)}.", len(dropped)))
 
 
-CDXML_DROPPED = {"t": "text", "graphic": "graphic", "arrow": "arrow", "curve": "curve", "bracketedgroup": "bracket",
-                 "table": "table", "embeddedobject": "embedded object", "spectrum": "spectrum", "tlcplate": "TLC plate",
-                 "step": "reaction step", "scheme": "reaction scheme", "altgroup": "R-group definition", "geometry": "geometry"}
+def _cml_properties(el: ET.Element) -> dict:
+    out: dict = {}
+    for plist in (c for c in el if _local(c.tag) == "propertyList"):
+        for prop in (c for c in plist if _local(c.tag) == "property"):
+            key = prop.get("title") or prop.get("dictRef")
+            values = [(c.text or "").strip() for c in prop if _local(c.tag) in ("scalar", "string", "integer", "float")]
+            if key and values:
+                out[key] = values[0]
+    return out
 
 
-def _cdxml_report(text: str) -> list[dict]:
+CDXML_UNREAD = {"curve": "curve", "bracketedgroup": "bracket", "table": "table", "embeddedobject": "embedded object",
+                "spectrum": "spectrum", "tlcplate": "TLC plate", "geometry": "geometry", "constraint": "constraint",
+                "chemicalproperty": "chemical property", "annotation": "annotation"}
+
+
+def _cdxml_unread(text: str) -> list[dict]:
     try:
-        root = ET.fromstring(text)
+        root = ET.fromstring(text.encode("utf-8") if isinstance(text, str) else text)
     except ET.ParseError:
-        return [warning("cdxml_dropped", "Only structures were read; text, graphics and styles are dropped.")]
-    parent = {c: p for p in root.iter() for c in p}
+        return []
     counts: dict[str, int] = {}
     for el in root.iter():
-        tag = _local(el.tag)
-        if tag not in CDXML_DROPPED:
-            continue
-        if tag == "t" and parent.get(el) is not None and _local(parent[el].tag) == "n":
-            continue
-        counts[CDXML_DROPPED[tag]] = counts.get(CDXML_DROPPED[tag], 0) + 1
-    if not counts:
-        return [warning("cdxml_dropped", "Fonts, colours and label styles are not read.")]
-    lost = ", ".join(f"{n} {k}{'s' if n > 1 else ''}" for k, n in sorted(counts.items()))
-    return [warning("cdxml_dropped", f"Only structures were read. Dropped: {lost}; fonts, colours and label styles are not read.")]
+        tag = _local(el.tag).lower()
+        name = CDXML_UNREAD.get(tag)
+        if tag == "graphic" and el.get("SymbolType") != "Plus" and not el.get("ArrowType"):
+            name = f"{(el.get('GraphicType') or 'graphic').lower()} graphic"
+        if name:
+            counts[name] = counts.get(name, 0) + 1
+    return [counted("unsupported_object", f"{n} {k}{'s' if n > 1 else ''} could not be read and {'were' if n > 1 else 'was'} left out.", n)
+            for k, n in sorted(counts.items())]
 
 
 def split_components(frag: dict) -> list[dict]:
@@ -466,46 +760,20 @@ def split_components(frag: dict) -> list[dict]:
     return out
 
 
-def _indigo():
-    from indigo import Indigo
-    ind = Indigo()
-    ind.setOption("ignore-stereochemistry-errors", True)
-    ind.setOption("ignore-noncritical-query-features", True)
-    ind.setOption("molfile-saving-mode", "3000")
-    return ind
-
-
 def _read_indigo(source: str | bytes, is_path: bool, fmt: str, res: ParseResult, row: _Row) -> None:
+    from app.services.chem import cdxio
     try:
-        ind = _indigo()
+        cdxio.indigo()
     except Exception as exc:
         res.warnings.append(warning("indigo_missing", f"Indigo is not available: {exc}"))
         return
-    text = ""
+    frags, objects, notes = cdxio.read(source, is_path, fmt, row.bond_length, (row.x, row.y), row.used)
+    res.fragments.extend(frags)
+    res.objects.extend(objects)
+    res.warnings.extend(notes)
     if fmt == "cdxml":
         text = Path(source).read_text(encoding="utf-8", errors="replace") if is_path else str(source)
-    reaction_like = fmt == "cdxml" and re.search(r"<step\b|ReactionStep", text) is not None
-    if reaction_like:
-        try:
-            r = ind.loadReactionFromFile(source) if is_path else ind.loadReaction(source)
-            _read_rxn(r.rxnfile(), res, row)
-            res.warnings.extend(_cdxml_report(text))
-            return
-        except Exception:
-            pass
-    try:
-        m = ind.loadMoleculeFromFile(source) if is_path else ind.loadMolecule(source)
-        block = m.molfile()
-    except Exception as exc:
-        res.warnings.append(warning("parse_failed", f"{fmt.upper()}: {exc}"))
-        return
-    mol = _molblock_mol(block, fmt.upper(), res.warnings)
-    if mol is None:
-        return
-    whole = row.place(mol)
-    res.fragments.extend(split_components(whole))
-    res.warnings.extend(_cdxml_report(text) if fmt == "cdxml" else
-                        [warning("cdx_dropped", "Only structures were read from the CDX file; text, graphics and styles are dropped.")])
+        res.warnings.extend(_cdxml_unread(text))
 
 
 def read_text(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BOND_LENGTH,
@@ -526,15 +794,29 @@ def read_text(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BO
         _read_sdf(text, res, row, max_records)
     elif kind == "rxn":
         _read_rxn(text, res, row)
+    elif kind == "rdf":
+        _read_rdf(text, res, row, max_records)
     elif kind == "cml":
         _read_cml(text, res, row)
     elif kind == "cdxml":
         _read_indigo(text, False, "cdxml", res, row)
     elif kind == "inchi":
         _read_inchi(text, res, row)
+    elif kind == "smarts":
+        _read_smarts(text, res, row)
     else:
         raise ValueError(f"unknown format {fmt}")
     return res
+
+
+def read_bytes(data: bytes, fmt: str | None = None, bond_length: float = DEFAULT_BOND_LENGTH,
+               origin: tuple[float, float] = (72.0, 72.0), max_records: int = MAX_RECORDS) -> ParseResult:
+    if fmt == "cdx" or (fmt is None and data[:8] == b"VjCD0100"):
+        res = ParseResult("cdx")
+        _read_indigo(data, False, "cdx", res, _Row(bond_length, origin))
+        return res
+    text = data.decode("utf-16") if data[:2] in (b"\xff\xfe", b"\xfe\xff") else _decode(data)
+    return read_text(text, fmt, bond_length, origin, max_records)
 
 
 def parse_text(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BOND_LENGTH) -> list[dict]:
@@ -552,11 +834,6 @@ def read_file(path: str | Path, bond_length: float = DEFAULT_BOND_LENGTH, origin
     if kind == "cdxml":
         res = ParseResult("cdxml")
         _read_indigo(str(p), True, "cdxml", res, _Row(bond_length, origin))
-        return res
-    if kind == "sdf":
-        res = ParseResult("sdf")
-        supplier = Chem.SDMolSupplier(str(p), sanitize=True, removeHs=False, strictParsing=False)
-        _sdf_records(supplier, res, _Row(bond_length, origin), max_records)
         return res
     raw = p.read_bytes()
     text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else _decode(raw)
