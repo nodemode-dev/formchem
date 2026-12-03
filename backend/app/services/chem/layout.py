@@ -43,7 +43,7 @@ def _candidates(mol: Chem.Mol, fixed: dict[int, Point] | None):
             make(m)
         except Exception:
             continue
-        if not m.GetNumConformers():
+        if not m.GetNumConformers() or not all(math.isfinite(c) for p in m.GetConformer().GetPositions() for c in p):
             continue
         yield name, m
         if fixed or n < 3:
@@ -73,7 +73,7 @@ def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None,
             _coordgen(mol, fixed)
         except Exception:
             coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
-            rdDepictor.Compute2DCoords(mol, coordMap=coord_map or None, clearConfs=True)
+            rdDepictor.Compute2DCoords(mol, coordMap=coord_map, clearConfs=True)
         return None
     shape = None
     found: list[tuple[layout_score.Score, Chem.Mol, str]] = []
@@ -83,7 +83,7 @@ def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None,
         found.append((layout_score.evaluate(shape, layout_score.conformer_points(m)), m, name))
     if not found:
         coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
-        rdDepictor.Compute2DCoords(mol, coordMap=coord_map or None, clearConfs=True)
+        rdDepictor.Compute2DCoords(mol, coordMap=coord_map, clearConfs=True)
         return None
     keep = bool(reference) and len(reference) == mol.GetNumAtoms() > 2
     if keep:
