@@ -41,7 +41,7 @@ function stepsOf(v: unknown): string[] | null {
 
 function summary(res: StandardiseResult): string {
   const changed = res.steps.filter((s) => s.changed).map((s) => t(s.label).toLowerCase());
-  return `${t('Standardised')}:${changed.join(', ')}`;
+  return `${t('Standardised')}: ${changed.join(', ')}`;
 }
 
 let busy = false;
