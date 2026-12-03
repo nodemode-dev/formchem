@@ -1,13 +1,19 @@
 import asyncio
+import copy
+import json
 from pathlib import Path
+from urllib.parse import quote
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 from starlette.datastructures import UploadFile as StarletteUpload
 
 from app.core import config, files, window_key
+from app.routers import chem as chem_router
 from app.routers.live import HANDLERS
 from app.services import importers, package
 from app.services import embedded_source
+from app.services.chem import writers
 from app.services import ops as opsmod
 from app.services.hub import Client
 from app.services.store import STORE, StoreError
@@ -191,6 +197,47 @@ def get_media(doc_id: str, media_id: str) -> Response:
         raise HTTPException(404, str(exc))
     return Response(data, media_type=mime, headers={"cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff",
                                                     "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'"})
+
+
+REPORT_HEADER_LIMIT = 8192
+
+
+def _report_header(items: list[dict]) -> str:
+    keep = list(items)
+    while keep:
+        text = quote(json.dumps(keep, separators=(",", ":")))
+        if len(text) <= REPORT_HEADER_LIMIT:
+            return text
+        keep = keep[: max(0, len(keep) // 2)]
+    more = {"code": "report_truncated", "count": len(items), "text": f"{len(items)} report items; ask with as=json for all of them.", "severity": "info"}
+    return quote(json.dumps([more], separators=(",", ":")))
+
+
+@router.get("/api/documents/{doc_id}/export")
+async def export_document(doc_id: str, format: str, scope: str = "page", page: str | None = None, ids: str | None = None,
+                          options: str | None = None, as_: str = Query("bytes", alias="as")) -> Response:
+    s = _session(doc_id)
+    with s.lock:
+        doc = copy.deepcopy(s.doc)
+    chosen = [i for i in (ids or "").split(",") if i.strip()] or None
+    try:
+        out = await asyncio.to_thread(writers.export_document, doc, format, scope, page, [i.strip() for i in chosen] if chosen else None,
+                                      chem_router.export_options(options))
+    except writers.ExportError as exc:
+        raise chem_router.export_failed(exc)
+    if as_ == "json":
+        return JSONResponse(out.as_json())
+    mime = out.mime if out.binary else f"{out.mime}; charset=utf-8"
+    plain = out.filename.encode("ascii", "replace").decode("ascii").replace('"', "")
+    headers = {
+        "content-disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(out.filename)}",
+        "x-formchem-filename": quote(out.filename),
+        "x-formchem-format": out.format,
+        "x-formchem-report": _report_header(out.report),
+        "access-control-expose-headers": "x-formchem-filename, x-formchem-format, x-formchem-report, content-disposition",
+        "x-content-type-options": "nosniff",
+    }
+    return Response(out.body, media_type=mime, headers=headers)
 
 
 @router.get("/api/documents/{doc_id}/versions")
