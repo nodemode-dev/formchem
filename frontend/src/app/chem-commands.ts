@@ -15,6 +15,8 @@ import { askAbbreviation } from '../ui/abbreviation-dialog';
 import { setAnalysisOpen, refreshAnalysis } from '../ui/analysis-panel';
 import { askAtomList } from '../ui/atom-list-dialog';
 import { copyText, promptName } from '../ui/dialogs';
+import { inTauri } from '../ui/dom';
+import { showMarkushResults } from '../ui/markush-dialog';
 import type { MenuItem } from '../ui/menu';
 import { pref, setPref } from '../ui/prefs/store';
 import { atomQuerySubmenu, BOND_QUERY_LABELS, queryBondSubmenu, stereoGroupSubmenu, type AtomTarget, type TempCommand } from '../ui/query-menus';
@@ -52,7 +54,7 @@ export const CHEM_COMMAND_IDS: readonly string[] = [
   'add-hydrogens', 'remove-hydrogens', 'expand-abbreviation', 'contract-abbreviation', 'show-stereo', 'show-stereo-groups', 'show-query-marks',
   'set-stereo-group', 'set-stereo-group-abs', 'set-stereo-group-and', 'set-stereo-group-or', 'clear-stereo-group', 'stereo-group-popover',
   'set-atom-list', 'set-query-bond', ...BOND_QUERY_LABELS.map(([q]) => `set-query-bond-${q}`), 'clear-query-bond', 'define-rgroup',
-  'assign-wedges', 'check-structure', 'compute-properties', 'copy-analysis', 'search-substructure',
+  'assign-wedges', 'check-structure', 'compute-properties', 'copy-analysis', 'search-substructure', 'enumerate-markush', 'copy-smarts', 'export-smarts',
 ];
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -456,6 +458,79 @@ export async function searchSubstructure(host: ChemHost): Promise<void> {
   }
 }
 
+function markushScaffold(host: ChemHost): Id | null {
+  const doc = host.client?.doc;
+  if (!doc) return null;
+  const hasSites = (fid: Id): boolean => {
+    const f = doc.objects[fid];
+    return f?.kind === 'fragment' && (!!f.rgroups || Object.values(f.atoms).some((a) => a.element === 'R#'));
+  };
+  return [...selectedAtoms(host).keys()].find(hasSites) ?? pageFragmentIds(host).find(hasSites) ?? null;
+}
+
+export async function enumerateMarkush(host: ChemHost): Promise<void> {
+  const client = host.client;
+  const fid = markushScaffold(host);
+  const src = client && fid ? sourceFor(client.doc, fid) : null;
+  if (!src) { toast(t('Draw a structure with R-group atoms and define its R-groups first.')); return; }
+  try {
+    showMarkushResults(await analysisApi.markush(src, 1000));
+  } catch (e) {
+    toast(`${t('Enumerate R-Groups')}: ${errText(e)}`, 'error');
+  }
+}
+
+async function smartsOf(host: ChemHost): Promise<{ text: string; warnings: EngineWarning[] } | null> {
+  const client = host.client;
+  if (!client) return null;
+  const sel = selectedAtoms(host);
+  const scope: Targets = sel.size ? new Map([...sel].map(([fid, atoms]) => [fid, isWhole(host, fid, atoms) ? null : atoms])) : new Map(pageFragmentIds(host).map((fid) => [fid, null]));
+  const parts: string[] = [];
+  const warnings: EngineWarning[] = [];
+  for (const [fid, atoms] of scope) {
+    const src = sourceFor(client.doc, fid);
+    if (!src) continue;
+    const r = await analysisApi.smarts(src, atoms ?? undefined);
+    if (r.smarts) parts.push(r.smarts);
+    warnings.push(...r.warnings);
+  }
+  return parts.length ? { text: parts.join('.'), warnings } : null;
+}
+
+export async function copySmarts(host: ChemHost): Promise<void> {
+  try {
+    const out = await smartsOf(host);
+    if (!out) { toast(t('There is no structure to write as SMARTS.')); return; }
+    const ok = await copyText(out.text);
+    const note = out.warnings[0]?.text;
+    toast(ok ? `${t('Copied the SMARTS')}${note ? ` (${note})` : ''}` : t('Could not copy to the clipboard'), ok ? 'info' : 'error');
+  } catch (e) {
+    toast(`${t('Copy as SMARTS')}: ${errText(e)}`, 'error');
+  }
+}
+
+export async function exportSmarts(host: ChemHost): Promise<void> {
+  try {
+    const out = await smartsOf(host);
+    if (!out) { toast(t('There is no structure to write as SMARTS.')); return; }
+    if (inTauri()) {
+      const ok = await copyText(out.text);
+      toast(ok ? t('Saving SMARTS files arrives with the file formats in 0.7.0; the SMARTS was copied instead.') : t('Could not copy to the clipboard'), ok ? 'info' : 'error');
+      return;
+    }
+    const name =`${(host.client?.doc.title || 'query').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'query'}.sma`;
+    const url = URL.createObjectURL(new Blob([`${out.text}\n`], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`${t('Exported the SMARTS to')} ${name}`);
+  } catch (e) {
+    toast(`${t('Export SMARTS')}: ${errText(e)}`, 'error');
+  }
+}
+
 export function chemContextItems(host: ChemHost, hit: Hit, temp: TempCommand[]): MenuItem[] {
   const commit = (label: string, ops: Op[]): void => { if (ops.length) host.client?.commit(label, ops); };
   if (hit.kind === 'atom') {
@@ -521,13 +596,16 @@ export function registerChemCommands(deps: ChemCommandDeps): () => void {
     { id: 'compute-properties', label: () => t('Compute Properties'), group: 'Analysis', icon: 'flask', description: 'Opens the analysis panel with the calculated properties of the selection or the page.', when: NEED_DRAWING, enabled: open, run: () => computeProperties() },
     { id: 'copy-analysis', label: () => t('Copy Analysis'), group: 'Analysis', icon: 'copy', description: 'Copies formula, masses, elemental analysis and the calculated properties with their methods as text.', when: NEED_DRAWING, enabled: open, run: () => copyAnalysis(host) },
     { id: 'search-substructure', label: () => t('Find Substructure...'), group: 'Edit', icon: 'substructure', description: 'Selects every match of the selected atoms (or of a SMARTS pattern) in the other structures on the page.', when: NEED_DRAWING, enabled: open, run: () => searchSubstructure(host) },
+    { id: 'enumerate-markush', label: () => t('Enumerate R-Groups...'), group: 'Structure', icon: 'rgroup', description: 'Lists every structure the selected Markush scaffold (or the first one on the page) stands for, with formula and SMILES, up to 1000; the list can be copied.', when: NEED_DRAWING, enabled: open, run: () => enumerateMarkush(host) },
+    { id: 'copy-smarts', label: () => t('Copy as SMARTS'), group: 'Edit', icon: 'copy', description: 'Copies the selected atoms (or every structure on the page) as SMARTS, with atom lists, generic atoms, query bonds and the other query features.', when: NEED_DRAWING, enabled: open, run: () => copySmarts(host) },
+    { id: 'export-smarts', label: () => t('Export SMARTS...'), group: 'File', icon: 'download', description: 'Saves the selected atoms (or every structure on the page) as a SMARTS file (.sma).', when: NEED_DRAWING, enabled: open, run: () => exportSmarts(host) },
   ];
   return commands.register(...defs);
 }
 
 export const CHEM_MENU_ITEMS = {
-  structure: ['expand-abbreviation', 'contract-abbreviation', '-', 'add-hydrogens', 'remove-hydrogens', '-', 'assign-wedges', { label: 'Enhanced Stereo', items: ['set-stereo-group-abs', 'set-stereo-group-and', 'set-stereo-group-or', '-', 'clear-stereo-group', '-', 'stereo-group-popover'] }, { label: 'Query', items: ['set-atom-list', '-', ...BOND_QUERY_LABELS.map(([q]) => `set-query-bond-${q}`), 'clear-query-bond', '-', 'define-rgroup'] }] as MenuItem[],
+  structure: ['expand-abbreviation', 'contract-abbreviation', '-', 'add-hydrogens', 'remove-hydrogens', '-', 'assign-wedges', { label: 'Enhanced Stereo', items: ['set-stereo-group-abs', 'set-stereo-group-and', 'set-stereo-group-or', '-', 'clear-stereo-group', '-', 'stereo-group-popover'] }, { label: 'Query', items: ['set-atom-list', '-', ...BOND_QUERY_LABELS.map(([q]) => `set-query-bond-${q}`), 'clear-query-bond', '-', 'define-rgroup', 'enumerate-markush', '-', 'copy-smarts', 'export-smarts'] }] as MenuItem[],
   view: ['show-stereo', 'show-stereo-groups', 'show-query-marks'] as MenuItem[],
   analysis: ['compute-properties', '-', 'copy-analysis'] as MenuItem[],
-  edit: ['search-substructure'] as MenuItem[],
+  edit: ['search-substructure', 'copy-smarts'] as MenuItem[],
 };
