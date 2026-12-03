@@ -1,5 +1,6 @@
 import asyncio
 import copy
+import hashlib
 import logging
 import threading
 import time
@@ -140,6 +141,32 @@ class Store:
             if s.derived is not None and s.derived.get("rev") == s.rev:
                 out["derived"] = copy.deepcopy(s.derived)
             return out
+
+    def add_media(self, doc_id: str, data: bytes, name: str) -> dict:
+        s = self.get(doc_id)
+        found = package.sniff_image(data)
+        if found is None:
+            raise StoreError("FormChem places PNG, JPEG, GIF, WebP and SVG pictures.")
+        media = {"name": files.safe_name(name, "Image"), "mime": found["mime"], "bytes": len(data),
+                 **({"w": found["w"], "h": found["h"]} if "w" in found else {}), "sha256": hashlib.sha256(data).hexdigest()}
+        with s.lock:
+            listed = s.doc.get("media") if isinstance(s.doc.get("media"), dict) else {}
+            mid = model.new_id("m")
+            while mid in s.media or mid in listed:
+                mid = model.new_id("m")
+            s.media[mid] = data
+        return {"id": mid, "media": media}
+
+    def media_bytes(self, doc_id: str, media_id: str) -> tuple[bytes, str]:
+        s = self.get(doc_id)
+        with s.lock:
+            data = s.media.get(media_id)
+            listed = s.doc.get("media") if isinstance(s.doc.get("media"), dict) else {}
+            entry = listed.get(media_id) if isinstance(listed.get(media_id), dict) else {}
+        if data is None:
+            raise StoreError(f"The drawing has no media file {media_id}.")
+        mime = entry.get("mime") if isinstance(entry.get("mime"), str) else None
+        return data, mime or (package.sniff_image(data) or {}).get("mime") or "application/octet-stream"
 
     def find_path(self, path: Path) -> Session | None:
         for s in self.sessions.values():

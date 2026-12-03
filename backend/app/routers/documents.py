@@ -1,7 +1,7 @@
 import asyncio
 from pathlib import Path
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from starlette.datastructures import UploadFile as StarletteUpload
 
 from app.core import config, files, window_key
@@ -163,6 +163,33 @@ async def save(doc_id: str, body: dict = Body(default={})) -> dict:
 async def close(doc_id: str) -> dict:
     _session(doc_id)
     return await STORE.close(doc_id)
+
+
+@router.post("/api/documents/{doc_id}/media", dependencies=GUARD)
+async def upload_media(doc_id: str, request: Request) -> dict:
+    _session(doc_id)
+    form = await request.form()
+    found = [v for v in form.getlist("file") if isinstance(v, StarletteUpload)]
+    if not found:
+        raise HTTPException(400, "Send the picture as a multipart field named file.")
+    data = await found[0].read(UPLOAD_LIMIT + 1)
+    if len(data) > UPLOAD_LIMIT:
+        raise HTTPException(413, f"The picture is larger than {UPLOAD_LIMIT // (1024 * 1024)} MB.")
+    try:
+        return STORE.add_media(doc_id, data, Path(found[0].filename or "").name)
+    except StoreError as exc:
+        raise HTTPException(415, str(exc))
+
+
+@router.get("/api/documents/{doc_id}/media/{media_id}")
+def get_media(doc_id: str, media_id: str) -> Response:
+    _session(doc_id)
+    try:
+        data, mime = STORE.media_bytes(doc_id, media_id)
+    except StoreError as exc:
+        raise HTTPException(404, str(exc))
+    return Response(data, media_type=mime, headers={"cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff",
+                                                    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
 
 @router.get("/api/documents/{doc_id}/versions")
