@@ -199,7 +199,8 @@ export async function expandAbbreviation(host: ChemHost): Promise<void> {
   const targets = abbreviationAtoms(host);
   if (!targets.size) { toast(t('Select an abbreviation such as Ph or OTs to expand.')); return; }
   const bl = host.style().bond_length;
-  const res = await engineEdit(host, t('Expand Abbreviation'), targets, (src, atoms) => analysisApi.expand(src, atoms, bl));
+  const doc = host.client?.id;
+  const res = await engineEdit(host, t('Expand Abbreviation'), targets, (src, atoms) => analysisApi.expand(doc ? { doc, object: src.fragment.id } : src, atoms, bl));
   if (!res) return;
   const keys: string[] = [];
   [...targets.keys()].forEach((fid, i) => { for (const list of Object.values(res[i]?.expanded ?? {})) for (const a of list) keys.push(selectionKey(fid, a)); });
@@ -374,7 +375,7 @@ export function checkStructure(host: ChemHost): void {
       if (!client || !cmd || !src) return;
       const atoms = row.atoms.length ? row.atoms : undefined;
       try {
-        const res = cmd === 'wedges' ? await analysisApi.wedges(src, atoms) : await analysisApi.expand(src, atoms);
+        const res = cmd === 'wedges' ? await analysisApi.wedges(src, atoms) : await analysisApi.expand({ doc: client.id, object: row.frag }, atoms);
         if (host.client !== client || client.doc.objects[row.frag] !== src.fragment) { toast(t('The drawing changed while the engine worked; try again.')); return; }
         if (res.tx?.ops.length) client.commit(t('Fix Structure'), res.tx.ops);
       } catch (e) {

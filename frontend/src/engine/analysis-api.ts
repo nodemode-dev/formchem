@@ -260,7 +260,7 @@ export const analysisApi = {
     return all[src.fragment.id] ?? Object.values(all)[0] ?? checkOf({});
   },
 
-  async expand(src: Source, atoms?: Id[], bondLength?: number): Promise<{ tx: EngineTx | null; expanded: Record<Id, Id[]>; warnings: EngineWarning[] }> {
+  async expand(src: Source | { doc: Id; object: Id }, atoms?: Id[], bondLength?: number): Promise<{ tx: EngineTx | null; expanded: Record<Id, Id[]>; warnings: EngineWarning[] }> {
     const body: Rec = { ...src };
     if (atoms) body.atoms = atoms;
     if (bondLength) body.bond_length = bondLength;
