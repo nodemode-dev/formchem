@@ -17,6 +17,7 @@ MIME = {"png": "image/png", "svg": "image/svg+xml"}
 WINDOW_WAIT = 25.0
 ENGINE_DPI = 144
 RESULT_SIZE = {"width": 640, "height": 480, "dpi": 144}
+FULL_FIELDS = ("smiles", "cxsmiles", "inchi", "inchikey", "formula", "mw", "exact_mass", "mz", "elemental_analysis")
 
 
 class RenderError(Exception):
@@ -93,6 +94,30 @@ def structure_of(doc_id: str, ids: list[str]) -> list[dict]:
         if row.get("kind") == "group":
             rows.extend(_row(doc, f, derived) for f in row["fragments"] if f not in ids)
     return rows
+
+
+def full_structures(doc_id: str, fragment_ids: list[str]) -> list[dict]:
+    from app.services.chem import writers
+    s = STORE.get(doc_id)
+    derived = STORE.derive_now(doc_id)
+    with s.lock:
+        doc = copy.deepcopy(s.doc)
+    found = (derived or {}).get("fragments") or {}
+    out = []
+    for fid in fragment_ids:
+        obj = (doc.get("objects") or {}).get(fid) or {}
+        d = found.get(fid) or {}
+        row = {"id": fid, "name": obj.get("name"), "atoms": len(obj.get("atoms") or {}), "bonds": len(obj.get("bonds") or {}),
+               **{k: d.get(k) for k in FULL_FIELDS}, "warnings": list(d.get("warnings") or [])}
+        try:
+            mol = writers.export_document(doc, "molfile", "selection", None, [fid])
+            row["molfile"], row["molfile_version"] = mol.text, "V3000" if mol.format == "molfile3000" else "V2000"
+            row["warnings"].extend({"code": r.get("code"), "text": r.get("text")} for r in mol.report if r.get("severity") != "info")
+        except writers.ExportError as exc:
+            row["molfile"], row["molfile_version"] = None, None
+            row["warnings"].append({"code": "molfile", "text": f"No molfile: {exc}"})
+        out.append(row)
+    return out
 
 
 def row_line(r: dict) -> str:
