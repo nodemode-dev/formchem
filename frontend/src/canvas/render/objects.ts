@@ -1,5 +1,6 @@
 import type { Derived, DocObject, FormChemDocument, Id, ObjectKind, Style } from '../../engine/model';
 import { isFragment, resolveStyle } from '../../engine/model';
+import { arrowKind } from './arrow';
 import type { Box, V } from './geom';
 import type { NodeSpec } from './svg';
 
@@ -32,7 +33,9 @@ export interface ObjectKindDef<K extends ObjectKind> {
 
 type Registry = { [K in ObjectKind]?: ObjectKindDef<K> };
 
-export const OBJECT_KINDS: Registry = {};
+export const OBJECT_KINDS: Registry = {
+  arrow: arrowKind,
+};
 
 export function kindDef(kind: string): ObjectKindDef<ObjectKind> | undefined {
   return (OBJECT_KINDS as Record<string, ObjectKindDef<ObjectKind> | undefined>)[kind];
