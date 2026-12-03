@@ -112,12 +112,12 @@ class ReportPanel {
 
 let panel: ReportPanel | null = null;
 
-export function showImportReport(name: string, format: string, raw: unknown): void {
+export function showImportReport(name: string, format: string, raw: unknown, inserted = false): void {
   const items = clean(raw);
   if (!items.length) return;
   const open = (): void => { panel ??= new ReportPanel(); panel.show(name, format, items); };
   const lost = items.filter((r) => r.severity !== 'info').length;
-  const text = lost ? `${name}: ${lost === 1 ? t('1 thing was lost or changed on import') : `${lost} ${t('things were lost or changed on import')}`}` : `${name}: ${t('opened with notes')}`;
+  const text = lost ? `${name}: ${lost === 1 ? t('1 thing was lost or changed on import') : `${lost} ${t('things were lost or changed on import')}`}` : `${name}: ${inserted ? t('imported with notes') : t('opened with notes')}`;
   toast(text, items.some((r) => r.severity === 'error') ? 'error' : 'info', { label: t('Details'), run: open });
 }
 

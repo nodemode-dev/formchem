@@ -35,12 +35,16 @@ const errText = (e: unknown): string => (e instanceof Error ? e.message : String
 const stem = (path: string): string => (path.split(/[\\/]/).pop() ?? path).replace(/\.fchem$/i, '');
 const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
 
-async function dialogOpen(): Promise<string | null> {
+export async function dialogOpenPaths(multiple: boolean, title?: string): Promise<string[]> {
   const { invoke } = await tauriCore();
   const found = await invoke<string | string[] | null>('plugin:dialog|open', {
-    options: { multiple: false, directory: false, filters: [{ name: t('Drawings and structures'), extensions: OPEN_EXTENSIONS }] },
+    options: { multiple, directory: false, ...(title ? { title } : {}), filters: [{ name: t('Drawings and structures'), extensions: OPEN_EXTENSIONS }] },
   });
-  return Array.isArray(found) ? found[0] ?? null : found;
+  return (Array.isArray(found) ? found : found ? [found] : []).filter((p): p is string => typeof p === 'string' && !!p);
+}
+
+async function dialogOpen(): Promise<string | null> {
+  return (await dialogOpenPaths(false))[0] ?? null;
 }
 
 async function dialogSave(defaultPath: string): Promise<string | null> {
