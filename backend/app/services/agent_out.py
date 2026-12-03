@@ -306,6 +306,8 @@ def free_spot(doc: dict, page_id: str | None, w: float, h: float) -> tuple[float
         return round(margin + FIRST_BONDS * bond, 3), round(margin + FIRST_BONDS * bond, 3)
     size = _page_size(page)
     right = box[2] + gap
-    if size is None or right + w <= size[0] - margin:
+    objects = doc.get("objects") or {}
+    arrows = any((objects.get(oid) or {}).get("kind") == "arrow" for oid in _flat(doc, page.get("order") or []))
+    if not arrows and (size is None or right + w <= size[0] - margin):
         return round(right, 3), round(box[1], 3)
     return round(max(margin, box[0]), 3), round(box[3] + gap, 3)
