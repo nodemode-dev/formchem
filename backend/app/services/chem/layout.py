@@ -5,25 +5,78 @@ from rdkit import Chem
 from rdkit.Chem import rdCoordGen, rdDepictor
 from rdkit.Geometry import Point2D
 
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, layout_score, warning
 
 Point = tuple[float, float]
 
 
-def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None) -> None:
+CANDIDATE_LIMIT = 300
+SAMPLED_LIMIT = 150
+SWITCH_MARGIN = 0.5
+
+
+def _coordgen(mol: Chem.Mol, fixed: dict[int, Point] | None) -> None:
+    params = rdCoordGen.CoordGenParams()
+    if fixed:
+        params.SetCoordMap({i: Point2D(x, y) for i, (x, y) in fixed.items()})
+    rdCoordGen.AddCoords(mol, params)
+
+
+def _native(mol: Chem.Mol, fixed: dict[int, Point] | None, templates: bool, seed: int = 0) -> None:
+    coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
+    rdDepictor.Compute2DCoords(mol, coordMap=coord_map, clearConfs=True, forceRDKit=True, useRingTemplates=templates,
+                               nFlipsPerSample=1 if seed else 0, nSample=10 if seed else 0, sampleSeed=seed, bondLength=1.0)
+
+
+def _candidates(mol: Chem.Mol, fixed: dict[int, Point] | None):
+    n = mol.GetNumAtoms()
+    makers = [("coordgen", lambda m: _coordgen(m, fixed))]
+    if 3 <= n <= CANDIDATE_LIMIT:
+        makers.append(("rdkit-templates", lambda m: _native(m, fixed, True)))
+        makers.append(("rdkit", lambda m: _native(m, fixed, False)))
+        if not fixed and n <= SAMPLED_LIMIT:
+            makers += [(f"rdkit-sampled-{seed}", lambda m, seed=seed: _native(m, None, False, seed)) for seed in (1, 2)]
+    for name, make in makers:
+        m = Chem.Mol(mol)
+        try:
+            make(m)
+        except Exception:
+            continue
+        if not m.GetNumConformers():
+            continue
+        yield name, m
+        if fixed or n < 3 or n > CANDIDATE_LIMIT:
+            continue
+        straight = Chem.Mol(m)
+        try:
+            rdDepictor.StraightenDepiction(straight)
+        except Exception:
+            continue
+        yield name + "-straight", straight
+
+
+def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None) -> layout_score.Score | None:
     try:
         mol.UpdatePropertyCache(strict=False)
         Chem.FastFindRings(mol)
     except Exception:
         pass
-    try:
-        params = rdCoordGen.CoordGenParams()
-        if fixed:
-            params.SetCoordMap({i: Point2D(x, y) for i, (x, y) in fixed.items()})
-        rdCoordGen.AddCoords(mol, params)
-    except Exception:
+    shape = None
+    best: tuple[layout_score.Score, Chem.Mol, str] | None = None
+    for name, m in _candidates(mol, fixed):
+        if shape is None:
+            shape = layout_score.shape(m)
+        score = layout_score.evaluate(shape, layout_score.conformer_points(m))
+        if best is None or score.total < best[0].total - SWITCH_MARGIN:
+            best = (score, m, name)
+    if best is None:
         coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
         rdDepictor.Compute2DCoords(mol, coordMap=coord_map or None, clearConfs=True)
+        return None
+    mol.RemoveAllConformers()
+    mol.AddConformer(Chem.Conformer(best[1].GetConformer()), assignId=True)
+    best[0].parts["method"] = best[2]
+    return best[0]
 
 
 def _fit(src: list[Point], dst: list[Point], reflect: bool) -> tuple[float, callable]:
