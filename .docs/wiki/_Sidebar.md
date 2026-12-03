@@ -6,6 +6,7 @@
 - [Annotations](Annotations)
 - [Reactions](Reactions)
 - [Stereo and Queries](Stereo-and-Queries)
+- [Analysis](Analysis)
 - [Agents](Agents)
 - [Terminal](Terminal)
 - [Extensions](Extensions)
