@@ -1,7 +1,7 @@
 import { standardiseApi, type StandardiseResult, type StandardiseStep } from '../engine/standardise-api';
 import { t } from '../i18n';
 import { Dialog } from './dialogs';
-import { el, q, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setTitle } from './dom';
+import { el, patchList, q, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setTitle } from './dom';
 
 export interface StandardiseRequest {
   page: boolean;
@@ -117,7 +117,7 @@ class StandardiseDialog extends Dialog {
       const res = await req.preview(steps, ctl.signal);
       if (ctl.signal.aborted || this.req !== req) return;
       const note = res.warnings[0]?.text ?? '';
-      this.paint(res, res.changed ? note : `${t('Already standard: nothing would change.')}${note ? ` ${note}` : ''}`);
+      this.paint(res, res.changed ? note : `${t('Already standard: nothing would change.')}${note ? ` ${t(note)}` : ''}`);
     } catch (e) {
       if (ctl.signal.aborted) return;
       this.paint(null, e instanceof Error ? e.message : String(e));
@@ -128,8 +128,12 @@ class StandardiseDialog extends Dialog {
     const done = new Map((res?.steps ?? []).map((s) => [s.step, s]));
     for (const [step, row] of this.rows) {
       const s = done.get(step);
-      const text = !row.box.checked || !s ? '' : s.error ? s.error : s.changed ? s.detail : t('no change');
-      setText(row.out, text);
+      const parts = !row.box.checked || !s ? [] : s.error ? [s.error] : s.changed ? s.detail.split('; ') : [t('no change')];
+      patchList(row.out, parts.map((p, i) => ({ p, i })), {
+        key: (x) => String(x.i),
+        create: (x) => { const n = document.createElement('span'); n.className = 'fc-std-part'; setText(n, x.p); return n; },
+        update: (n, x) => setText(n, x.p),
+      });
       setClass(row.out, 'is-changed', !!s?.changed);
       setClass(row.out, 'is-error', !!s?.error);
     }
