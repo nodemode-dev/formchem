@@ -116,6 +116,17 @@ def _spectrum_bytes(data: bytes) -> bool:
     return sniff(data)
 
 
+def _structure_file(data: bytes, name: str) -> dict | None:
+    try:
+        from app.services.three_d import ThreeDError, structure
+    except Exception:
+        return None
+    try:
+        return {"mime": structure.MIMES[structure.detect(data, name)]}
+    except (ThreeDError, KeyError):
+        return None
+
+
 class Store:
     def __init__(self) -> None:
         self.sessions: dict[str, Session] = {}
@@ -159,7 +170,9 @@ class Store:
         if found is None and _spectrum_bytes(data):
             found = {"mime": "chemical/x-jcamp-dx"}
         if found is None:
-            raise StoreError("FormChem places PNG, JPEG, GIF, WebP and SVG pictures and JCAMP-DX spectra.")
+            found = _structure_file(data, name)
+        if found is None:
+            raise StoreError("FormChem places PNG, JPEG, GIF, WebP and SVG pictures, JCAMP-DX spectra and PDB, mmCIF, SDF and MOL structure files.")
         media = {"name": files.safe_name(name, "Image"), "mime": found["mime"], "bytes": len(data),
                  **({"w": found["w"], "h": found["h"]} if "w" in found else {}), "sha256": hashlib.sha256(data).hexdigest()}
         with s.lock:
