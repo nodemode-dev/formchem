@@ -1,0 +1,9 @@
+{
+  "0": "Aggiunge la struttura di una stringa SMILES al disegno attivo (uno nuovo se non ce n'è uno aperto) al centro della pagina visibile, selezionata, come un unico passo di annullamento. Con smiles inserisce quella stringa; senza, la chiede alla persona.",
+  "1": "SMILES da inserire, ad esempio c1ccccc1O; omettilo per chiederlo alla persona",
+  "2": "Standard di rivista (1996)",
+  "3": "Variante B di rivista",
+  "4": "Schermo grande",
+  "5": "Nuovo documento",
+  "6": "I nuovi disegni partono dallo stile predefinito con questi valori sopra. Scegliendo uno stile, vengono compilati a partire da esso."
+}
