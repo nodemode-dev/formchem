@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import sys
 import time
@@ -22,9 +23,11 @@ DOCK_MODULE = ROOT / "frontend" / "src" / "dock"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
 LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "c7867152291d30708e58b98491bedd57e08e425d93d8426984141555949b68dd", "1.1.0": "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e"}
 PORT = int(os.environ.get("FORMCHEM_PORT") or 8220)
+TOKEN_FILE = "agent-token"
 PY = "python" if os.name == "nt" else "python3"
 USAGE = """usage: ./formchem agents install [--dry-run]   set up Claude Code, Codex, Cursor and Antigravity here and in the folder you ran it from
-       ./formchem agents sync [--check]       regenerate the tools reference, mirror .claude/skills to .agents/skills and write agents/manifest.json"""
+       ./formchem agents sync [--check]       regenerate the tools reference, mirror .claude/skills to .agents/skills and write agents/manifest.json
+       ./formchem agents token                print the agent token that HTTP MCP requests send as Authorization: Bearer <token>"""
 
 
 def home() -> Path:
@@ -43,15 +46,39 @@ def rel(path: Path) -> str:
         return str(path)
 
 
-def entries(portable: bool) -> dict:
-    script = "${CLAUDE_PROJECT_DIR:-.}/setup/mcp_stdio.py" if portable else str(ROOT / "setup" / "mcp_stdio.py")
+def data_dir() -> Path:
+    raw = os.environ.get("FORMCHEM_DATA_DIR")
+    return Path(raw).expanduser() if raw else home() / "formchem"
+
+
+def agent_token(dry: bool = False) -> str:
+    path = data_dir() / TOKEN_FILE
+    try:
+        found = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        found = ""
+    if found or dry:
+        return found or "(the token install writes)"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fresh = secrets.token_urlsafe(32)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return path.read_text(encoding="utf-8").strip() or fresh
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(fresh + "\n")
+    return fresh
+
+
+def entries(portable: bool, token: str = "") -> dict:
+    script ="${CLAUDE_PROJECT_DIR:-.}/setup/mcp_stdio.py" if portable else str(ROOT / "setup" / "mcp_stdio.py")
     cursor = "${workspaceFolder}/setup/mcp_stdio.py" if portable else str(ROOT / "setup" / "mcp_stdio.py")
     if portable:
         codex = 'command = "sh"\nargs = ["-c", "exec python3 \\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/setup/mcp_stdio.py\\""]\n'
     else:
         codex = f"command = {json.dumps(PY)}\nargs = [{json.dumps(str(ROOT / 'setup' / 'mcp_stdio.py'))}]\n"
     return {
-        "claude": {"formchem": {"type": "http", "url": f"http://127.0.0.1:{PORT}/mcp"}, "formchem-stdio": {"type": "stdio", "command": PY, "args": [script]}},
+        "claude": {"formchem": {"type": "http", "url": f"http://127.0.0.1:{PORT}/mcp", "headers": {"Authorization": f"Bearer {token}"}}, "formchem-stdio": {"type": "stdio", "command": PY, "args": [script]}},
         "codex": "[mcp_servers.formchem]\n" + codex + "startup_timeout_sec = 30\ntool_timeout_sec = 300\n",
         "cursor": {"formchem": {"command": PY, "args": [cursor]}},
         "antigravity": {"formchem": {"command": PY, "args": [str(ROOT / "setup" / "mcp_stdio.py")]}},
@@ -110,8 +137,8 @@ def merge_toml(path: Path, block: str, dry: bool, said: list) -> None:
     _write(path, new, dry, said)
 
 
-def configure(folder: Path, portable: bool, dry: bool, said: list) -> None:
-    e = entries(portable)
+def configure(folder: Path, portable: bool, dry: bool, said: list, token: str) -> None:
+    e = entries(portable, token)
     said.append(f"{folder}:")
     merge_json(folder / ".mcp.json", e["claude"], dry, said)
     merge_toml(folder / ".codex" / "config.toml", e["codex"], dry, said)
@@ -292,9 +319,11 @@ def manifest(check: bool, said: list) -> int:
 
 def install(dry: bool) -> int:
     said: list = []
-    configure(ROOT, True, dry, said)
+    token = agent_token(dry)
+    said.append(f"Agent token: {data_dir() / TOKEN_FILE} (the HTTP entries below send it; the stdio entries read it from there)")
+    configure(ROOT, True, dry, said, token)
     if caller() != ROOT:
-        configure(caller(), False, dry, said)
+        configure(caller(), False, dry, said, token)
     antigravity(dry, said)
     targets = [home() / ".claude" / "skills", home() / ".agents" / "skills", ROOT / ".agents" / "skills"]
     if caller() != ROOT:
@@ -307,7 +336,13 @@ Next:
   1. Start FormChem: ./formchem (the window at http://localhost:5220; the engine at http://127.0.0.1:{PORT}).
   2. Open Claude Code, Codex, Cursor or Antigravity in {caller()} and approve the formchem MCP server
      (Claude Code: /mcp; the formchem-stdio entry starts the engine itself when it is not running).
-  3. Ask: "What can FormChem do right now?". A command or handoff asks you once, in the FormChem window, to allow agents.""")
+  3. Ask: "What can FormChem do right now?". A command or handoff asks you once, in the FormChem window, to allow agents.
+The .mcp.json files now hold the agent token: keep them out of version control (FormChem's own .gitignore already does).""")
+    return 0
+
+
+def show_token() -> int:
+    print(agent_token())
     return 0
 
 
@@ -370,6 +405,8 @@ def main(argv: list[str]) -> int:
         return install("--dry-run" in rest)
     if cmd == "sync":
         return sync("--check" in rest or "--dry-run" in rest)
+    if cmd == "token":
+        return show_token()
     print(USAGE)
     return 2
 

@@ -83,7 +83,7 @@ echo                       failed records never stop a run: they are listed, or 
 echo   cli list^|describe^|run^|batch  the window's command catalogue from a terminal (the window must be open)
 echo   i18n check^|scan^|export^|import  the translations: check for gaps, find new strings, or a language as CSV for a native reviewer and back
 echo   mcp                 FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients
-echo   agents install^|sync  set up Claude Code, Codex, Cursor and Antigravity to draw with FormChem (install), or refresh the skills (sync)
+echo   agents install^|sync^|token  set up Claude Code, Codex, Cursor and Antigravity to draw with FormChem (install), refresh the skills (sync), or print the HTTP MCP token (token)
 echo   clean [--all]       remove build output (--all also venv and node_modules)
 echo   help                this text
 exit /b 0

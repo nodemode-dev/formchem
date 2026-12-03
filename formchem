@@ -33,7 +33,7 @@ usage: ./formchem [command] [options]
   cli list|describe|run|batch  the window's command catalogue from a terminal: list [text], run <id> (the window must be open)
   i18n check|scan|export|import  the translations: check for gaps, find new strings, or a language as CSV for a native reviewer and back
   mcp                 FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients
-  agents install|sync  set up Claude Code, Codex, Cursor and Antigravity to draw with FormChem (install), or refresh the skills (sync)
+  agents install|sync|token  set up Claude Code, Codex, Cursor and Antigravity to draw with FormChem (install), refresh the skills (sync), or print the HTTP MCP token (token)
   clean [--all]       remove build output (--all also venv and node_modules)
   help                this text
 EOF
