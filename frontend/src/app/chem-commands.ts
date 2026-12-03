@@ -597,5 +597,5 @@ export const CHEM_MENU_ITEMS = {
   structure: ['expand-abbreviation', 'contract-abbreviation', '-', 'add-hydrogens', 'remove-hydrogens', '-', 'assign-wedges', { label: 'Enhanced Stereo', items: ['set-stereo-group-abs', 'set-stereo-group-and', 'set-stereo-group-or', '-', 'clear-stereo-group', '-', 'stereo-group-popover'] }, { label: 'Query', items: ['set-atom-list', '-', ...BOND_QUERY_LABELS.map(([q]) => `set-query-bond-${q}`), 'clear-query-bond', '-', 'define-rgroup', 'enumerate-markush', '-', 'copy-smarts', 'export-smarts'] }] as MenuItem[],
   view: ['show-stereo', 'show-stereo-groups', 'show-query-marks'] as MenuItem[],
   analysis: ['compute-properties', '-', 'copy-analysis'] as MenuItem[],
-  edit: ['search-substructure', 'copy-smarts'] as MenuItem[],
+  edit: ['search-substructure'] as MenuItem[],
 };
