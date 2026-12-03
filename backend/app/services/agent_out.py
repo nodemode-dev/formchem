@@ -1,4 +1,6 @@
 import copy
+import re
+import struct
 
 from app.services import model
 from app.services.chem import DEFAULT_BOND_LENGTH, geometry
@@ -96,6 +98,50 @@ def row_line(r: dict) -> str:
     if notes:
         line += " · " + "; ".join(notes[:4]) + (f" (+{len(notes) - 4} more)" if len(notes) > 4 else "")
     return line
+
+
+def _fragment_mol(frag: dict, expansions: dict | None):
+    from app.services.chem import convert, perceive
+    try:
+        return perceive.prepare(frag, expansions).mol
+    except Exception:
+        return convert.to_mol(frag, expansions).mol
+
+
+def engine_picture(doc: dict, ids: list[str], fmt: str, size: dict | None = None) -> dict:
+    from rdkit import Chem
+    from app.services.chem import depict
+    size = size or {}
+    objects = doc.get("objects") or {}
+    frags = [f for f in fragments_in(doc, ids) if objects[f].get("atoms")]
+    if not frags:
+        raise RenderError("There is no structure to draw there; the engine draws structures only. Open the FormChem window to draw arrows and text, or pick fragment ids.")
+    expansions = doc.get("expansions") or {}
+    mol = None
+    for fid in frags:
+        part = _fragment_mol(objects[fid], expansions)
+        mol = Chem.Mol(part) if mol is None else Chem.CombineMols(mol, part)
+    w, h = size.get("width"), size.get("height")
+    box = (int(w or h), int(h or w)) if w or h else (-1, -1)
+    dpi = int(size.get("dpi") or depict.PNG_DPI)
+    if fmt == "svg":
+        data = depict.svg(mol, box).encode("utf-8")
+        mime = "image/svg+xml"
+    else:
+        data = depict.png(mol, box, dpi=dpi)
+        mime = "image/png"
+    left = [i for i in _flat(doc, ids) if objects[i].get("kind") not in ("fragment", "group")]
+    warnings = [f"The engine draws structures only; {len(left)} other object{'' if len(left) == 1 else 's'} (arrows, plus signs, text) "
+                "were left out. With the FormChem window open, render draws them too."] if left else []
+    return {"bytes": data, "mime": mime, "renderer": "engine", "warnings": warnings, "ids": frags, **_dimensions(data, mime)}
+
+
+def _dimensions(data: bytes, mime: str) -> dict:
+    if mime == "image/png" and data[:8] == b"\x89PNG\r\n\x1a\n":
+        w, h = struct.unpack(">II", data[16:24])
+        return {"width": w, "height": h}
+    m = re.search(rb"<svg\b[^>]*?\bwidth=['\"]([\d.]+)[a-z]*['\"][^>]*?\bheight=['\"]([\d.]+)", data[:2000])
+    return {"width": round(float(m.group(1))), "height": round(float(m.group(2)))} if m else {"width": None, "height": None}
 
 
 def _page_size(page: dict) -> tuple[float, float] | None:
