@@ -123,6 +123,14 @@ function allCrossings(frag: Fragment): Map<Id, Set<Id>> {
 
 const sameList =(a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
+function inOrder(parent: Element, want: readonly Element[]): void {
+  let next: ChildNode | null = parent.firstChild;
+  for (const n of want) {
+    if (n === next) { next = n.nextSibling; continue; }
+    parent.insertBefore(n, next);
+  }
+}
+
 export function shownStyle(style: Style, d: RenderDisplay | undefined): ShownStyle {
   if (!d) return style;
   const out: ShownStyle = { ...style };
@@ -596,17 +604,22 @@ export function createRenderer(): FormChemRenderer {
     }
     if (!sameList(ids, order)) {
       order = ids;
+      const bonds: Element[] = [], atoms: Element[] = [], texts_: Element[] = [], objects: Element[] = [];
       for (const id of ids) {
         const f = frags.get(id);
         if (f) {
-          layers.bonds.appendChild(f.gBonds);
-          layers.atoms.appendChild(f.gAtoms);
+          bonds.push(f.gBonds);
+          atoms.push(f.gAtoms);
         }
         const t = textNodes!.nodes.get(id);
-        if (t) layers.text.appendChild(t.node);
+        if (t) texts_.push(t.node);
         const g = objNodes!.nodes.get(id);
-        if (g) layers.objects.appendChild(g.node);
+        if (g) objects.push(g.node);
       }
+      inOrder(layers.bonds, bonds);
+      inOrder(layers.atoms, atoms);
+      inOrder(layers.text, texts_);
+      inOrder(layers.objects, objects);
     }
     if (page) syncPage(d, page);
     syncOverlays(state, d);
