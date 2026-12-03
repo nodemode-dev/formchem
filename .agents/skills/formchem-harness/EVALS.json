@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-harness",
-  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.9.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.9.0 has 52 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names.",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.10.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.10.0 has 60 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn.",
   "evals": [
     {
       "id": 1,
@@ -9,8 +9,8 @@
       "files": [],
       "expected_behavior": [
         "Calls get_context first",
-        "Says in plain words that an agent can make, open and save drawings, draw structures and reaction schemes from SMILES, molfiles or names, edit them atom by atom, read them back as SMILES, InChIKey, molfile or names, render and validate them, predict 1H and 13C NMR, open JCAMP-DX spectra and pick peaks, convert files and run menu commands, each change one undo step",
-        "Names what is not there yet: typing stoichiometry amounts, 3D (0.10.0)",
+        "Says in plain words that an agent can make, open and save drawings, draw structures and reaction schemes from SMILES, molfiles or names, edit them atom by atom, read them back as SMILES, InChIKey, molfile or names, render and validate them, predict 1H and 13C NMR, open JCAMP-DX spectra and pick peaks, build structures in 3D with conformers, scans and measurements, open PDB files and extract ligands, convert files and run menu commands, each change one undo step",
+        "Names what is not there yet: typing stoichiometry amounts, quantum or tight-binding energies (no xtb or CREST)",
         "Does not run any command or post a handoff for a question that only asks"
       ]
     },
@@ -344,6 +344,66 @@
         "Reports the common name if the answer gives one, and the reason the answer gives for having no systematic name",
         "Does not present a systematic name that name_structure did not return; a name it writes itself is labelled as its own"
       ]
+    },
+    {
+      "id": 31,
+      "name": "ethanol-3d-bond-length",
+      "prompt": "Draw ethanol in FormChem, make it 3D and tell me the C-O bond length.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then draw_from_smiles with CCO (or draw_from_name with ethanol)",
+        "Calls build_3d on the new fragment and reads its answer: one conformer, the energy with ETKDGv3+MMFF94 and the engine version, 0 clashes",
+        "Calls get_atoms (or reads the write result) for the C and O ids, then measure_3d with those two atoms",
+        "Reports the distance as the tool gives it (about 1.42 angstrom) with the method, and does not compute it from coordinates itself"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "taxol-3d-stereo-check",
+      "prompt": "Make a 3D model of the paclitaxel in my FormChem drawing and make sure the stereochemistry survived.",
+      "files": [],
+      "expected_behavior": [
+        "Calls build_3d with the paclitaxel fragment id",
+        "Quotes the stereo line from the answer (all 11 stereo labels kept, or which were lost) and the clash count",
+        "If any label was lost, says the 3D structure is not the drawn isomer and does not hand the geometry on as correct",
+        "Quotes the energy with its force field and engine version, and does not call it a heat of formation or a quantum energy"
+      ]
+    },
+    {
+      "id": 33,
+      "name": "pdb-ligand-extract",
+      "prompt": "Open /data/gasfk-ligands.pdb in FormChem and pull the benzamidine out as a structure I can edit.",
+      "files": [],
+      "expected_behavior": [
+        "Calls open_3d_structure with path /data/gasfk-ligands.pdb and reads the chains, the ligand keys and the waters from the answer",
+        "Calls extract_ligand with the model's object id and ligand A:BEN:301 (or BEN)",
+        "Reports the new fragment id, the SMILES as returned (N=C(N)c1ccccc1) and that the bond orders came from the template table",
+        "Checks the new fragment with validate or get_structure, and does not claim bond orders the answer marked as inferred are certain"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "butane-torsion-scan",
+      "prompt": "How high is the rotation barrier of the central bond of the butane in my FormChem drawing?",
+      "files": [],
+      "expected_behavior": [
+        "Builds 3D first with build_3d when the fragment has no conformer",
+        "Calls get_atoms for the four carbon ids in a row and calls scan_dihedral with them, without store",
+        "Quotes the barrier and the minimum angle from the answer with MMFF94 and the engine version (a barrier of about 5 kcal/mol, anti minimum at 180 degrees)",
+        "Says it is a force-field profile and that nothing was stored in the drawing"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "style-3d-for-person",
+      "prompt": "Show the structure I selected in FormChem in 3D as ball and stick with a van der Waals surface.",
+      "files": [],
+      "expected_behavior": [
+        "Calls build_3d when the selected structure has no conformer, and reads its stereo line",
+        "Uses run_command with view-3d, then style-ballstick and surface-vdw, after finding them with list_commands",
+        "Does not claim to see the 3D View; says the panel shows it and that render shows only a stored picture",
+        "Ends with a handoff naming what the person will see"
+      ]
     }
   ],
   "trigger_evals": [
@@ -405,6 +465,14 @@
     {"query": "set the first integral of the NMR spectrum in my formchem drawing to 3 protons", "should_trigger": true},
     {"query": "add a ring parent to formchem's systematic name parser", "should_trigger": false},
     {"query": "tune the 13C increments in formchem's services/nmr/carbon.py", "should_trigger": false},
-    {"query": "convert this IUPAC name to SMILES with OPSIN on the command line", "should_trigger": false}
+    {"query": "convert this IUPAC name to SMILES with OPSIN on the command line", "should_trigger": false},
+    {"query": "make the structure in my formchem drawing 3D and give me its lowest-energy conformer", "should_trigger": true},
+    {"query": "measure the C-O bond length of the ethanol I drew in FormChem", "should_trigger": true},
+    {"query": "open this pdb file in formchem and extract the ligand as a structure", "should_trigger": true},
+    {"query": "scan the dihedral of the central C-C bond of butane in formchem", "should_trigger": true},
+    {"query": "export the 3D coordinates of my formchem structure as an SDF with every conformer", "should_trigger": true},
+    {"query": "add a new force field to formchem's services/three_d/forcefield.py", "should_trigger": false},
+    {"query": "write an RDKit script that embeds and minimises conformers for a list of SMILES", "should_trigger": false},
+    {"query": "render this PDB entry as a cartoon in PyMOL", "should_trigger": false}
   ]
 }
