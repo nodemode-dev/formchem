@@ -1,46 +1,61 @@
 ---
 name: visual-qa
-description: "Checks what the person sees in FormChem when the agent cannot see the window: reading command states from list_commands, confirming a command ran, undo availability as evidence of a change, extension states and the derived values an extension returns, asking the person to look with a question handoff, and the render and validation tools that arrive in 0.8.0. Use after running a command or extension, when the person says something looks wrong, or before saying a drawing change worked."
+description: "Checks an agent's own work in FormChem before it claims anything: render (a PNG or SVG of objects, the person's selection or the page, drawn by the window's own renderer, or by the engine when no window is open), get_structure (SMILES, CXSMILES, InChI, InChIKey, molfile V2000 or V3000, masses), validate (the structure check with valid), compute_properties, the write result's own structure and picture, and list_commands or Agent Activity for command states. Use after drawing or editing, before saying a drawing is right, when the person asks to see it or says something looks wrong, or when an InChIKey, SMILES or molfile is wanted."
 ---
 
 # Visual QA
 
 ## Purpose
 
-Never claim a visible result you did not confirm. In 0.6.0 an agent still has no picture of the window and no render tool (it arrives in 0.8.0). Confirm through what the tools report (the reaction tools print the steps, map numbers and amounts they found; `stereo`, `check_structure` and `properties` read the chemistry after a command), and ask the person for the rest.
+Never claim a visible or chemical result you did not confirm. From 0.8.0 the agent can see what the person sees and read the structure back in machine form, so every claim about a drawing rests on a tool answer from after the change. Hands back what was checked, with the values quoted and the renderer named.
 
-## What you can confirm today
+## Preconditions
 
-| Question | How |
-| --- | --- |
-| Did the command run? | `run_command` returned without `isError`; its text is the window's answer |
-| Is a toggle on (show-grid, menus-in-window)? | `list_commands {id}`: `checked` in the entry, when the window reports it |
-| Is a command available? | `list_commands`: `off now` means not available; the catalogue comes from the window |
-| Is an extension usable? | `extensions_list`: state ready, needs-permission or refused (with the reason) |
-| Is the window there? | `get_context`: Window line |
-| Did a drawing change land? | The command's answer, then `list_commands {id: "undo"}`: on means the active drawing has a step to undo (the catalogue can lag a moment) |
-| Is a drawing open? | `list_commands {id: "save"}`: on only while one is open |
-| What structure is in the drawing, and is it valid? | Only through an extension that returns `document.read` values: its SMILES, InChIKey, formula and `valence_errors` for the current revision (`extension-drawings`) |
+A drawing exists and its ids are known (from a draw or edit answer, `get_structure`, `get_atoms` or `list_open_documents`). The checking tools only read: they never ask the person and never add an undo step.
 
-The catalogue is mirrored from the window when it opens and when commands change; right after a command, a second `list_commands {id}` shows the state the window last sent.
+## The checks
 
-## What you cannot confirm today
+| Question | Tool | What to read |
+| --- | --- | --- |
+| Is it the structure that was asked for? | the write result itself, or `get_structure {object}` | `smiles` and `inchikey`; compare InChIKeys (the first block is the connectivity, the second stereo and isotopes, the last letter the protonation: N neutral, M one proton fewer) |
+| Does it look right? | `render {ids}` (or `scope: "page"`, `scope: "selection"`) | the image: overlaps, crossing bonds, labels touching, wedges where expected, a scheme in reading order |
+| Is it chemically valid? | `validate {object?}` | `valid`, then each issue's `code`, `severity`, `text`, `atoms`, `bonds` |
+| What are its properties? | `compute_properties {object?}` | each value with its `method`; quote both |
+| The molfile, InChI or masses | `get_structure {object}` | `molfile` and `molfile_version` (V3000 only when the structure needs it), `inchi`, `mw`, `exact_mass`, `mz` for charged structures |
+| What did the person select? | `get_structure {selection: true}` or `render {scope: "selection"}` | needs the window open |
+| Did a window command work? | the `run_command` answer, then `list_commands {id}` | `checked` for toggles, `off now` with its reason |
 
-How the window looks: the drawing on the canvas, layout, theme, a dialog's contents, the Analysis panel's values, whether a panel is in the way. For those, post `handoff {state: "question", note}` asking the person to look ("Does the Analysis panel show C9H8O4 for the new structure?") and wait for their answer in the conversation.
+## Reading a picture
 
-## From 0.8.0
+`render` answers with the image and `renderer`:
 
-The agent drawing tools add `render` (an image of an object, a selection or the page), `get_structure` and `validate`, so an agent can check its own drawing. Until then never describe a drawing as checked or as looking right on the strength of a command's answer alone.
+- **`window`**: the FormChem window drew it with the same renderer as File > Export, in the person's display preferences, on white. This is what the person sees; arrows, plus signs, text, brackets and captions are included.
+- **`engine`**: no window answered, so the engine drew the structures with RDKit in the journal style. Arrows, plus signs and text are left out (a warning says how many), and label placement differs from the window. Good for checking a structure, not for judging the layout the person sees.
+
+Size it to what you need: the default PNG is 144 dpi; pass `width` or `height` (pixels) to fit, or `format: "svg"` to read the drawing as text. Every write already carries a PNG of what it touched, up to 640 x 480, so a separate `render` is for the whole page, a scheme, or a closer look.
 
 ## Procedure
 
-1. Act (`run_command`, `extension_command`).
-2. Read the result text. An error ends the check: report it.
-3. Confirm the state with `list_commands {id}` or `extensions_list` when the question is a state.
-4. For anything only the eye can judge, ask the person with a question handoff.
-5. Report what was confirmed and what the person was asked to look at.
+1. After a change, read the write result: its SMILES, InChIKey, warnings and picture.
+2. If the request had a specific target (a named molecule, a stereoisomer, a charge), compare it with `get_structure` or the result's InChIKey. Report a mismatch plainly, with both values.
+3. If how it looks matters (a scheme, a figure, several structures on a page), `render {scope: "page"}` and look for overlaps, crossings and reading order. Fix with `move`, `align` or `clean_layout` (`edit-by-id`), one call each.
+4. When the person cares about correctness, `validate` and report errors and warnings by code.
+5. Say what you checked and how ("checked with get_structure: InChIKey BSYNRYMUTXBXSQ-UHFFFAOYSA-N, as expected; the window's picture shows no overlaps").
+
+## What still needs the person
+
+The person's screen beyond the drawing: panels, dialogs, menus, the theme. A dialog a command opened waits for them. For those, ask with `handoff {state: "question", note}` and wait.
 
 ## Gate
 
-- [ ] Every "it worked" in the reply rests on a tool result.
-- [ ] Anything visual that no tool confirms was put to the person, not assumed.
+- [ ] Every "it is right" or "it looks right" rests on a tool answer from after the last change.
+- [ ] The renderer of any picture relied on was named when it was the engine.
+- [ ] Values were quoted as the tools gave them (InChIKey in full, properties with methods).
+
+## Hands back
+
+What was checked, the quoted values, and any problem found with the ids involved.
+
+## Owned resources
+
+None of its own. `references/tools.md` at the pack root lists the arguments of `render`, `get_structure`, `validate` and `compute_properties`.
