@@ -185,17 +185,24 @@ def grid(frags: list[dict], page: dict, bond_length: float) -> None:
     pad = PAD_BONDS * bond_length
     gap = GAP_BONDS * bond_length
     boxes = [model.fragment_bounds(f) or {"x": 0, "y": 0, "w": 0, "h": 0} for f in frags]
-    if not boxes:
+    n = len(boxes)
+    if not n:
         return
-    cell_w = max(b["w"] for b in boxes) + 2 * pad
-    cell_h = max(b["h"] for b in boxes) + 2 * pad
-    usable = max(size["w"] - 2 * margin, cell_w)
-    cols = max(1, int((usable + gap) // (cell_w + gap)))
+    usable = size["w"] - 2 * margin
+
+    def widths(cols: int) -> list[float]:
+        return [max(boxes[i]["w"] for i in range(c, n, cols)) + 2 * pad for c in range(cols)]
+
+    cols = n
+    while cols > 1 and sum(widths(cols)) + gap * (cols - 1) > usable:
+        cols -= 1
+    ws = widths(cols)
+    hs = [max(b["h"] for b in boxes[r:r + cols]) + 2 * pad for r in range(0, n, cols)]
+    xs = [margin + sum(ws[:c]) + gap * c for c in range(cols)]
+    ys = [margin + sum(hs[:r]) + gap * r for r in range(len(hs))]
     for i, (f, b) in enumerate(zip(frags, boxes)):
         row, col = divmod(i, cols)
-        cx = margin + col * (cell_w + gap) + cell_w / 2
-        cy = margin + row * (cell_h + gap) + cell_h / 2
-        _shift(f, cx - (b["x"] + b["w"] / 2), cy - (b["y"] + b["h"] / 2))
+        _shift(f, xs[col] + ws[col] / 2 - (b["x"] + b["w"] / 2), ys[row] + hs[row] / 2 - (b["y"] + b["h"] / 2))
 
 
 def _left_out(warnings: list, kept: int, cut: int, exact: bool) -> list:
