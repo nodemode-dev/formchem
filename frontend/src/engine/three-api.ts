@@ -67,9 +67,14 @@ const seg = encodeURIComponent;
 const base = (doc: Id, tail: string): string => docUrl(doc, `3d/${tail}`);
 const withClient = (body: Rec): Rec => (live.clientId ? { ...body, client: live.clientId } : body);
 
-const warnings = (v: unknown): Warning3d[] =>
-  list(v).map((w) => (typeof w === 'string' ? { text: w } : isRec(w) ? { code: str(w.code) || undefined, text: str(w.text, str(w.code)), atoms: list(w.atoms).map(String) } : null))
-    .filter((w): w is Warning3d => !!w && !!w.text);
+function warning(w: unknown): Warning3d | null {
+  if (typeof w === 'string') return w ? { text: w } : null;
+  if (!isRec(w)) return null;
+  const text = str(w.text, str(w.code));
+  return text ? { code: str(w.code) || undefined, text, atoms: list(w.atoms).map(String) } : null;
+}
+
+const warnings = (v: unknown): Warning3d[] => list(v).map(warning).filter((w): w is Warning3d => w !== null);
 
 function changed(r: Rec): Changed3d {
   return { changed: r.changed === true, tx: isRec(r.tx) ? (r.tx as unknown as Transaction) : null, rev: num(r.rev) ?? -1 };
