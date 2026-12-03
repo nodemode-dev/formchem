@@ -1,21 +1,21 @@
 ---
 name: formchem-harness
-description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to work in FormChem: draw a structure or reaction from SMILES or a molfile, build or edit it atom by atom, set a charge or R/S, replace a group, add arrows or captions, check the drawing with render, get_structure or validate, read its InChIKey, SMILES or molfile, convert files, open or save drawings, run a menu command or extension, perceive or map a reaction, read stoichiometry, get cLogP or TPSA, match SMARTS, hand off, or asks what FormChem can do, and FormChem is named or its tools (draw_from_smiles, render, get_structure, get_atoms, add_atom, run_command, handoff and the rest) are available. Covers 127.0.0.1:8220, the agent token, approval, Stop and Agent Activity. Not for changing FormChem's source (formchem-skillset), other Form apps such as FormDeck, or standalone RDKit scripts."
+description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to work in FormChem: draw a structure or reaction from SMILES, a molfile or a chemical name, build or edit it atom by atom, set a charge or R/S, replace a group, check the drawing with render, get_structure or validate, name a structure, predict a 1H or 13C NMR spectrum, open a JCAMP-DX spectrum, pick peaks or integrate, read its InChIKey, SMILES or molfile, convert files, open or save drawings, run a menu command or extension, perceive or map a reaction, get cLogP or TPSA, hand off, or asks what FormChem can do, and FormChem is named or its tools (draw_from_smiles, draw_from_name, predict_nmr, render, get_structure, get_atoms, run_command, handoff and the rest) are available. Covers 127.0.0.1:8220, the agent token, approval, Stop and Agent Activity. Not for changing FormChem's source (formchem-skillset), other Form apps such as FormDeck, or standalone RDKit scripts."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.8.0"
+  version: "0.9.0"
 ---
 
 # FormChem harness
 
 FormChem is a chemical structure drawing suite running on this computer. Its MCP server (`formchem`) lives in the engine and reaches the FormChem window, where the person sees everything an agent does. This pack is the method for using it well: draw with the tools, check what you drew, and hand back.
 
-## What exists today (0.8.0)
+## What exists today (0.9.0)
 
-FormChem has drawings (`.fchem` documents kept by the engine with undo, autosave and versions), an RDKit chemistry service that computes SMILES, InChIKey, formula, masses, CIP labels and valence warnings after every change, and a 2D canvas the person draws on. Earlier versions added reactions and annotations (0.5.0), stereo, queries and analysis (0.6.0), and formats, pictures, the clipboard, Standardise, the command line, the dark page, scaling and grids (0.7.0).
+FormChem has drawings (`.fchem` documents kept by the engine with undo, autosave and versions), an RDKit chemistry service that computes SMILES, InChIKey, formula, masses, CIP labels and valence warnings after every change, and a 2D canvas the person draws on. Earlier versions added reactions and annotations (0.5.0), stereo, queries and analysis (0.6.0), formats, pictures, the clipboard, Standardise, the command line, the dark page, scaling and grids (0.7.0), and the agent tools (0.8.0).
 
-0.8.0 is the agent release. The MCP server has 42 tools; `references/tools.md` lists every argument and is generated from the server.
+0.9.0 adds names, NMR prediction and spectra: names are read and written offline by FormChem's own engine, 1H and 13C NMR are predicted by its own increment method (FormChem increments), and JCAMP-DX spectra open as spectrum objects with peaks linked to atoms. The MCP server has 52 tools; `references/tools.md` lists every argument and is generated from the server.
 
 | Group | Tools |
 | --- | --- |
@@ -24,12 +24,14 @@ FormChem has drawings (`.fchem` documents kept by the engine with undo, autosave
 | Checking | `render` (a picture drawn by the window's own renderer), `get_structure` (SMILES, CXSMILES, InChI, InChIKey, molfile, masses), `validate`, `compute_properties` |
 | Editing by id | `get_atoms`; `add_atom`, `add_bond`, `set_charge`, `set_atom`, `set_stereo`, `replace_substructure`, `delete`, `move`, `scale`, `align`, `clean_layout`, `add_arrow`, `add_text` |
 | Converting | `convert`, `batch_convert` (the command line's own code and output) |
+| Names (0.9.0) | `draw_from_name` (a common or systematic name, read offline), `name_structure` (common and round-trip-checked systematic names) |
+| NMR and spectra (0.9.0) | `predict_nmr`, `predict_spectrum`; `open_spectrum` (JCAMP-DX), `spectrum_data`, `spectrum_peaks`, `spectrum_pick_peaks`, `spectrum_integrate`, `spectrum_export` |
 | Window, extensions, handoff | `list_commands`, `run_command`, `extensions_list`, `extension_command`, `handoff` |
 | Reactions (0.5.0) and analysis (0.6.0) | `perceive_reactions`, `map_reaction`, `export_reaction`, `reaction_stoichiometry`, `properties`, `check_structure`, `stereo`, `substructure` |
 
 Every change an agent makes is one transaction and one undo step, labelled with the tool in the person's Edit > Undo, and every change answers with the structure it now holds (ids, SMILES, InChIKey, formula, warnings) and a PNG of it. The person sees which agent is editing in the title bar, with a Stop button, and Window > Agent Activity lists every call with undo for the latest one.
 
-What still is not there: drawing from a chemical name (`draw_from_name` waits on a packaging decision; use SMILES), typing amounts into the Stoichiometry panel, 3D (0.10.0). The export and copy commands still hand their file to the person, not to the agent; use `convert` or `get_structure` for text you can read. Never draw by other means and present it as FormChem's work.
+Every name and predicted number carries its method and version (FormChem names 0.9.0, FormChem increments 0.9.0); quote them with the value, and never present a prediction as measured. What still is not there: names the offline engine refuses (hydro prefixes, spiro and bridged rings, peptides; use SMILES), a tool that links peaks to atoms (the window command does) or inserts a spectrum file into an existing drawing, typing amounts into the Stoichiometry panel, 3D (0.10.0). The export and copy commands still hand their file to the person, not to the agent; use `convert` or `get_structure` for text you can read. Never draw by other means and present it as FormChem's work.
 
 ## Doctrine (applies to every route)
 
@@ -46,13 +48,14 @@ What still is not there: drawing from a chemical name (`draw_from_name` waits on
 ```
 formchem-harness/
   SKILL.md                         this router and the doctrine
-  references/tools.md              the 42 MCP tools and their arguments (generated by ./formchem agents sync)
+  references/tools.md              the 52 MCP tools and their arguments (generated by ./formchem agents sync)
   EVALS.json                       evaluation prompts and trigger tests for this pack
   sub-skills/
     session-and-connection/        connecting, the agent token, get_context, approval, Stop, connection errors
     drawing/                       documents, draw_from_smiles, draw_from_molfile, add_reaction, placement, convert
     edit-by-id/                    get_atoms and the 14 edit tools: atoms, bonds, charges, stereo, groups, arrows, text
     visual-qa/                     render, get_structure, validate and compute_properties to check your own work
+    names-and-spectra/             draw_from_name, name_structure, predict_nmr, predict_spectrum and the spectrum tools
     handoff/                       handoff states and notes, what the person sees, Agent Activity
     window-commands/               the window's commands through run_command; references/command-catalogue.md
     reactions/                     reaction schemes, the four reaction tools, Set Reaction Roles
@@ -71,12 +74,15 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | Draw a structure or reaction from SMILES, a molfile or a reaction SMILES; make, open, save or close a drawing; convert a file or folder | `drawing`, then `visual-qa` |
 | Build a structure atom by atom; add or change a bond; set a charge, element, isotope, label, R/S or E/Z; replace a group; delete, move, scale, align or clean up by id; add an arrow, text or caption | `edit-by-id`, then `visual-qa` |
 | Does it look right, is it valid, what is its InChIKey, SMILES or molfile, show me | `visual-qa` |
+| Draw caffeine, draw "(2R)-butan-2-ol", what is this structure called, its IUPAC name | `names-and-spectra`, then `visual-qa` |
+| Predict or simulate the 1H or 13C NMR, why is this proton at 4.1, put the predicted spectrum next to it | `names-and-spectra` |
+| Open this .jdx file, pick the IR peaks, integrate the NMR, set this integral to 3, link a peak to atoms, export the spectrum | `names-and-spectra` |
 | The reaction in the drawing: steps, roles, atom mapping, reaction SMILES or RXN, balance, moles, yield | `reactions` |
 | cLogP, TPSA, Lipinski, the structure check, stereo groups, SMARTS hits, hydrogens, abbreviations, atom lists, R-groups | `structure-analysis` |
 | Export a picture or file for the person, print, the clipboard, Standardise, a template, the grid, the dark page, Preferences, any menu command | `window-commands` |
 | Run an extension's command, which extensions are installed, read the drawing through an extension | `extension-drawings` |
 | Tell the person you are done, ask them something, clear your note | `handoff` |
-| Draw from a name, 3D, type amounts into the Stoichiometry panel | Not yet: say so (names in a later version, 3D in 0.10.0) and offer SMILES, or ask the person |
+| 3D, conformers, type amounts into the Stoichiometry panel | Not yet: say so (3D in 0.10.0), or ask the person |
 | Change FormChem's own code, add an MCP tool, edit this pack | Not this pack: `formchem-skillset` |
 
 ## When something fails
@@ -94,6 +100,11 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | "already exists" from `save_document` or `convert` | Agent tools never write over a file | Choose a new path, or ask the person to save over it in the window |
 | "has unsaved changes" from `close_document` | Only the person may discard changes | `save_document` first, or ask the person |
 | "is not available right now" | A window command is off (nothing selected, nothing to undo, a later version) | Do not retry; tell the person the reason it gives |
+| "Could not read the name" | The offline engine refused it (spelling, an inverted index name, D- or L- outside the dictionary, an impossible locant); nothing was drawn | Fix an obvious spelling once; else write the SMILES, use `draw_from_smiles` and say so |
+| `confidence: medium` on a name | A locant was assumed or the name has two readings | Quote the note and say what was drawn; ask if it matters |
+| `names: []` with a reason | No dictionary entry and the namer cannot name it, or the round trip failed | Report the reason; do not invent a systematic name |
+| "is not a spectrum" or "has none" from a spectrum tool | Wrong id, or the drawing holds no spectrum | `open_spectrum` or `predict_spectrum` first; pass `object` from its answer |
+| Predicted links stale after an edit | The curve follows the structure, the marks do not | Ask the person for Refresh Predicted Spectrum, or `run_command {id: "nmr-refresh"}` with that spectrum selected |
 | `renderer: "engine"` in a picture | No window answered; the engine drew the structures only | Fine for checking structures; say arrows and text were not drawn, or ask the person to open the window |
 
 When a call keeps failing in a way this table does not explain, call the same tool once with the simplest arguments (`get_context`, then `draw_from_smiles {smiles: "C"}`). If that fails too, the problem is the server or the connection, not the plan: report it to the person with the error text.
@@ -102,7 +113,7 @@ When a call keeps failing in a way this table does not explain, call the same to
 
 - `get_context` was called first and its answer shaped the plan.
 - Every structure the agent drew was checked: the write result's SMILES or InChIKey matched what was asked, and anything about how it looks was confirmed with `render`.
-- Nothing was claimed that a tool did not say; values were quoted from tool answers.
+- Nothing was claimed that a tool did not say; values were quoted from tool answers, names and predicted shifts with their method and version.
 - Every change was one call and one undo step, and none was retried after a refusal or a stop.
 - The work ends with a `handoff` (`ready` with a note, or `question` with the question).
 
