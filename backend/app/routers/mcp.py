@@ -111,6 +111,16 @@ TOOLS = [
            "ids": _IDS, "format": {"type": "string", "enum": ["png", "svg"], "description": "png (default) or svg"},
            "width": {"type": "integer", "description": "Fit into this many pixels across (16 to 8192)"}, "height": {"type": "integer", "description": "Fit into this many pixels down (16 to 8192)"},
            "dpi": {"type": "integer", "description": "PNG resolution at 72 points to the inch (default 144; 18 to 1200)"}}, read=True),
+    _tool("draw_from_smiles", "Draws a structure from SMILES or CXSMILES in a drawing with FormChem's scored 2D layout, placed in free space right of or below what is on the page, as one undo step. "
+          "A reaction SMILES (reactants>agents>products) draws a scheme with an arrow and plus signs, as Insert Reaction does. With no drawing open it makes one and shows it in the window. "
+          "Returns the new object ids with SMILES, CXSMILES, InChIKey, formula and warnings, and a picture to check.",
+          {"smiles": {"type": "string", "description": "SMILES, CXSMILES or reaction SMILES, such as CC(=O)Oc1ccccc1C(=O)O; one structure per line"}, "doc": _DOC,
+           "x": {"type": "number", "description": "Left edge in points (x to the right); left out: free space"}, "y": {"type": "number", "description": "Top edge in points (y down); left out: free space"},
+           "name": {"type": "string", "description": "Name given to the new structure"}}, ["smiles"]),
+    _tool("draw_from_molfile", "Draws the structure of an MDL molfile (V2000 or V3000) or the first records of SD text in a drawing, keeping the file's own 2D coordinates at the drawing's bond length "
+          "(laid out when it has none), placed in free space right of or below what is on the page, as one undo step. With no drawing open it makes one. Returns ids, SMILES, InChIKey, formula, warnings and a picture.",
+          {"molfile": {"type": "string", "description": "Molfile or SD text, with its line breaks"}, "doc": _DOC,
+           "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"}}, ["molfile"]),
     _tool("list_open_documents", "The drawings open in FormChem: id, title, path, unsaved changes, revision, fragment count and formula, and which one the window shows. get_context gives the same list with the rest of the context.",
           {}, read=True),
     _tool("new_document", "Makes a new empty drawing and shows it in the FormChem window. Returns its id for the drawing tools.",
@@ -169,7 +179,8 @@ TOOLS = [
            "chirality": {"type": "boolean"}, "max_hits": {"type": "integer", "description": "Most hits to return (default 1000)"}}, read=True),
 ]
 NAMES = {t["name"] for t in TOOLS}
-MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document"}
+MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
+            "draw_from_smiles", "draw_from_molfile"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -442,6 +453,58 @@ async def t_close_document(a: Agent, args: dict) -> dict:
         raise ToolError(f"{doc_id} has unsaved changes. Save it first (save_document), or ask the person to close it in the window, where they choose whether to keep the changes.")
     await STORE.close(doc_id)
     return _ok(f"Closed {doc_id}.", {"doc": doc_id, "closed": True})
+
+
+def _coord(args: dict, key: str) -> float | None:
+    v = args.get(key)
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not -100_000 <= v <= 100_000:
+        raise ToolError(f"{key} is a number of points from -100000 to 100000, or left out for free space.")
+    return float(v)
+
+
+async def _draw(a: Agent, args: dict, text: str, fmt: str, label: str, what: str) -> dict:
+    from app.services import agent_draw, agent_out
+    from app.services.store import STORE
+    x, y = _coord(args, "x"), _coord(args, "y")
+    name = str(args.get("name") or "").strip()[:200] or None
+    reaction = fmt == "smiles" and agent_draw.is_reaction(text)
+    doc_id, created = await _doc_id(args, create=True)
+    s = STORE.get(doc_id)
+    with s.lock:
+        doc = copy.deepcopy(s.doc)
+    try:
+        if reaction:
+            ops, ids, record, notes = await asyncio.to_thread(agent_draw.reaction_ops, doc, text, "smiles", None, x, y)
+        else:
+            ops, ids, notes = await asyncio.to_thread(agent_draw.structure_ops, doc, text, fmt, None, x, y, name)
+    except agent_draw.DrawError as exc:
+        if created:
+            await STORE.close(doc_id)
+        raise ToolError(f"Could not read the {what}: {str(exc).rstrip('. ')}. Check it and retry.") from None
+    done = await _apply(a, doc_id, "Draw Reaction from SMILES" if reaction else label, ops)
+    shown = await _show(doc_id, created)
+    head = (f"Drew {'a reaction scheme' if reaction else 'the ' + what} in {doc_id}" + (" (a new drawing)" if created else "") + f": {len(ids)} new object{'' if len(ids) == 1 else 's'}. "
+            + ("" if shown or not bridge.window_connected() else "The window did not show the drawing. ") + "".join(f"Note: {n['text']} " for n in notes[:5] if n.get("text")))
+    extra = {"created": created, "shown": shown, "notes": notes, "new": ids}
+    if reaction:
+        extra["reaction"] = record["id"]
+    return await agent_out.write_result(doc_id, done, ids, head, extra)
+
+
+async def t_draw_from_smiles(a: Agent, args: dict) -> dict:
+    text = str(args.get("smiles") or "").strip()
+    if not text:
+        raise ToolError("Give smiles, such as CC(=O)Oc1ccccc1C(=O)O.")
+    return await _draw(a, args, text, "smiles", "Draw from SMILES", "SMILES")
+
+
+async def t_draw_from_molfile(a: Agent, args: dict) -> dict:
+    text = str(args.get("molfile") or "")
+    if "M  END" not in text and "M END" not in text:
+        raise ToolError("Give molfile, the whole text of a V2000 or V3000 molfile (or SD record) ending in M  END, with its line breaks.")
+    return await _draw(a, args, text, "sdf" if "$$$$" in text else "molfile", "Draw from Molfile", "molfile")
 
 
 def _param_line(c: dict) -> str:
