@@ -1,4 +1,6 @@
 import { bondSpacing, isFragment, resolveStyle, type Bond, type Bounds, type DocObject, type FormChemDocument, type Fragment, type Id, type Page, type Point, type Run, type Style } from '../engine/model';
+import { objectDistance as drawnDistance } from './hit-objects';
+import { objectBox as drawnBox } from './render/bounds';
 import { makeSelection } from './selection';
 import { selectionKey, type Hit, type Selection } from './types';
 
@@ -106,11 +108,8 @@ export function objectBounds(doc: FormChemDocument, id: Id, objectBox?: (id: Id)
       const lh = typeof o.line_spacing === 'number' ? o.line_spacing : m.size * 1.2;
       return { x: o.x, y: o.y, w: o.w ?? Math.max(m.size * 0.6, m.chars * m.size * 0.55), h: m.lines * lh };
     }
-    case 'arrow': {
-      const bend = Math.abs(o.bend ?? 0) * Math.hypot(o.x2 - o.x1, o.y2 - o.y1) / 2;
-      const x = Math.min(o.x1, o.x2) - bend, y = Math.min(o.y1, o.y2) - bend;
-      return { x, y, w: Math.abs(o.x2 - o.x1) + 2 * bend, h: Math.abs(o.y2 - o.y1) + 2 * bend };
-    }
+    case 'arrow':
+      return drawnBox(o, doc);
     case 'plus': {
       const s = o.size ?? 0.6 * style.bond_length;
       return { x: o.x - s / 2, y: o.y - s / 2, w: s, h: s };
@@ -147,12 +146,12 @@ export function objectBounds(doc: FormChemDocument, id: Id, objectBox?: (id: Id)
   }
 }
 
+const DRAWN_HIT = new Set<DocObject['kind']>(['arrow', 'line', 'shape', 'bracket', 'orbital', 'image']);
+
 function objectDistance(doc: FormChemDocument, o: DocObject, p: Point, objectBox?: (id: Id) => Box | null): number {
-  if (o.kind === 'arrow' && !o.bend) return segmentDistance(p, [o.x1, o.y1], [o.x2, o.y2]).d;
-  if (o.kind === 'line' && o.points.length > 1) {
-    let d = Infinity;
-    for (let i = 1; i < o.points.length; i++) d = Math.min(d, segmentDistance(p, o.points[i - 1], o.points[i]).d);
-    return d;
+  if (DRAWN_HIT.has(o.kind)) {
+    const d = drawnDistance(o, p, doc);
+    if (Number.isFinite(d)) return d;
   }
   const b = objectBounds(doc, o.id, objectBox);
   return b ? boxDistance(p, b) : Infinity;

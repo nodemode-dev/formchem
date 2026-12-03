@@ -1,25 +1,25 @@
 ---
 name: formchem-harness
-description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to work in FormChem: draw or insert a structure from SMILES, clean up a drawing, undo, select all, zoom, run a FormChem menu command or extension, read or change the open fchem drawing through an extension, check a structure for valence errors, leave a note in the window, or asks what FormChem can do, and FormChem is named or the formchem tools (get_context, list_commands, run_command, extensions_list, extension_command, handoff) are available. Covers connecting on 127.0.0.1:8220 when the tools do not show up, the approval question, the commands catalogue, the extension drawing contract and handoff. There are no direct drawing tools before 0.8.0, so it also covers saying so plainly. Not for changing FormChem's source code (use formchem-skillset), not for other Form apps such as FormDeck or FormVis, and not for standalone RDKit scripts."
+description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to work in FormChem: insert a structure from SMILES or a template, undo, run a menu command or extension, read the open fchem drawing, perceive or map a reaction, export reaction SMILES or RXN, read stoichiometry, set reaction roles, get cLogP, TPSA or Lipinski, check a structure, read R/S labels and stereo groups, find a substructure by SMARTS, add hydrogens, contract an abbreviation, define an R-group, or asks what FormChem can do, and FormChem is named or its tools (get_context, list_commands, run_command, extensions_list, extension_command, handoff, perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry, properties, check_structure, stereo, substructure) are available. Covers 127.0.0.1:8220, approval, handoff and what waits for 0.8.0. Not for changing FormChem's source (formchem-skillset), other Form apps such as FormDeck, or standalone RDKit scripts."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.4.0"
+  version: "0.6.0"
 ---
 
 # FormChem harness
 
 FormChem is a chemical structure drawing suite running on this computer. Its MCP server (`formchem`) lives in the engine and reaches the FormChem window, where the person sees everything an agent does. This pack is the method for using it.
 
-## What exists today (0.4.0)
+## What exists today (0.6.0)
 
-FormChem 0.4.0 has drawings: `.fchem` documents kept by the engine with undo, autosave and versions, an RDKit chemistry service that computes SMILES, InChIKey, formula, masses and valence warnings after every change, and a 2D canvas where the person draws with tools and hover keys. The family shell is still there: Home, menus, Preferences, the palette, the dock, Form extensions and Help.
+FormChem 0.6.0 has drawings: `.fchem` documents kept by the engine with undo, autosave and versions, an RDKit chemistry service that computes SMILES, InChIKey, formula, masses, CIP labels and valence warnings after every change, and a 2D canvas where the person draws structures with tools and hover keys. 0.5.0 added reactions and annotations (arrows, brackets, shapes, tables, TLC plates, captions, reaction perception, atom mapping, balance, the Stoichiometry panel, 206 templates, Find and rulers). 0.6.0 adds stereo, queries and analysis: CIP labels and enhanced stereo groups, Assign Wedges, abbreviations, explicit hydrogens, atom lists and query bonds, R-groups and Markush enumeration, substructure search and SMARTS, calculated properties with their methods, the isotope pattern, the Check Structure panel and Set Reaction Roles. The family shell is still there: Home, menus, Preferences, the palette, the dock, Form extensions and Help.
 
-The MCP server still has six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`, plus the resource `formchem://guide`. `references/tools.md` lists them with every argument; it is generated from the server.
+The MCP server has fourteen tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command`, `handoff`, the reaction tools `perceive_reactions`, `map_reaction`, `export_reaction` and `reaction_stoichiometry`, and the read-only analysis tools `properties`, `check_structure`, `stereo` and `substructure`, plus the resource `formchem://guide`. `references/tools.md` lists them with every argument; it is generated from the server.
 
-**What an agent can do with a drawing now.** `get_context` lists the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula). Through `run_command`: open a `.fchem` or structure file by absolute path, insert a structure with `insert-smiles {smiles}` (it lands selected), undo and redo, save and close, and the canvas commands on the selection: select all, delete, duplicate, flip, rotate 90 degrees, align, distribute, clean up, lay out, check structure and zoom (`window-commands`). Through a Form extension with the document permission: read the drawing with its derived SMILES, InChIKey, formula and valence errors, and change it by id (`extension-drawings`).
+**What an agent can do with a drawing now.** `get_context` lists the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula). Through `run_command`: open a `.fchem` or structure file by absolute path, insert a structure with `insert-smiles {smiles}` (it lands selected) or a template with `insert-template {id}`, undo and redo, save and close, and the canvas commands on the selection: select all, delete, duplicate, flip, rotate 90 degrees, align, distribute, stacking order, group, clean up, lay out and zoom (`window-commands`), plus the chemistry commands (wedges, stereo groups, hydrogens, abbreviations, query features, R-groups). Through the reaction tools: read the steps of a drawn scheme, map its atoms, export it as reaction SMILES or RXN, read its stoichiometry and balance, and set roles with `set-reaction-roles {role, objects}` (`reactions`). Through the analysis tools: properties with their methods, the structure check, CIP labels and stereo groups, and substructure hits by id (`structure-analysis`). Through a Form extension with the document permission: read the drawing with its derived SMILES, InChIKey, formula and valence errors, and change it by id (`extension-drawings`).
 
-**What it cannot do yet.** There are no direct drawing tools: no drawing atoms and bonds by call, no reading SMILES or InChIKey back through MCP (the formula in `get_context` is all), no rendering, no validation results for the agent, no conversion. They arrive in 0.8.0. When the person asks for something only those tools would do, say so plainly and offer the command or extension route. Never draw by other means and present it as FormChem's work.
+**What it cannot do yet.** There are no direct drawing tools: no drawing atoms, bonds, arrows or shapes by call or at a position, no reading the whole structure or its InChIKey back through MCP (the formula in `get_context`, the SMILES and CXSMILES in `stereo` and the other tools' answers are all), no rendering, no conversion. They arrive in 0.8.0. Amounts in the Stoichiometry panel are typed by the person; no tool writes them. When the person asks for something only those tools would do, say so plainly and offer the command or extension route. Never draw by other means and present it as FormChem's work.
 
 ## Doctrine (applies to every route)
 
@@ -39,6 +39,8 @@ formchem-harness/
   sub-skills/
     session-and-connection/        connecting, get_context, the approval question, errors
     window-commands/               drawing work through run_command; references/command-catalogue.md
+    reactions/                     the four reaction tools, the Reaction menu commands and Set Reaction Roles
+    structure-analysis/            the four analysis tools and the stereo, hydrogen, abbreviation and query commands
     extension-drawings/            reading and changing the drawing through a Form extension
     handoff/                       handoff states, notes, clearing, what the person sees
     visual-qa/                     checking what the person sees without a render tool
@@ -52,12 +54,14 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | --- | --- |
 | No FormChem tools, connection refused, "is FormChem running", the first call of a session | `session-and-connection` |
 | "What can FormChem do?", open Preferences, show the grid, run a menu command | `session-and-connection`, then `list_commands` and `run_command` |
-| Draw or insert a structure from SMILES, open a drawing or structure file, undo, save, select all, clean up, zoom | `window-commands` |
-| Read atoms, bonds, SMILES, InChIKey or valence errors from the open drawing, change it by id, check a structure | `extension-drawings` (and `window-commands` when no extension fits) |
+| Draw or insert a structure from SMILES, insert a template, open a drawing or structure file, undo, save, select all, clean up, group, stacking order, zoom | `window-commands` |
+| The reaction in the drawing: its steps, roles, atom mapping, reaction SMILES or RXN, balance, moles, limiting reagent, yield | `reactions` |
+| Properties (cLogP, TPSA, Lipinski), a structure check, R or S, stereo groups, a substructure or SMARTS match, hydrogens, abbreviations, atom lists, R-groups | `structure-analysis` |
+| Read atoms, bonds, InChIKey or valence errors from the open drawing, change it by id | `extension-drawings` (and `window-commands` when no extension fits) |
 | Run an extension's command, which extensions are installed | `session-and-connection`, then `extensions_list` and `extension_command` |
 | Tell the person you are done, ask them something, clear your note | `handoff` |
 | Check what the person sees, did the command work, which commands are on | `visual-qa` |
-| Draw atom by atom, render an image, convert a format without opening it, 3D, names | Not yet: say the drawing tools arrive in 0.8.0 (3D in 0.10.0, names in 0.9.0) and offer what exists |
+| Draw atom by atom, place an arrow or shape, render an image, convert a format without opening it, 3D, names | Not yet: say the drawing tools arrive in 0.8.0 (3D in 0.10.0, names in 0.9.0) and offer what exists |
 | Change FormChem's own code, add an MCP tool, edit this pack | Not this pack: `formchem-skillset` |
 
 ## When something fails
@@ -74,11 +78,15 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | "takes no parameters" | The command does not accept arguments in this build | Run it without `params`; if it prompts, ask the person to fill the prompt |
 | "Could not read the SMILES" | `insert-smiles {smiles}` got a string the engine cannot parse; nothing was inserted | Check the SMILES, fix it once, or ask the person |
 | "Give the absolute path" or "does not exist" | `open-recent` needs an absolute path to a file that exists | Ask the person for the full path |
+| "No reaction arrow has structures before or after it" | The scheme is not drawn where perception reads it | Ask the person to put the structures on the arrow's line and reagents above or below it |
+| An error naming `perceive_reactions` | A reaction or step id is unknown or stale | Call `perceive_reactions` once and use the ids it returns |
+| "Give smarts, or query_object" or "is not a fragment of this drawing" | `substructure` has no pattern, or the query fragment id is wrong | Pass a SMARTS or a fragment id from the tools' answers |
+| A fragment slot holding `error` in an analysis answer | The engine could not read that fragment; the others are fine | Report it for that fragment and go on with the rest |
 
 ## Done means
 
 - `get_context` was called first and its answer shaped the plan.
-- Nothing was claimed that the tools did not do; a structure was called drawn only when a command or extension answer said so, and requests beyond the commands were answered with "the drawing tools arrive in 0.8.0".
+- Nothing was claimed that the tools did not do; a structure was called drawn only when a command or extension answer said so, reaction numbers were quoted from the reaction tools, and requests beyond them were answered with "the drawing tools arrive in 0.8.0".
 - Every command run returned without `isError`, or its error was reported to the person.
 - The work ends with a `handoff` (`ready` with a note, or `question` with the question).
 

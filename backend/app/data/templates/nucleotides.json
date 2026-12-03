@@ -1,0 +1,21 @@
+{
+  "category": "nucleotides",
+  "name": "Nucleotides",
+  "order": 60,
+  "templates": [
+    { "id": "adenine", "name": "Adenine", "tags": ["nucleobase", "purine", "A", "DNA", "RNA"], "smiles": "Nc1ncnc2[nH]cnc12" },
+    { "id": "guanine", "name": "Guanine", "tags": ["nucleobase", "purine", "G", "DNA", "RNA"], "smiles": "Nc1nc2[nH]cnc2c(=O)[nH]1" },
+    { "id": "cytosine", "name": "Cytosine", "tags": ["nucleobase", "pyrimidine", "C", "DNA", "RNA"], "smiles": "Nc1cc[nH]c(=O)n1" },
+    { "id": "thymine", "name": "Thymine", "tags": ["nucleobase", "pyrimidine", "T", "DNA"], "smiles": "Cc1c[nH]c(=O)[nH]c1=O" },
+    { "id": "uracil", "name": "Uracil", "tags": ["nucleobase", "pyrimidine", "U", "RNA"], "smiles": "O=c1cc[nH]c(=O)[nH]1" },
+    { "id": "adenosine", "name": "Adenosine", "tags": ["nucleoside", "ribose", "RNA"], "smiles": "Nc1ncnc2c1ncn2[C@@H]1O[C@H](CO)[C@@H](O)[C@H]1O" },
+    { "id": "guanosine", "name": "Guanosine", "tags": ["nucleoside", "ribose", "RNA"], "smiles": "Nc1nc2n(cnc2c(=O)[nH]1)[C@@H]1O[C@H](CO)[C@@H](O)[C@H]1O" },
+    { "id": "cytidine", "name": "Cytidine", "tags": ["nucleoside", "ribose", "RNA"], "smiles": "Nc1ccn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)n1" },
+    { "id": "uridine", "name": "Uridine", "tags": ["nucleoside", "ribose", "RNA"], "smiles": "O=c1ccn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)[nH]1" },
+    { "id": "deoxyadenosine", "name": "2'-Deoxyadenosine", "tags": ["nucleoside", "deoxyribose", "DNA"], "smiles": "Nc1ncnc2c1ncn2[C@H]1C[C@H](O)[C@@H](CO)O1" },
+    { "id": "thymidine", "name": "Thymidine", "tags": ["nucleoside", "deoxyribose", "DNA"], "smiles": "Cc1cn([C@H]2C[C@H](O)[C@@H](CO)O2)c(=O)[nH]c1=O" },
+    { "id": "amp", "name": "Adenosine monophosphate (AMP)", "tags": ["nucleotide", "phosphate", "AMP"], "smiles": "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)O)[C@@H](O)[C@H]1O" },
+    { "id": "atp", "name": "Adenosine triphosphate (ATP)", "tags": ["nucleotide", "triphosphate", "ATP", "energy"], "smiles": "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O" },
+    { "id": "phosphodiester", "name": "Phosphodiester linkage", "tags": ["backbone", "phosphate", "DNA", "RNA"], "smiles": "COP(=O)(O)OC" }
+  ]
+}

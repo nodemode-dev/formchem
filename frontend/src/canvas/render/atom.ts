@@ -9,6 +9,7 @@ export interface AtomView {
   box: Box | null;
   clip: Box[];
   labelled: boolean;
+  pairs: V[];
 }
 
 const CPK: Readonly<Record<string, string>> = {
@@ -112,11 +113,13 @@ export function atomView(atom: Atom, nbrs: readonly Neighbour[], style: Style, h
   }
 
   const pairs = Math.min(4, atom.lone_pairs ?? 0);
+  const pairAt: V[] = [];
   for (let i = 0; i < pairs; i++) {
     const angle = !nbrs.length && !taken.length ? [Math.PI / 2, 0, -Math.PI / 2, Math.PI][i] : freeAngles(atom, nbrs, taken)[0];
     taken.push(angle);
     const d = dirOf(angle);
     const c = reach(angle, 0.33 * L);
+    pairAt.push(c);
     if (style.lone_pair === 'bar') {
       const half = 1.4;
       specs.push({ tag: 'line', a: { x1: fmt(c[0] - d[1] * half), y1: fmt(c[1] + d[0] * half), x2: fmt(c[0] + d[1] * half), y2: fmt(c[1] - d[0] * half), stroke: colour, 'stroke-width': fmt(style.line_width), class: 'fc-ln fc-mark' } });
@@ -133,5 +136,5 @@ export function atomView(atom: Atom, nbrs: readonly Neighbour[], style: Style, h
     specs.push({ tag: 'text', a: textAttrs({ 'text-anchor': 'middle', class: 'fc-label fc-map' }), spans: [{ a: { x: fmt(p[0]), y: fmt(p[1] + cap / 2), 'font-size': fmt(size) }, text: String(atom.map) }] });
   }
 
-  return { specs, box, clip, labelled: !!model };
+  return { specs, box, clip, labelled: !!model, pairs: pairAt };
 }

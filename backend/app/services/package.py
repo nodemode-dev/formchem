@@ -36,6 +36,59 @@ def media_ext(mime: str | None) -> str:
     return EXT_BY_MIME.get(mime) or mimetypes.guess_extension(mime) or ".bin"
 
 
+def _jpeg_size(data: bytes) -> tuple[int, int] | None:
+    i = 2
+    while i + 9 < len(data):
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7 or marker == 0xFF:
+            i += 1 if marker == 0xFF else 2
+            continue
+        length = int.from_bytes(data[i + 2:i + 4], "big")
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
+        i += 2 + length
+    return None
+
+
+def _webp_size(data: bytes) -> tuple[int, int] | None:
+    chunk = data[12:16]
+    if chunk == b"VP8 " and len(data) >= 30:
+        return int.from_bytes(data[26:28], "little") & 0x3FFF, int.from_bytes(data[28:30], "little") & 0x3FFF
+    if chunk == b"VP8L" and len(data) >= 25:
+        bits = int.from_bytes(data[21:25], "little")
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    if chunk == b"VP8X" and len(data) >= 30:
+        return int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1
+    return None
+
+
+def _is_svg(head: bytes) -> bool:
+    return head.startswith((b"<svg", b"<?xml", b"<!doctype svg", b"<!--")) and b"<svg" in head
+
+
+def sniff_image(data: bytes) -> dict | None:
+    size: tuple[int, int] | None = None
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 24:
+        mime, size = "image/png", (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+    elif data.startswith(b"\xff\xd8\xff"):
+        mime, size = "image/jpeg", _jpeg_size(data)
+    elif data[:6] in (b"GIF87a", b"GIF89a") and len(data) >= 10:
+        mime, size = "image/gif", (int.from_bytes(data[6:8], "little"), int.from_bytes(data[8:10], "little"))
+    elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        mime, size = "image/webp", _webp_size(data)
+    elif _is_svg(data[:4096].lstrip(b"\xef\xbb\xbf \t\r\n").lower()):
+        mime = "image/svg+xml"
+    else:
+        return None
+    out: dict = {"mime": mime}
+    if size and size[0] > 0 and size[1] > 0:
+        out["w"], out["h"] = size
+    return out
+
+
 def clean(doc: dict) -> dict:
     out = copy.deepcopy(doc)
     out.pop("derived", None)

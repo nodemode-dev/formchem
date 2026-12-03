@@ -2,3 +2,9 @@ export { createRenderer, type FormChemRenderer, type RenderStats } from './rende
 export { implicitHydrogens } from './valence';
 export { perceive, type Ring, type Topology } from './rings';
 export { measure, cssFamily, bundledFamily } from './measure';
+export { objectBox, objectBoxById } from './bounds';
+export { OBJECT_KINDS, objectView, docCtx, type ObjectCtx, type ObjectView, type ChemGeometry } from './objects';
+export { anchorPoint, arrowEnds } from './anchors';
+export { arrowShape, bentCurve, type Curve } from './arrow';
+export { mediaCache, setMediaUrl, type MediaUrl } from './image';
+export { tlcLayout, spotGeom } from './tlc';

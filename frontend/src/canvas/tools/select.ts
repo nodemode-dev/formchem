@@ -6,6 +6,8 @@ import { MERGE_FRACTION } from './build';
 import { atomsOfSelection, commitDraft, draftFor, EMPTY_SELECTION, makeSelection, moved, objectBounds, previewDraft, selectFragment, selectionEmpty, splitKey, topLevelObjects } from './common';
 import type { AtomRef, Draft } from './draft';
 import { deleteSelection } from './edit';
+import { dragHandle, handleAt, handleLabel, HANDLE_CURSORS, type ObjectHandle } from './handles';
+import { groupHit } from './objects';
 import { hoverKey } from './hotkeys';
 import { nudge, rotateHandle, rotateSelection, selectionBounds, translateSelection } from './transform';
 
@@ -17,6 +19,7 @@ const MARQUEE_ID = 'o_preview_marquee';
 type Mode =
   | { kind: 'move'; start: ToolPointer; sel: Selection; dragging: boolean; duplicate: boolean }
   | { kind: 'rotate'; start: ToolPointer; sel: Selection; centre: Point }
+  | { kind: 'handle'; start: ToolPointer; handle: ObjectHandle }
   | { kind: 'marquee'; start: ToolPointer; base: Selection; add: boolean; touch: boolean }
   | { kind: 'lasso'; start: ToolPointer; base: Selection; add: boolean; touch: boolean; points: Point[] };
 
@@ -152,6 +155,11 @@ export class SelectTool implements Tool {
     const now = Date.now();
     const dbl = this.lastClick && now - this.lastClick.at <= DOUBLE_CLICK_MS && dist(this.lastClick.screen, p.screen) <= HANDLE_SLOP_PX;
     this.lastClick = { at: now, screen: p.screen };
+    const grip = handleAt(ctx.client.doc, sel, p.doc, ctx.viewport().zoom, HANDLE_SLOP_PX);
+    if (grip) {
+      this.mode = { kind: 'handle', start: p, handle: grip };
+      return;
+    }
     if (!selectionEmpty(sel)) {
       const h = rotateHandle(ctx.client.doc, sel, ctx.viewport().zoom);
       const r = selectionBounds(ctx.client.doc, sel);
@@ -160,7 +168,7 @@ export class SelectTool implements Tool {
         return;
       }
     }
-    const h = p.hit;
+    const h = dbl || p.alt ? p.hit : groupHit(ctx.client.doc, p.hit);
     if (h.kind !== 'none') {
       if (dbl && (h.kind === 'atom' || h.kind === 'bond')) {
         ctx.setSelection(selectFragment(ctx.client.doc, h.frag));
@@ -183,9 +191,13 @@ export class SelectTool implements Tool {
     const m = this.mode;
     if (!m) {
       ctx.setHover(p.hit);
+      const grip = handleAt(ctx.client.doc, ctx.selection(), p.doc, ctx.viewport().zoom, HANDLE_SLOP_PX);
+      ctx.setCursor(grip ? HANDLE_CURSORS[grip.kind] : this.cursor);
       return;
     }
-    if (m.kind === 'move') {
+    if (m.kind === 'handle') {
+      if (moved(m.start, p)) previewDraft(ctx, this.handleDraft(ctx, m, p));
+    } else if (m.kind === 'move') {
       if (!m.dragging && !moved(m.start, p)) return;
       m.dragging = true;
       previewDraft(ctx, this.moveDraft(ctx, m, p).d);
@@ -216,7 +228,10 @@ export class SelectTool implements Tool {
     const m = this.mode;
     this.mode = null;
     if (!m) return;
-    if (m.kind === 'move') {
+    if (m.kind === 'handle') {
+      if (moved(m.start, p)) commitDraft(ctx, handleLabel(m.handle), this.handleDraft(ctx, m, p));
+      else ctx.client.preview(null);
+    } else if (m.kind === 'move') {
       if (!m.dragging) return;
       const { d, sel } = this.moveDraft(ctx, m, p);
       if (commitDraft(ctx, m.duplicate ? 'Duplicate' : 'Move', d)) ctx.setSelection(sel);
@@ -294,6 +309,12 @@ export class SelectTool implements Tool {
     }
     translateSelection(d, sel, dx, dy);
     return { d, sel };
+  }
+
+  private handleDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'handle' }>, p: ToolPointer): Draft {
+    const d = draftFor(ctx, [m.handle.object]);
+    dragHandle(d, m.handle, p.doc, { shift: p.shift, alt: p.alt });
+    return d;
   }
 
   private rotateDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'rotate' }>, p: ToolPointer): Draft {

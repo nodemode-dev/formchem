@@ -1,0 +1,25 @@
+{
+  "category": "polycycles",
+  "name": "Polycycles",
+  "order": 20,
+  "templates": [
+    { "id": "naphthalene", "name": "Naphthalene", "tags": ["fused", "arene", "bicyclic", "C10H8"], "smiles": "c1ccc2ccccc2c1" },
+    { "id": "anthracene", "name": "Anthracene", "tags": ["fused", "arene", "tricyclic", "acene"], "smiles": "c1ccc2cc3ccccc3cc2c1" },
+    { "id": "phenanthrene", "name": "Phenanthrene", "tags": ["fused", "arene", "tricyclic"], "smiles": "c1ccc2c(c1)ccc1ccccc12" },
+    { "id": "pyrene", "name": "Pyrene", "tags": ["fused", "arene", "tetracyclic", "PAH"], "smiles": "c1cc2ccc3cccc4ccc(c1)c2c34" },
+    { "id": "azulene", "name": "Azulene", "tags": ["fused", "non-benzenoid", "bicyclic"], "smiles": "c1ccc2cccc2cc1" },
+    { "id": "biphenyl", "name": "Biphenyl", "tags": ["arene", "biaryl"], "smiles": "c1ccc(cc1)-c1ccccc1" },
+    { "id": "fluorene", "name": "Fluorene", "tags": ["fused", "tricyclic"], "smiles": "C1c2ccccc2-c2ccccc12" },
+    { "id": "indane", "name": "Indane", "tags": ["fused", "bicyclic", "benzocyclopentane"], "smiles": "C1Cc2ccccc2C1" },
+    { "id": "indene", "name": "Indene", "tags": ["fused", "bicyclic"], "smiles": "C1C=Cc2ccccc12" },
+    { "id": "tetralin", "name": "Tetralin", "tags": ["fused", "bicyclic", "tetrahydronaphthalene"], "smiles": "C1CCc2ccccc2C1" },
+    { "id": "decalin", "name": "Decalin", "tags": ["fused", "bicyclic", "saturated"], "smiles": "C1CCC2CCCCC2C1" },
+    { "id": "norbornane", "name": "Norbornane", "tags": ["bridged", "bicyclo[2.2.1]heptane"], "smiles": "C1CC2CCC1C2" },
+    { "id": "bicyclo-2-2-2-octane", "name": "Bicyclo[2.2.2]octane", "tags": ["bridged"], "smiles": "C1CC2CCC1CC2" },
+    { "id": "adamantane", "name": "Adamantane", "tags": ["bridged", "cage", "diamondoid"], "smiles": "C1C2CC3CC1CC(C2)C3" },
+    { "id": "spiro-4-5-decane", "name": "Spiro[4.5]decane", "tags": ["spiro"], "smiles": "C1CCC2(CC1)CCCC2" },
+    { "id": "steroid", "name": "Steroid skeleton (gonane)", "tags": ["steroid", "tetracyclic", "cyclopentanoperhydrophenanthrene", "gonane"], "smiles": "C1CCC2C(C1)CCC1C2CCC2CCCC21" },
+    { "id": "estrane", "name": "Estrane", "tags": ["steroid", "tetracyclic"], "smiles": "CC12CCCC1C1CCC3CCCCC3C1CC2" },
+    { "id": "androstane", "name": "Androstane", "tags": ["steroid", "tetracyclic"], "smiles": "CC12CCCC1C1CCC3CCCCC3(C)C1CC2" }
+  ]
+}

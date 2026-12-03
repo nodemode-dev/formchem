@@ -7,7 +7,7 @@ description: "Checks what the person sees in FormChem when the agent cannot see 
 
 ## Purpose
 
-Never claim a visible result you did not confirm. In 0.4.0 an agent still has no picture of the window and no render or validation tool (they arrive in 0.8.0). Confirm through what the tools report, and ask the person for the rest.
+Never claim a visible result you did not confirm. In 0.6.0 an agent still has no picture of the window and no render tool (it arrives in 0.8.0). Confirm through what the tools report (the reaction tools print the steps, map numbers and amounts they found; `stereo`, `check_structure` and `properties` read the chemistry after a command), and ask the person for the rest.
 
 ## What you can confirm today
 

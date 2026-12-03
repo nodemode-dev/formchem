@@ -1,5 +1,7 @@
+import json
 import re
 from functools import lru_cache
+from pathlib import Path
 
 from rdkit import Chem
 
@@ -81,7 +83,50 @@ ABBREVIATIONS: dict[str, tuple[str, str]] = {
     "SO2Cl": ("*S(=O)(=O)Cl", "ClO2S"),
     "SO3H": ("*S(=O)(=O)O", "HO3S"),
     "N3": ("*N=[N+]=[N-]", "N3"),
+    "Hex": ("*CCCCCC", "Hex"),
+    "Vin": ("*C=C", "Vin"),
+    "All": ("*CC=C", "All"),
+    "Mes": ("*c1c(C)cc(C)cc1C", "Mes"),
+    "Tol": ("*c1ccc(C)cc1", "Tol"),
+    "PMP": ("*c1ccc(OC)cc1", "PMP"),
+    "C6F5": ("*c1c(F)c(F)c(F)c(F)c1F", "F5C6"),
+    "Py": ("*c1ccccn1", "Py"),
+    "DMB": ("*Cc1ccc(OC)cc1OC", "DMB"),
+    "SEM": ("*COCC[Si](C)(C)C", "SEM"),
+    "MEM": ("*COCCOC", "MEM"),
+    "BOM": ("*COCc1ccccc1", "BOM"),
+    "Troc": ("*C(=O)OCC(Cl)(Cl)Cl", "Troc"),
+    "Alloc": ("*C(=O)OCC=C", "Alloc"),
+    "Teoc": ("*C(=O)OCC[Si](C)(C)C", "Teoc"),
+    "Ns": ("*S(=O)(=O)c1ccc([N+](=O)[O-])cc1", "Ns"),
+    "Bs": ("*S(=O)(=O)c1ccc(Br)cc1", "Bs"),
+    "Nf": ("*S(=O)(=O)C(F)(F)C(F)(F)C(F)(F)C(F)(F)F", "Nf"),
+    "Bpin": ("*B1OC(C)(C)C(C)(C)O1", "pinB"),
+    "SO2Me": ("*S(C)(=O)=O", "MeO2S"),
+    "SO2Ph": ("*S(=O)(=O)c1ccccc1", "PhO2S"),
+    "OCF3": ("*OC(F)(F)F", "F3CO"),
+    "SCF3": ("*SC(F)(F)F", "F3CS"),
+    "NHPh": ("*Nc1ccccc1", "PhHN"),
+    "NPh2": ("*N(c1ccccc1)c1ccccc1", "Ph2N"),
+    "NMeBoc": ("*N(C)C(=O)OC(C)(C)C", "BocMeN"),
+    "CONMe2": ("*C(=O)N(C)C", "Me2NOC"),
+    "CONHMe": ("*C(=O)NC", "MeHNOC"),
+    "CO2Bn": ("*C(=O)OCc1ccccc1", "BnO2C"),
+    "CO2Ph": ("*C(=O)Oc1ccccc1", "PhO2C"),
+    "OCOCF3": ("*OC(=O)C(F)(F)F", "F3COCO"),
 }
+
+CATEGORIES: dict[str, tuple[str, ...]] = {
+    "alkyl": ("Me", "Et", "Pr", "nPr", "iPr", "Bu", "nBu", "iBu", "sBu", "tBu", "Np", "Cy", "Hex", "Vin", "All", "CF3", "CCl3"),
+    "aryl": ("Ph", "Bn", "Mes", "Tol", "PMP", "C6F5", "Py"),
+    "protecting group": ("Ac", "Bz", "Piv", "Tr", "PMB", "DMB", "MOM", "MEM", "SEM", "BOM", "THP", "Boc", "Cbz", "Fmoc", "Troc", "Alloc", "Teoc",
+                         "OAc", "OBz", "OBoc", "OMOM", "OTHP", "OPMB", "OBn", "NHAc", "NHBoc", "NHCbz", "NHFmoc", "NMeBoc", "OCOCF3"),
+    "silyl": ("TMS", "TES", "TBS", "TBDMS", "TIPS", "TBDPS", "OTMS", "OTBS", "OTIPS", "OTBDPS"),
+    "sulfonyl": ("Ts", "Ms", "Tf", "Ns", "Bs", "Nf", "OTs", "OMs", "OTf", "NHTs", "SO2Cl", "SO3H", "SO2Me", "SO2Ph"),
+}
+PREFERRED = ("Pr", "Bu", "Ac", "TBS", "CO2H", "Ms")
+USER_FILE = "abbreviations.json"
+_user: dict = {"key": None, "entries": {}, "errors": []}
 
 ELEMENT_COLLISIONS = {"Ac", "Pr", "Np"}
 
@@ -95,22 +140,128 @@ def element_like(label: str, element: str) -> bool:
     return bool(m) and m.group(2) == element
 
 
+def user_path() -> Path | None:
+    try:
+        from app.core import config
+        return config.data_dir() / USER_FILE
+    except Exception:
+        return None
+
+
+def _attachment_ok(smiles: str) -> bool:
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        return False
+    stars = [a for a in mol.GetAtoms() if a.GetAtomicNum() == 0]
+    return len(stars) == 1 and stars[0].GetDegree() == 1 and mol.GetNumAtoms() > 1
+
+
+def _read_user(path: Path) -> tuple[dict, list[str]]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    rows = raw.get("abbreviations", raw) if isinstance(raw, dict) else raw
+    if isinstance(rows, dict):
+        rows = [{"label": k, **v} if isinstance(v, dict) else {"label": k, "smiles": v} for k, v in rows.items()]
+    if not isinstance(rows, list):
+        return {}, ["the file must hold a list of {label, smiles, reversed?, category?, prefer?} entries"]
+    out, errors = {}, []
+    for row in rows:
+        label = row.get("label") if isinstance(row, dict) else None
+        smiles = row.get("smiles") if isinstance(row, dict) else None
+        if not isinstance(label, str) or not label.strip() or not isinstance(smiles, str):
+            errors.append(f"entry {row!r:.60} needs a label and a smiles")
+            continue
+        if not _attachment_ok(smiles):
+            errors.append(f"{label}: the smiles needs exactly one * as its attachment point")
+            continue
+        rev = row.get("reversed")
+        out[label.strip()] = {"smiles": smiles, "reversed": rev if isinstance(rev, str) and rev else label.strip(),
+                              "category": str(row.get("category") or "user"), "prefer": row.get("prefer") == "abbreviation"}
+    return out, errors
+
+
+def user_entries() -> dict:
+    path = user_path()
+    try:
+        key = (str(path), path.stat().st_mtime_ns) if path is not None else None
+    except OSError:
+        key = None
+    if key != _user["key"]:
+        entries, errors = {}, []
+        if key is not None:
+            try:
+                entries, errors = _read_user(path)
+            except (OSError, ValueError) as exc:
+                errors = [f"{USER_FILE} cannot be read: {exc}"]
+        _user.update(key=key, entries=entries, errors=errors)
+    return _user["entries"]
+
+
+def user_errors() -> list[str]:
+    user_entries()
+    return list(_user["errors"])
+
+
+def entry(label: str) -> tuple[str, str] | None:
+    found = user_entries().get(label)
+    if found:
+        return found["smiles"], found["reversed"]
+    return ABBREVIATIONS.get(label)
+
+
+def category(label: str) -> str:
+    found = user_entries().get(label)
+    if found:
+        return found["category"]
+    return next((k for k, labels in CATEGORIES.items() if label in labels), "functional")
+
+
+def library() -> list[dict]:
+    rows = {label: {"label": label, "reversed": rev, "smiles": smi, "category": category(label), "source": "builtin"}
+            for label, (smi, rev) in ABBREVIATIONS.items()}
+    for label, e in user_entries().items():
+        rows[label] = {"label": label, "reversed": e["reversed"], "smiles": e["smiles"], "category": e["category"], "source": "user"}
+    return sorted(rows.values(), key=lambda r: (r["category"], r["label"].lower()))
+
+
 def resolve(label: str | None, element: str, neighbour_elements: list[str]) -> str | None:
-    if not label or label not in ABBREVIATIONS:
+    found = entry(label) if label else None
+    if not found:
         return None
     if label == element and label in ELEMENTS:
-        if label not in ELEMENT_COLLISIONS:
+        mine = user_entries().get(label)
+        if label not in ELEMENT_COLLISIONS and not (mine and mine["prefer"]):
             return None
-        if label == "Np" and neighbour_elements != ["C"]:
+        if label == "Np" and not mine and neighbour_elements != ["C"]:
             return None
     elif element != "*" and element_like(label, element):
         return None
-    return ABBREVIATIONS[label][0]
+    return found[0]
 
 
 def reversed_label(label: str) -> str:
-    entry = ABBREVIATIONS.get(label)
-    return entry[1] if entry else label
+    found = entry(label)
+    return found[1] if found else label
+
+
+def canonical(smiles: str) -> str | None:
+    mol = Chem.MolFromSmiles(smiles)
+    return Chem.MolToSmiles(mol) if mol is not None else None
+
+
+def match(smiles: str) -> str | None:
+    key = canonical(smiles)
+    if key is None:
+        return None
+    for label, e in user_entries().items():
+        if canonical(e["smiles"]) == key:
+            return label
+    hits = [label for label, (smi, _) in ABBREVIATIONS.items() if _canonical_builtin(smi) == key]
+    return next((h for h in hits if h in PREFERRED), hits[0] if hits else None)
+
+
+@lru_cache(maxsize=512)
+def _canonical_builtin(smiles: str) -> str | None:
+    return canonical(smiles)
 
 
 @lru_cache(maxsize=256)

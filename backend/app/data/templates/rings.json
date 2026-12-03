@@ -1,0 +1,88 @@
+{
+  "category": "rings",
+  "name": "Rings",
+  "order": 10,
+  "templates": [
+    { "id": "cyclopropane", "name": "Cyclopropane", "tags": ["C3", "cycloalkane", "three-membered"], "ring": { "elements": ["C", "C", "C"], "orders": [1, 1, 1] } },
+    { "id": "cyclobutane", "name": "Cyclobutane", "tags": ["C4", "cycloalkane", "four-membered"], "ring": { "elements": ["C", "C", "C", "C"], "orders": [1, 1, 1, 1] } },
+    { "id": "cyclopentane", "name": "Cyclopentane", "tags": ["C5", "cycloalkane", "five-membered"], "ring": { "elements": ["C", "C", "C", "C", "C"], "orders": [1, 1, 1, 1, 1] } },
+    { "id": "cyclohexane", "name": "Cyclohexane", "tags": ["C6", "cycloalkane", "six-membered"], "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [1, 1, 1, 1, 1, 1] } },
+    { "id": "cycloheptane", "name": "Cycloheptane", "tags": ["C7", "cycloalkane", "seven-membered"], "ring": { "elements": ["C", "C", "C", "C", "C", "C", "C"], "orders": [1, 1, 1, 1, 1, 1, 1] } },
+    { "id": "cyclooctane", "name": "Cyclooctane", "tags": ["C8", "cycloalkane", "eight-membered"], "ring": { "elements": ["C", "C", "C", "C", "C", "C", "C", "C"], "orders": [1, 1, 1, 1, 1, 1, 1, 1] } },
+    { "id": "benzene", "name": "Benzene", "tags": ["arene", "aromatic", "phenyl", "C6H6"], "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [2, 1, 2, 1, 2, 1] } },
+    { "id": "cyclopentadiene", "name": "Cyclopentadiene", "tags": ["diene", "C5H6", "five-membered"], "ring": { "elements": ["C", "C", "C", "C", "C"], "orders": [1, 2, 1, 1, 2] } },
+    { "id": "cyclohexene", "name": "Cyclohexene", "tags": ["alkene", "six-membered"], "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [2, 1, 1, 1, 1, 1] } },
+    { "id": "cyclohexa-1-3-diene", "name": "Cyclohexa-1,3-diene", "tags": ["diene", "six-membered"], "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [2, 1, 2, 1, 1, 1] } },
+    { "id": "cyclohexa-1-4-diene", "name": "Cyclohexa-1,4-diene", "tags": ["diene", "six-membered"], "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [2, 1, 1, 2, 1, 1] } },
+    { "id": "cycloheptatriene", "name": "Cycloheptatriene", "tags": ["tropylidene", "seven-membered"], "ring": { "elements": ["C", "C", "C", "C", "C", "C", "C"], "orders": [2, 1, 2, 1, 2, 1, 1] } },
+    { "id": "cyclooctatetraene", "name": "Cyclooctatetraene", "tags": ["COT", "eight-membered", "annulene"], "ring": { "elements": ["C", "C", "C", "C", "C", "C", "C", "C"], "orders": [2, 1, 2, 1, 2, 1, 2, 1] } },
+    {
+      "id": "chair", "name": "Cyclohexane chair", "tags": ["conformation", "chair", "perspective"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "a1": { "id": "a1", "element": "C", "x": 0, "y": 16.4 },
+            "a2": { "id": "a2", "element": "C", "x": 10.8, "y": 9 },
+            "a3": { "id": "a3", "element": "C", "x": 32.4, "y": 20.9 },
+            "a4": { "id": "a4", "element": "C", "x": 43.2, "y": 4.4 },
+            "a5": { "id": "a5", "element": "C", "x": 32.4, "y": 11.9 },
+            "a6": { "id": "a6", "element": "C", "x": 10.8, "y": 0 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1 },
+            "b2": { "id": "b2", "a": "a2", "b": "a3", "order": 1 },
+            "b3": { "id": "b3", "a": "a3", "b": "a4", "order": 1 },
+            "b4": { "id": "b4", "a": "a4", "b": "a5", "order": 1 },
+            "b5": { "id": "b5", "a": "a5", "b": "a6", "order": 1 },
+            "b6": { "id": "b6", "a": "a6", "b": "a1", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "chair-flipped", "name": "Cyclohexane chair (flipped)", "tags": ["conformation", "chair", "perspective", "ring flip"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "a1": { "id": "a1", "element": "C", "x": 43.2, "y": 16.4 },
+            "a2": { "id": "a2", "element": "C", "x": 32.4, "y": 9 },
+            "a3": { "id": "a3", "element": "C", "x": 10.8, "y": 20.9 },
+            "a4": { "id": "a4", "element": "C", "x": 0, "y": 4.4 },
+            "a5": { "id": "a5", "element": "C", "x": 10.8, "y": 11.9 },
+            "a6": { "id": "a6", "element": "C", "x": 32.4, "y": 0 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1 },
+            "b2": { "id": "b2", "a": "a2", "b": "a3", "order": 1 },
+            "b3": { "id": "b3", "a": "a3", "b": "a4", "order": 1 },
+            "b4": { "id": "b4", "a": "a4", "b": "a5", "order": 1 },
+            "b5": { "id": "b5", "a": "a5", "b": "a6", "order": 1 },
+            "b6": { "id": "b6", "a": "a6", "b": "a1", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "cubane", "name": "Cubane", "tags": ["polycycle", "perspective", "C8H8"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "a1": { "id": "a1", "element": "C", "x": 0, "y": 8 },
+            "a2": { "id": "a2", "element": "C", "x": 20, "y": 8 },
+            "a3": { "id": "a3", "element": "C", "x": 20, "y": 28 },
+            "a4": { "id": "a4", "element": "C", "x": 0, "y": 28 },
+            "a5": { "id": "a5", "element": "C", "x": 8, "y": 0 },
+            "a6": { "id": "a6", "element": "C", "x": 28, "y": 0 },
+            "a7": { "id": "a7", "element": "C", "x": 28, "y": 20 },
+            "a8": { "id": "a8", "element": "C", "x": 8, "y": 20 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1, "z": 2 },
+            "b2": { "id": "b2", "a": "a2", "b": "a3", "order": 1, "z": 2 },
+            "b3": { "id": "b3", "a": "a3", "b": "a4", "order": 1, "z": 2 },
+            "b4": { "id": "b4", "a": "a4", "b": "a1", "order": 1, "z": 2 },
+            "b5": { "id": "b5", "a": "a5", "b": "a6", "order": 1 },
+            "b6": { "id": "b6", "a": "a6", "b": "a7", "order": 1 },
+            "b7": { "id": "b7", "a": "a7", "b": "a8", "order": 1 },
+            "b8": { "id": "b8", "a": "a8", "b": "a5", "order": 1 },
+            "b9": { "id": "b9", "a": "a1", "b": "a5", "order": 1, "z": 1 },
+            "b10": { "id": "b10", "a": "a2", "b": "a6", "order": 1, "z": 1 },
+            "b11": { "id": "b11", "a": "a3", "b": "a7", "order": 1, "z": 1 },
+            "b12": { "id": "b12", "a": "a4", "b": "a8", "order": 1 } } }
+      ]
+    }
+  ]
+}

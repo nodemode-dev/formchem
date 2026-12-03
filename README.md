@@ -8,7 +8,7 @@
   with an MCP server so an agent works in the same window you see. Local-first, no account.</p>
 
 <p align="center">
-  <img alt="version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-eef0f4?style=flat-square">
+  <img alt="version 0.6.0" src="https://img.shields.io/badge/version-0.6.0-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-009688?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
@@ -28,7 +28,7 @@
 
 ## Features
 
-FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas with the mouse or the keyboard, and the chemistry engine checks and measures every change.
+FormChem draws structures and reactions: draw on the canvas with the mouse or the keyboard, annotate with arrows, brackets, shapes, tables and TLC plates, and the chemistry engine checks every change, reads reaction schemes, maps their atoms, works out the amounts, labels stereochemistry and computes properties with the method behind each number.
 
 <table>
   <tr>
@@ -38,11 +38,21 @@ FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas wit
   </tr>
   <tr>
     <td width="33%" valign="top"><h3>Chemistry engine</h3>RDKit in the engine works out canonical SMILES, CXSMILES, InChI, InChIKey, formula and masses after each change, flags valence problems on the canvas, and powers Clean Up, Lay Out and Check Structure.</td>
-    <td width="33%" valign="top"><h3>Analysis panel</h3>Formula, molecular weight, exact mass, m/z for charged species and elemental analysis for the selection or the whole page, with the formula in the status bar.</td>
+    <td width="33%" valign="top"><h3>Analysis panel</h3>Formula, masses, m/z and elemental analysis, plus cLogP, TPSA, molar refractivity, donors, acceptors, rotatable bonds and the rule of five, each with its method, and the isotope pattern with adduct m/z. Copy Analysis takes it all as text.</td>
     <td width="33%" valign="top"><h3>Arrange and style</h3>Duplicate, delete, flip, rotate, align and distribute the selection; Drawing preferences set the default style and its bond length, widths and label size; element colours, carbon labels and stereo labels on request.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><h3>MCP server</h3>Six tools over HTTP and stdio: agents see the open drawings with their formulas, insert structures from SMILES and run the same commands as the menus.</td>
+    <td width="33%" valign="top"><h3>Reactions</h3>Perceive Reactions reads reactants, products, reagents and conditions around each arrow, multi-step schemes included. Atom mapping with reacting bonds, balance checks with suggested coefficients, and reaction SMILES and RXN in and out.</td>
+    <td width="33%" valign="top"><h3>Annotations</h3>Fifteen arrow types and anchored electron-pushing arrows, plus signs, brackets, shapes, lines, tables, TLC plates, orbitals, pictures and attached captions, with handles, stacking order and groups.</td>
+    <td width="33%" valign="top"><h3>Stoichiometry and templates</h3>A stoichiometry panel for moles, equivalents, the limiting reagent and yields, insertable as a table, and 206 original templates from rings to glassware. Find and rulers with guides.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><h3>Stereochemistry</h3>CIP labels from the new rules (R, S, r, s, E, Z), enhanced stereo groups (abs, AND, OR) and the chiral flag, Assign Wedges, and abbreviations from a library of 106 that contract and expand without losing an atom.</td>
+    <td width="33%" valign="top"><h3>Queries and R-groups</h3>Atom lists, generic atoms and query bonds drawn as tags, Find Substructure by selection or SMARTS, SMARTS and V3000 query molfiles, and R-group definitions with Markush enumeration.</td>
+    <td width="33%" valign="top"><h3>Structure check</h3>A panel of errors, warnings and notes with a code each, from valence and charges to wedges, overlaps and R-group gaps. Click a row to select its atoms, or fix wedges and abbreviations in one step.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><h3>MCP server</h3>Fourteen tools over HTTP and stdio: agents see the open drawings with their formulas, run the same commands as the menus, perceive, map, export and measure reactions, and read properties, structure checks, stereo and substructure hits.</td>
     <td width="33%" valign="top"><h3>The family shell</h3>Home, Preferences, twelve menus with full keyboard use, Find a Command, the terminal and agent dock, Help and updates, in 26 interface languages.</td>
     <td width="33%" valign="top"><h3>Form extensions</h3>Extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel, and ask before they read or change a drawing.</td>
   </tr>
@@ -50,8 +60,6 @@ FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas wit
 
 ### Coming next
 
-- Reactions, arrows and annotations
-- Stereochemistry, query structures and analysis
 - Reading and writing the common chemical file formats
 - Names, predicted spectra and spectrum viewing
 - 3D models of molecules
@@ -59,7 +67,7 @@ FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas wit
 
 ## Built for agents
 
-The engine's MCP server drives the same command catalogue as the window through six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`. Reading is always open; the window asks before an outside agent changes anything. `get_context` lists the open drawings with their formulas, and `run_command insert-smiles {"smiles": "c1ccccc1O"}` puts a structure on the canvas as one undo step. Dedicated drawing tools for agents arrive in 0.8.0.
+The engine's MCP server drives the same command catalogue as the window through `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`, plus four reaction tools (`perceive_reactions`, `map_reaction`, `export_reaction`, `reaction_stoichiometry`) and four analysis tools (`properties`, `check_structure`, `stereo`, `substructure`). Reading is always open; the window asks before an outside agent changes anything. `get_context` lists the open drawings with their formulas, and `run_command insert-smiles {"smiles": "c1ccccc1O"}` puts a structure on the canvas as one undo step. Dedicated drawing tools for agents arrive in 0.8.0.
 
 ```sh
 ./formchem agents install    # writes .mcp.json, .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
@@ -96,7 +104,7 @@ cd formchem
 `./formchem desktop dev` opens the desktop window instead. On Windows use `formchem.bat install` and `formchem.bat`. The engine listens on `127.0.0.1:8220` (MCP at `/mcp`); `FORMCHEM_DATA_DIR` moves the data folder from `~/formchem`.
 
 > [!IMPORTANT]
-> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures; reactions, export, stereo tools and 3D come in later versions. Nothing is built or released for download yet.
+> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures and reactions, with stereochemistry, query structures and calculated properties; file export, names, spectra and 3D come in later versions. Nothing is built or released for download yet.
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to FormCompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`.docs/BRANCHING.md`](.docs/BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
 
@@ -104,7 +112,7 @@ cd formchem
 
 | Path | What it is |
 |---|---|
-| `backend/` | FastAPI engine: documents, live channel, terminal dock, extensions, MCP |
+| `backend/` | FastAPI engine: documents, chemistry, reactions and analysis, templates, live channel, terminal dock, extensions, MCP |
 | `frontend/` | Vanilla TypeScript and Vite window: the drawing canvas and tools, shell, menus, Home, Preferences, dock |
 | `setup/` | Install, boot, build, freeze and agent setup scripts |
 | `src-tauri/` | Desktop shell and the engine sidecar |

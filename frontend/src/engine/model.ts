@@ -61,6 +61,24 @@ export interface ReactionStep {
   conditions?: Id[];
   explicit?: boolean;
   coefficients?: Record<Id, number>;
+  stoich?: Stoich;
+}
+export interface StoichComponent {
+  equiv?: number;
+  mass_mg?: number;
+  volume_ml?: number;
+  density_g_ml?: number;
+  conc_m?: number;
+  purity_pct?: number;
+  mw?: number;
+  label?: string;
+}
+export interface Stoich {
+  scale_mmol?: number;
+  limiting?: Id;
+  product?: Id;
+  components: Record<Id, StoichComponent>;
+  isolated_mg?: number;
 }
 
 export type Radical = 'none' | 'doublet' | 'singlet' | 'triplet';
@@ -77,6 +95,7 @@ export interface AtomQuery {
   unsat?: boolean;
   h_min?: number;
   aromatic?: boolean;
+  smarts?: string;
 }
 
 export interface Atom {
@@ -141,7 +160,7 @@ export interface ObjectBase {
 }
 
 export interface StereoGroup { kind: 'abs' | 'and' | 'or'; n?: number; atoms?: Id[] }
-export interface RGroupDef { members: Id[]; occurrence?: string; rest_h?: boolean; if_then?: number }
+export interface RGroupDef { members: Id[]; occurrence?: string; rest_h?: boolean; if_then?: number; attach?: Record<Id, Id[]> }
 
 export interface Fragment extends ObjectBase {
   kind: 'fragment';
@@ -257,6 +276,7 @@ export interface TableObject extends ObjectBase {
   header?: boolean;
   borders?: 'all' | 'outer' | 'none';
   auto_grow?: boolean;
+  stoich?: { reaction: Id; step: Id };
 }
 
 export interface ImageObject extends ObjectBase {
@@ -353,7 +373,15 @@ export interface DerivedFragment {
   cip?: Record<Id, string>;
   warnings?: ChemWarning[];
 }
-export interface Derived { doc: Id; rev: number; fragments: Record<Id, DerivedFragment> }
+export interface BalanceSide { left: number; right: number; diff: number }
+export interface DerivedReactionCheck {
+  balanced: boolean;
+  elements: Array<{ element: string } & BalanceSide>;
+  charge: BalanceSide;
+  mass: BalanceSide;
+  warnings: ChemWarning[];
+}
+export interface Derived { doc: Id; rev: number; fragments: Record<Id, DerivedFragment>; reactions?: Record<Id, DerivedReactionCheck> }
 
 export const ELEMENTS: readonly string[] = [
   'H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar', 'K', 'Ca',

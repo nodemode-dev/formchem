@@ -92,6 +92,14 @@ class Bond(TypedDict):
     data: NotRequired[dict[str, Any]]
 
 
+class RGroupDef(TypedDict):
+    members: list[str]
+    occurrence: NotRequired[str]
+    rest_h: NotRequired[bool]
+    if_then: NotRequired[int]
+    attach: NotRequired[dict[str, list[str]]]
+
+
 class Fragment(TypedDict):
     id: str
     kind: Literal["fragment"]
@@ -105,7 +113,7 @@ class Fragment(TypedDict):
     data: NotRequired[dict[str, Any]]
     chiral: NotRequired[Literal["absolute", "relative", "racemic"]]
     stereo_groups: NotRequired[list[dict[str, Any]]]
-    rgroups: NotRequired[dict[str, dict[str, Any]]]
+    rgroups: NotRequired[dict[str, RGroupDef]]
 
 
 class Page(TypedDict):

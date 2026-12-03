@@ -106,7 +106,7 @@ def _valence(p: Perception, ignored: set[str]) -> None:
             violated = a.HasValenceViolation()
         except Exception:
             violated = False
-        if not violated and valence <= max(allowed):
+        if valence <= max(allowed) and not (violated and a.GetFormalCharge() == 0):
             continue
         aid = conv.owner[a.GetIdx()]
         if aid in ignored:
@@ -131,6 +131,34 @@ def _rings(p: Perception) -> None:
             p.warnings.append(warning("aromatic_outside_ring", "Aromatic bond outside a ring.", bonds=[conv.bond_id(b.GetIdx())]))
 
 
+def _cumulene(mol: Chem.Mol, start: Chem.Bond) -> list[int]:
+    def walk(bond: Chem.Bond, atom: int) -> list[int]:
+        out = []
+        while True:
+            a = mol.GetAtomWithIdx(atom)
+            nxt = [x for x in a.GetBonds() if x.GetIdx() != bond.GetIdx() and x.GetBondType() == Chem.BondType.DOUBLE]
+            if len(nxt) != 1 or a.GetDegree() != 2 or nxt[0].GetIdx() in out:
+                return out
+            bond = nxt[0]
+            out.append(bond.GetIdx())
+            atom = bond.GetOtherAtomIdx(atom)
+    return walk(start, start.GetBeginAtomIdx())[::-1] + [start.GetIdx()] + walk(start, start.GetEndAtomIdx())
+
+
+def not_ez_bonds(mol: Chem.Mol) -> set[int]:
+    skip: set[int] = set()
+    seen: set[int] = set()
+    for b in mol.GetBonds():
+        if b.GetIdx() in seen or b.GetBondType() != Chem.BondType.DOUBLE:
+            continue
+        chain = _cumulene(mol, b)
+        seen.update(chain)
+        if len(chain) > 1:
+            keep = chain[len(chain) // 2] if len(chain) % 2 else None
+            skip.update(i for i in chain if i != keep)
+    return skip
+
+
 def _cip(p: Perception) -> None:
     conv = p.conv
     mol = conv.mol
@@ -147,13 +175,22 @@ def _cip(p: Perception) -> None:
         if bid and b.HasProp("_CIPCode"):
             p.cip[bid] = b.GetProp("_CIPCode")
     try:
-        undefined = [conv.owner[si.centeredOn] for si in Chem.FindPotentialStereo(mol)
-                     if si.type == Chem.StereoType.Atom_Tetrahedral and si.specified == Chem.StereoSpecified.Unspecified
-                     and conv.drawn[si.centeredOn]]
+        found = list(Chem.FindPotentialStereo(mol))
     except Exception:
-        undefined = []
+        found = []
+    centres = [si for si in found if si.type == Chem.StereoType.Atom_Tetrahedral and conv.drawn[si.centeredOn]]
+    undefined = [conv.owner[si.centeredOn] for si in centres if si.specified == Chem.StereoSpecified.Unspecified]
+    unknown = [conv.owner[si.centeredOn] for si in centres if si.specified == Chem.StereoSpecified.Unknown]
+    marked = {b for w in conv.warnings if w.get("code") == "unknown_ez" for b in w.get("bonds", [])}
+    cumulated = not_ez_bonds(mol)
+    loose = [conv.bond_id(si.centeredOn) for si in found if si.type == Chem.StereoType.Bond_Double and si.centeredOn not in cumulated
+             and si.specified != Chem.StereoSpecified.Specified and conv.bond_id(si.centeredOn) and conv.bond_id(si.centeredOn) not in marked]
     if undefined:
         p.warnings.append(warning("undefined_stereocentre", f"{len(undefined)} stereocentre(s) without a configuration.", undefined))
+    if unknown:
+        p.warnings.append(warning("stereo_unknown", f"{len(unknown)} stereocentre(s) marked unknown with a wavy bond.", unknown))
+    if loose:
+        p.warnings.append(warning("undefined_double_bond", "Stereogenic double bond drawn without a clear E or Z geometry (a substituent lies on the bond's line).", bonds=loose))
 
 
 def _geometry(p: Perception, frag: dict) -> None:

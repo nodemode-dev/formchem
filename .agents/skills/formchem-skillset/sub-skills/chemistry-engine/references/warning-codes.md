@@ -36,7 +36,7 @@ These appear in `derived.fragments[fid].warnings` after every transaction.
 | `charge_imbalance` | perceive.py | The pieces of one fragment carry a net charge |
 | `engine_error` | derive.py | Any exception inside the engine for this fragment; values are empty |
 
-Valence errors are not warnings: they are the separate `valence_errors` list (`{atom, valence, allowed}`), and `allowed` is empty for metals, which are never flagged.
+Valence errors are not warnings: they are the separate `valence_errors` list (`{atom, valence, allowed}`), and `allowed` is empty for metals, which are never flagged. From 0.6.0 a charged atom is judged by its charge-shifted allowed list alone (RDKit 2025.09 flags a bare Na+), and `unknown_label` no longer fires for query atoms (lists, A, Q, X, M) or a bare `*`, which count as generics.
 
 ## Stereo warnings
 
@@ -47,6 +47,11 @@ Valence errors are not warnings: they are the separate `valence_errors` list (`{
 | `conflicting_wedges` | convert.py | Wedges on one centre imply opposite configurations |
 | `misplaced_wedge` | convert.py | The narrow end of a wedge (atom `a`) is not a stereocentre |
 | `unknown_ez` | convert.py | A double bond drawn crossed (`either`) or next to a wavy bond |
+| `stereo_unknown` | perceive.py | A stereocentre on a wavy bond (marked unknown on purpose) (0.6.0) |
+| `undefined_double_bond` | perceive.py | A stereogenic double bond that is neither specified nor marked crossed or wavy, usually a substituent on the bond's line; cumulated bonds are skipped (0.6.0) |
+| `bad_stereo_group`, `stereo_group_overlap`, `stereo_group_not_centre` | convert.py | A malformed `stereo_groups` entry, an atom in two groups, or a grouped atom that is not a stereocentre (dropped from the group) (0.6.0) |
+
+The 0.6.0 analysis services (wedges, contract and expand, hydrogens, SMARTS, V3000, Markush, properties) and the structure check codes belong to the `stereo-and-queries` specialist, which lists them.
 
 ## Identifier warnings
 

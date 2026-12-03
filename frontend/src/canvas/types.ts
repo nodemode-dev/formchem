@@ -24,6 +24,9 @@ export interface RenderDisplay {
   aromaticCircle: boolean;
   valenceWarnings: boolean;
   stereoLabels: boolean;
+  enhancedStereo?: boolean;
+  queryMarks?: boolean;
+  groupColours?: boolean;
 }
 
 export interface RenderState {

@@ -6,7 +6,7 @@ import { atomsOfSelection, commitDraft, draftFor, objectBounds, selectionEmpty }
 import type { Draft } from './draft';
 
 export type Mapper = (p: Point) => Point;
-export interface MapOpts { rotate?: number; mirror?: 'h' | 'v'; invertWedges?: boolean }
+export interface MapOpts { rotate?: number; mirror?: 'h' | 'v'; invertWedges?: boolean; base?: FormChemDocument }
 
 export interface Unit { frag?: Id; atoms?: Set<Id>; object?: Id; rect: Rect; ref: Point }
 
@@ -63,8 +63,27 @@ function mapObject(d: Draft, obj: DocObject, f: Mapper, o: MapOpts, depth = 0): 
       }
       if (o.invertWedges) invertWedges(d, obj.id, null);
       return;
-    case 'text':
-    case 'caption': {
+    case 'caption':
+      if (obj.target && obj.offset && o.base) {
+        const was = o.base.objects[obj.target];
+        const now = d.doc.objects[obj.target];
+        const before = was ? objectBounds(o.base, was) : null;
+        const after = now ? objectBounds(d.doc, now) : null;
+        const own = objectBounds(d.doc, obj);
+        if (before && after && own) {
+          const top = f([before.x + before.w / 2 + obj.offset[0], before.y + before.h + obj.offset[1]]);
+          set('offset', [top[0] - (after.x + after.w / 2), top[1] - (after.y + after.h)]);
+          set('x', top[0] - own.w / 2);
+          set('y', top[1]);
+          return;
+        }
+      }
+      {
+        const r = objectBounds(d.doc, obj);
+        if (r) boxed(r.x, r.y, r.w, r.h);
+      }
+      return;
+    case 'text': {
       const r = objectBounds(d.doc, obj);
       if (r) boxed(r.x, r.y, r.w, r.h);
       return;
@@ -142,9 +161,25 @@ export function mapSelection(d: Draft, sel: Selection, f: Mapper, o: MapOpts = {
     }
     if (o.invertWedges) invertWedges(d, fid, atoms);
   }
+  const later: DocObject[] = [];
   for (const oid of sel.objects) {
     const obj = doc.objects[oid];
-    if (obj && !isFragment(obj)) mapObject(d, obj, f, o);
+    if (!obj || isFragment(obj)) continue;
+    if (obj.kind === 'caption' && obj.target) later.push(obj);
+    else mapObject(d, obj, f, { ...o, base: doc });
+  }
+  for (const obj of later) mapObject(d, obj, f, { ...o, base: doc });
+  for (const c of Object.values(doc.objects)) {
+    if (c.kind !== 'caption' || !c.target || !c.offset || d.doc.objects[c.id] !== c) continue;
+    const was = doc.objects[c.target];
+    const now = d.doc.objects[c.target];
+    const before = was ? objectBounds(doc, was) : null;
+    const after = now ? objectBounds(d.doc, now) : null;
+    const own = objectBounds(doc, c);
+    if (!before || !after || !own || (before.x === after.x && before.y === after.y && before.w === after.w && before.h === after.h)) continue;
+    const cx = after.x + after.w / 2 + c.offset[0];
+    d.push({ op: 'set', path: objectPath(c.id, 'x'), value: cx - own.w / 2 });
+    d.push({ op: 'set', path: objectPath(c.id, 'y'), value: after.y + after.h + c.offset[1] });
   }
 }
 

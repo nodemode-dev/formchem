@@ -1,0 +1,204 @@
+{
+  "category": "sugars",
+  "name": "Sugars",
+  "order": 50,
+  "templates": [
+    {
+      "id": "beta-d-glucopyranose", "name": "beta-D-Glucopyranose (Haworth)", "tags": ["glucose", "pyranose", "Haworth", "hexose", "carbohydrate"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "c1": { "id": "c1", "element": "C", "x": 56, "y": 37 },
+            "c2": { "id": "c2", "element": "C", "x": 42, "y": 52 },
+            "c3": { "id": "c3", "element": "C", "x": 14, "y": 52 },
+            "c4": { "id": "c4", "element": "C", "x": 0, "y": 37 },
+            "c5": { "id": "c5", "element": "C", "x": 14, "y": 22 },
+            "o5": { "id": "o5", "element": "O", "x": 42, "y": 22 },
+            "o1": { "id": "o1", "element": "O", "x": 56, "y": 23 },
+            "o2": { "id": "o2", "element": "O", "x": 42, "y": 66 },
+            "o3": { "id": "o3", "element": "O", "x": 14, "y": 40 },
+            "o4": { "id": "o4", "element": "O", "x": 0, "y": 51 },
+            "c6": { "id": "c6", "element": "C", "x": 14, "y": 8 },
+            "o6": { "id": "o6", "element": "O", "x": 1.53, "y": 0.8 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "c1", "b": "c2", "order": 1, "bold": true },
+            "b2": { "id": "b2", "a": "c2", "b": "c3", "order": 1, "bold": true },
+            "b3": { "id": "b3", "a": "c3", "b": "c4", "order": 1, "bold": true },
+            "b4": { "id": "b4", "a": "c4", "b": "c5", "order": 1 },
+            "b5": { "id": "b5", "a": "c5", "b": "o5", "order": 1 },
+            "b6": { "id": "b6", "a": "o5", "b": "c1", "order": 1 },
+            "b7": { "id": "b7", "a": "c1", "b": "o1", "order": 1 },
+            "b8": { "id": "b8", "a": "c2", "b": "o2", "order": 1 },
+            "b9": { "id": "b9", "a": "c3", "b": "o3", "order": 1 },
+            "b10": { "id": "b10", "a": "c4", "b": "o4", "order": 1 },
+            "b11": { "id": "b11", "a": "c5", "b": "c6", "order": 1 },
+            "b12": { "id": "b12", "a": "c6", "b": "o6", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "alpha-d-glucopyranose", "name": "alpha-D-Glucopyranose (Haworth)", "tags": ["glucose", "pyranose", "Haworth", "hexose", "carbohydrate", "anomer"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "c1": { "id": "c1", "element": "C", "x": 56, "y": 37 },
+            "c2": { "id": "c2", "element": "C", "x": 42, "y": 52 },
+            "c3": { "id": "c3", "element": "C", "x": 14, "y": 52 },
+            "c4": { "id": "c4", "element": "C", "x": 0, "y": 37 },
+            "c5": { "id": "c5", "element": "C", "x": 14, "y": 22 },
+            "o5": { "id": "o5", "element": "O", "x": 42, "y": 22 },
+            "o1": { "id": "o1", "element": "O", "x": 56, "y": 51 },
+            "o2": { "id": "o2", "element": "O", "x": 42, "y": 66 },
+            "o3": { "id": "o3", "element": "O", "x": 14, "y": 40 },
+            "o4": { "id": "o4", "element": "O", "x": 0, "y": 51 },
+            "c6": { "id": "c6", "element": "C", "x": 14, "y": 8 },
+            "o6": { "id": "o6", "element": "O", "x": 1.53, "y": 0.8 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "c1", "b": "c2", "order": 1, "bold": true },
+            "b2": { "id": "b2", "a": "c2", "b": "c3", "order": 1, "bold": true },
+            "b3": { "id": "b3", "a": "c3", "b": "c4", "order": 1, "bold": true },
+            "b4": { "id": "b4", "a": "c4", "b": "c5", "order": 1 },
+            "b5": { "id": "b5", "a": "c5", "b": "o5", "order": 1 },
+            "b6": { "id": "b6", "a": "o5", "b": "c1", "order": 1 },
+            "b7": { "id": "b7", "a": "c1", "b": "o1", "order": 1 },
+            "b8": { "id": "b8", "a": "c2", "b": "o2", "order": 1 },
+            "b9": { "id": "b9", "a": "c3", "b": "o3", "order": 1 },
+            "b10": { "id": "b10", "a": "c4", "b": "o4", "order": 1 },
+            "b11": { "id": "b11", "a": "c5", "b": "c6", "order": 1 },
+            "b12": { "id": "b12", "a": "c6", "b": "o6", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "pyranose-ring", "name": "Pyranose ring (Haworth)", "tags": ["pyranose", "Haworth", "skeleton", "oxane"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "c1": { "id": "c1", "element": "C", "x": 56, "y": 15 },
+            "c2": { "id": "c2", "element": "C", "x": 42, "y": 30 },
+            "c3": { "id": "c3", "element": "C", "x": 14, "y": 30 },
+            "c4": { "id": "c4", "element": "C", "x": 0, "y": 15 },
+            "c5": { "id": "c5", "element": "C", "x": 14, "y": 0 },
+            "o5": { "id": "o5", "element": "O", "x": 42, "y": 0 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "c1", "b": "c2", "order": 1, "bold": true },
+            "b2": { "id": "b2", "a": "c2", "b": "c3", "order": 1, "bold": true },
+            "b3": { "id": "b3", "a": "c3", "b": "c4", "order": 1, "bold": true },
+            "b4": { "id": "b4", "a": "c4", "b": "c5", "order": 1 },
+            "b5": { "id": "b5", "a": "c5", "b": "o5", "order": 1 },
+            "b6": { "id": "b6", "a": "o5", "b": "c1", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "beta-d-ribofuranose", "name": "beta-D-Ribofuranose (Haworth)", "tags": ["ribose", "furanose", "Haworth", "pentose", "carbohydrate"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "o4": { "id": "o4", "element": "O", "x": 37, "y": 8 },
+            "c1": { "id": "c1", "element": "C", "x": 61, "y": 22 },
+            "c2": { "id": "c2", "element": "C", "x": 51, "y": 38 },
+            "c3": { "id": "c3", "element": "C", "x": 23, "y": 38 },
+            "c4": { "id": "c4", "element": "C", "x": 13, "y": 22 },
+            "o1": { "id": "o1", "element": "O", "x": 61, "y": 8 },
+            "o2": { "id": "o2", "element": "O", "x": 51, "y": 52 },
+            "o3": { "id": "o3", "element": "O", "x": 23, "y": 52 },
+            "c5": { "id": "c5", "element": "C", "x": 13, "y": 8 },
+            "o5": { "id": "o5", "element": "O", "x": 0.53, "y": 0.8 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "c1", "b": "c2", "order": 1, "bold": true },
+            "b2": { "id": "b2", "a": "c2", "b": "c3", "order": 1, "bold": true },
+            "b3": { "id": "b3", "a": "c3", "b": "c4", "order": 1, "bold": true },
+            "b4": { "id": "b4", "a": "c4", "b": "o4", "order": 1 },
+            "b5": { "id": "b5", "a": "o4", "b": "c1", "order": 1 },
+            "b6": { "id": "b6", "a": "c1", "b": "o1", "order": 1 },
+            "b7": { "id": "b7", "a": "c2", "b": "o2", "order": 1 },
+            "b8": { "id": "b8", "a": "c3", "b": "o3", "order": 1 },
+            "b9": { "id": "b9", "a": "c4", "b": "c5", "order": 1 },
+            "b10": { "id": "b10", "a": "c5", "b": "o5", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "2-deoxy-beta-d-ribofuranose", "name": "2-Deoxy-beta-D-ribofuranose (Haworth)", "tags": ["deoxyribose", "furanose", "Haworth", "DNA sugar"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "o4": { "id": "o4", "element": "O", "x": 37, "y": 8 },
+            "c1": { "id": "c1", "element": "C", "x": 61, "y": 22 },
+            "c2": { "id": "c2", "element": "C", "x": 51, "y": 38 },
+            "c3": { "id": "c3", "element": "C", "x": 23, "y": 38 },
+            "c4": { "id": "c4", "element": "C", "x": 13, "y": 22 },
+            "o1": { "id": "o1", "element": "O", "x": 61, "y": 8 },
+            "o3": { "id": "o3", "element": "O", "x": 23, "y": 52 },
+            "c5": { "id": "c5", "element": "C", "x": 13, "y": 8 },
+            "o5": { "id": "o5", "element": "O", "x": 0.53, "y": 0.8 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "c1", "b": "c2", "order": 1, "bold": true },
+            "b2": { "id": "b2", "a": "c2", "b": "c3", "order": 1, "bold": true },
+            "b3": { "id": "b3", "a": "c3", "b": "c4", "order": 1, "bold": true },
+            "b4": { "id": "b4", "a": "c4", "b": "o4", "order": 1 },
+            "b5": { "id": "b5", "a": "o4", "b": "c1", "order": 1 },
+            "b6": { "id": "b6", "a": "c1", "b": "o1", "order": 1 },
+            "b8": { "id": "b8", "a": "c3", "b": "o3", "order": 1 },
+            "b9": { "id": "b9", "a": "c4", "b": "c5", "order": 1 },
+            "b10": { "id": "b10", "a": "c5", "b": "o5", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "furanose-ring", "name": "Furanose ring (Haworth)", "tags": ["furanose", "Haworth", "skeleton", "oxolane"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "o4": { "id": "o4", "element": "O", "x": 24, "y": 0 },
+            "c1": { "id": "c1", "element": "C", "x": 48, "y": 14 },
+            "c2": { "id": "c2", "element": "C", "x": 38, "y": 30 },
+            "c3": { "id": "c3", "element": "C", "x": 10, "y": 30 },
+            "c4": { "id": "c4", "element": "C", "x": 0, "y": 14 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "c1", "b": "c2", "order": 1, "bold": true },
+            "b2": { "id": "b2", "a": "c2", "b": "c3", "order": 1, "bold": true },
+            "b3": { "id": "b3", "a": "c3", "b": "c4", "order": 1, "bold": true },
+            "b4": { "id": "b4", "a": "c4", "b": "o4", "order": 1 },
+            "b5": { "id": "b5", "a": "o4", "b": "c1", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "d-glucose-fischer", "name": "D-Glucose (Fischer)", "tags": ["glucose", "Fischer", "open chain", "aldohexose"],
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "c1": { "id": "c1", "element": "C", "x": 14.4, "y": 7.2 },
+            "o1": { "id": "o1", "element": "O", "x": 26.87, "y": 0 },
+            "c2": { "id": "c2", "element": "C", "x": 14.4, "y": 21.6 },
+            "c3": { "id": "c3", "element": "C", "x": 14.4, "y": 36 },
+            "c4": { "id": "c4", "element": "C", "x": 14.4, "y": 50.4 },
+            "c5": { "id": "c5", "element": "C", "x": 14.4, "y": 64.8 },
+            "c6": { "id": "c6", "element": "C", "x": 14.4, "y": 79.2 },
+            "o6": { "id": "o6", "element": "O", "x": 14.4, "y": 93.6 },
+            "h2": { "id": "h2", "element": "H", "x": 0, "y": 21.6 },
+            "o2": { "id": "o2", "element": "O", "x": 28.8, "y": 21.6 },
+            "o3": { "id": "o3", "element": "O", "x": 0, "y": 36 },
+            "h3": { "id": "h3", "element": "H", "x": 28.8, "y": 36 },
+            "h4": { "id": "h4", "element": "H", "x": 0, "y": 50.4 },
+            "o4": { "id": "o4", "element": "O", "x": 28.8, "y": 50.4 },
+            "h5": { "id": "h5", "element": "H", "x": 0, "y": 64.8 },
+            "o5": { "id": "o5", "element": "O", "x": 28.8, "y": 64.8 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "c1", "b": "o1", "order": 2 },
+            "b2": { "id": "b2", "a": "c1", "b": "c2", "order": 1 },
+            "b3": { "id": "b3", "a": "c2", "b": "c3", "order": 1 },
+            "b4": { "id": "b4", "a": "c3", "b": "c4", "order": 1 },
+            "b5": { "id": "b5", "a": "c4", "b": "c5", "order": 1 },
+            "b6": { "id": "b6", "a": "c5", "b": "c6", "order": 1 },
+            "b7": { "id": "b7", "a": "c6", "b": "o6", "order": 1 },
+            "b8": { "id": "b8", "a": "c2", "b": "h2", "order": 1 },
+            "b9": { "id": "b9", "a": "c2", "b": "o2", "order": 1 },
+            "b10": { "id": "b10", "a": "c3", "b": "o3", "order": 1 },
+            "b11": { "id": "b11", "a": "c3", "b": "h3", "order": 1 },
+            "b12": { "id": "b12", "a": "c4", "b": "h4", "order": 1 },
+            "b13": { "id": "b13", "a": "c4", "b": "o4", "order": 1 },
+            "b14": { "id": "b14", "a": "c5", "b": "h5", "order": 1 },
+            "b15": { "id": "b15", "a": "c5", "b": "o5", "order": 1 } } }
+      ]
+    },
+    { "id": "glucose-smiles", "name": "beta-D-Glucose (skeletal)", "tags": ["glucose", "pyranose", "skeletal", "stereo"], "smiles": "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O" },
+    { "id": "fructose-smiles", "name": "beta-D-Fructofuranose (skeletal)", "tags": ["fructose", "furanose", "ketose", "skeletal"], "smiles": "OC[C@H]1O[C@](O)(CO)[C@@H](O)[C@@H]1O" }
+  ]
+}

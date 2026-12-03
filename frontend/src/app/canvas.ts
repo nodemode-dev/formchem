@@ -1,4 +1,6 @@
+import { marksView, onMarksView } from '../canvas/marks-options';
 import { createRenderer } from '../canvas/render';
+import { Rulers } from '../canvas/rulers';
 import { EMPTY_SELECTION, fragmentSelection, fragmentsTouched, isEmpty, union } from '../canvas/selection';
 import { TOOLS } from '../canvas/tools';
 import type { RenderDisplay } from '../canvas/types';
@@ -8,10 +10,15 @@ import type { EngineDocumentClient } from '../engine/client';
 import type { Fragment, Id, Point, StyleOverride } from '../engine/model';
 import { session } from '../engine/session';
 import { setAnalysisScope } from '../ui/analysis-panel';
+import { mountFindBar } from '../ui/find-bar';
 import { drawStyleOverride, drawStylePreset, loadSettings, pref, PREFS_EVENT } from '../ui/prefs/store';
+import { setStoichScope } from '../ui/stoich-panel';
 import { mountToolRail, type ToolRail } from '../ui/tool-rail';
 import { registerCanvasCommands } from './canvas-commands';
+import { registerChemCommands } from './chem-commands';
 import { commandStateChanged } from './commands-shell';
+import { objectCommandDefs } from './object-commands';
+import { registerReactionCommands } from './reaction-commands';
 
 export interface CanvasHosts { stage: HTMLElement; stageCol: HTMLElement }
 
@@ -32,6 +39,9 @@ function display(): RenderDisplay {
     aromaticCircle: pref('aromaticStyle') === 'circle',
     valenceWarnings: pref('valenceWarnings'),
     stereoLabels: pref('stereoLabels'),
+    enhancedStereo: marksView().enhanced,
+    queryMarks: marksView().query,
+    groupColours: marksView().groupColours,
   };
 }
 
@@ -40,7 +50,15 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   const rail = mountToolRail(h.stageCol, view);
   const open = (): boolean => !!view.client && !homeOpen();
   commands.register(...rail.commands().map((c) => ({ ...c, enabled: open })));
-  registerCanvasCommands({ view, homeOpen });
+  const rulers = new Rulers(h.stage, view);
+  rulers.onChange(() => commandStateChanged());
+  const find = mountFindBar(h.stage, view);
+  find.onChange(() => commandStateChanged());
+  registerCanvasCommands({ view, homeOpen, find, rulers });
+  commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
+  registerReactionCommands({ view, homeOpen });
+  registerChemCommands({ host: view, homeOpen });
+  onMarksView(() => view.setDisplay(display()));
 
   view.setDisplay(display());
   document.addEventListener(PREFS_EVENT, () => view.setDisplay(display()));
@@ -56,6 +74,7 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
       for (const id of s.objects) if (view.doc.objects[id]?.kind === 'fragment') ids.add(id);
       setAnalysisScope([...ids]);
     }
+    setStoichScope(isEmpty(s) ? null : [...new Set<Id>([...fragmentsTouched(s), ...s.objects])], view.page()?.id ?? null);
     commandStateChanged();
   };
   view.on('selection', scope);

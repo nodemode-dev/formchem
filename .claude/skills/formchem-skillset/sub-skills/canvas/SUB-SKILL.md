@@ -20,7 +20,9 @@ Let the person draw at the speed of thought while the document stays the only tr
 | `canvas/view.ts` | `CanvasView`: mounts the renderer, owns viewport, zoom and pan, pointer and key routing, hover, selection, the band, the keyboard atom cursor, `setClient`, at most one `renderer.update` per animation frame |
 | `canvas/hit.ts`, `selection.ts` | Hit testing and region selection on model geometry; selection sets and helpers |
 | `canvas/text-editor.ts`, `canvas/context.ts` | The in-place label and text editor; right-click menus for atom, bond, selection and background (`deleteSelectionOps`) |
-| `frontend/src/ui/tool-rail.ts` | The tool rail, flyouts and tool commands (`tool-select` and the rest) |
+| `frontend/src/ui/tool-rail.ts` | The tool rail, flyouts and tool commands (`tool-select` and the rest); from 0.5.0 also the arrow (W), symbol (P), bracket (K), shape (G), table, TLC, image and orbital (O) groups |
+| Stereo and query marks (0.6.0) | `render/marks-layer.ts` (`ChemMarks`, one keyed layer cached per fragment; replaced `render/stereo.ts`), `marks-stereo.ts`, `marks-query.ts` and `canvas/marks-options.ts` belong to the `stereo-and-queries` specialist; the view toggles reach the renderer through `RenderDisplay.enhancedStereo`, `queryMarks` and `groupColours` |
+| Drawn objects (0.5.0) | The object kind registry (`render/objects.ts` and one module per kind), `hit-objects.ts`, the annotation tools, `tools/handles.ts` and `app/object-commands.ts` belong to the `annotations` specialist; load it for anything that is not atoms, bonds, labels or text |
 | `styles/canvas.css`, `styles/canvas-view.css`, `styles/tool-rail.css`, `public/fonts/` | Canvas styles, `@font-face` for the bundled fonts, the document grid on the paper |
 | `references/hover-keys.md` | The hover and tool key map with routing rules. Open before adding or changing a key |
 

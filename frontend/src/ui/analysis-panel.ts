@@ -3,6 +3,7 @@ import { documentCounts, hillFormula } from '../chem/formula';
 import type { DocEvent } from '../engine/client-api';
 import { isFragment, type Derived, type DerivedFragment, type FormChemDocument, type Fragment, type Id } from '../engine/model';
 import { t } from '../i18n';
+import { mountAnalysisProperties, type PropertiesSection } from './analysis-properties';
 import { setStatusFormula } from './status';
 import { mountOnce, q, setAttr, setClass, setHidden, setText } from './dom';
 import { icon } from './icons';
@@ -22,6 +23,7 @@ const ROWS: Array<[AnalysisRow, string]> = [
 const DASH = '–';
 
 let panel: HTMLElement | null = null;
+let props: PropertiesSection | null = null;
 let open = false;
 const listeners = new Set<(open: boolean) => void>();
 
@@ -48,10 +50,11 @@ export function mountAnalysisPanel(host: HTMLElement): void {
 <div class="fc-ap-head"><span class="fc-ap-title">${t('Analysis')}</span><button class="fc-icon-btn is-sm" type="button" data-cmd="toggle-analysis" title="${t('Close')}" aria-label="${t('Close')}">${icon('close', 14)}</button></div>
 <div class="fc-ap-body">
 <p class="fc-ap-empty">${t('Formula, masses and properties appear here when a structure is selected.')}</p>
-<dl class="fc-ap-rows">${rows}</dl>
+<dl class="fc-ap-rows" hidden>${rows}</dl>
 </div>
 </div>`);
   panel = host;
+  props = mountAnalysisProperties(q(host, '.fc-ap-body'));
   open = readOpen();
   apply();
   requestAnimationFrame(() => requestAnimationFrame(() => host.classList.add('is-animated')));
@@ -64,6 +67,7 @@ export function setAnalysisOpen(on: boolean): void {
   open = on;
   saveOpen(on);
   apply();
+  if (on) refreshSoon();
   for (const l of [...listeners]) l(on);
   commandStateChanged();
 }
@@ -148,6 +152,7 @@ function combinedAnalysis(frags: DerivedFragment[], formula: string, charge: num
 export function refreshAnalysis(): void {
   const s = source;
   const frags = s ? pageFragments(s.doc) : [];
+  if (open) props?.update(s?.doc ?? null, frags);
   if (!s || !frags.length) {
     setAnalysis(null);
     setStatusFormula('');

@@ -198,9 +198,9 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | --- | --- |
 | `atoms` | map of atoms by id |
 | `bonds` | map of bonds by id |
-| `chiral` | optional whole-molecule stereo flag: `"absolute"`, `"relative"` or `"racemic"` (built from 0.6.0) |
+| `chiral` | optional whole-molecule stereo flag: `"absolute"`, `"relative"` or `"racemic"` (built from 0.6.0). For chemistry, `relative` puts every stereocentre that is in no stereo group into one OR group and `racemic` puts them into one AND group, each with the next free group number; `absolute` (and absent) leaves them absolute. `absolute` also sets the molfile chiral flag |
 | `stereo_groups` | optional enhanced stereo groups `[ { "kind": "abs" }, { "kind": "and", "n": 1, "atoms": ["a4", "a9"] } ]`, kind `abs`, `and` or `or` (built from 0.6.0) |
-| `rgroups` | optional R-group definitions keyed by number as a string: `{ "1": { "members": ["f..."], "occurrence": ">0", "rest_h": false, "if_then": 2 } }`, `members` naming fragment objects that hold one member each with an attachment atom (built from 0.6.0) |
+| `rgroups` | optional R-group definitions keyed by number as a string: `{ "1": { "members": ["f..."], "occurrence": ">0", "rest_h": false, "if_then": 2 } }`, `members` naming fragment objects that hold one member each (built from 0.6.0). A definition may carry `attach`, a map of member fragment id to that member's attachment atom ids in order (first, then second attachment point): `{ "f...": ["a..."] }`. A member without an `attach` entry uses its atoms whose `data.attach` is 1 or 2 (V3000 import writes these), else its attachment stubs: `"*"` atoms with no label, no `generic` and exactly one bond, in id order. An attachment atom that is such a stub stands for the R-group atom: its neighbour bonds to the scaffold and the stub is not part of the member; any other attachment atom bonds to the scaffold itself. A member with none of these attaches at its first atom by id |
 
 ### Atoms
 
@@ -222,7 +222,7 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | `map` | absent | atom-atom map number, an integer from 1 |
 | `lone_pairs` | 0 | lone pairs drawn, 0 to 4 |
 | `charge_angle` | absent | degrees around the atom where the person dragged the charge and radical marks; absent places them automatically |
-| `query` | absent | query features (built from 0.6.0): `list` (element symbols, `["C", "N", "O"]`), `not` (true makes `list` a not-list), `generic` (`"A"`, `"AH"`, `"Q"`, `"QH"`, `"X"`, `"XH"`, `"M"`, `"MH"`), `ring_bonds`, `subst` (integers, or `-2` for "as drawn"), `unsat` (boolean), `h_min` (integer), `aromatic` (boolean) |
+| `query` | absent | query features (built from 0.6.0): `list` (element symbols, `["C", "N", "O"]`), `not` (true makes `list` a not-list), `generic` (`"A"`, `"AH"`, `"Q"`, `"QH"`, `"X"`, `"XH"`, `"M"`, `"MH"`), `ring_bonds`, `subst` (integers, or `-2` for "as drawn"), `unsat` (boolean), `h_min` (integer), `aromatic` (boolean), `smarts` (the SMARTS text of an atom query the fields above cannot express, kept as it is; SMARTS import writes it, and it wins over the other fields when present) |
 | `note` | absent | a short atom note |
 | `ignore_warnings` | false | suppress valence and check warnings on this atom |
 | `color` | absent | colour override for the label and the atom's marks |
@@ -257,7 +257,7 @@ Built from 0.6.0. An abbreviation atom (`label` `"OTs"`, `expansion` `"e5k2..."`
 "expansions": { "e5k20a9qz": { "id": "e5k20a9qz", "label": "OTs", "reversed": "TsO", "atoms": {}, "bonds": {}, "attach": ["a..."] } }
 ```
 
-`atoms` and `bonds` have the fragment shapes; their coordinates are in points relative to the first attachment atom at (0, 0) with the outgoing attachment bond along +x. `attach` lists the attachment atoms in order: the abbreviation atom's bonds attach to them in the order of the atom's bonds by `z`, then id. `reversed` is the label shown when the label is drawn on the left. Expanding replaces the abbreviation atom by these atoms laid out on the page; contracting creates an expansion and an abbreviation atom.
+`atoms` and `bonds` have the fragment shapes; their coordinates are in points relative to the first attachment atom at (0, 0) with the outgoing attachment bond along +x. `attach` lists the attachment atoms in order: the abbreviation atom's bonds attach to them in the order of the atom's bonds by `z`, then id. `reversed` is the label shown when the label is drawn on the left. `source` is `"builtin"` when the expansion came from the shipped library and `"user"` otherwise (a user library entry or a label the person typed). Expanding replaces the abbreviation atom by these atoms laid out on the page; contracting creates an expansion and an abbreviation atom.
 
 ## Text, captions and the other kinds
 
@@ -272,11 +272,11 @@ Built from 0.6.0. An abbreviation atom (`label` `"OTs"`, `expansion` `"e5k2..."`
 
 ### caption (built from 0.5.0)
 
-A text object (same fields) attached to a structure: `target` (a fragment or group id it moves with), `offset` (`[dx, dy]` from the target's bounds' bottom centre to the caption's top centre), and `number` for compound numbering: `{ "auto": true, "value": "1a" }`. Renumber compounds rewrites `value` in document order.
+A text object (same fields) attached to a structure: `target` (a fragment or group id it moves with), `offset` (`[dx, dy]` from the target's bounds' bottom centre to the caption's top centre), and `number` for compound numbering: `{ "auto": true, "value": "1a" }`. Renumber compounds rewrites `value` in document order. When `target` and `offset` are both present the caption is placed from them and `x`, `y` are a cache that writers keep in step; moving the caption alone rewrites `offset`, and moving its target moves it with the target while the same transaction refreshes `x`, `y`.
 
 ### arrow (built from 0.5.0)
 
-`type`: `forward`, `equilibrium`, `equilibrium_unbalanced`, `reversible`, `resonance`, `retro`, `nogo_cross`, `nogo_slash`, `dashed`, `curved`, `fishhook`, `arc`, `plain`, `fragmentation`, `dissociation`. Geometry: `x1`, `y1` (tail), `x2`, `y2` (head), `bend` (signed arc sweep in degrees, 0 straight, positive bulges to the left of tail to head; `arc` sweeps 15 to 345). Heads: `head` and `tail` each `"full"`, `"half_left"`, `"half_right"`, `"open"`, `"hollow"`, `"none"`; optional `head_length`, `head_width` (points; defaults 6 and 2.5 times the line width), `shorter` (fraction for the unbalanced equilibrium, default 0.6), `line_width`, `dashed`. Anchors: `anchors.tail` and `anchors.head`, each `{ "object": "f...", "atom": "a..." }`, `{ "object": "f...", "bond": "b..." }`, `{ "object": "f...", "atom": "a...", "lone_pair": 0 }` or `{ "object": "f...", "between": ["a...", "a..."] }`; anchored ends follow the chemistry and stop 0.15 bond lengths short.
+`type`: `forward`, `equilibrium`, `equilibrium_unbalanced`, `reversible`, `resonance`, `retro`, `nogo_cross`, `nogo_slash`, `dashed`, `curved`, `fishhook`, `arc`, `plain`, `fragmentation`, `dissociation`. Geometry: `x1`, `y1` (tail), `x2`, `y2` (head), `bend` (signed arc sweep in degrees, 0 straight, positive bulges to the left of tail to head; `arc` sweeps 15 to 345, and an absent or zero `bend` on an `arc` arrow draws a 180 degree sweep). Heads: `head` and `tail` each `"full"`, `"half_left"`, `"half_right"`, `"open"`, `"hollow"`, `"none"`; optional `head_length`, `head_width` (points; defaults 6 and 2.5 times the line width; `head_width` is the half width of the head, measured from the shaft), `shorter` (fraction for the unbalanced equilibrium, default 0.6), `line_width`, `dashed`. Anchors: `anchors.tail` and `anchors.head`, each `{ "object": "f...", "atom": "a..." }`, `{ "object": "f...", "bond": "b..." }`, `{ "object": "f...", "atom": "a...", "lone_pair": 0 }` or `{ "object": "f...", "between": ["a...", "a..."] }`; anchored ends follow the chemistry and stop 0.15 bond lengths short. `reversible` is drawn as two parallel full-headed arrows in opposite directions (the equilibrium layout with full heads); `resonance` is one shaft with a full head at each end; `fragmentation` is a bar from tail to head with a short arm at the head, perpendicular to the bar on its left, carrying the head; `dissociation` is a forward arrow with a short bar across its tail.
 
 ### plus (built from 0.5.0)
 
@@ -296,11 +296,13 @@ A text object (same fields) attached to a structure: `target` (a fragment or gro
 
 ### table (built from 0.5.0)
 
-`x`, `y`, `cols` (column widths), `rows` (`[ { "id": "l...", "h": 18, "cells": [ { "runs": [...] }, { "object": "f..." } ] } ]`; a cell holds runs or names a fragment object that it owns), `padding` (default 3), `header` (true styles the first row), `borders` (`"all"`, `"outer"`, `"none"`), `auto_grow`.
+`x`, `y`, `cols` (column widths), `rows` (`[ { "id": "l...", "h": 18, "cells": [ { "runs": [...] }, { "object": "f..." } ] } ]`; a cell holds runs or names a fragment object that it owns), `padding` (default 3), `header` (true styles the first row), `borders` (`"all"`, `"outer"`, `"none"`), `auto_grow`. Optional `stoich` (`{ "reaction": "r...", "step": "r..." }`, built from 0.5.0) makes the table a stoichiometry grid for that reaction step: the window draws it live from the step's `stoich` data and the derived masses with the columns Compound, Role, MW, Equiv, mmol, Mass (mg), Volume (mL) (`cols` gives their widths when it has seven entries), and editing a cell edits the step's data, not the runs. Its `rows` are the written copy for readers that do not compute (exports, agents); they are rewritten when the grid is refreshed (inserting the grid again for a step that already has one refreshes it in place), and the engine's refresh writes the columns Compound, Formula, Role, MW, Equiv, Amount, Mass, Volume, Isolated, Yield.
 
 ### image (built from 0.5.0)
 
 `media` (a media id), `x`, `y`, `w`, `h`, `rot`, `crop` (`{ "l": 0, "t": 0, "r": 0, "b": 0 }` as fractions), `opacity`.
+
+Media bytes reach a drawing in two steps. `POST /api/documents/{id}/media` (multipart field `file`, up to 50 MB, PNG, JPEG, GIF, WebP or SVG recognised from the bytes, anything else 415) keeps the bytes in the open drawing under a fresh `m` id and answers `{ "id": "m...", "media": { "name", "mime", "bytes", "w", "h", "sha256" } }` (`w` and `h` in pixels when the engine can read them); it does not change document.json. The window then commits one transaction that sets `media[id]` to that record and adds the image object, so placing a picture is one undo step. `GET /api/documents/{id}/media/{media_id}` serves the bytes with their mime type. Bytes whose id is not listed in `media` when the drawing is saved are not written to the package.
 
 ### group (built from 0.4.0)
 
@@ -325,6 +327,19 @@ Built from 0.5.0. `page.reactions` lists reactions; each is `{ "id": "r...", "st
 
 `arrow` is the arrow object the step is bound to. Roles are object ids on the same page. With `explicit` false the roles were inferred from geometry (left of the tail: reactants; right of the head: products; in the arrow's band above or below: agents, and text there: conditions) and are recomputed when objects move; with `explicit` true the person or an agent set them and they are kept. Plus signs carry no role. Products of one step may be reactants of the next.
 
+Inference measures along the arrow's shaft: an object is an agent or condition when its centre lies between the tail and the head and it comes within 1.5 bond lengths of the shaft; reactants and products must come within 2.5 bond lengths of the shaft's line and may overlap the tail or head by 0.5 bond lengths. Walking away from the arrow, the nearest structure takes the role and the next one joins only across a plus sign or a gap under 1 bond length. A retrosynthetic arrow swaps the sides; resonance, curved, fishhook, arc, plain, fragmentation and dissociation arrows are not steps. A step read from a reaction file has `explicit` true.
+
+A step may carry `stoich` (built from 0.5.0), the person's amounts for a stoichiometry grid:
+
+```json
+{ "scale_mmol": 5.0, "limiting": "f1...", "product": "f2...", "isolated_mg": 812.4,
+  "components": { "f1...": { "equiv": 1, "mass_mg": 690.6 }, "f3...": { "equiv": 1.2, "volume_ml": 0.57, "density_g_ml": 1.08 } } }
+```
+
+Keys of `components` are reactant, agent or product object ids of the step. Each component may give `equiv`, `mass_mg`, `volume_ml`, `density_g_ml`, `conc_m` (mol per litre, for solutions), `purity_pct` (default 100), `mw` (overrides the derived molecular weight, for example for a salt or hydrate) and `label`. Only what the person typed is stored; moles, the amounts implied by `equiv` and `scale_mmol`, the limiting reagent when `limiting` is absent (the reactant with the fewest moles divided by its coefficient), the theoretical yield of `product` and the percent yield from `isolated_mg` are computed from these values and the derived molecular weights, and are never stored.
+
+When `scale_mmol` is present it is the reference amount (mmol of the limiting reagent at one equivalent) and wins over the limiting reagent's own typed amount; otherwise the reference is the limiting reagent's typed amount divided by its `equiv` (default 1). A window that lets the person type an amount on the limiting reagent removes `scale_mmol` in the same transaction, and typing `scale_mmol` removes the limiting reagent's typed `mass_mg`, `volume_ml` and `equiv`. Typing one of `mass_mg`, `volume_ml` or `equiv` removes the other two from that component.
+
 ## The derived cache
 
 What the engine computes from a fragment is engine output, never user data. It is not part of document.json and is never written into a `.fchem` package; it is rebuilt after load and broadcast after every transaction, keyed by fragment id and the document revision it was computed at.
@@ -342,6 +357,7 @@ What the engine computes from a fragment is engine output, never user data. It i
 | `aromatic_rings` | lists of atom ids, one per aromatic ring |
 | `cip` | map of atom or bond id to `R`, `S`, `r`, `s`, `E`, `Z`, `M`, `P` (built from 0.6.0) |
 | `warnings` | `[ { "code": "...", "atoms": [], "bonds": [], "text": "..." } ]` |
+| `reactions` | map of reaction step id to the step's balance check: `{ "balanced": true, "elements": [ { "element": "C", "left": 4, "right": 4, "diff": 0 } ], "charge": { "left": 0, "right": 0, "diff": 0 }, "mass": { "left": 106.12, "right": 106.12, "diff": 0 }, "warnings": [] }` (built from 0.5.0). This slot sits beside `fragments` at the top level of the derived message, not inside a fragment; it counts reactants and products with their coefficients (agents are not counted) and covers at most 64 steps |
 
 The window draws immediately from its own default-valence table and ring perception, and replaces its guesses with the engine's values when they arrive for the current revision.
 

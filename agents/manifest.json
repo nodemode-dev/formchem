@@ -9,17 +9,33 @@
       "run_command",
       "extensions_list",
       "extension_command",
-      "handoff"
+      "handoff",
+      "perceive_reactions",
+      "map_reaction",
+      "export_reaction",
+      "reaction_stoichiometry",
+      "properties",
+      "check_structure",
+      "stereo",
+      "substructure"
     ],
     "read_only": [
       "get_context",
       "list_commands",
-      "extensions_list"
+      "extensions_list",
+      "export_reaction",
+      "reaction_stoichiometry",
+      "properties",
+      "check_structure",
+      "stereo",
+      "substructure"
     ],
     "approval_gated": [
       "run_command",
       "extension_command",
-      "handoff"
+      "handoff",
+      "perceive_reactions",
+      "map_reaction"
     ],
     "transports": [
       "stdio",
@@ -32,7 +48,9 @@
       "sub_skills": [
         "extension-drawings",
         "handoff",
+        "reactions",
         "session-and-connection",
+        "structure-analysis",
         "visual-qa",
         "window-commands"
       ]
@@ -41,6 +59,7 @@
       "name": "formchem-skillset",
       "sub_skills": [
         "agents",
+        "annotations",
         "canvas",
         "chemistry-engine",
         "clean-room",
@@ -50,7 +69,9 @@
         "engine",
         "extensions",
         "menus",
+        "reactions",
         "release",
+        "stereo-and-queries",
         "window-shell"
       ]
     }

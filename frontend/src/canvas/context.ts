@@ -1,6 +1,7 @@
 import { commands, type CommandDef } from '../commands/registry';
 import type { DocumentClient } from '../engine/client-api';
-import { isFragment, type Atom, type Bond, type BondOrder, type BondStereo, type DoublePosition, type FormChemDocument, type Fragment, type Id } from '../engine/model';
+import { chemContextItems } from '../app/chem-commands';
+import { isFragment, type Atom, type Bond, type BondOrder, type BondStereo, type DoublePosition, type FormChemDocument, type Fragment, type Id, type Page, type Point } from '../engine/model';
 import { atomPath, bondPath, deleteAtomsOps, objectPath, pagePath, type Op } from '../engine/ops';
 import { t } from '../i18n';
 import { openContextMenu } from '../ui/context-menu';
@@ -18,6 +19,10 @@ export interface CanvasMenuHost {
   zoomOut(): void;
   zoomFit(): void;
   zoom100(): void;
+  page(): Page | null;
+  style(): { bond_length: number };
+  toClient(p: Point): { x: number; y: number };
+  focus(): void;
 }
 
 export const QUICK_ELEMENTS: readonly string[] = ['C', 'H', 'N', 'O', 'S', 'P', 'F', 'Cl', 'Br', 'I'];
@@ -256,9 +261,13 @@ export function canvasMenuItems(host: CanvasMenuHost, hit: Hit): { items: MenuIt
   const temp: Temp[] = [];
   const sel = host.selection();
   let items: MenuItem[];
-  if (hit.kind !== 'none' && hasHit(sel, hit) && selectionSize(sel) > 1) items = selectionItems(host, temp);
-  else if (hit.kind === 'atom') items = atomItems(host, hit.frag, hit.atom, temp);
-  else if (hit.kind === 'bond') items = bondItems(host, hit.frag, hit.bond, temp);
+  const chem = (): MenuItem[] => {
+    const more = chemContextItems(host, hit, temp);
+    return more.length ? ['-', ...more] : [];
+  };
+  if (hit.kind !== 'none' && hasHit(sel, hit) && selectionSize(sel) > 1) items = [...selectionItems(host, temp), ...chem(), ...(sel.atoms.size > 1 ? ['contract-abbreviation'] : [])];
+  else if (hit.kind === 'atom') items = [...atomItems(host, hit.frag, hit.atom, temp), ...chem()];
+  else if (hit.kind === 'bond') items = [...bondItems(host, hit.frag, hit.bond, temp), ...chem()];
   else if (hit.kind === 'object') {
     if (!hasHit(sel, hit)) host.setSelection(selectHit(hit));
     items = selectionItems(host, temp);

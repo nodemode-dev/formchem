@@ -6,9 +6,11 @@ import { contextMenuOpen } from '../ui/context-menu';
 import { el, isMac, q, setClass, setStyleVar } from '../ui/dom';
 import { modalOpen } from '../ui/menu';
 import { openCanvasMenu } from './context';
+import { fmt } from './render/geom';
 import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, visibleOrder, type Box } from './hit';
 import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
 import { TextEditor, type TextEditOptions } from './text-editor';
+import { objectHandles } from './tools/handles';
 import type { Band, Hit, RenderDisplay, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
 
 export const PT_PX = 96 / 72;
@@ -22,8 +24,13 @@ const WHEEL_ZOOM = 0.006;
 const CLICK_MS = 420;
 const CLICK_PX = 5;
 const HANDLE_STEM = 24;
+const OBJECT_HANDLE_PX = 7;
+const OBJECT_HANDLE_TOOLS = new Set(['select', 'lasso']);
+const REVEAL_PAD = 24;
 
 export type { Band };
+
+export interface Insets { top: number; right: number; bottom: number; left: number }
 
 export interface ViewToolContext extends ToolContext {
   readonly view: CanvasView;
@@ -152,6 +159,8 @@ export class CanvasView {
   private readonly cursorPath: SVGPathElement;
   private readonly handlePath: SVGPathElement;
   private readonly live: HTMLElement;
+  private readonly docLayers: SVGGElement[] = [];
+  private insets_: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private kcursor: Hit | null = null;
   private growArmed = false;
   private readonly defs = new Map<string, ToolDef>();
@@ -287,7 +296,7 @@ export class CanvasView {
       this.activate();
     }
     this.fitIfReady();
-    this.viewDirty = true;
+    this.viewDirty = this.renderDirty = true;
     this.invalidate();
     this.emit('client');
     this.emit('selection');
@@ -398,9 +407,44 @@ export class CanvasView {
   zoom100(): void { this.zoomAt(PT_PX); }
 
   zoomFit(box: Box = this.pageBox()): void {
-    if (!this.size.w || !this.size.h || box.w <= 0 || box.h <= 0) return;
-    const z = clampZoom(Math.min((this.size.w - 2 * FIT_PAD) / box.w, (this.size.h - 2 * FIT_PAD) / box.h, 8 * PT_PX));
-    this.setViewport({ x: (this.size.w - box.w * z) / 2 - box.x * z, y: (this.size.h - box.h * z) / 2 - box.y * z, zoom: z });
+    const i = this.insets_;
+    const w = this.size.w - i.left - i.right, h = this.size.h - i.top - i.bottom;
+    if (w <= 0 || h <= 0 || box.w <= 0 || box.h <= 0) return;
+    const z = clampZoom(Math.min((w - 2 * FIT_PAD) / box.w, (h - 2 * FIT_PAD) / box.h, 8 * PT_PX));
+    this.setViewport({ x: i.left + (w - box.w * z) / 2 - box.x * z, y: i.top + (h - box.h * z) / 2 - box.y * z, zoom: z });
+  }
+
+  screenSize(): { w: number; h: number } { return { ...this.size }; }
+
+  insets(): Insets { return { ...this.insets_ }; }
+
+  setInsets(next: Partial<Insets>): void { this.insets_ = { ...this.insets_, ...next }; }
+
+  reveal(box: Box, avoid: Partial<Insets> = {}): void {
+    const i = this.insets_, v = this.vp;
+    const left = i.left + (avoid.left ?? 0) + REVEAL_PAD, top = i.top + (avoid.top ?? 0) + REVEAL_PAD;
+    const right = this.size.w - i.right - (avoid.right ?? 0) - REVEAL_PAD, bottom = this.size.h - i.bottom - (avoid.bottom ?? 0) - REVEAL_PAD;
+    if (right <= left || bottom <= top) return;
+    const x0 = box.x * v.zoom + v.x, y0 = box.y * v.zoom + v.y, x1 = x0 + box.w * v.zoom, y1 = y0 + box.h * v.zoom;
+    if (x0 >= left && x1 <= right && y0 >= top && y1 <= bottom) return;
+    const w = right - left, h = bottom - top;
+    const z = box.w * v.zoom > w || box.h * v.zoom > h ? clampZoom(Math.min(w / Math.max(box.w, 1e-3), h / Math.max(box.h, 1e-3))) : v.zoom;
+    this.setViewport({ x: left + w / 2 - (box.x + box.w / 2) * z, y: top + h / 2 - (box.y + box.h / 2) * z, zoom: z });
+  }
+
+  docLayer(cls: string): SVGGElement {
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', cls);
+    this.overlay.insertBefore(g, this.cursorPath);
+    this.docLayers.push(g);
+    this.placeDocLayer(g);
+    return g;
+  }
+
+  private placeDocLayer(g: SVGGElement): void {
+    const v = this.vp;
+    const tf = `translate(${fmt(v.x)} ${fmt(v.y)}) scale(${v.zoom})`;
+    if (g.getAttribute('transform') !== tf) g.setAttribute('transform', tf);
   }
 
   zoomToContent(): void {
@@ -584,6 +628,7 @@ export class CanvasView {
     if (this.viewDirty) {
       this.viewDirty = false;
       this.renderer.setViewport({ ...this.vp });
+      for (const g of this.docLayers) this.placeDocLayer(g);
       this.placePaper();
       this.placeBand();
       this.placeKeyCursor();
@@ -608,6 +653,15 @@ export class CanvasView {
       const [x, y] = this.toScreen(at);
       const r = 4.5;
       d = `M${x.toFixed(1)} ${(y + r).toFixed(1)}V${(y + HANDLE_STEM).toFixed(1)}M${(x + r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x - r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x + r).toFixed(1)} ${y.toFixed(1)}Z`;
+    }
+    if (this.doc_ && this.activated && OBJECT_HANDLE_TOOLS.has(this.toolId)) {
+      for (const h of objectHandles(this.doc, this.sel)) {
+        const [x, y] = this.toScreen(h.at);
+        const s = OBJECT_HANDLE_PX / 2;
+        d += h.kind === 'bend'
+          ? `M${(x + s).toFixed(1)} ${y.toFixed(1)}A${s} ${s} 0 1 0 ${(x - s).toFixed(1)} ${y.toFixed(1)}A${s} ${s} 0 1 0 ${(x + s).toFixed(1)} ${y.toFixed(1)}Z`
+          : `M${(x - s).toFixed(1)} ${(y - s).toFixed(1)}h${2 * s}v${2 * s}h${-2 * s}Z`;
+      }
     }
     if (this.handlePath.getAttribute('d') !== d) this.handlePath.setAttribute('d', d);
   }

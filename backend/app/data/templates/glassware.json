@@ -1,0 +1,126 @@
+{
+  "category": "glassware",
+  "name": "Glassware",
+  "order": 90,
+  "templates": [
+    {
+      "id": "round-bottom-flask", "name": "Round-bottom flask", "tags": ["flask", "RBF", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s2", "s1"] },
+        { "id": "s1", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 40, "h": 46, "path": "M12 0 L28 0 M14 0 L14 15.17 A16 16 0 1 0 26 15.17 L26 0", "stroke": { "width": 1 }, "fill": null },
+        { "id": "s2", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 40, "h": 46, "path": "M6.14 38 A16 16 0 0 0 33.86 38 Z", "stroke": null, "fill": { "type": "solid", "color": "#9fcbf5" }, "opacity": 0.7 }
+      ]
+    },
+    {
+      "id": "erlenmeyer-flask", "name": "Erlenmeyer flask", "tags": ["flask", "conical", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s2", "s1"] },
+        { "id": "s1", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 44, "h": 55, "path": "M16 0 L28 0 M18 0 L18 18 L3 50 Q1 55 6 55 L38 55 Q43 55 41 50 L26 18 L26 0", "stroke": { "width": 1 }, "fill": null },
+        { "id": "s2", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 44, "h": 55, "path": "M7.69 40 L36.31 40 L41 50 Q43 55 38 55 L6 55 Q1 55 3 50 Z", "stroke": null, "fill": { "type": "solid", "color": "#9fcbf5" }, "opacity": 0.7 }
+      ]
+    },
+    {
+      "id": "beaker", "name": "Beaker", "tags": ["beaker", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s2", "s1", "l1", "l2", "l3"] },
+        { "id": "s1", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 40, "h": 52, "path": "M0 0 Q3 1 4 4 L4 48 Q4 52 8 52 L36 52 Q40 52 40 48 L40 2", "stroke": { "width": 1 }, "fill": null },
+        { "id": "s2", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 40, "h": 52, "path": "M4 28 L40 28 L40 48 Q40 52 36 52 L8 52 Q4 52 4 48 Z", "stroke": null, "fill": { "type": "solid", "color": "#9fcbf5" }, "opacity": 0.7 },
+        { "id": "l1", "kind": "line", "points": [[30, 16], [36, 16]], "stroke": { "width": 0.6 } },
+        { "id": "l2", "kind": "line", "points": [[32, 24], [36, 24]], "stroke": { "width": 0.6 } },
+        { "id": "l3", "kind": "line", "points": [[30, 32], [36, 32]], "stroke": { "width": 0.6 } }
+      ]
+    },
+    {
+      "id": "test-tube", "name": "Test tube", "tags": ["tube", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s2", "s1"] },
+        { "id": "s1", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 14, "h": 48, "path": "M0 0 L2 0 L2 43 A5 5 0 0 0 12 43 L12 0 L14 0", "stroke": { "width": 1 }, "fill": null },
+        { "id": "s2", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 14, "h": 48, "path": "M2 32 L12 32 L12 43 A5 5 0 0 1 2 43 Z", "stroke": null, "fill": { "type": "solid", "color": "#9fcbf5" }, "opacity": 0.7 }
+      ]
+    },
+    {
+      "id": "graduated-cylinder", "name": "Graduated cylinder", "tags": ["cylinder", "measuring", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s3", "s1", "s2", "l1", "l2", "l3", "l4", "l5", "l6"] },
+        { "id": "s1", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 24, "h": 72, "path": "M2 0 Q5 0 5 3 L5 72 M19 72 L19 0", "stroke": { "width": 1 }, "fill": null },
+        { "id": "s2", "kind": "shape", "geom": "round_rect", "x": 0, "y": 72, "w": 24, "h": 6, "radius": 1.5, "stroke": { "width": 1 }, "fill": null },
+        { "id": "s3", "kind": "shape", "geom": "rect", "x": 5, "y": 40, "w": 14, "h": 32, "stroke": null, "fill": { "type": "solid", "color": "#9fcbf5" }, "opacity": 0.7 },
+        { "id": "l1", "kind": "line", "points": [[14, 12], [19, 12]], "stroke": { "width": 0.6 } },
+        { "id": "l2", "kind": "line", "points": [[16, 22], [19, 22]], "stroke": { "width": 0.6 } },
+        { "id": "l3", "kind": "line", "points": [[14, 32], [19, 32]], "stroke": { "width": 0.6 } },
+        { "id": "l4", "kind": "line", "points": [[16, 42], [19, 42]], "stroke": { "width": 0.6 } },
+        { "id": "l5", "kind": "line", "points": [[14, 52], [19, 52]], "stroke": { "width": 0.6 } },
+        { "id": "l6", "kind": "line", "points": [[16, 62], [19, 62]], "stroke": { "width": 0.6 } }
+      ]
+    },
+    {
+      "id": "separatory-funnel", "name": "Separatory funnel", "tags": ["funnel", "extraction", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s1", "s2", "s3", "l1"] },
+        { "id": "s1", "kind": "shape", "geom": "round_rect", "x": 15, "y": 0, "w": 10, "h": 6, "radius": 1.5, "stroke": { "width": 1 }, "fill": null },
+        { "id": "s2", "kind": "shape", "geom": "path", "x": 0, "y": 6, "w": 40, "h": 58, "path": "M17 0 L17 4 C2 12 0 40 17 52 L17 58 M23 58 L23 52 C40 40 38 12 23 4 L23 0", "stroke": { "width": 1 }, "fill": null },
+        { "id": "s3", "kind": "shape", "geom": "rect", "x": 11, "y": 64, "w": 18, "h": 4, "stroke": { "width": 1 }, "fill": null },
+        { "id": "l1", "kind": "line", "points": [[20, 68], [20, 92]], "stroke": { "width": 1.6 } }
+      ]
+    },
+    {
+      "id": "condenser", "name": "Condenser", "tags": ["condenser", "reflux", "distillation", "Liebig", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s1", "l1", "l2", "l3", "l4", "l5", "l6"] },
+        { "id": "s1", "kind": "shape", "geom": "round_rect", "x": 6, "y": 12, "w": 16, "h": 86, "radius": 3, "stroke": { "width": 1 }, "fill": null },
+        { "id": "l1", "kind": "line", "points": [[12, 0], [12, 110]], "stroke": { "width": 1 } },
+        { "id": "l2", "kind": "line", "points": [[16, 0], [16, 110]], "stroke": { "width": 1 } },
+        { "id": "l3", "kind": "line", "points": [[22, 20], [30, 20]], "stroke": { "width": 1 } },
+        { "id": "l4", "kind": "line", "points": [[22, 24], [30, 24]], "stroke": { "width": 1 } },
+        { "id": "l5", "kind": "line", "points": [[0, 86], [6, 86]], "stroke": { "width": 1 } },
+        { "id": "l6", "kind": "line", "points": [[0, 90], [6, 90]], "stroke": { "width": 1 } }
+      ]
+    },
+    {
+      "id": "filter-funnel", "name": "Filter funnel", "tags": ["funnel", "filtration", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s1", "l1"] },
+        { "id": "s1", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 40, "h": 50, "path": "M0 0 L40 0 M0 0 L17 22 L17 50 M40 0 L23 22 L23 50", "stroke": { "width": 1 }, "fill": null },
+        { "id": "l1", "kind": "line", "points": [[5, 2], [20, 19], [35, 2]], "stroke": { "width": 0.6, "dash": "dash" } }
+      ]
+    },
+    {
+      "id": "buchner-funnel", "name": "Buchner funnel", "tags": ["funnel", "vacuum filtration", "glassware", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s1", "l1"] },
+        { "id": "s1", "kind": "shape", "geom": "path", "x": 0, "y": 0, "w": 44, "h": 56, "path": "M0 0 L44 0 L44 4 Q44 22 26 24 L26 30 L24 30 L24 56 L20 56 L20 30 L18 30 L18 24 Q0 22 0 4 Z", "stroke": { "width": 1 }, "fill": null },
+        { "id": "l1", "kind": "line", "points": [[3, 14], [41, 14]], "stroke": { "width": 0.8, "dash": "dot" } }
+      ]
+    },
+    {
+      "id": "thermometer", "name": "Thermometer", "tags": ["thermometer", "temperature", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s1", "s3", "s2"] },
+        { "id": "s1", "kind": "shape", "geom": "round_rect", "x": 2, "y": 0, "w": 6, "h": 82, "radius": 3, "stroke": { "width": 1 }, "fill": null },
+        { "id": "s2", "kind": "shape", "geom": "ellipse", "x": 0, "y": 78, "w": 10, "h": 12, "stroke": { "width": 1 }, "fill": { "type": "solid", "color": "#d9534f" } },
+        { "id": "s3", "kind": "shape", "geom": "rect", "x": 4, "y": 34, "w": 2, "h": 46, "stroke": null, "fill": { "type": "solid", "color": "#d9534f" } }
+      ]
+    },
+    {
+      "id": "stirrer-hotplate", "name": "Stirrer hotplate", "tags": ["hotplate", "stirrer", "heating", "apparatus"],
+      "order": ["g1"],
+      "objects": [
+        { "id": "g1", "kind": "group", "children": ["s1", "s2", "s3", "s4"] },
+        { "id": "s1", "kind": "shape", "geom": "rect", "x": 0, "y": 0, "w": 70, "h": 4, "stroke": { "width": 1 }, "fill": null },
+        { "id": "s2", "kind": "shape", "geom": "round_rect", "x": 4, "y": 4, "w": 62, "h": 24, "radius": 3, "stroke": { "width": 1 }, "fill": null },
+        { "id": "s3", "kind": "shape", "geom": "ellipse", "x": 14, "y": 12, "w": 8, "h": 8, "stroke": { "width": 1 }, "fill": null },
+        { "id": "s4", "kind": "shape", "geom": "ellipse", "x": 48, "y": 12, "w": 8, "h": 8, "stroke": { "width": 1 }, "fill": null }
+      ]
+    }
+  ]
+}

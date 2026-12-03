@@ -42,5 +42,5 @@ Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tab
 ## Gate
 
 - [ ] `get_context` was the first call.
-- [ ] The plan uses only the six tools and the commands and extensions they report; nothing assumes the 0.8.0 drawing tools.
+- [ ] The plan uses only the fourteen tools in the pack root's `references/tools.md` and the commands and extensions they report; nothing assumes the 0.8.0 drawing tools.
 - [ ] No change was attempted after a refusal.

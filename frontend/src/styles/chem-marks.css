@@ -1,0 +1,29 @@
+.fc-canvas .fc-layer-stereo,
+.fc-canvas .fc-chem-mark {
+  pointer-events: none;
+}
+
+.fc-canvas .fc-mk {
+  white-space: pre;
+  dominant-baseline: alphabetic;
+}
+
+.fc-canvas .fc-mk-cip {
+  letter-spacing: 0.01em;
+}
+
+.fc-canvas .fc-mk-group,
+.fc-canvas .fc-mk-flag {
+  font-weight: 600;
+}
+
+.fc-canvas .fc-mk-query,
+.fc-canvas .fc-mk-qbond,
+.fc-canvas .fc-mk-rgdef,
+.fc-canvas .fc-mk-rglabel {
+  font-weight: 500;
+}
+
+.fc-canvas .fc-mk-attach {
+  stroke-width: max(var(--fc-lw, 0.6px), calc(1px / var(--fc-zoom)));
+}

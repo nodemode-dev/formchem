@@ -3,7 +3,7 @@ export const SVG_NS = 'http://www.w3.org/2000/svg';
 export type Attrs = Record<string, string>;
 
 export interface SpanSpec { a: Attrs; text: string }
-export interface NodeSpec { tag: string; a: Attrs; spans?: SpanSpec[] }
+export interface NodeSpec { tag: string; a: Attrs; spans?: SpanSpec[]; kids?: NodeSpec[] }
 
 export function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs?: Attrs): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVG_NS, tag);
@@ -49,6 +49,7 @@ export function patchChildren(group: Element, specs: readonly NodeSpec[]): void 
     setAttrs(node, spec.a, ATTRS.get(node));
     ATTRS.set(node, spec.a);
     if (spec.spans) patchSpans(node, spec.spans);
+    else if (spec.kids || node.children.length) patchChildren(node, spec.kids ?? []);
     i++;
   }
   while (group.children.length > i) group.lastChild!.remove();

@@ -1,3 +1,5 @@
+import asyncio
+import copy
 import json
 import time
 import uuid
@@ -21,27 +23,32 @@ LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
 INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, running on this computer; the person watches it in the FormChem window. "
                 "Drawings exist: get_context lists the documents open in the window (id, title, path, unsaved changes, revision, fragments, formula). "
                 f"Change them through run_command with the window's own commands (list_commands first; insert-smiles {{smiles}} adds a structure, clean-structure, align and the rest act on the person's selection) "
-                f"and through Form extensions; dedicated drawing tools for agents arrive in {DRAWING_FROM}. "
+                "and through Form extensions. Reaction tools work on a drawing directly: perceive_reactions and map_reaction write the reaction steps and the atom mapping (one undo step each); "
+                "export_reaction and reaction_stoichiometry read them. Analysis tools read a drawing: properties, check_structure, stereo (CIP labels and enhanced stereo groups) and substructure (SMARTS or a drawn query). "
+                f"Tools that add atoms and bonds by id arrive in {DRAWING_FROM}. "
                 "Workflow: get_context first; list_commands and run_command reach the window's menu commands; extensions_list and extension_command reach Form extensions; "
                 "handoff {state: ready or question, note} tells the person where your work stands in the window. Commands, extensions and a handoff change what the person sees, "
                 "so the first one asks the person in the window to allow agents. Details: resource formchem://guide.")
 WORKFLOW = [
     "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
     "2. list_commands {text} -> command ids; run_command {id} runs one in the window as the person's click would",
-    "3. extensions_list -> Form extensions and their commands; extension_command {id, command} runs one in the window",
-    "4. handoff {state: ready, note} when you are done; state question when you need the person's input",
+    "3. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: properties, check_structure, stereo, substructure",
+    "4. extensions_list -> Form extensions and their commands; extension_command {id, command} runs one in the window",
+    "5. handoff {state: ready, note} when you are done; state question when you need the person's input",
 ]
 GUIDE = f"""# FormChem agent guide
 
 FormChem is a chemical structure drawing suite and a member of the FormAI family. The engine on this computer serves this MCP server; the person works in the FormChem window and sees every change there.
 
 ## What exists in this version
-FormChem {config.VERSION} draws. Drawings are documents the engine owns (docs/FORMAT.md): the person opens them in the window, draws on the canvas with the tool rail and hover keys, and the engine's chemistry (RDKit) works out SMILES, InChIKey, formula, masses and elemental analysis after every change, shown in the Analysis panel. Files in molfile, SDF, RXN, SMILES, CML and CDXML open as new drawings.
+FormChem {config.VERSION} draws. Drawings are documents the engine owns (docs/FORMAT.md): the person opens them in the window, draws on the canvas with the tool rail and hover keys, and the engine's chemistry (RDKit) works out SMILES, InChIKey, formula, masses, elemental analysis and CIP labels after every change, shown in the Analysis panel with the calculated properties and the isotope pattern. Drawings hold reaction schemes with perceived or hand-set roles, stereo groups, query atoms and bonds, abbreviations and R-group definitions. Files in molfile, SDF, RXN, SMILES, CML and CDXML open as new drawings.
 
 How an agent changes a drawing today:
-- run_command with the window's own commands, the same ones the menus run. Call list_commands first: it gives each id, its params and whether it is on right now. insert-smiles {{"smiles": "c1ccccc1O"}} adds a structure to the active drawing (or a new one) and selects it; new-document, open-recent {{"path"}}, save, undo, redo, select-all, delete, duplicate, flip-horizontal, flip-vertical, rotate-90, align-*, distribute-*, clean-structure, layout-structure, check-structure and the zoom commands act on the active drawing and the person's selection. Each command is one undo step.
+- run_command with the window's own commands, the same ones the menus run. Call list_commands first: it gives each id, its params and whether it is on right now. insert-smiles {{"smiles": "c1ccccc1O"}} adds a structure to the active drawing (or a new one) and selects it; new-document, open-recent {{"path"}}, save, undo, redo, select-all, delete, duplicate, flip-horizontal, flip-vertical, rotate-90, align-*, distribute-*, clean-structure, layout-structure, check-structure and the zoom commands act on the active drawing and the person's selection. Chemistry commands work the same way: add-hydrogens, remove-hydrogens, expand-abbreviation, contract-abbreviation, assign-wedges, set-stereo-group-and, set-atom-list, define-rgroup, enumerate-markush, set-reaction-roles {{"role", "objects"}}, copy-smarts and compute-properties. Each command is one undo step.
+- The reaction tools below write reaction steps and atom mapping straight into a drawing and read reactions and stoichiometry back.
+- The analysis tools below read a drawing: properties, the structure check, CIP stereo and substructure hits. They never change it.
 - Form extensions, through extension_command: an extension may read the drawing and apply transactions to it.
-Dedicated drawing tools for agents (adding atoms and bonds by id, reading the document directly) arrive in {DRAWING_FROM}. Until then, say plainly what you can do with the commands above.
+Tools that add atoms and bonds by id and read the whole document arrive in {DRAWING_FROM}. Until then, say plainly what you can do with the commands and tools above.
 
 ## Tools
 - get_context: app, version, whether a window is open, whether agents are allowed, the documents open in the window (id, title, path, unsaved changes, revision, fragment count, formula), the size of the command catalogue and your last handoff. Call it first.
@@ -50,6 +57,14 @@ Dedicated drawing tools for agents (adding atoms and bonds by id, reading the do
 - extensions_list: the Form extensions FormChem found (installed by FormPortal or run from a folder by form.ext), their state and their commands.
 - extension_command {{id, command, args?}}: runs a command an extension contributes, in the open window. The window asks the person to allow the extension the first time.
 - handoff {{state?, note?}}: tells the person where your work stands: working, ready (done, for them to look at), question (you need their input; say what in note) or clear. It shows in the window. With no state it lists the current handoffs.
+- perceive_reactions {{doc?, page?}}: works out the reaction steps from the arrows and the structures around them and writes them to the drawing (one undo step); steps set by hand are kept. Returns reaction and step ids.
+- map_reaction {{doc?, reaction?, step?, mode?}}: maps reactant atoms to product atoms and marks broken, formed and changed bonds (one undo step); mode clear removes the mapping.
+- export_reaction {{doc?, reaction?, step?, format?}}: a step as reaction SMILES or RXN (V2000 or V3000). Read only.
+- reaction_stoichiometry {{doc?, reaction?, step?}}: moles, equivalents, masses, volumes, limiting reagent and yields from the amounts in the step's grid, with the balance check. Read only.
+- properties {{doc?, object?}}: drug-like properties per fragment (cLogP, TPSA, donors, acceptors, rotatable bonds, rings, Lipinski, Veber), each with the RDKit method behind it. Read only.
+- check_structure {{doc?, object?, query?}}: the structure check: issues with a code, a severity and the atom and bond ids. Read only.
+- stereo {{doc?, object?}}: stereocentres, double bonds and axes with CIP labels, defined or not, and their enhanced stereo groups. Read only.
+- substructure {{doc?, smarts | query_object, objects?, chirality?, max_hits?}}: substructure hits across the drawing's fragments by atom and bond id. Read only.
 
 ## Asking the person
 run_command, extension_command and handoff with a state change what the person sees, so the first such call from an agent asks the person in the FormChem window: Deny, Allow once or Always allow. With no window open there is nobody to ask, and the call is refused with a sentence saying so. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
@@ -83,7 +98,8 @@ def _tool(name: str, description: str, props: dict, required: list[str] | None =
 _S = {"type": "string"}
 TOOLS = [
     _tool("get_context", "FormChem's version, whether a window is open, whether agents are allowed, the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula), "
-          f"the command catalogue size and your last handoff. Change drawings with run_command and the window's commands; dedicated drawing tools arrive in {DRAWING_FROM}.", {}, read=True),
+          f"the command catalogue size and your last handoff. Change drawings with run_command and the window's commands; perceive_reactions and map_reaction write reactions; "
+          f"properties, check_structure, stereo and substructure read chemistry; tools that add atoms and bonds by id arrive in {DRAWING_FROM}.", {}, read=True),
     _tool("list_commands", "The window's command catalogue, the same commands as the menus, title bar and palette: id, label, group and what it does; commands of a later version are listed as off. "
           "text narrows by words (all must match), group by one group; id returns one command in full.",
           {"text": _S, "group": _S, "id": _S, "limit": {"type": "integer", "description": "Most rows to return (default 60)"}}, read=True),
@@ -99,9 +115,38 @@ TOOLS = [
     _tool("handoff", "Tells the person where your work stands: working (still on it), ready (done, for them to look at) or question (you need their input, say what in note); clear removes your handoff. "
           "It shows in the FormChem window. With no state, lists the current handoffs.",
           {"state": {"type": "string", "enum": list(HANDOFF_STATES)}, "note": {"type": "string", "description": "One short line for the person"}}),
+    _tool("perceive_reactions", "Works out the reaction steps of a drawing from where its structures sit around the reaction arrows (before the tail: reactants, after the head: products, beside the arrow: agents and conditions text; "
+          "plus signs join) and writes them to the drawing as one undo step. Steps someone set by hand are kept. Returns every reaction with its step ids.",
+          {"doc": {"type": "string", "description": "Drawing id from get_context; may be left out when one drawing is open"}, "page": {"type": "string", "description": "Page id; all pages when left out"}}),
+    _tool("map_reaction", "Maps the atoms of one reaction step (reactant atom to product atom numbers) and marks the bonds broken, formed or changed in order, as one undo step. "
+          "mode discard (default) maps from scratch, keep keeps the numbers already drawn, alter may change them, clear removes the mapping.",
+          {"doc": {"type": "string"}, "reaction": {"type": "string", "description": "Reaction id from perceive_reactions; the first reaction when left out"},
+           "step": {"type": "string", "description": "Step id; the first step when left out"}, "mode": {"type": "string", "enum": ["discard", "keep", "alter", "clear"]}}),
+    _tool("export_reaction", "One reaction step as reaction SMILES (format smiles) or an RXN file (rxn for V2000, rxnv3000), with its map numbers. Does not change the drawing.",
+          {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}, "format": {"type": "string", "enum": ["smiles", "rxn", "rxnv3000"]}}, read=True),
+    _tool("reaction_stoichiometry", "The stoichiometry of one reaction step worked out from the amounts the person typed in its grid and the molecular weights: moles, equivalents, masses, volumes, "
+          "the limiting reagent, theoretical yields and the percent yield, plus the balance check. Does not change the drawing.",
+          {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}}, read=True),
+    _tool("properties", "Drug-like properties of the structures in an open drawing, per fragment: formula, MW, exact mass, cLogP and molar refractivity (Crippen), TPSA, H-bond donors and acceptors, "
+          "rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis; every value names the RDKit method behind it.",
+          {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"}},
+          read=True),
+    _tool("check_structure", "Checks the structures of an open drawing: valence errors, unusual charges, wedge problems, overlapping or crossing atoms and bonds, uncommon isotopes, query features in a plain drawing "
+          "and R-group gaps; each issue has a code, a severity (error, warning, info) and the atom and bond ids it concerns.",
+          {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"},
+           "query": {"type": "boolean", "description": "True when the drawing is a search query, so query features are not reported"}}, read=True),
+    _tool("stereo", "Stereochemistry of an open drawing per fragment: each stereocentre, stereogenic double bond and axis with its CIP label (R, S, r, s, E, Z, M, P), whether it is defined, undefined or unknown, "
+          "its enhanced stereo group (abs, and1, or1) and the CXSMILES that carries the groups.",
+          {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"}},
+          read=True),
+    _tool("substructure", "Searches the fragments of an open drawing for a substructure given as SMARTS or as a query fragment drawn in the same drawing; returns every hit with its fragment id and the matched atom and bond ids.",
+          {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "smarts": {"type": "string", "description": "SMARTS pattern, such as C(=O)[OH]"},
+           "query_object": {"type": "string", "description": "A fragment of the drawing to use as the query instead of smarts"},
+           "objects": {"type": "array", "items": {"type": "string"}, "description": "Fragment ids to search; absent: all"},
+           "chirality": {"type": "boolean"}, "max_hits": {"type": "integer", "description": "Most hits to return (default 1000)"}}, read=True),
 ]
 NAMES = {t["name"] for t in TOOLS}
-MUTATING = {"run_command", "extension_command"}
+MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -221,7 +266,8 @@ async def t_get_context(a: Agent, args: dict) -> dict:
         lines.append("Agents: " + ("blocked by the person (Preferences)" if blocked else "allowed" if allowed else "not yet allowed (your first change asks the person in the window)"))
     docs = _documents()
     if docs:
-        lines.append(f"Documents: {len(docs)} open in the window (change them with run_command and the window's commands; dedicated drawing tools arrive in {DRAWING_FROM})")
+        lines.append(f"Documents: {len(docs)} open in the window (change them with run_command and the window's commands, write reactions with perceive_reactions and map_reaction, "
+                     f"read them with export_reaction, reaction_stoichiometry, properties, check_structure, stereo and substructure; atom and bond tools arrive in {DRAWING_FROM})")
         lines.extend(_document_line(d) for d in docs)
     else:
         lines.append("Documents: none open (run_command new-document, insert-smiles {smiles} or open-recent {path} opens one)")
@@ -337,6 +383,213 @@ async def t_handoff(a: Agent, args: dict) -> dict:
         return _ok(f"Handoff {state}{(': ' + _clip(note, 120)) if note else ''}. {shown}", {"handoff": entry, "shown": bridge.window_connected()})
     items = _handoff_list()
     return _ok("\n".join(_handoff_line(h) for h in items) if items else "No handoff from any agent.", {"handoffs": items})
+
+
+def _drawing(args: dict) -> tuple[str, dict]:
+    from app.services.store import STORE
+    wanted = str(args.get("doc") or "").strip()
+    if not wanted:
+        open_ids = list(STORE.sessions)
+        if len(open_ids) != 1:
+            raise ToolError("Give doc, a drawing id from get_context." if open_ids else "No drawing is open. Open or create one first (run_command new-document or open-recent).")
+        wanted = open_ids[0]
+    try:
+        s = STORE.get(wanted)
+    except KeyError:
+        raise ToolError(f"No open drawing has the id {wanted}. get_context lists the open drawings.") from None
+    with s.lock:
+        return wanted, copy.deepcopy(s.doc)
+
+
+def _reaction_step(doc: dict, args: dict) -> tuple[dict, dict, dict]:
+    from app.services.chem import reactions
+    try:
+        return reactions.find_step(doc, str(args.get("reaction") or "") or None, str(args.get("step") or "") or None)
+    except reactions.ReactionError as exc:
+        raise ToolError(f"{exc} perceive_reactions lists the reactions and their step ids.") from None
+
+
+async def _apply(a: Agent, doc_id: str, label: str, ops: list[dict]) -> dict | None:
+    from app.services import ops as opsmod
+    from app.services.store import STORE
+    if not ops:
+        return None
+    try:
+        return await STORE.apply(doc_id, {"label": label, "ops": ops}, "agent", agent=a.name)
+    except opsmod.OpError as exc:
+        raise ToolError(f"The drawing refused the change: {exc}. Call get_context and try again.") from None
+
+
+async def t_perceive_reactions(a: Agent, args: dict) -> dict:
+    from app.services.chem import reactions
+    doc_id, doc = _drawing(args)
+    page = str(args.get("page") or "").strip()
+    try:
+        ops, summaries = await asyncio.to_thread(reactions.perceive_ops, doc, [page] if page else None)
+    except reactions.ReactionError as exc:
+        raise ToolError(str(exc)) from None
+    done = await _apply(a, doc_id, "Perceive reactions", ops)
+    _, after = _drawing({"doc": doc_id})
+    lines = [f"{'Wrote' if done else 'No change to'} the reactions of {doc_id}" + (f" (rev {done['rev']}, one undo step)." if done else ".")]
+    listing = []
+    for p in after.get("pages") or []:
+        for r in p.get("reactions") or []:
+            for n, st in enumerate(r.get("steps") or []):
+                lines.append(f"- reaction {r['id']} step {n + 1} {st['id']}{' (set by hand)' if st.get('explicit') else ''}: "
+                             f"{' + '.join(st.get('reactants') or []) or 'nothing'} -> {' + '.join(st.get('products') or []) or 'nothing'}"
+                             + (f" · agents {', '.join(st['agents'])}" if st.get("agents") else "") + (f" · conditions {', '.join(st['conditions'])}" if st.get("conditions") else ""))
+            listing.append({"page": p.get("id"), **r})
+    if not listing:
+        lines.append("No reaction arrow has structures before or after it.")
+    return _ok("\n".join(lines), {"doc": doc_id, "changed": bool(done), "rev": done["rev"] if done else None, "summary": summaries, "reactions": listing})
+
+
+async def t_map_reaction(a: Agent, args: dict) -> dict:
+    from app.services.chem import mapping, reactions
+    doc_id, doc = _drawing(args)
+    _, reaction, step = _reaction_step(doc, args)
+    mode = str(args.get("mode") or "discard")
+    try:
+        ops, info = await asyncio.to_thread(mapping.map_ops, doc, step, mode)
+    except reactions.ReactionError as exc:
+        raise ToolError(str(exc)) from None
+    done = await _apply(a, doc_id, "Clear mapping" if mode == "clear" else "Map atoms", ops)
+    if mode == "clear":
+        text = f"Cleared {info['cleared']} map numbers in step {step['id']}." if done else f"Step {step['id']} had no map numbers."
+    else:
+        c = info.get("centres") or {}
+        text = (f"Mapped step {step['id']} of reaction {reaction['id']}: {info['quality']}, {info['mapped']} map numbers; "
+                f"{c.get('broken', 0)} bonds broken, {c.get('formed', 0)} formed, {c.get('order', 0)} changed in order." + ("" if done else " The drawing already showed this mapping."))
+    return _ok(text, {"doc": doc_id, "reaction": reaction["id"], "step": step["id"], "changed": bool(done), "rev": done["rev"] if done else None, "mapping": info})
+
+
+async def t_export_reaction(a: Agent, args: dict) -> dict:
+    from app.services.chem import reactions, rxnio
+    doc_id, doc = _drawing(args)
+    _, reaction, step = _reaction_step(doc, args)
+    fmt = str(args.get("format") or "smiles")
+    try:
+        text, warnings = rxnio.export_step(doc, step, fmt, str(doc.get("title") or ""))
+    except reactions.ReactionError as exc:
+        raise ToolError(str(exc)) from None
+    notes = "".join(f"\nNote: {w['text']}" for w in warnings)
+    return _ok(text + notes, {"doc": doc_id, "reaction": reaction["id"], "step": step["id"], "format": fmt, "text": text, "warnings": warnings})
+
+
+async def t_reaction_stoichiometry(a: Agent, args: dict) -> dict:
+    from app.services.chem import balance, stoich
+    from app.services.store import STORE
+    doc_id, doc = _drawing(args)
+    _, reaction, step = _reaction_step(doc, args)
+    derived = await asyncio.to_thread(STORE.derive_now, doc_id)
+    view = stoich.compute(doc, reaction, step, derived)
+    checked = balance.check(doc, step)
+    lines = [f"Step {step['id']} of reaction {reaction['id']}" + (f", limiting reagent {view['limiting']}" if view["limiting"] else "") + ":"]
+    for r in view["rows"]:
+        parts = [r["role"], r["label"], f"MW {r['mw']:.2f}" if r["mw"] else "MW unknown"]
+        if r.get("equiv"):
+            parts.append(f"{stoich.sig3(r['equiv'])} equiv")
+        for value in (stoich.amount_text(r["mmol"]), stoich.mass_text(r["mass_mg"]), stoich.volume_text(r.get("volume_ml"))):
+            if value:
+                parts.append(value)
+        if r.get("yield_pct") is not None:
+            parts.append(f"yield {r['yield_pct']:.1f}%")
+        lines.append("- " + " · ".join(parts))
+    lines.append("Balanced." if checked["balanced"] else "Not balanced.")
+    lines.extend(f"Note: {w['text']}" for w in view["warnings"] + checked["warnings"])
+    return _ok("\n".join(lines), {"doc": doc_id, "stoich": view, "check": checked})
+
+
+def _analysis_source(args: dict, single: bool = False, keep: tuple = ()):
+    from fastapi import HTTPException
+    from app.routers import analysis
+    doc = str(args.get("doc") or "").strip()
+    if not doc:
+        docs = _documents()
+        if len(docs) != 1:
+            raise ToolError("Give doc, a document id from get_context." if docs else "No drawing is open. Open one in the FormChem window, then retry.")
+        doc = docs[0]["id"]
+    body = {"doc": doc, **{k: args[k] for k in ("object", *keep) if args.get(k) is not None}}
+    try:
+        return analysis.source(body, single), body
+    except HTTPException as exc:
+        raise ToolError(str(exc.detail)) from None
+
+
+async def _per_fragment(args: dict, fn) -> dict:
+    from app.routers import analysis
+    src, _ = _analysis_source(args)
+    if not src.fragments:
+        raise ToolError("This drawing has no structures yet.")
+    return await asyncio.to_thread(analysis._each, src, lambda f: fn(f, src))
+
+
+async def t_properties(a: Agent, args: dict) -> dict:
+    from app.services.chem import props
+    out = await _per_fragment(args, lambda f, src: props.compute(f, src.expansions))
+    lines = []
+    for fid, r in out["fragments"].items():
+        if "error" in r:
+            lines.append(f"{fid}: {r['error']}")
+            continue
+        v = r["values"]
+        lines.append(f"{fid}: {v['formula']} · MW {v['mw']} · exact {v['exact_mass']} · cLogP {v['clogp']} (Crippen.MolLogP) · MR {v['mr']} · TPSA {v['tpsa']} · HBD {v['hbd']} · HBA {v['hba']} · "
+                     f"rotatable {v['rotatable_bonds']} · rings {v['rings']} ({v['aromatic_rings']} aromatic) · Fsp3 {v['fraction_csp3']} · Lipinski {'pass' if r['lipinski']['pass'] else 'fail'} "
+                     f"({r['lipinski']['violations']} violation{'' if r['lipinski']['violations'] == 1 else 's'}) · Veber {'pass' if r['veber']['pass'] else 'fail'}")
+    return _ok("\n".join(lines), out)
+
+
+async def t_check_structure(a: Agent, args: dict) -> dict:
+    from app.services.chem import check
+    is_query = args.get("query") is True
+    out = await _per_fragment(args, lambda f, src: check.check(f, src.expansions, src.members, is_query))
+    lines = []
+    for fid, r in out["fragments"].items():
+        if "error" in r:
+            lines.append(f"{fid}: {r['error']}")
+            continue
+        c = r["counts"]
+        lines.append(f"{fid}: {c['error']} error(s), {c['warning']} warning(s), {c['info']} note(s)")
+        lines.extend(f"  {i['severity']} {i['code']}: {_clip(i['text'], 160)}" + (f" atoms {', '.join(i['atoms'][:8])}" if i.get("atoms") else "")
+                     + (f" bonds {', '.join(i['bonds'][:8])}" if i.get("bonds") else "") for i in r["issues"])
+    return _ok("\n".join(lines), out)
+
+
+async def t_stereo(a: Agent, args: dict) -> dict:
+    from app.services.chem import stereo
+    out = await _per_fragment(args, lambda f, src: stereo.report(f, src.expansions))
+    lines = []
+    for fid, r in out["fragments"].items():
+        if "error" in r:
+            lines.append(f"{fid}: {r['error']}")
+            continue
+        parts = [f"{c['atom']} {c['label'] or '?'} ({c['state']}{', ' + c['group'] if c.get('group') else ''})" for c in r["centres"]]
+        parts += [f"{b['bond']} {b['label'] or '?'} ({b['state']})" for b in r["double_bonds"] + r["axes"]]
+        lines.append(f"{fid}: " + ("; ".join(parts) if parts else "no stereogenic units") + f" · {r['cxsmiles']}")
+    return _ok("\n".join(lines), out)
+
+
+async def t_substructure(a: Agent, args: dict) -> dict:
+    from app.services.chem import search
+    smarts = args.get("smarts")
+    named = args.get("query_object")
+    if not smarts and not named:
+        raise ToolError("Give smarts, or query_object (a fragment of the drawing drawn as the query).")
+    src, _ = _analysis_source(args, keep=("objects",))
+    pattern = None
+    if not smarts:
+        pattern = src.members.get(str(named))
+        if pattern is None:
+            raise ToolError(f"{named} is not a fragment of this drawing.")
+    targets = {k: f for k, f in src.fragments.items() if not pattern or k != pattern.get("id")}
+    limit = max(1, min(100_000, int(args.get("max_hits") or search.MAX_HITS)))
+    try:
+        out = await asyncio.to_thread(search.substructure, targets, pattern, str(smarts) if smarts else None, src.expansions, limit, args.get("chirality") is True)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    lines = [f"{out['count']} hit{'' if out['count'] == 1 else 's'}" + (" (more were cut off)" if out["truncated"] else "") + f" for {out['smarts']}"]
+    lines.extend(f"- {h['object']}: atoms {', '.join(h['atoms'][:12])}" for h in out["hits"][:50])
+    return _ok("\n".join(lines), out)
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:

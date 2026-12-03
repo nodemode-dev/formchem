@@ -40,6 +40,8 @@ class Conversion:
     wedged: list[int] = field(default_factory=list)
     wavy: list[int] = field(default_factory=list)
     either: list[int] = field(default_factory=list)
+    groups: list[tuple[str, int, list[int]]] = field(default_factory=list)
+    chiral: str | None = None
 
     def atom_id(self, idx: int) -> str:
         return self.owner[idx]
@@ -66,6 +68,13 @@ def _order_key(order: Any) -> Any:
     return order
 
 
+def _query_label(a: dict) -> str:
+    q = a.get("query") if isinstance(a.get("query"), dict) else {}
+    if q.get("list"):
+        return ("not" if q.get("not") else "") + "[" + ",".join(str(s) for s in q["list"]) + "]"
+    return str(q.get("generic") or "")
+
+
 def _new_atom(a: dict, conv: Conversion) -> Chem.Atom:
     aid = a["id"]
     el = a.get("element", "C")
@@ -79,11 +88,12 @@ def _new_atom(a: dict, conv: Conversion) -> Chem.Atom:
         conv.generic.append(aid)
     elif el == "*" or el not in ELEMENTS:
         atom = Chem.Atom(0)
-        label = a.get("label") or a.get("generic") or ""
+        asked = _query_label(a)
+        label = a.get("label") or a.get("generic") or asked
         if label:
             atom.SetProp("dummyLabel", label)
             atom.SetProp("atomLabel", label)
-        if a.get("generic") or label in ("R", "R'", "R''", "X", "Ar", "Alk", "Het", "Hal", "M", "G"):
+        if a.get("generic") or asked or label in ("R", "R'", "R''", "X", "Ar", "Alk", "Het", "Hal", "M", "G") or (el == "*" and label in (None, "", "*")):
             conv.generic.append(aid)
         else:
             conv.unknown.append(aid)
@@ -211,6 +221,7 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
             conv.warnings.append(warning("query_ignored", "Bond query features are not used for chemistry yet.", bonds=[bid]))
         _set_bond_stereo(conv, rb, bid, b.get("stereo") or "none")
         conv.bond_ids.append(bid)
+    _read_groups(conv, frag)
 
     conf = Chem.Conformer(conv.mol.GetNumAtoms())
     for i, (x, y) in enumerate(conv.pos):
@@ -221,6 +232,62 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
 
 
 WEDGE_DIRS = {"wedge": Chem.BondDir.BEGINWEDGE, "hollow": Chem.BondDir.BEGINWEDGE, "hash": Chem.BondDir.BEGINDASH}
+SG = Chem.StereoGroupType
+GROUP_TYPES = {"abs": SG.STEREO_ABSOLUTE, "and": SG.STEREO_AND, "or": SG.STEREO_OR}
+GROUP_KINDS = {v: k for k, v in GROUP_TYPES.items()}
+CHIRAL_FLAGS = ("absolute", "relative", "racemic")
+
+
+def _read_groups(conv: Conversion, frag: dict) -> None:
+    flag = frag.get("chiral")
+    conv.chiral = flag if flag in CHIRAL_FLAGS else None
+    seen: set[int] = set()
+    for i, g in enumerate(frag.get("stereo_groups") or []):
+        kind = g.get("kind") if isinstance(g, dict) else None
+        if kind not in GROUP_TYPES:
+            conv.warnings.append(warning("bad_stereo_group", f"Stereo group {i + 1} has no kind abs, and or or; it is ignored."))
+            continue
+        n = g.get("n") if isinstance(g.get("n"), int) and not isinstance(g.get("n"), bool) and g.get("n") > 0 else 0
+        idx = []
+        for aid in g.get("atoms") or []:
+            j = conv.index.get(aid) if isinstance(aid, str) else None
+            if j is None or not conv.drawn[j]:
+                continue
+            if j in seen:
+                conv.warnings.append(warning("stereo_group_overlap", "This atom is in more than one stereo group; the first group wins.", [aid]))
+                continue
+            seen.add(j)
+            idx.append(j)
+        if idx:
+            conv.groups.append((kind, n, idx))
+
+
+def apply_groups(conv: Conversion) -> None:
+    mol = conv.mol
+    centres = {a.GetIdx() for a in mol.GetAtoms() if a.GetChiralTag() in (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW)}
+    if conv.chiral == "absolute":
+        mol.SetIntProp("_MolFileChiralFlag", 1)
+    if not conv.groups and conv.chiral not in ("relative", "racemic"):
+        return
+    used = {k: {n for kind, n, _ in conv.groups if kind == k and n} for k in ("and", "or")}
+    out, grouped = [], set()
+    for kind, n, idx in conv.groups:
+        atoms = [i for i in idx if i in centres]
+        stray = [conv.owner[i] for i in idx if i not in centres]
+        if stray:
+            conv.warnings.append(warning("stereo_group_not_centre", "Atoms in a stereo group that are not defined stereocentres are left out of it.", stray))
+        if not atoms:
+            continue
+        if kind != "abs" and not n:
+            n = max(used[kind], default=0) + 1
+            used[kind].add(n)
+        grouped.update(atoms)
+        out.append(Chem.CreateStereoGroup(GROUP_TYPES[kind], mol, atoms, readId=n))
+    rest = sorted(centres - grouped)
+    if rest and conv.chiral in ("relative", "racemic"):
+        kind = "or" if conv.chiral == "relative" else "and"
+        out.append(Chem.CreateStereoGroup(GROUP_TYPES[kind], mol, rest, readId=max(used[kind], default=0) + 1))
+    mol.SetStereoGroups(out)
 
 
 def _set_bond_stereo(conv: Conversion, rb: Chem.Bond, bid: str, stereo: str) -> None:
@@ -333,6 +400,10 @@ def assign_stereo(conv: Conversion) -> None:
         if centre.GetChiralTag() == Chem.ChiralType.CHI_UNSPECIFIED and conv.bond_ids[bi]:
             conv.warnings.append(warning("misplaced_wedge", "The narrow end of this wedge is not at a stereocentre.",
                                          [conv.owner[centre.GetIdx()]], [conv.bond_ids[bi]]))
+    try:
+        apply_groups(conv)
+    except Exception as exc:
+        conv.problems.append({"code": "stereo_groups_failed", "text": str(exc)})
 
 
 def _wedges_from_mol(mol: Chem.Mol) -> dict[int, tuple[str, int]]:
@@ -469,8 +540,30 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
         if stereo:
             rec["stereo"] = stereo[0]
         frag["bonds"][bid] = rec
+    groups = groups_from_mol(mol, ids)
+    if groups:
+        frag["stereo_groups"] = groups
+    if mol.HasProp("_MolFileChiralFlag") and mol.GetIntProp("_MolFileChiralFlag") == 1:
+        frag["chiral"] = "absolute"
     _pin_hydrogens(mol, frag, ids)
     return frag
+
+
+def groups_from_mol(mol: Chem.Mol, ids: list[str]) -> list[dict]:
+    out: list[dict] = []
+    counters = {"and": 0, "or": 0}
+    for g in mol.GetStereoGroups():
+        kind = GROUP_KINDS.get(g.GetGroupType())
+        atoms = [ids[a.GetIdx()] for a in g.GetAtoms() if a.GetIdx() < len(ids)]
+        if kind is None or not atoms:
+            continue
+        rec: dict = {"kind": kind}
+        if kind != "abs":
+            counters[kind] += 1
+            rec["n"] = g.GetReadId() or g.GetWriteId() or counters[kind]
+        rec["atoms"] = atoms
+        out.append(rec)
+    return out
 
 
 def _pin_hydrogens(mol: Chem.Mol, frag: dict, ids: list[str]) -> None:

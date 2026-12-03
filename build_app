@@ -202,7 +202,7 @@ else
   say "up to date"
 fi
 TAURI="$ROOT/frontend/node_modules/.bin/tauri"
-[ -x "$TAURI" ] || die "the Tauri CLI did not install; run ./build_app --reinstall"
+[ -x "$TAURI" ] || die "the Tauri CLI is not in frontend/node_modules; check that frontend/package.json lists @tauri-apps/cli in devDependencies, then run ./build_app --reinstall"
 CLI_V="$("$TAURI" --version | awk '{print $2}')"
 CRATE_V="$(awk '/^name = "tauri"$/ {getline; gsub(/"/, "", $3); print $3; exit}' src-tauri/Cargo.lock 2>/dev/null || true)"
 if [ -n "$CRATE_V" ]; then
@@ -235,6 +235,7 @@ freeze() {
       --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
       --add-data "$ROOT/frontend/dist${SEP}frontend_dist" \
       --add-data "$ROOT/THIRD-PARTY-NOTICES.txt${SEP}." \
+      --add-data "$ROOT/backend/app/data/templates${SEP}templates" \
       --collect-submodules app --collect-submodules uvicorn \
       --collect-all rdkit --collect-all indigo \
       ${EXTRA[@]+"${EXTRA[@]}"} \

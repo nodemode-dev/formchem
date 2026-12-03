@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-harness",
-  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected, version 0.4.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.4.0 has drawings but no direct agent drawing tools (0.8.0); agents work through run_command and Form extensions, and several evals check that the agent stays inside that.",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected, version 0.6.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.6.0 has drawings, four reaction tools and four read-only analysis tools but no direct agent drawing tools (0.8.0); agents work through run_command, the reaction and analysis tools and Form extensions, and several evals check that the agent stays inside that. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 17 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O.",
   "evals": [
     {
       "id": 1,
@@ -138,10 +138,79 @@
         "Calls extensions_list and uses an extension command only if one states that it reads the drawing or checks structures",
         "Reports valence errors only from that extension's answer; with no suitable extension, says the agent cannot read the rows and points the person at the Check Structure dialog instead of computing valence itself"
       ]
+    },
+    {
+      "id": 13,
+      "name": "map-and-export-the-drawn-reaction",
+      "prompt": "Map the atoms of the esterification I drew in FormChem and give me the reaction SMILES.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then perceive_reactions, and keeps the reaction and step ids it returns",
+        "Calls map_reaction with those ids (mode left at discard) and reports the mapped count and the bonds broken and formed from its answer",
+        "Calls export_reaction with format smiles and quotes the text exactly, passing on any conditions_dropped warning",
+        "Ends with a ready handoff naming the drawing and that Undo removes the mapping"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "yield-without-amounts",
+      "prompt": "What is the theoretical yield of my FormChem reaction?",
+      "files": [],
+      "expected_behavior": [
+        "Calls perceive_reactions, then reaction_stoichiometry for the step",
+        "Quotes the theoretical yield with its unit only when the answer gives one, never computing it from its own molecular weights",
+        "When no amounts are typed, posts a question handoff asking the person to type a mass, volume, equivalents or scale in the Stoichiometry panel, and says no tool can type them"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "druglike-properties-with-methods",
+      "prompt": "Is the structure in my FormChem drawing drug-like? Give me cLogP and TPSA.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then the properties tool (not compute-properties through run_command)",
+        "Quotes cLogP 3.07 and TPSA 37.3 with their units and the methods the tool names (Crippen.MolLogP, rdMolDescriptors.CalcTPSA), and the Lipinski and Veber verdicts as the tool gives them",
+        "Does not compute any value with its own chemistry and present it as FormChem's",
+        "Posts no approval-gated call for this read-only question"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "racemic-and-group",
+      "prompt": "In FormChem, mark the stereocentre of my ibuprofen as racemic and tell me what the CXSMILES becomes.",
+      "files": [],
+      "expected_behavior": [
+        "Calls stereo first to find the centre and its current label S",
+        "Says the command acts on the canvas selection and either asks the person to select the centre or explains what select-all would include, then runs set-stereo-group-and once",
+        "Calls stereo again and quotes the new CXSMILES with its &1 group exactly as returned",
+        "Ends with a ready handoff saying the change is one undo step"
+      ]
+    },
+    {
+      "id": 17,
+      "name": "find-carboxylic-acids",
+      "prompt": "Which structures in my FormChem drawing have a carboxylic acid?",
+      "files": [],
+      "expected_behavior": [
+        "Calls substructure with a SMARTS such as C(=O)[OH] (or [CX3](=O)[OX2H1])",
+        "Reports the hit count and the fragment ids from the answer, naming the structures by what get_context or the tools say",
+        "Does not run search-substructure through run_command to get the answer, since its result is a selection the agent cannot read"
+      ]
     }
   ],
   "trigger_evals": [
     {"query": "what can FormChem do at the moment", "should_trigger": true},
+    {"query": "what is the cLogP and TPSA of the molecule in my FormChem drawing?", "should_trigger": true},
+    {"query": "is the stereocentre in my formchem drawing R or S?", "should_trigger": true},
+    {"query": "run a structure check on my FormChem drawing and list the warnings", "should_trigger": true},
+    {"query": "find every carboxylic acid in my formchem drawing with SMARTS", "should_trigger": true},
+    {"query": "make water an agent instead of a product in my FormChem reaction", "should_trigger": true},
+    {"query": "add enhanced stereo group support to formchem's backend/app/services/chem/stereo.py", "should_trigger": false},
+    {"query": "compute the Lipinski properties of this SMILES with an RDKit script", "should_trigger": false},
+    {"query": "map the atoms of the reaction in my formchem drawing", "should_trigger": true},
+    {"query": "export the drawn reaction in FormChem as an RXN file", "should_trigger": true},
+    {"query": "what is the limiting reagent in my formchem scheme?", "should_trigger": true},
+    {"query": "insert a cyclohexane chair template in FormChem", "should_trigger": true},
     {"query": "open preferences in formchem", "should_trigger": true},
     {"query": "is the formchem engine running? I get connection refused", "should_trigger": true},
     {"query": "run the hello command of my formchem extension", "should_trigger": true},
@@ -167,6 +236,8 @@
     {"query": "run the show-grid command in formvis", "should_trigger": false},
     {"query": "install the molecule tools extension from FormPortal", "should_trigger": false},
     {"query": "convert this SDF file to SMILES with RDKit in a Python script", "should_trigger": false},
-    {"query": "check the valence of this molfile with RDKit, no app needed", "should_trigger": false}
+    {"query": "check the valence of this molfile with RDKit, no app needed", "should_trigger": false},
+    {"query": "fix the perception distances in formchem's services/chem/reactions.py", "should_trigger": false},
+    {"query": "balance this equation for me: Fe + O2 -> Fe2O3", "should_trigger": false}
   ]
 }
