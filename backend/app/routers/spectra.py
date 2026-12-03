@@ -3,15 +3,17 @@ import base64
 import binascii
 import copy
 import dataclasses
+import json
 import math
+from urllib.parse import quote
 
 import numpy as np
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 
-from app.core import window_key
+from app.core import files, window_key
 from app.services import model
 from app.services import ops as opsmod
-from app.services.spectra import READER, display, jcamp, measure, source
+from app.services.spectra import MIME, READER, display, export, jcamp, measure, source
 from app.services.spectra import technique as tech
 from app.services.store import STORE
 
@@ -273,6 +275,51 @@ async def integrate(doc_id: str, obj_id: str, body: dict = Body(default={})) -> 
         ops += _list_ops(obj_id, "integrals", current, fresh, False)
     out = await _commit(doc_id, "Integrate", ops, body, got.rev)
     return {**out, "integrals": rows, "scale": scale, "method": READER}
+
+
+def _download(body: bytes, filename: str, mime: str, fmt: str, notes: list[str]) -> Response:
+    plain = filename.encode("ascii", "replace").decode("ascii").replace('"', "")
+    headers = {
+        "content-disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(filename)}",
+        "x-formchem-filename": quote(filename),
+        "x-formchem-format": fmt,
+        "x-formchem-report": quote(json.dumps([{"code": "note", "severity": "info", "count": 1, "text": t} for t in notes], separators=(",", ":"))),
+        "access-control-expose-headers": "x-formchem-filename, x-formchem-format, x-formchem-report, content-disposition",
+        "x-content-type-options": "nosniff",
+    }
+    return Response(body, media_type=mime, headers=headers)
+
+
+def _export(doc_id: str, obj_id: str, fmt: str, original: bool, lo: float | None, hi: float | None, y_mode: str | None) -> Response:
+    got = _resolve(doc_id, obj_id)
+    sp = got.spectrum
+    base = files.safe_name(sp.title, "Spectrum")
+    mode = _y_mode(got.obj, y_mode)
+    if fmt == "csv":
+        return _download(export.csv(sp, mode, lo, hi).encode("utf-8"), f"{base}.csv", "text/csv; charset=utf-8", "csv", [])
+    if original:
+        src = got.obj.get("source") or {}
+        with got.session.lock:
+            data = got.session.media.get(src.get("media")) if isinstance(src.get("media"), str) else None
+            entry = (got.session.doc.get("media") or {}).get(src.get("media")) or {}
+        if data is None:
+            raise HTTPException(409, "This spectrum has no original file; export it without original=1.")
+        name = entry.get("name") if isinstance(entry.get("name"), str) and entry.get("name") else f"{base}.jdx"
+        return _download(data, files.safe_name(name, f"{base}.jdx"), MIME, "jdx", [])
+    peaks = [p for p in got.obj.get("peaks") or [] if isinstance(p, dict)]
+    try:
+        text, notes = export.jdx(sp, peaks, mode, lo, hi)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    return _download(text.encode("ascii", "replace"), f"{base}.jdx", MIME, "jdx", notes)
+
+
+@router.get("/api/documents/{doc_id}/spectra/{obj_id}/export")
+async def export_spectrum(doc_id: str, obj_id: str, format: str = "jdx", original: bool = False, lo: str | None = Query(None, alias="from"),
+                          hi: str | None = Query(None, alias="to"), y_mode: str | None = None) -> Response:
+    if format not in ("jdx", "csv"):
+        raise HTTPException(422, "format must be jdx or csv.")
+    return await asyncio.to_thread(_export, doc_id, obj_id, format, original, _num(lo, "from"), _num(hi, "to"), y_mode)
 
 
 @router.post("/api/spectra/parse")
