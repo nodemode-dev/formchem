@@ -80,7 +80,7 @@ async function predict(view: CanvasView, nucleus: NmrNucleus, params?: Record<st
     if (box) view.reveal(box);
   }
   const p = done.prediction;
-  toast(`${t(nucleus === '1H' ? 'Predicted 1H NMR spectrum added' : 'Predicted 13C NMR spectrum added')} (${how(p)})`);
+  toast(nucleus === '1H' ? t(`Predicted 1H NMR spectrum added (${how(p)})`) : t(`Predicted 13C NMR spectrum added (${how(p)})`));
   return [`Added predicted ${nucleus} NMR spectrum ${done.id} for ${frag} (${how(p)}, ${p.frequency} MHz).`, p.journal, ...p.warnings.map((w) => `Note: ${w.text}`)].join('\n');
 }
 
@@ -89,7 +89,7 @@ async function refresh(view: CanvasView, params?: Record<string, unknown>): Prom
   const obj = predictedOf(view, params);
   if (!client || !obj) throw new Error(NEED_PREDICTED);
   const done = await nmrApi.refresh(client.id, obj.id);
-  const text = done.changed ? `${t('Predicted spectrum refreshed')} (${how(done.prediction)})` : t('The predicted spectrum is up to date.');
+  const text = done.changed ? t(`Predicted spectrum refreshed (${how(done.prediction)})`) : t('The predicted spectrum is up to date.');
   toast(text);
   return done.changed ? `Refreshed ${obj.id} (${how(done.prediction)}).\n${done.prediction.journal}` : `${obj.id} was already up to date.`;
 }
@@ -109,7 +109,9 @@ export function registerNmrCommands(deps: NmrCommandDeps): () => void {
   };
   const predictDef = (nucleus: NmrNucleus, id: string, label: string): CommandDef => ({
     id, label: () => t(label), group: 'Analysis', icon: 'spectrum', mutates: true,
-    description: `Adds a predicted ${nucleus} NMR spectrum of the selected structure beside it, as one undo step: a spectrum object computed by FormChem's own increment rules (no shift database), whose ${nucleus === '1H' ? 'multiplets and integrals' : 'peaks'} are linked to the structure's atoms, titled with the method, version and frequency. The curve is recomputed from the structure, never stored.`,
+    description: nucleus === '1H'
+      ? 'Adds a predicted 1H NMR spectrum of the selected structure beside it, as one undo step: a spectrum object computed by FormChem\'s own increment rules (no shift database), whose multiplets and integrals are linked to the structure\'s atoms, titled with the method, version and frequency. The curve is recomputed from the structure, never stored.'
+      : 'Adds a predicted 13C NMR spectrum of the selected structure beside it, as one undo step: a spectrum object computed by FormChem\'s own increment rules (no shift database), whose peaks are linked to the structure\'s atoms, titled with the method, version and frequency. The curve is recomputed from the structure, never stored.',
     params, when: NEED_STRUCTURE, enabled: () => open() && !!structureOf(view),
     run: run('Could not predict the spectrum', (p) => predict(view, nucleus, p)),
   });
