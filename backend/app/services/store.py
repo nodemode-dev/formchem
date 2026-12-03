@@ -18,6 +18,7 @@ HISTORY_LIMIT = 500
 DRAWINGS = "Drawings"
 LABEL_LIMIT = 120
 OUTSIDE_ORIGINS = ("user", "agent", "system")
+AFTER_CHANGE: list = []
 log = logging.getLogger("formchem.store")
 
 
@@ -441,6 +442,11 @@ class Store:
             if agent:
                 message["agent"] = agent
         await HUB.broadcast_all(message)
+        for hook in list(AFTER_CHANGE):
+            try:
+                await hook(doc_id, result)
+            except Exception:
+                log.exception("a change hook failed for %s", doc_id)
         self.schedule_derive(s)
         history.after_change(s, result["tx"].get("origin", "user"))
 
