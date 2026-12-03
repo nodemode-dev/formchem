@@ -1,9 +1,8 @@
 import re
 
 from rdkit import Chem
-from rdkit.Chem import rdDepictor
 
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, perceive, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, layout, perceive, warning
 from app.services.model import ELEMENTS, new_id
 
 BT = Chem.BondType
@@ -276,12 +275,7 @@ def from_smarts(text: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tup
     if mol is None:
         raise ValueError("not valid SMARTS")
     notes: list[dict] = []
-    try:
-        mol.UpdatePropertyCache(strict=False)
-        Chem.FastFindRings(mol)
-    except Exception:
-        pass
-    rdDepictor.Compute2DCoords(mol)
+    layout.depict(mol)
     pts = convert._page_coords(mol, bond_length)
     if pts:
         dx, dy = origin[0] - min(p[0] for p in pts), origin[1] - min(p[1] for p in pts)
