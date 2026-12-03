@@ -31,30 +31,38 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.4.
 
 | Command | Params | What it does |
 | --- | --- | --- |
-| `insert-smiles` | as listed | adds a structure from SMILES to the middle of the first page as one undo step, creating a drawing when none is open. When the catalogue lists no params for it, it opens a SMILES prompt that only the person can fill |
+| `insert-smiles` | `smiles` (optional) | with `smiles`: parses it in the engine and adds the structure to the active drawing (a new drawing when none is open), centred in the visible page, selected, as one undo step; the answer reads "Inserted 1 fragment ([id]) into "[title]" ([doc id]) as one undo step". An unreadable string fails with "Could not read the SMILES: [reason]" and inserts nothing. Without `smiles` it opens a SMILES prompt that only the person can fill |
 | `undo`, `redo` | | undoes or redoes the last change to the active drawing (one transaction each); off when there is nothing to undo or redo |
-| `select-all` | | selects everything on the page once the canvas is wired; while a text field has focus it selects the field's text |
-| `clean-structure` | | tidies the selected structure's 2D geometry through the engine's layout service, keeping its place and stereo (0.4.0 canvas) |
-| `layout-structure` | | lays the structure out afresh (0.4.0 canvas) |
-| `delete`, `duplicate` | | delete or duplicate the canvas selection (0.4.0 canvas) |
-| `flip-horizontal`, `flip-vertical`, `rotate-90` | | transform the selection; flips keep stereochemistry by inverting wedges (0.4.0 canvas) |
-| `align-*`, `distribute-h`, `distribute-v`, `bring-front`, `send-back`, `group`, `ungroup` | | arrange selected objects (0.4.0 canvas) |
+| `select-all` | | selects everything on the active page of the canvas; while a text field has focus it selects the field's text |
+| `delete` | | removes the selection (bare carbons left behind go with it); keys Delete, Backspace |
+| `duplicate` | | copies the selection 10 pt down and right and selects the copy; key Mod+D |
+| `flip-horizontal`, `flip-vertical` | | mirror the selection about its centre |
+| `rotate-90` | | turns the selection 90 degrees clockwise about its centre |
+| `align-left`, `align-center`, `align-right`, `align-top`, `align-middle`, `align-bottom` | | line up the selected objects on that edge or centre |
+| `distribute-h`, `distribute-v` | | spread the selected objects evenly |
+| `clean-structure` | | tidies bond lengths and angles through the engine's layout service, keeping place and stereochemistry; selected atoms, or every structure on the page when nothing is selected. It refuses when the drawing changed during the call |
+| `layout-structure` | | computes fresh 2D coordinates for the structures the selection touches, or every structure on the page |
+| `check-structure` | | opens a dialog for the person listing valence errors and chemistry warnings with links that select the atoms; the agent gets only "ran in the window" |
+| `insert-text` | | switches the person's canvas to the text tool |
 
-The rows marked "0.4.0 canvas" act on the canvas selection and are enabled only where the canvas is wired into the window; a build that shows them `off now` has not wired them yet. Run `select-all` first when the selection matters and the agent cannot see it.
+`delete`, `duplicate`, the flips, `rotate-90`, align and distribute act on the canvas selection and are `off now` with "Select something on the canvas first" while nothing is selected. The agent sets the selection only with `select-all` or by inserting (`insert-smiles` selects what it added). Each changing command is one undo step. `bring-front`, `bring-forward`, `send-backward`, `send-back`, `group` and `ungroup` are registered but off in this build.
 
 ## The canvas and the view
 
 | Command | What it does |
 | --- | --- |
-| `zoom-in`, `zoom-out`, `zoom-fit`, `zoom-100` | zoom the canvas (0.4.0 canvas) |
+| `zoom-in`, `zoom-out` | zoom the canvas one step in or out (Mod+=, Mod+-) |
+| `zoom-fit` | fits the whole page in the view (Mod+0) |
+| `zoom-100` | actual size (Mod+1) |
 | `show-grid` | toggles the paper grid; the result says whether it is now on |
-| `toggle-analysis`, `analysis-panel` | shows or hides the Analysis panel (formula, masses, m/z, elemental analysis from the engine) |
+| `show-analysis` | opens the Analysis panel |
+| `toggle-analysis`, `analysis-panel` | shows or hides the Analysis panel (formula, masses, m/z, elemental analysis from the engine, for the selection or the whole page) |
 | `tool-select`, `tool-bond`, `tool-chain`, `tool-ring`, `tool-atom`, `tool-text`, `tool-eraser`, `tool-hand`, `tool-zoom`, `tool:[id]` | pick a drawing tool for the person; they do not draw by themselves |
 
 ## Registered but off until a later version
 
-`check-structure`, `expand-abbreviation`, `contract-abbreviation`, `show-stereo`, `show-analysis`, `compute-properties`, `copy-analysis` (0.6.0); every `copy-*` and `export-*`, `import`, `print` (0.7.0); `insert-name` (0.9.0); the 3D commands (0.10.0); reactions, arrows, shapes, tables and images (0.5.0). Running one returns "is not available right now: Arrives in [version]". Say so; do not retry.
+`expand-abbreviation`, `contract-abbreviation`, `show-stereo`, `compute-properties`, `copy-analysis` (0.6.0); every `copy-*` and `export-*`, `import`, `print` (0.7.0); `insert-name` (0.9.0); the 3D commands (0.10.0); reactions, arrows, shapes, tables and images (0.5.0). Running one returns "is not available right now: Arrives in [version]". Say so; do not retry. A few still read "Arrives in 0.4.0" although this is 0.4.0 (`find`, `show-rulers`, `insert-template`, `add-hydrogens`, `remove-hydrogens` and the stacking and grouping commands): they are off in this build all the same.
 
 ## What no command does yet
 
-Drawing atoms and bonds at given positions, reading the structure back (SMILES, InChIKey, formula), rendering an image, validating a structure or converting a file without opening it. The direct agent tools for these arrive in 0.8.0. Until then an installed extension with the `document` permission can read and change the drawing (the `extension-drawings` sub-skill of this pack), and the person can read the Analysis panel.
+Drawing atoms and bonds at given positions, selecting particular atoms, reading the structure back beyond the formula `get_context` lists (SMILES, InChIKey, masses, valence errors), rendering an image, validating a structure or converting a file without opening it. The direct agent tools for these arrive in 0.8.0. Until then an installed extension with the `document` permission can read and change the drawing (the `extension-drawings` sub-skill of this pack), and the person can read the Analysis panel.
