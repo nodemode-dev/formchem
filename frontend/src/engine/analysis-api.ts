@@ -1,4 +1,5 @@
 import { get, post } from '../io/api';
+import type { IsotopePattern, MarkushReply, PerFragmentReply } from './client-api';
 import type { Expansion, FormChemDocument, Fragment, Id } from './model';
 import type { Op } from './ops';
 
@@ -280,6 +281,28 @@ export const analysisApi = {
     if (mode === 'add' && isRec(r.added)) for (const v of Object.values(r.added)) count += ids(v).length;
     if (mode === 'remove') count = ids(r.removed).length;
     return { tx: txOf(r.tx), count, kept: ids(r.kept), warnings: warningsOf(r.warnings) };
+  },
+
+  async isotopePattern(src: Source, signal?: AbortSignal): Promise<IsotopePattern | null> {
+    const res = await post<PerFragmentReply<IsotopePattern>>(`${ANALYSIS}/isotope-pattern`, src, signal);
+    const all = isRec(res) && isRec(res.fragments) ? res.fragments : {};
+    const one = all[src.fragment.id] ?? Object.values(all)[0];
+    return one && Array.isArray((one as IsotopePattern).peaks) ? (one as IsotopePattern) : null;
+  },
+
+  async markush(src: Source, limit = 1000): Promise<MarkushReply> {
+    const r = await post<Rec>(`${ANALYSIS}/markush`, { ...src, limit });
+    const structures = (Array.isArray(r.structures) ? r.structures : []).filter(isRec).filter((s) => typeof s.smiles === 'string').map((s) => ({
+      smiles: s.smiles as string,
+      formula: typeof s.formula === 'string' ? s.formula : '',
+      choice: isRec(s.choice) ? (s.choice as Record<string, string[]>) : {},
+    }));
+    return { count: num(r.count) ?? structures.length, structures, truncated: r.truncated === true, warnings: warningsOf(r.warnings) as MarkushReply['warnings'] };
+  },
+
+  async smarts(src: Source, atoms?: Id[]): Promise<{ smarts: string; warnings: EngineWarning[] }> {
+    const r = await post<Rec>(`${ANALYSIS}/smarts/export`, atoms?.length ? { ...src, atoms } : src);
+    return { smarts: typeof r.smarts === 'string' ? r.smarts : '', warnings: warningsOf(r.warnings) };
   },
 
   async substructure(query: Fragment | { smarts: string }, targets: Record<Id, Fragment>, opts: { maxHits?: number; chirality?: boolean } = {}, signal?: AbortSignal): Promise<SubstructureResult> {
