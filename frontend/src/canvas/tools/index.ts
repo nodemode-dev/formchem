@@ -3,6 +3,7 @@ import { ArrowTool, type ArrowKind } from './arrow';
 import { BondTool } from './bond';
 import { BracketTool } from './bracket';
 import type { BondKindId } from './build';
+import { CaptionTool } from './caption';
 import { ChainTool } from './chain';
 import { CurvedArrowTool } from './curved';
 import { EraserTool } from './eraser';
@@ -75,6 +76,7 @@ export const TOOLS: ToolDef[] = [
   ring('ring8', 'Cyclooctane', 'ring8'),
   { id: 'label', label: 'Atom label', icon: 'atomLabel', group: 'atom', keys: ['A'], create: () => new LabelTool() },
   { id: 'text', label: 'Text', icon: 'textBox', group: 'text', keys: ['T'], create: () => new TextTool() },
+  { id: 'caption', label: 'Caption', icon: 'captions', group: 'text', create: () => new CaptionTool('caption') },
   { id: 'eraser', label: 'Eraser', icon: 'eraser', group: 'eraser', keys: ['E'], create: () => new EraserTool() },
   arrow('forward', 'Reaction arrow', 'arrow'),
   arrow('equilibrium', 'Equilibrium arrow', 'arrowEquilibrium'),
@@ -117,6 +119,7 @@ export const elementTool = (symbol: string): Tool => new ElementTool(symbol);
 export { ArrowTool, arrowObject, ARROW_KINDS, type ArrowKind } from './arrow';
 export { BondTool } from './bond';
 export { BracketTool, editBracketLabel } from './bracket';
+export { CaptionTool, nextCompoundNumber } from './caption';
 export { ChainTool } from './chain';
 export { CurvedArrowTool, arcMid, bendThrough, anchorPoint } from './curved';
 export { EraserTool } from './eraser';
