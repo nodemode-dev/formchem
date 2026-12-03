@@ -71,7 +71,7 @@ def _nitrogen(env: Environment, head: int, parent: int) -> str:
     if env.multiple(head):
         return "N="
     if any(env.element(n) in ("N", "O") for n in rest):
-        return "N"
+        return "NX"
     if any(is_acyl(env, n) or (env.element(n) == "S" and _double_o(env, n) >= 1) for n in rest):
         return "NCO"
     if any(env.aromatic(n) or env.multiple(n) for n in rest):
