@@ -32,6 +32,7 @@ Reactions and annotations: draw a scheme with arrows, plus signs and conditions,
 
 - The tool rail has new groups with their own icons: Arrows (`W`), Symbols (`P`), Brackets (`K`), Shapes (`G`), Table, TLC, Image and Orbitals (`O`).
 - Arrows, lines and outlined shapes are picked by what is drawn, so a click near a curved arrow no longer grabs it from far away.
+- Every new menu item, tool name, panel and message is translated into all 25 languages. The headings of a stoichiometry table drawn on the page stay in English, because they are part of the drawing.
 
 ### Fixed
 
