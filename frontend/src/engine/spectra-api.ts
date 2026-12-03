@@ -1,9 +1,11 @@
-import { get, post } from '../io/api';
+import { get, post, request, ApiError } from '../io/api';
+import { live } from '../io/live';
 import { docUrl } from './client';
+import type { DocumentClient } from './client-api';
 import type { FormChemDocument, Id, SpectrumObject, SpectrumTechnique } from './model';
 
 export type YMode = 'transmittance' | 'absorbance';
-export type SpectrumExportFormat = 'jcamp' | 'csv';
+export type SpectrumExportFormat = 'jdx' | 'csv';
 
 export interface SpectrumRange { from: number; to: number }
 
@@ -20,7 +22,10 @@ export interface SpectrumData {
   title: string;
   xUnit: string;
   yUnit: string;
+  xLabel: string;
+  yLabel: string;
   yMode: YMode | null;
+  yModes: YMode[];
   sticks: boolean;
   x: number[];
   y: number[];
@@ -32,17 +37,15 @@ export interface SpectrumData {
 }
 
 export interface PickedPeak { x: number; y: number }
+export interface SpectrumEdit { changed: boolean; count: number; skipped: number }
 export interface SpectrumExport { name: string; mime: string; text: string }
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
 const nums = (v: unknown): number[] => (Array.isArray(v) ? v.map((n) => (typeof n === 'number' ? n : Number.NaN)) : []);
-const pair = (v: unknown, d: [number, number]): [number, number] => {
-  const a = nums(v);
-  return a.length >= 2 && Number.isFinite(a[0]) && Number.isFinite(a[1]) ? [a[0], a[1]] : d;
-};
+const mode = (v: unknown): YMode | null => (v === 'transmittance' || v === 'absorbance' ? v : null);
 
 const STUB_KEY = 'formchem.spectraStub';
 
@@ -58,7 +61,8 @@ type StubModule = typeof import('./spectra-stub');
 let stubMod: Promise<StubModule> | null = null;
 const stub = (): Promise<StubModule> => (stubMod ??= import('./spectra-stub'));
 
-const spectrumUrl = (doc: Id, object: Id, tail = ''): string => docUrl(doc, `spectra/${encodeURIComponent(object)}${tail ? `/${tail}` : ''}`);
+const spectrumUrl = (doc: Id, object: Id, tail: string): string => docUrl(doc, `spectra/${encodeURIComponent(object)}/${tail}`);
+const withClient = (body: Rec): Rec => (live.clientId ? { ...body, client: live.clientId } : body);
 
 function extent(xs: number[]): [number, number] {
   let lo = Infinity, hi = -Infinity;
@@ -66,34 +70,42 @@ function extent(xs: number[]): [number, number] {
   return Number.isFinite(lo) ? [lo, hi] : [0, 1];
 }
 
+const TECHNIQUES: readonly SpectrumTechnique[] = ['ir', 'raman', 'uvvis', 'ms', 'nmr'];
+
 export function readSpectrumData(r: Rec, technique: SpectrumTechnique): SpectrumData {
   let x = nums(r.x), y = nums(r.y);
-  if (!x.length && Array.isArray(r.points)) {
-    x = [];
-    y = [];
-    for (const p of r.points) if (Array.isArray(p) && p.length >= 2) { x.push(Number(p[0])); y.push(Number(p[1])); }
-  }
   const n = Math.min(x.length, y.length);
   x = x.slice(0, n);
   y = y.slice(0, n);
-  const mode = str(r.y_mode);
+  const full = isRec(r.full) ? r.full : {};
+  const axis = isRec(r.axis) ? r.axis : {};
+  const ax = isRec(axis.x) ? axis.x : {}, ay = isRec(axis.y) ? axis.y : {};
+  const meta = isRec(r.metadata) ? r.metadata : {};
   const tech = str(r.technique) as SpectrumTechnique;
+  const [ex0, ex1] = extent(x), [ey0, ey1] = extent(y);
   return {
-    technique: ['ir', 'raman', 'uvvis', 'ms', 'nmr'].includes(tech) ? tech : technique,
+    technique: TECHNIQUES.includes(tech) ? tech : technique,
     nucleus: str(r.nucleus),
     title: str(r.title),
-    xUnit: str(r.x_unit),
-    yUnit: str(r.y_unit),
-    yMode: mode === 'transmittance' || mode === 'absorbance' ? mode : null,
-    sticks: r.sticks === true || r.kind === 'sticks' || r.kind === 'peaks',
+    xUnit: str(ax.unit),
+    yUnit: str(ay.unit),
+    xLabel: str(ax.label),
+    yLabel: str(ay.label),
+    yMode: mode(r.y_mode),
+    yModes: Array.isArray(r.y_modes) ? r.y_modes.map(mode).filter((m): m is YMode => !!m) : [],
+    sticks: r.kind === 'sticks',
     x,
     y,
-    xRange: pair(r.x_range, extent(x)),
-    yRange: pair(r.y_range, extent(y)),
-    frequency: num(r.frequency),
+    xRange: [num(full.x_min) ?? ex0, num(full.x_max) ?? ex1],
+    yRange: [num(full.y_min) ?? ey0, num(full.y_max) ?? ey1],
+    frequency: num(r.frequency) ?? num(meta['.OBSERVE FREQUENCY']),
     method: str(r.method),
     version: str(r.version),
   };
+}
+
+function editOf(r: Rec, list: string): SpectrumEdit {
+  return { changed: r.changed === true, count: Array.isArray(r[list]) ? r[list].length : 0, skipped: num(r.skipped) ?? 0 };
 }
 
 export const spectraApi = {
@@ -101,40 +113,50 @@ export const spectraApi = {
 
   async data(doc: FormChemDocument, obj: SpectrumObject, q: SpectrumQuery, signal?: AbortSignal): Promise<SpectrumData> {
     if (stubOn()) return (await stub()).stubData(doc, obj, q);
-    const p = new URLSearchParams({ points: String(Math.round(q.points)) });
+    const p = new URLSearchParams({ n: String(Math.max(16, Math.round(q.points))) });
     if (q.from !== undefined) p.set('from', String(q.from));
     if (q.to !== undefined) p.set('to', String(q.to));
     if (q.yMode) p.set('y_mode', q.yMode);
-    const r = await get<Rec>(`${spectrumUrl(doc.id, obj.id)}?${p}`, signal);
+    const r = await get<Rec>(`${spectrumUrl(doc.id, obj.id, 'data')}?${p}`, signal);
     return readSpectrumData(isRec(r) ? r : {}, obj.technique);
   },
 
-  async pickPeaks(doc: FormChemDocument, obj: SpectrumObject, range: SpectrumRange | null, threshold?: number): Promise<PickedPeak[]> {
-    if (stubOn()) return (await stub()).stubPeaks(doc, obj, range, threshold);
+  async pickPeaks(client: DocumentClient, obj: SpectrumObject, range: SpectrumRange | null, opts: { threshold?: number; replace?: boolean } = {}): Promise<SpectrumEdit> {
+    if (stubOn()) return (await stub()).stubPickPeaks(client, obj, range, opts.threshold);
     const body: Rec = range ? { from: range.from, to: range.to } : {};
-    if (threshold !== undefined) body.threshold = threshold;
-    const r = await post<Rec>(spectrumUrl(doc.id, obj.id, 'peaks'), body);
-    const list = Array.isArray(r.peaks) ? r.peaks : [];
-    return list.filter(isRec).map((p) => ({ x: num(p.x) ?? Number.NaN, y: num(p.y) ?? 0 })).filter((p) => Number.isFinite(p.x));
+    if (opts.threshold !== undefined) body.threshold = opts.threshold;
+    if (opts.replace) body.replace = true;
+    return editOf(await post<Rec>(spectrumUrl(client.id, obj.id, 'peaks'), withClient(body)), 'peaks');
   },
 
-  async areas(doc: FormChemDocument, obj: SpectrumObject, ranges: SpectrumRange[]): Promise<number[]> {
-    if (!ranges.length) return [];
-    if (stubOn()) return (await stub()).stubAreas(doc, obj, ranges);
-    const r = await post<Rec>(spectrumUrl(doc.id, obj.id, 'integrate'), { ranges: ranges.map((g) => [g.from, g.to]) });
-    const out = nums(r.areas);
-    if (out.length !== ranges.length) throw new Error('the engine returned the wrong number of areas');
-    return out.map((a) => Math.abs(a));
+  async integrate(client: DocumentClient, obj: SpectrumObject, range: SpectrumRange, value?: number): Promise<SpectrumEdit> {
+    if (stubOn()) return (await stub()).stubIntegrate(client, obj, range, value);
+    const body: Rec = { from: range.from, to: range.to };
+    if (value !== undefined) body.value = value;
+    return editOf(await post<Rec>(spectrumUrl(client.id, obj.id, 'integrals'), withClient(body)), 'integrals');
   },
 
-  async exportText(doc: FormChemDocument, obj: SpectrumObject, format: SpectrumExportFormat): Promise<SpectrumExport> {
+  async setIntegralValue(client: DocumentClient, obj: SpectrumObject, id: Id, value: number): Promise<SpectrumEdit> {
+    if (stubOn()) return (await stub()).stubIntegralValue(client, obj, id, value);
+    return editOf(await post<Rec>(spectrumUrl(client.id, obj.id, 'integrals'), withClient({ id, value })), 'integrals');
+  },
+
+  async exportFile(doc: FormChemDocument, obj: SpectrumObject, format: SpectrumExportFormat, original = false): Promise<SpectrumExport> {
     if (stubOn()) return (await stub()).stubExport(doc, obj, format);
-    const r = await get<Rec>(`${spectrumUrl(doc.id, obj.id, 'export')}?format=${format}`);
-    const text = str(r.text);
+    const p = new URLSearchParams({ format });
+    if (original) p.set('original', '1');
+    const res = await request(`${spectrumUrl(doc.id, obj.id, 'export')}?${p}`);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({})) as { detail?: unknown };
+      throw new ApiError(typeof body.detail === 'string' ? body.detail : res.statusText || `HTTP ${res.status}`, res.status);
+    }
+    const text = await res.text();
     if (!text) throw new Error('the engine returned an empty file');
+    const fromDisposition = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('content-disposition') ?? '')?.[1];
+    const name = res.headers.get('x-formchem-filename') ?? (fromDisposition ? decodeURIComponent(fromDisposition) : '');
     return {
-      name: str(r.name, format === 'csv' ? 'spectrum.csv' : 'spectrum.jdx'),
-      mime: str(r.mime, format === 'csv' ? 'text/csv' : 'chemical/x-jcamp-dx'),
+      name: name || (format === 'csv' ? 'spectrum.csv' : 'spectrum.jdx'),
+      mime: res.headers.get('content-type')?.split(';')[0] || (format === 'csv' ? 'text/csv' : 'chemical/x-jcamp-dx'),
       text,
     };
   },
