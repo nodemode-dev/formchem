@@ -106,7 +106,10 @@ export function ticks(r: Range, count: number): Tick[] {
 
 const SUP_MINUS_ONE = 'cm⁻¹';
 
+const prettyUnits = (s: string): string => s.replace(/cm-1|1\/cm/gi, SUP_MINUS_ONE).replace(/\bum\b/g, 'µm');
+
 export function xTitle(obj: SpectrumObject, data: SpectrumData | null): string {
+  if (data?.xLabel) return prettyUnits(data.xLabel);
   const u = (data?.xUnit ?? '').toUpperCase();
   switch (obj.technique) {
     case 'ir':
@@ -123,6 +126,7 @@ export function xTitle(obj: SpectrumObject, data: SpectrumData | null): string {
 }
 
 export function yTitle(obj: SpectrumObject, data: SpectrumData | null, f: PlotFrame): string {
+  if (data?.yLabel && (!f.yMode || f.yMode === data.yMode)) return prettyUnits(data.yLabel);
   if (f.yMode === 'transmittance') return f.percent ? 'Transmittance (%)' : 'Transmittance';
   if (f.yMode === 'absorbance') return 'Absorbance';
   if (obj.technique === 'ms') return 'Relative abundance (%)';
