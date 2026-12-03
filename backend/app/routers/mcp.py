@@ -1070,7 +1070,7 @@ def _bond_line(r: dict) -> str:
 async def t_get_atoms(a: Agent, args: dict) -> dict:
     from app.services import agent_edits
     from app.services.store import STORE
-    doc_id, doc = await _edit_doc(args)
+    doc_id, doc, _ = await _edit_doc(args)
     derived = await asyncio.to_thread(STORE.derive_now, doc_id)
     try:
         rows = agent_edits.listing(doc, derived, str(args.get("object") or "").strip() or None)
@@ -1093,43 +1093,10 @@ async def t_get_atoms(a: Agent, args: dict) -> dict:
     return _ok("\n".join(lines), {"doc": doc_id, "rev": (derived or {}).get("rev"), "fragments": rows})
 
 
-async def _edit_doc(args: dict, create: bool = False) -> tuple[str, dict]:
-    from app.services.store import STORE
-    wanted = str(args.get("doc") or "").strip()
-    if not wanted and not STORE.sessions and create:
-        wanted = (await STORE.new())["id"]
-    return _drawing({**args, "doc": wanted} if wanted else args)
-
-
-def _structure_result(doc_id: str, done: dict | None, ids: list[str], text: str, extra: dict) -> dict:
-    from app.services.store import STORE
-    derived = STORE.derive_now(doc_id) or {}
-    s = STORE.get(doc_id)
-    rows = []
-    with s.lock:
-        objects = s.doc.get("objects") or {}
-        for oid in ids:
-            o = objects.get(oid)
-            if not isinstance(o, dict):
-                continue
-            row = {"id": oid, "kind": o.get("kind")}
-            if o.get("kind") == "fragment":
-                d = (derived.get("fragments") or {}).get(oid) or {}
-                row.update({"atoms": len(o.get("atoms") or {}), "bonds": len(o.get("bonds") or {}), **{k: d.get(k) for k in ("smiles", "cxsmiles", "inchikey", "formula")},
-                            "warnings": d.get("warnings") or []})
-            rows.append(row)
-        rev = s.rev
-    head = text.rstrip(". ") + (f" (rev {done['rev']}, one undo step)." if done else ".")
-    lines = [head] + [f"{r['id']}: {r.get('formula') or '?'} · {r.get('smiles') or ''} · {r.get('inchikey') or ''}".rstrip(" ·") for r in rows if r["kind"] == "fragment"]
-    return _ok("\n".join(lines), {"doc": doc_id, "rev": done["rev"] if done else rev, "changed": bool(done), "undo": "one step" if done else None, "objects": rows, **extra})
-
-
-async def _written(doc_id: str, done: dict | None, ids: list[str], text: str, extra: dict) -> dict:
-    try:
-        from app.services import agent_out
-    except ImportError:
-        return await asyncio.to_thread(_structure_result, doc_id, done, ids, text, extra)
-    return await agent_out.write_result(doc_id, done, ids, text, extra)
+async def _edit_doc(args: dict, create: bool = False) -> tuple[str, dict, bool]:
+    doc_id, created = await _doc_id(args, create)
+    wanted, doc = _drawing({"doc": doc_id})
+    return wanted, doc, created
 
 
 def _touched(info: dict) -> list[str]:
@@ -1141,19 +1108,22 @@ def _touched(info: dict) -> list[str]:
 
 
 async def _edit(a: Agent, args: dict, fn, label: str, say, create: bool = False) -> dict:
-    from app.services import agent_edits
+    from app.services import agent_edits, agent_out
     from app.services.store import STORE
-    doc_id, doc = await _edit_doc(args, create)
+    doc_id, doc, created = await _edit_doc(args, create)
     try:
         ops, info = await asyncio.to_thread(fn, doc, args)
     except agent_edits.EditError as exc:
+        if created:
+            await STORE.close(doc_id)
         raise ToolError(str(exc)) from None
     done = await _apply(a, doc_id, label, ops)
+    shown = await _show(doc_id, created) if done or created else False
     s = STORE.get(doc_id)
     with s.lock:
         ids = [i for i in _touched(info) if i in (s.doc.get("objects") or {})]
     text = say(info) if done else f"{say(info).rstrip('. ')}; nothing changed, so there is nothing to undo"
-    return await _written(doc_id, done, ids, text, {"edit": info, "label": label})
+    return await agent_out.write_result(doc_id, done, ids, text, {"edit": info, "label": label, "created": created, "shown": shown})
 
 
 def _order_text(order: object) -> str:
