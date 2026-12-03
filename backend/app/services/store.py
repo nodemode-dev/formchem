@@ -11,6 +11,7 @@ from app import __version__
 from app.core import config, files
 from app.services import history, importers, library, model, package
 from app.services import ops as opsmod
+from app.services import embedded_source
 from app.services.hub import HUB
 
 HISTORY_LIMIT = 500
@@ -209,6 +210,14 @@ class Store:
                 raise StoreError(str(exc)) from exc
             s = self.add(doc, dirty=True)
             _remember(p)
+            await self._announce("opened", s)
+            return {**self.info(s), "imported": str(p), "warnings": warnings}
+        if embedded_source.can_open(p):
+            try:
+                doc, warnings = await asyncio.to_thread(embedded_source.open_picture, p)
+            except (OSError, ValueError) as exc:
+                raise StoreError(str(exc)) from exc
+            s = self.add(doc, dirty=True)
             await self._announce("opened", s)
             return {**self.info(s), "imported": str(p), "warnings": warnings}
         if p.suffix.lower() != package.EXT:

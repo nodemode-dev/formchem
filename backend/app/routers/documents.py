@@ -7,6 +7,7 @@ from starlette.datastructures import UploadFile as StarletteUpload
 from app.core import config, files, window_key
 from app.routers.live import HANDLERS
 from app.services import importers, package
+from app.services import embedded_source
 from app.services import ops as opsmod
 from app.services.hub import Client
 from app.services.store import STORE, StoreError
@@ -86,7 +87,7 @@ async def upload_document(request: Request) -> dict:
     upload = found[0]
     name = files.safe_name(Path(upload.filename or "").name, "Imported")
     suffix = Path(name).suffix.lower()
-    if suffix != package.EXT and not importers.can_import(name):
+    if suffix != package.EXT and not importers.can_import(name) and not embedded_source.can_open(name):
         raise HTTPException(400, f"FormChem cannot open {suffix or 'this kind of'} files.")
     data = await upload.read(UPLOAD_LIMIT + 1)
     if len(data) > UPLOAD_LIMIT:
