@@ -481,7 +481,8 @@ export class View3dPanel {
       const rel = c.energy !== undefined && Number.isFinite(lowest) ? c.energy - lowest : null;
       setText(q(n, '.fc-v3d-conf-e'), rel === null ? '' : `${rel.toFixed(2)} kcal/mol`);
       setText(q(n, '.fc-v3d-conf-m'), c.method ?? '');
-      setTitle(n, c.energy !== undefined ? `${c.energy.toFixed(3)} kcal/mol, ${methodLabel(c.method ?? '', this.engine)}${c.converged === false ? `, ${t('not converged')}` : ''}` : c.method ?? '');
+      const energy = c.energy !== undefined ? c.energy.toFixed(3) : null, how = methodLabel(c.method ?? '', this.engine);
+      setTitle(n, energy === null ? c.method ?? '' : c.converged === false ? t(`${energy} kcal/mol, ${how}, not converged`) : `${energy} kcal/mol, ${how}`);
       setClass(n, 'is-active', c.id === active);
       setAttr(n, 'aria-current', c.id === active ? 'true' : null);
     };
@@ -522,8 +523,8 @@ export class View3dPanel {
     });
     const need = MEASURE_ATOMS[this.measureKind];
     const hint = this.picked.length
-      ? `${t('Picked')} ${this.picked.length} / ${need}: ${this.picked.map((i) => v?.atomName(i) ?? '?').join('-')}`
-      : `${t('Click')} ${need} ${t('atoms to measure')}`;
+      ? t(`Picked ${this.picked.length} / ${need}: ${this.picked.map((i) => v?.atomName(i) ?? '?').join('-')}`)
+      : t(`Click ${need} atoms to measure`);
     setText(q(this.root, '[data-hint="marks"]'), hint);
   }
 
@@ -611,7 +612,7 @@ export class View3dPanel {
           return m ? c.h[m[1]]?.[Number(m[2])] ?? null : c.charges[a.id] ?? null;
         }) : null;
         const lo = Math.min(...(charges ?? []).map((x) => x ?? 0)), hi = Math.max(...(charges ?? []).map((x) => x ?? 0));
-        this.espText = `${t('ESP')} (${t(c.label)}): ${methodLabel(c.method, c.engine)}, ${t('red')} ${lo.toFixed(2)} e ${t('to blue')} +${hi.toFixed(2)} e`;
+        this.espText = t(`ESP (${c.label}): ${methodLabel(c.method, c.engine)}, red ${lo.toFixed(2)} e to blue +${hi.toFixed(2)} e`);
       } catch (e) {
         if (run !== this.espRun) return;
         this.say(`${t('Partial charges unavailable')}: ${errText(e)}`);
@@ -638,7 +639,8 @@ export class View3dPanel {
       if (m) {
         const mark: Mark = { id: newId('k'), kind: m.kind, atoms: idx.map((i) => v.atomId(i)), value: Math.round(m.value * 1000) / 1000 };
         this.marks.set(this.markScope(), [...this.currentMarks(), mark]);
-        this.say(`${t(m.kind === 'distance' ? 'Distance' : m.kind === 'angle' ? 'Angle' : 'Dihedral')} ${idx.map((i) => v.atomName(i)).join('-')}: ${formatMeasure(m.kind, m.value)}`);
+        const names = idx.map((i) => v.atomName(i)).join('-'), shown = formatMeasure(m.kind, m.value);
+        this.say(m.kind === 'distance' ? t(`Distance ${names}: ${shown}`) : m.kind === 'angle' ? t(`Angle ${names}: ${shown}`) : t(`Dihedral ${names}: ${shown}`));
         this.scheduleWrite();
       }
       this.lastPicked = idx;
@@ -701,7 +703,7 @@ export class View3dPanel {
     const a = await this.engineRun('Build 3D', (c, f) => threeApi.build(c.id, f, { minimise: true, method: this.method() }), (a) => {
       this.engine = a.engine || this.engine;
       const e = a.conformer?.energy;
-      return [`${t('Built')}: ${methodLabel(a.method, a.engine)}`, e !== null && e !== undefined ? `${e.toFixed(2)} kcal/mol` : '', ...a.warnings.map((w) => w.text)].filter(Boolean).join(' · ');
+      return [t(`Built: ${methodLabel(a.method, a.engine)}`), e !== null && e !== undefined ? `${e.toFixed(2)} kcal/mol` : '', ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
     });
     return !!a;
   }
@@ -711,7 +713,7 @@ export class View3dPanel {
       this.engine = a.engine || this.engine;
       const r = a.report;
       const e = r && r.before !== null && r.after !== null ? `${r.before.toFixed(2)} → ${r.after.toFixed(2)} kcal/mol` : '';
-      return [`${t('Minimised')}: ${methodLabel(r?.method ?? this.method(), a.engine)}`, e, r?.converged === false ? t('not converged') : '', ...a.warnings.map((w) => w.text)].filter(Boolean).join(' · ');
+      return [t(`Minimised: ${methodLabel(r?.method ?? this.method(), a.engine)}`), e, r?.converged === false ? t('not converged') : '', ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
     });
     return !!a;
   }
@@ -722,7 +724,8 @@ export class View3dPanel {
     if (!ask) return false;
     const a = await this.engineRun('Conformers', (c, f) => threeApi.conformers(c.id, f, { n: ask.n, window: ask.window, method: ask.method }), (a) => {
       this.engine = a.engine || this.engine;
-      return [`${a.conformers.length} ${t('conformers kept')}${a.embedded !== null ? ` ${t('of')} ${a.embedded}` : ''}`, methodLabel(a.method, a.engine), ...a.warnings.map((w) => w.text)].filter(Boolean).join(' · ');
+      const kept = a.embedded !== null ? t(`${a.conformers.length} conformers kept of ${a.embedded}`) : t(`${a.conformers.length} conformers kept`);
+      return [kept, methodLabel(a.method, a.engine), ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
     });
     return !!a;
   }
@@ -747,7 +750,7 @@ export class View3dPanel {
     }
     const names = atoms.map((a) => v.atomName(v.indexOf(a))).join('-');
     openScan({
-      atoms: `${t('Dihedral')} ${names}`,
+      atoms: t(`Dihedral ${names}`),
       method: this.method(),
       run: async (ask, signal) => {
         const a = await threeApi.scan(client.id, frag, atoms, { start: ask.start, end: ask.end, step: ask.step, method: ask.method, store: ask.store }, signal);
