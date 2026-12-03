@@ -29,8 +29,12 @@ function structureOf(view: CanvasView, params?: Record<string, unknown>): Id | n
   const sel = view.selection();
   if (!isEmpty(sel)) {
     const ids = new Set<Id>(fragmentsTouched(sel));
-    for (const id of sel.objects) if (isFragment(doc.objects[id])) ids.add(id);
-    return ids.size === 1 ? [...ids][0] : null;
+    for (const id of sel.objects) {
+      const o = doc.objects[id];
+      if (isFragment(o)) ids.add(id);
+      else if (o?.kind === 'spectrum' && 'predicted' in o.source && isFragment(doc.objects[o.source.predicted.fragment])) ids.add(o.source.predicted.fragment);
+    }
+    if (ids.size) return ids.size === 1 ? [...ids][0] : null;
   }
   const all = (view.page()?.order ?? []).filter((id) => { const o = doc.objects[id]; return isFragment(o) && Object.keys(o.atoms).length > 0; });
   return all.length === 1 ? all[0] : null;
