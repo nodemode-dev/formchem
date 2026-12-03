@@ -50,7 +50,7 @@ def _aldehyde(env: Environment, i: int) -> bool:
 
 
 def _vicinal(env: Environment, i: int, n: int) -> float | None:
-    if env.aromatic(i) or env.aromatic(n):
+    if env.aromatic(i) or env.aromatic(n) or env.element(i) != "C" or env.element(n) != "C":
         return None
     if env.sp3(i) and env.sp3(n):
         return J_ALKYL
