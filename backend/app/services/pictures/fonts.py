@@ -105,6 +105,7 @@ def face_bytes(family: str, bold: bool, italic: bool) -> bytes:
     with _LOCK:
         font = TTFont(str(folder / name))
         static = instancer.instantiateVariableFont(font, {"wght": 700 if bold else 400}, inplace=False, updateFontNames=False)
+        static.recalcTimestamp = False
         buf = io.BytesIO()
         static.save(buf)
     return buf.getvalue()
@@ -119,7 +120,7 @@ def face(family: str, bold: bool, italic: bool):
 def subset_woff(family: str, bold: bool, italic: bool, text: str) -> bytes:
     from fontTools import subset
     from fontTools.ttLib import TTFont
-    font = TTFont(io.BytesIO(face_bytes(bundled(family), bold, italic)))
+    font = TTFont(io.BytesIO(face_bytes(bundled(family), bold, italic)), recalcTimestamp=False)
     opts = subset.Options()
     opts.flavor = "woff"
     opts.layout_features = ["kern", "liga", "clig", "calt", "locl", "mark", "mkmk"]
