@@ -30,6 +30,7 @@ import { inTauri, isMac, mountOnce, q, revealApp, setClass } from './ui/dom';
 import { aboutDialog, helpDialog, openGitHub, reportIssueDialog, shortcutsDialog, systemInfoDialog, watchErrors, whatsNewDialog } from './ui/help-dialogs';
 import { Home, type Library, type LibraryItem, type ListKind } from './ui/home';
 import { MenuBar } from './ui/menu';
+import { offerName } from './ui/name-dialog';
 import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
 import { preferencesDialog } from './ui/prefs';
 import { mountSpectrumPanel } from './ui/spectrum-panel';
@@ -213,7 +214,7 @@ export function startApp(): ShellHosts {
     inserted: (c, frags) => canvas.inserted(c, frags),
     createOptions: () => { const preset = canvas.preset(); return { ...(preset ? { preset } : {}), style: canvas.style() }; },
   };
-  const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {} });
+  const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {}, pasteName: (text) => offerName(text, tplHooks) });
   const imports = mountImport({ clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
   registerSpectrumCommands({ view: canvas.view, homeOpen: () => !!home?.isOpen(), clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
   mountSpectrumLinks(canvas.view);
