@@ -7,6 +7,7 @@ import { atomsOfSelection, commitDraft, draftFor, EMPTY_SELECTION, makeSelection
 import type { AtomRef, Draft } from './draft';
 import { deleteSelection } from './edit';
 import { dragHandle, handleAt, handleLabel, HANDLE_CURSORS, type ObjectHandle } from './handles';
+import { groupHit } from './objects';
 import { hoverKey } from './hotkeys';
 import { nudge, rotateHandle, rotateSelection, selectionBounds, translateSelection } from './transform';
 
@@ -167,7 +168,7 @@ export class SelectTool implements Tool {
         return;
       }
     }
-    const h = p.hit;
+    const h = dbl || p.alt ? p.hit : groupHit(ctx.client.doc, p.hit);
     if (h.kind !== 'none') {
       if (dbl && (h.kind === 'atom' || h.kind === 'bond')) {
         ctx.setSelection(selectFragment(ctx.client.doc, h.frag));
