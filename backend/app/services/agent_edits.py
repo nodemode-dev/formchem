@@ -812,3 +812,42 @@ def align(doc: dict, args: dict) -> tuple[list[dict], dict]:
         if abs(dx) > 1e-6 or abs(dy) > 1e-6:
             ops.extend(map_ops(doc, u, lambda p, dx=dx, dy=dy: (p[0] + dx, p[1] + dy)))
     return _clean(ops, doc), {"mode": how, "units": len(boxed), "fragments": whole.fragment_ids()}
+
+
+def clean_layout(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    from app.services.chem import layout
+    how = str(args.get("mode") or "clean").strip().lower()
+    if how not in ("clean", "layout"):
+        raise EditError("mode is clean (tidy bond lengths and angles, keeping the structure's place and shape) or layout (fresh 2D coordinates).")
+    given = args.get("objects")
+    if given:
+        target = Target(doc, id_list(given, "objects"))
+        jobs = {fid: (target.atoms.get(fid) if how == "clean" else None) for fid in target.fragment_ids()}
+    else:
+        jobs = {fid: None for oid in _structures(doc) for fid in Target(doc, [oid]).fragment_ids()}
+    jobs = {fid: ids for fid, ids in jobs.items() if fragment(doc, fid).get("atoms")}
+    if not jobs:
+        raise EditError("There is no structure to lay out; give fragment or atom ids (get_atoms lists them) or draw one first.")
+    ops: list[dict] = []
+    notes: list[str] = []
+    scores: dict[str, dict] = {}
+    for fid, ids in jobs.items():
+        frag = fragment(doc, fid)
+        length = float(model.resolve_style(doc, frag).get("bond_length") or DEFAULT_BOND_LENGTH)
+        try:
+            coords = layout.clean(frag, ids, length) if how == "clean" else layout.compute_coords(frag, None, length)
+        except Exception as exc:
+            raise EditError(f"{fid} could not be laid out ({exc}); check_structure shows what is wrong with it.") from None
+        flips, warnings = layout.restereo(frag, coords)
+        for aid, (x, y) in coords.items():
+            atom = frag["atoms"][aid]
+            if abs(atom["x"] - x) > 1e-3:
+                ops.append({"op": "set", "path": atom_path(fid, aid, "x"), "value": x})
+            if abs(atom["y"] - y) > 1e-3:
+                ops.append({"op": "set", "path": atom_path(fid, aid, "y"), "value": y})
+        ops.extend({"op": "set", "path": bond_path(fid, bid, "stereo"), "value": s} for bid, s in flips.items() if bid in frag["bonds"])
+        notes.extend(w["text"] for w in warnings if w.get("text"))
+        before, after = layout.score_fragment(frag), layout.score_fragment(frag, coords)
+        if before and after:
+            scores[fid] = {"before": round(before.get("total", 0.0), 3), "after": round(after.get("total", 0.0), 3)}
+    return ops, {"mode": how, "fragments": list(jobs), "scores": scores, "notes": notes}
