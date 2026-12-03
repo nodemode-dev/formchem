@@ -31,6 +31,13 @@ NOT_TEXT = {
     "FormChem {0}", "FormChem {0}{1}", "FormChem {0} {1} {2}{3}", "Claude Code {0} {1} {2}{3}", "(desktop app)",
     "Engine {0} · Python {1} · {2}", "RDKit {0} · Indigo {1}", "{0} {1} · Python {2} · RDKit {3} · Indigo {4}",
     "OS {0}", "Browser {0}", "Language {0}", "Theme {0} · accent {1} · density {2}", "{0}\\n\\nSession errors:\\n{1}",
+    'claude mcp add --transport http formchem {0} --header "Authorization: Bearer {1}"', "(prefers-reduced-motion: reduce)", "{0} ms",
+    "The engine sent no drawing to render.", "The drawing has no page to render.",
+    "The drawing {0} is not the one shown in the FormChem window, so it has no selection there. Give ids, or scope page.",
+    "Nothing is selected in the FormChem window. Ask the person to select what to render, or give ids.",
+    "The window could not draw it: {0}.", "Drew {0} object{1} as SVG in the window.", "Drew {0} object{1} as a {2} x {3} PNG in the window.",
+    "The window could not make the PNG: {0}.", "Give doc, the drawing to show.", "The window could not open the drawing {0}: {1}.",
+    "The drawing {0} was already open in the window.", "Opened the drawing {0} in the window.", "{0} object{1} selected.",
 }
 KEYED_WHOLE = {
     "1 thing was lost or changed on import", "things were lost or changed on import", "opened with notes",
