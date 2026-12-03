@@ -52,7 +52,20 @@ function drawing(): string {
     + note('New drawings start from the default style with these values on top. Choosing a style fills them in from it.'))
     + grp('Scaling', check('scaleLabels', 'Scale labels and text with structures')
     + note('Arrange > Scale and the corner handles make the drawing itself larger or smaller. On, line widths, atom labels and text grow with it; off, they keep the drawing style. Zoom only changes the view.'))
-    + grp('Atoms', check('colorAtoms', 'Colour atoms by element') + pick('carbonLabels', 'Show carbon labels', [['none', 'None'], ['terminal', 'Terminal carbons'], ['all', 'All carbons']]));
+    + grp('Atoms', check('colorAtoms', 'Colour atoms by element') + pick('carbonLabels', 'Show carbon labels', [['none', 'None'], ['terminal', 'Terminal carbons'], ['all', 'All carbons']]))
+    + grid();
+}
+
+function grid(): string {
+  const sel = (key: string, label: string, options: Array<[string, string]>): string =>
+    `<label class="fc-field"><span>${h(label)}</span><select class="fc-input" data-grid="${key}">${options.map(([v, l]) => `<option value="${v}">${h(l)}</option>`).join('')}</select></label>`;
+  const types: Array<[string, string]> = [['lines', 'Lines'], ['dots', 'Dots'], ['crosses', 'Crosses'], ['isometric', 'Isometric'], ['isometric-dots', 'Isometric dots'], ['hex', 'Hexagonal'], ['hex-dots', 'Hexagonal dots']];
+  const spacing = `<div class="fc-field"><span>${h('Spacing')}</span><span class="fc-prefs-num"><input class="fc-input" type="number" inputmode="decimal" min="0" step="any" data-grid="spacing" aria-label="${h('Spacing')}"><select class="fc-input fc-prefs-gridunit" data-grid="unit" aria-label="${h('Unit')}">${['pt', 'mm', 'cm', 'in'].map((u) => `<option value="${u}">${u}</option>`).join('')}</select></span></div>`;
+  const major = `<label class="fc-field"><span>${h('Major line every')}</span><span class="fc-prefs-num"><input class="fc-input" type="number" inputmode="numeric" min="0" max="50" step="1" data-grid="major"><span class="fc-prefs-unit">${h('cells')}</span></span></label>`;
+  return grp('Grid', check('gridShown', 'Show grid', 'data-local') + check('snapToGrid', 'Snap to grid', 'data-local')
+    + sel('type', 'Grid type', types) + check('bond', 'Spacing follows the bond length', 'data-grid') + spacing + major
+    + sel('strength', 'Strength', [['faint', 'Faint'], ['normal', 'Normal'], ['strong', 'Strong']])
+    + note('New drawings, and drawings that never chose a grid, show this grid. View > Grid > Grid Settings changes the grid of one drawing, which keeps it when saved. With snapping on, hold Alt (Option) to place freely.'));
 }
 
 function chemistry(): string {
