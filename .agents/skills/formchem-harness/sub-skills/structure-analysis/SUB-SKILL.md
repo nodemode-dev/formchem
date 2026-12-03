@@ -1,6 +1,6 @@
 ---
 name: structure-analysis
-description: "Reads and edits the chemistry of an open FormChem drawing through the four MCP analysis tools (properties, check_structure, stereo, substructure) and the 0.6.0 chemistry commands run with run_command: drug-like properties with their RDKit methods, the structure check with codes and severities, CIP labels (R, S, r, s, E, Z) and enhanced stereo groups (abs, and, or), substructure hits by SMARTS or a drawn query, Assign Wedges, stereo groups, explicit hydrogens, abbreviations, atom lists, query bonds, R-groups and Markush enumeration. Use when the person asks an agent for cLogP, TPSA, Lipinski, a structure check, R or S, a stereo group, a substructure match or SMARTS, or to add hydrogens, contract or expand an abbreviation, or define an R-group in FormChem."
+description: "Reads and edits the chemistry of an open FormChem drawing through the MCP analysis tools (properties or compute_properties, check_structure or validate, stereo, substructure), set_stereo, and the 0.6.0 chemistry commands run with run_command: drug-like properties with their RDKit methods, the structure check with codes and severities, CIP labels (R, S, r, s, E, Z) and enhanced stereo groups (abs, and, or), substructure hits by SMARTS or a drawn query, Assign Wedges, stereo groups, explicit hydrogens, abbreviations, atom lists, query bonds, R-groups and Markush enumeration. Use when the person asks an agent for cLogP, TPSA, Lipinski, a structure check, R or S, a stereo group, a substructure match or SMARTS, or to add hydrogens, contract or expand an abbreviation, or define an R-group in FormChem."
 ---
 
 # Structure analysis
@@ -22,7 +22,9 @@ Answer chemistry questions about the drawing with FormChem's own numbers, quoted
 | Stereo | `stereo {doc?, object?}` | centres, double bonds and axes with label, `state` (defined, undefined, unknown) and group (`abs`, `and1`, `or1`), the stereo groups, the chiral flag and CXSMILES |
 | Substructure | `substructure {doc?, smarts or query_object, objects?, chirality?, max_hits?}` | hits with the fragment id, matched atom and bond ids and the query-to-target map; `count`, `truncated` |
 
-`doc` may be left out when one drawing is open; `object` left out means every fragment. `structuredContent` carries the same JSON as the engine's `/api/analysis` routes. The isotope pattern has no tool: it is in the person's Analysis panel (`show-analysis`).
+From 0.8.0 `compute_properties` and `validate` are the same answers as `properties` and `check_structure` under the spec's names, and they take the drawing the window shows when `doc` is left out; `validate` adds `valid`. To set R or S on a centre, or E or Z on a double bond, by id, use `set_stereo` (`edit-by-id`), then read it back with `stereo`.
+
+`doc` may be left out when one drawing is open (the four 0.6.0 tools need it when several are open); `object` left out means every fragment. `structuredContent` carries the same JSON as the engine's `/api/analysis` routes. The isotope pattern has no tool: it is in the person's Analysis panel (`show-analysis`).
 
 ## Chemistry commands (run_command)
 
@@ -37,6 +39,7 @@ They act on the person's selection, or on the page when nothing is selected; the
 | `set-atom-list`, the `set-query-bond-` commands, `clear-query-bond` | atom lists (a dialog) and query bonds on the selection |
 | `define-rgroup`, `enumerate-markush` | R-group definition and enumeration open dialogs for the person |
 | `copy-smarts`, `compute-properties`, `check-structure`, `search-substructure` | copy SMARTS to the person's clipboard, or open the panels; the tools above return the same data to the agent |
+| `standardise {steps}` (0.7.0) | removes salts and solvents, neutralises, normalises functional groups, picks the canonical tautomer and more, on the selection or the page, as one undo step; read the result back with `stereo` (its CXSMILES) or `properties`. Without `steps` the dialog opens for the person |
 
 ## Procedure
 
@@ -52,7 +55,7 @@ They act on the person's selection, or on the page when nothing is selected; the
 - A check issue with `fix` (`wedges` or `expand`) is repaired by the person's Fix button or by `assign-wedges` or `expand-abbreviation` on the selection; say which.
 - A structure check on a query drawing without `query: true` reports `query_feature` notes; they are expected, not errors.
 - Metal cations such as Na+ in a salt are not valence errors; do not report them as such.
-- Export SMARTS in the desktop app copies instead of saving until 0.7.0; dialogs (atom list, R-group, abbreviation label) belong to the person.
+- Dialogs (atom list, R-group, abbreviation label) belong to the person.
 
 ## Gate
 
@@ -66,4 +69,4 @@ Fragment, atom and bond ids, the quoted answers, and a ready or question handoff
 
 ## Owned resources
 
-None of its own. `references/tools.md` at the pack root holds the generated arguments of all fourteen tools; `window-commands/references/command-catalogue.md` lists the chemistry commands with the rest of the catalogue.
+None of its own. `references/tools.md` at the pack root holds the generated arguments of all 42 tools; `window-commands/references/command-catalogue.md` lists the chemistry commands with the rest of the catalogue.

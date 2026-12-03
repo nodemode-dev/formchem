@@ -34,6 +34,7 @@ export function accelerator(combo: string | undefined): string | null {
 }
 
 const TEXT_EDIT: Record<string, 'Undo' | 'Redo' | 'Cut' | 'Copy' | 'Paste' | 'SelectAll'> = { undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', 'select-all': 'SelectAll' };
+const ALWAYS_NATIVE = new Set(['cut', 'copy', 'paste', 'select-all']);
 const NOT_TEXT = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'submit', 'reset', 'image']);
 
 function typing(): boolean {
@@ -77,6 +78,14 @@ export class NativeMenus {
     document.addEventListener('focusout', focus);
     window.addEventListener('focus', () => { if (this.items.length) void this.build().catch(() => undefined); });
     commands.onChange(() => { if (this.items.length) this.refresh(); });
+    let pressed = false;
+    window.addEventListener('pointerdown', () => { pressed = true; }, { capture: true, passive: true });
+    for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => { pressed = false; }, { capture: true, passive: true });
+    document.addEventListener('selectstart', (e) => {
+      if (pressed || e.target !== document.body || typing() || !this.items.length) return;
+      e.preventDefault();
+      if (!modalOpen()) this.commands.run('select-all');
+    });
     void this.watchNative();
   }
 
@@ -131,7 +140,7 @@ export class NativeMenus {
         const cmd = this.commands.get(spec);
         if (!cmd) return null;
         const text = t(this.commands.label(cmd));
-        if (textMode && TEXT_EDIT[spec]) return api.PredefinedMenuItem.new({ item: TEXT_EDIT[spec], text });
+        if (TEXT_EDIT[spec] && (textMode || ALWAYS_NATIVE.has(spec))) return api.PredefinedMenuItem.new({ item: TEXT_EDIT[spec], text });
         const acc = accelerator(cmd.keys?.[0]);
         const opts = { text, enabled: !modalOpen() && this.commands.enabled(cmd), action: () => { if (modalOpen()) return; this.commands.run(spec); this.refresh(); } };
         let item: Live;

@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.routers.chem import MAX_TEXT, _bond_length, _expansions, _fragment, _num
 from app.services import ops as opsmod
-from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, isotopes, markush, props, query, search, stereo, superatom, v3000
+from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, isotopes, markush, props, query, search, standardise, stereo, superatom, v3000
 from app.services.store import STORE
 
 router = APIRouter()
@@ -291,6 +291,32 @@ async def substructure(body: dict) -> dict:
         targets = {k: _fragment({"fragment": {"id": k, **f}}) for k, f in given.items() if isinstance(f, dict)}
         expansions = _expansions(body)
     return await run(search.substructure, targets, pattern, smarts, expansions, _limit(body, "max_hits", search.MAX_HITS, 100_000), body.get("chirality") is True)
+
+
+@router.get("/api/analysis/standardise")
+def standardise_steps() -> dict:
+    return {"steps": [{"step": k, "label": label, "method": method, "default": k in standardise.DEFAULT} for k, label, method in standardise.STEPS], "engine": ENGINE}
+
+
+@router.post("/api/analysis/standardise")
+async def standardise_structures(body: dict) -> dict:
+    src = source(body)
+    try:
+        steps = standardise.parse_steps(body.get("steps"))
+    except ValueError as exc:
+        raise _unprocessable(exc)
+    if not steps:
+        raise HTTPException(422, "choose at least one standardise step")
+    doc = None
+    if src.doc is not None:
+        try:
+            s = STORE.get(src.doc)
+        except KeyError:
+            raise HTTPException(404, f"No open drawing has the id {src.doc}.")
+        with s.lock:
+            doc = copy.deepcopy(s.doc)
+    out = await run(standardise.standardise_fragments, src.fragments, steps, src.expansions, doc)
+    return await finish(body, src, out)
 
 
 @router.post("/api/analysis/molfile")

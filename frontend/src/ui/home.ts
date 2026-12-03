@@ -35,7 +35,7 @@ const RECENT_ON_START = 8;
 const FORMATS = ['FCHEM', 'MOL', 'SDF', 'RXN', 'SMILES', 'CDXML', 'CDX', 'CML', 'CIF', 'PDB', 'JDX'];
 const KINDS: ListKind[] = ['recent', 'templates', 'databases', 'trash'];
 
-export const STRUCTURE_ACCEPT = '.fchem,.mol,.sdf,.sd,.rxn,.rdf,.smi,.smiles,.cdxml,.cdx,.cml,.cif,.pdb,.jdx,.dx';
+export const STRUCTURE_ACCEPT = '.fchem,.mol,.mdl,.sdf,.sd,.rxn,.rdf,.rd,.smi,.smiles,.cxsmi,.cxsmiles,.sma,.smarts,.inchi,.cdxml,.cdx,.cml,.cif,.pdb,.jdx,.dx,.svg,.png,.pdf,.eps';
 
 export function chooseStructureFiles(multiple = true): Promise<File[]> {
   return new Promise((resolve) => {
@@ -245,7 +245,7 @@ export class Home {
     try {
       this.setLibrary(await post<Partial<Library>>('/api/library/forget', { ids }));
     } catch (e) {
-      toast(`${t('Could not update the list:')} ${e instanceof Error ? e.message : String(e)}`, 'error');
+      toast(`${t('Could not update the list:')} ${t(e instanceof Error ? e.message : String(e))}`, 'error');
     }
   }
 

@@ -1,7 +1,12 @@
-import { mountCanvas } from './app/canvas';
+import { mountAgentActivity } from './app/agent-activity';
+import { registerAgentWindow } from './app/agent-window';
+import { display as canvasDisplay, mountCanvas } from './app/canvas';
+import { gridShown, onGridChange, setGridShown } from './canvas/grid';
 import { mirrorCatalogue } from './app/catalogue';
+import { mountClipboard } from './app/clipboard';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
 import { DocumentActions } from './app/documents';
+import { mountImport } from './app/import-files';
 import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
@@ -28,7 +33,7 @@ import { mountStatus } from './ui/status';
 import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from './ui/stoich-panel';
 import { insertTemplate, templateDialog, type TemplateHooks } from './ui/template-dialog';
 import { applyTheme, readDensity, watchSharedTheme } from './ui/themes';
-import { mountTitleTools } from './ui/titlebar';
+import { fitMenuRow, mountTitleTools } from './ui/titlebar';
 import { toast } from './ui/toast';
 import { checkForUpdates, checkUpdatesAtStart } from './ui/updates';
 import { VERSION } from './version';
@@ -89,11 +94,10 @@ function isTyping(t: EventTarget | null): boolean {
   return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
 }
 
-const GRID_KEY = 'formchem.showGrid';
 const RECENT_IN_MENU = 10;
-const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
+const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', 'export-eps', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
 const tauriWindow = (): Promise<typeof import('@tauri-apps/api/window')> => import('@tauri-apps/api/window');
 
@@ -118,12 +122,8 @@ async function nextWindow(): Promise<void> {
   await all[(at + 1) % all.length].setFocus();
 }
 
-function gridOn(): boolean {
-  try { return localStorage.getItem(GRID_KEY) !== '0'; } catch { return true; }
-}
-
 function syncGrid(stage: HTMLElement): void {
-  setClass(stage, 'is-gridless', !gridOn());
+  setClass(stage, 'is-gridless', !gridShown());
 }
 
 function recentCommands(lib: Library, open: (item: LibraryItem) => void): { ids: string[]; off: () => void } {
@@ -201,6 +201,7 @@ export function startApp(): ShellHosts {
   });
 
   syncGrid(h.stage);
+  onGridChange(() => syncGrid(h.stage));
   let home: Home | null = null;
   const canvas = mountCanvas(h, () => !!home?.isOpen());
   const tplHooks: TemplateHooks = {
@@ -208,6 +209,8 @@ export function startApp(): ShellHosts {
     inserted: (c, frags) => canvas.inserted(c, frags),
     createOptions: () => { const preset = canvas.preset(); return { ...(preset ? { preset } : {}), style: canvas.style() }; },
   };
+  const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {} });
+  const imports = mountImport({ clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
   let native: NativeMenus | null = null;
   let recentIds: string[] = [];
   let recentOff: () => void = () => undefined;
@@ -253,6 +256,7 @@ export function startApp(): ShellHosts {
     saveCopy: () => void docs.saveCopy(),
     closeDocument: () => void docs.close(),
     insertSmiles: (smiles?: string) => docs.insertSmiles(smiles),
+    importFiles: (path?: string) => imports.run(path),
     hasDocument: () => docs.hasDocument(),
     canUndo: () => docs.canUndo(),
     canRedo: () => docs.canRedo(),
@@ -292,16 +296,15 @@ export function startApp(): ShellHosts {
     },
     undo: () => docs.undo(),
     redo: () => docs.redo(),
-    cut: () => undefined,
-    copy: () => undefined,
-    paste: () => undefined,
+    cut: () => clip.cut(),
+    copy: () => clip.copy(),
+    paste: () => clip.paste(),
+    canCopy: () => clip.canCopy(),
+    canCut: () => clip.canCut(),
+    canPaste: () => clip.canPaste(),
     selectAll: () => { if (canvas.view.client && !home?.isOpen()) canvas.view.selectAll(); },
-    showGrid: () => {
-      try { localStorage.setItem(GRID_KEY, gridOn() ? '0' : '1'); } catch { return; }
-      syncGrid(h.stage);
-      commandStateChanged();
-    },
-    gridOn,
+    showGrid: (on?: boolean) => ({ on: setGridShown(on ?? !gridShown()) }),
+    gridOn: gridShown,
     helpGithub: openGitHub,
   });
 
@@ -312,13 +315,7 @@ export function startApp(): ShellHosts {
   mountPalette();
 
   const menus = buildMenus(() => ext.menuItems(), () => recentIds);
-  new MenuBar(h.menubar, commands, menus);
-  h.menubar.addEventListener('wheel', (e) => {
-    const bar = h.menubar;
-    if (bar.scrollWidth <= bar.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    bar.scrollLeft += e.deltaY;
-  }, { passive: false });
+  fitMenuRow(h.titlebar, new MenuBar(h.menubar, commands, menus));
   if (wantsNativeMenus()) {
     native = new NativeMenus(commands, () => menus);
     rebuildNative();
@@ -349,8 +346,10 @@ export function startApp(): ShellHosts {
   if (!session.active) home.open('start');
 
   answerWindowTools(commands, live);
+  registerAgentWindow({ view: canvas.view, display: canvasDisplay, hideHome: leaveHome });
   mirrorCatalogue(commands, live, () => menus);
   showHandoffs(live);
+  mountAgentActivity({ stage: h.stage, docSlot: h.docSlot, view: canvas.view });
   live.onStatus((s) => { if (s === 'open' && home?.isOpen()) void home.refresh(); });
   session.onRecent(() => { void home?.refresh(); });
   live.connect();

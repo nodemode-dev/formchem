@@ -1,0 +1,17 @@
+.fc-print-host { display: none; }
+
+@media print {
+  html, body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body > *:not(.fc-print-host) { display: none !important; }
+  .fc-print-host { display: block !important; position: static !important; margin: 0; padding: 0; background: #ffffff; }
+  .fc-print-host img { display: block; max-width: none; filter: none !important; break-inside: avoid; }
+}

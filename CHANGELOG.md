@@ -2,6 +2,132 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.8.0 · 2026-12-03
+
+Agents: Claude Code, Codex, Cursor, Antigravity or any MCP client can now draw in FormChem directly. An agent opens and makes drawings, draws structures and reaction schemes from SMILES or molfiles, builds and edits them atom by atom, reads every structure back in machine form, and checks its own work with a picture drawn by the window's own renderer. Every change is one undo step you see as it lands, Agent activity lists every call with undo for the latest one, and Stop in the title bar shuts an agent out.
+
+### New
+
+- The MCP server has 42 tools, 28 of them new in this version, listed with every argument in `docs/AGENTS.md`.
+- Drawings: `list_open_documents`, `new_document`, `open_document` (FormChem drawings, chemistry files and pictures that carry a drawing), `save_document` and `close_document`. A drawing an agent makes or opens is shown in the window at once.
+- Drawing: `draw_from_smiles` and `draw_from_molfile` lay a structure out with FormChem's scored 2D layout and place it in free space beside or below what is on the page, never on top of it and never after a reaction arrow where it would read as a product. A reaction SMILES (`reactants>agents>products`) draws a whole scheme with its arrow and plus signs, as Insert Reaction does.
+- Checking: `render` returns a PNG or SVG of objects, the selection or the page, drawn by the window's own renderer when a window is open, so the agent sees what you see, arrows, text and your display preferences included. `get_structure` returns SMILES, CXSMILES, InChI, InChIKey, a molfile, formula, masses and elemental analysis for one object, your selection or every structure. `validate` runs the structure check and `compute_properties` the Analysis panel's properties, each value with its method.
+- Converting: `convert` and `batch_convert` convert text, a file or a whole folder with the same code as `./formchem convert` and `./formchem batch`, so the output is identical, with failed records listed and the CSV report written as the command line writes it.
+- Editing by id: `get_atoms` lists every atom and bond of a drawing with its id, and 14 edit tools change the drawing by those ids: `add_atom` (in the freest direction, zigzag for chains), `add_bond`, `set_charge`, `set_atom`, `set_stereo` (R or S on a centre, E or Z on a double bond), `replace_substructure`, `delete`, `move`, `scale`, `align`, `clean_layout`, `add_arrow`, `add_text` and `add_reaction`.
+- Every change an agent makes is one transaction and one undo step, labelled in Edit > Undo with the tool's name (Undo Draw from SMILES, Undo Add atom), and every answer to a change carries the structure it now holds (ids, SMILES, InChIKey, formula, warnings) and a picture of it.
+- Window > Agent Activity opens a panel with every call agents made, newest first: tool, arguments, duration, status, agent and drawing, with a filter by agent and Clear. Undo on a row undoes that call while it is still the latest step of its drawing, and a click on a row opens the drawing and selects what the call changed.
+- While an agent changes the drawing you are looking at, the title bar shows which agent is editing, with Stop, the edge of the canvas lights up and what the call changed flashes for a moment (no animation under reduced motion). Stop refuses that agent's next calls and withdraws Always allow, until you allow it again in Agent activity.
+- The agent token: HTTP MCP requests now carry a token, kept in `agent-token` in the data folder and readable by you only. `./formchem agents token` prints it, `./formchem agents install` writes it into the agent configs, and the Agents dialog shows the setup lines with the token filled in.
+
+### Changed
+
+- The HTTP MCP endpoint (`http://127.0.0.1:8220/mcp`) refuses requests without the agent token (401, with a message that says where the token is). If an agent that worked with 0.7.0 stops connecting, run `./formchem agents install` again in the FormChem folder, which writes the token into `.mcp.json`, Codex's, Cursor's and Antigravity's configs, or add the header `Authorization: Bearer` followed by the output of `./formchem agents token` to the client's FormChem entry. Clients that start FormChem over stdio (`./formchem mcp`) and FormChem's own agent tabs need nothing: they send the token themselves.
+- The prompt that the chat panel copies for an outside agent says how to send the token.
+- The MCP instructions, the `formchem://guide` resource and `get_context` describe the drawing tools; `get_context` reports `drawingTools: true`.
+
+### Fixed
+
+- Water and other lone small molecules were drawn hydrogen last (OH2, SH2, ClH). They are drawn H2O, H2S, HCl, HF and HBr, as chemists write them, and a plus sign next to them no longer lands on their hydrogens.
+- A lone `[H+]` (in reaction SMILES such as `CCO.CC(=O)O>[H+]>CC(=O)OCC.O`) got no 2D coordinates and a note that it was drawn as a row of atoms.
+- Formula text over a reaction arrow (such as NaOH) was read as an agent; it is read as conditions, as the drawing format says.
+- An engine error after a translated "Could not ..." prefix stayed in English; the whole message is translated now, and each Analysis panel warning and each Standardise step detail translates on its own.
+- Saving settings from two places at once (Always allow in the agent question while a preference was saved) lost one of the changes.
+- An agent call you had undone showed as done again in Agent activity after a later edit.
+
+### Known issues
+
+- The 0.5.0 and 0.6.0 tools (`perceive_reactions`, `map_reaction`, `export_reaction`, `reaction_stoichiometry`, `properties`, `check_structure`, `stereo`, `substructure`) still need `doc` when several drawings are open; the 0.8.0 tools use the drawing the window shows.
+- Read-only calls show no drawing in Agent activity.
+- `draw_from_name` is not there yet: drawing from a chemical name waits for the open decision on how name to structure ships (question Q7 of the plan). Use SMILES.
+- `perceive_reactions` lists the conditions text below an arrow before the text above it.
+- Lone ions drawn from a SMILES with several lines (NH3 beside HO-) can sit very close, because that row does not allow for label widths.
+- The macOS desktop app was not run for this version, and no real Claude Code or Codex client was connected to it: the agent tools were checked with the stdio transport, curl and a browser window.
+- Agents cannot type amounts into the Stoichiometry panel, and the export and copy commands still hand their file to you, not to the agent (`convert` returns text to the agent instead).
+
+### Under the hood
+
+- New engine modules: `services/agent_out.py` (render through the window, the shared write result, placement in free space), `services/agent_draw.py` (structures and reaction schemes as one set of ops), `services/agent_edits.py` (the edit tools as pure document edits), `services/agent_convert.py` (convert and batch through `services/batch.py`), `services/agent_log.py` (the call log), `core/agent_token.py` and `routers/agent_activity.py`.
+- New routes: `GET /api/agents/calls`, `POST /api/agents/calls/clear`, `POST /api/agents/calls/{id}/undo`, `POST /api/agents/stop`, `POST /api/agents/allow` and `GET /api/agents/token`; the live socket adds `agentCall`, `agentUndoable`, `agentAccess` and `agentCallsCleared`. Each finished call is kept as a JSON line in `Agent log` in the data folder.
+- The window answers three new window tools for the engine: `render`, `selection` and `show`. When no window is open, or it does not answer in 25 seconds, the engine draws the structures itself in the journal style and says so.
+- The engine's store tells its services about every applied change, undo and redo, which is how Agent activity knows which call is on top of each drawing's undo stack.
+- `docs/FORMAT.md` says plainly that text with `formula` set in an arrow's band is conditions.
+- No new dependency.
+- Every new menu item, panel and message is translated into all 25 languages.
+
+## 0.7.0 · 2026-12-03
+
+Formats and exchange: FormChem now reads and writes the common chemistry files, exports pictures that open again as editable drawings, copies and pastes in many forms and converts whole files from the command line. It also fixes everything the first desktop test found: the slow start on macOS, the crowded Taxol layout, the overlapping Analysis panel and the clipped menus, and it adds the dark page, resizing on the sheet and a choice of grids.
+
+### New
+
+- File > Export saves pictures as PNG, SVG, PDF or EPS. Export Picture... opens a dialog for the whole page, the selection or each structure as its own file, with the resolution (72 to 600 dpi, 300 by default), a transparent or white background, the scale, the margin and "Keep the editable drawing inside the file". SVG keeps its labels as text with subsets of the label fonts embedded; PDF and EPS draw the labels as outlines, and PDF adds a hidden text layer so the labels can be searched and copied.
+- A picture exported with the drawing kept inside opens again as the same drawing through File > Open, with the same structures, wedges, arrows and reaction steps, and pastes back editable.
+- File > Print... (`Ctrl+P`, `Cmd+P` on macOS) prints the page, or only the selection in its place on the page, at real size. The dark page never prints.
+- Chemistry files in and out: MDL molfile (V2000, and V3000 when the drawing needs it), SD files with their data fields, RXN, RD files, SMILES, CXSMILES, reaction SMILES, SMARTS, InChI, InChIKey (write only), CML, CDXML and CDX. File > Export also has Export as CDXML..., Export as Molfile... and Export as SMILES...
+- After a file from another program opens, a short note says what was lost or changed on the way in (such as text that was approximated or a record that could not be read), and Details lists every item with its count. Nothing in the file on disk changes.
+- File > Import... brings one or more files (chemistry files, FormChem drawings and pictures that carry a drawing) into the drawing you have open, in free space beside what is there, selected, as one undo step per file. An SD file brings up to 50 structures in a table, and the note says how many were left out.
+- The clipboard: Copy (`Ctrl+C`) puts the drawing on the clipboard for FormChem, as SMILES for text editors and as a picture for other programs. Edit > Copy As has SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, SVG, PNG and CDXML. Paste reads FormChem drawings, pictures that carry a drawing, and every text format above, at the pointer, as one undo step. Edit > Paste Special... (`Ctrl+Shift+V`) lists what the clipboard holds and pastes the one you pick.
+- Structure > Standardise... cleans up the selected structures, or every structure on the page: normalise functional groups, remove salts and solvents, keep the largest fragment, reionise, neutralise, the canonical tautomer, remove isotopes, stereochemistry or explicit hydrogens. A preview shows the structure before and after, and Apply is one undo step.
+- A command line: `./formchem convert` converts a file between formats (10,000 SD records to SMILES in about 1.5 seconds), `./formchem batch` converts a whole folder, `./formchem descriptors` writes the Analysis panel's properties to a CSV file and `./formchem render` draws every record as an SVG or PNG picture. Each one can standardise first, and records that fail are listed with their reason without stopping the run.
+- The dark page: the drawing page shows dark with light bonds and labels, on by default, as in FormTxt. View > Dark Page and Preferences > Interface > Page turn it off. Element colours stay recognisable, and exports, printing and copies keep the real colours.
+- Resizing on the sheet: drag a corner handle of the selection to make the structures larger or smaller (`Alt` scales about the centre, `Shift` in 10 percent steps). Arrange > Scale... sets a percentage or a bond length, and Scale Up 10% and Scale Down 10% (`Ctrl+Alt+=` and `Ctrl+Alt+-`, `Cmd+Option` on macOS) step it. Line widths, labels and text grow with the structure unless you turn off Arrange > Scale Labels and Text with Structures. Zoom still only changes the view.
+- Grids: View > Grid offers lines, dots, crosses, isometric, isometric dots, hexagonal and hexagonal dots, with the spacing (5 mm, 1/4 in, 10 pt, the bond length or any value), a major line every few cells and a faint, normal or strong look. Grid Settings... previews on the page. Each drawing keeps its own grid when saved, and Preferences > Drawing > Grid sets the default for new drawings.
+- Snap to Grid puts new bonds, chains, rings, arrows and shapes on grid points, and moves and handle drags follow it. On an isometric or hexagonal grid at the bond length every atom of a chain or a six-membered ring lands on a grid point. Hold `Alt` (`Option`) to place freely.
+- Agents can run the new commands through `run_command`: the exports and Print, Copy As and Paste Special, Standardise, Scale, Dark Page, the grid commands and Snap to Grid.
+
+### Improved
+
+- 2D layout tries several layouts of a structure, scores each for atoms and labels that touch or bonds that cross, and then swings crowded substituents apart. Clean Up keeps the result close to what you drew, and SMARTS queries are laid out the same way.
+- The Analysis panel's rows wrap instead of cutting values off, and the label always keeps its own column. The m/z row shows [M+H]+ for a neutral molecule and the ion's own m/z for a charged one.
+- Menus that do not fit beside the document title fold into a More menus button at the end of the menu row, and the keyboard reaches them as before.
+- Duplicate keeps stereo groups, R-groups and reaction steps.
+- CDXML and CDX drawings bring their arrows, plus signs and text with them, and a scheme of several reaction steps is laid out as a chain.
+- Error toasts, the Lipinski verdict, the structure check counts and similar status text are readable in the light themes.
+- Every new menu item, dialog, panel and message is translated into all 25 languages.
+
+### Changed
+
+- On macOS the engine now ships as a folder inside the app (`Contents/Resources/engine`) instead of one file that unpacked itself at every launch.
+- Copy as SMARTS moved into Edit > Copy As.
+- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` on the canvas copy, cut and paste the drawing. Copy with nothing selected copies the whole page.
+- On macOS, Cut, Copy, Paste and Select All in the system Edit menu are the system's own items, so they act on the drawing as well as in text fields. The Linux and Windows desktop windows may now read and write the clipboard from script, which Edit > Paste needs there.
+- The British spelling is used throughout: Standardise, Neutralise, Normalise.
+
+### Fixed
+
+- The macOS app took about 30 seconds to open. Its engine was one file that unpacked RDKit, Indigo, numpy and Python, several hundred megabytes and hundreds of libraries, into a new temporary folder at every launch, and macOS checked every unpacked library again each time. On macOS the engine now ships already unpacked as a folder inside the app, so nothing is unpacked at launch. On Linux the same change took the engine's start from 1.5 seconds to 0.55 seconds. This was not yet measured on a Mac: no macOS build was made for this version.
+- Text overlapped in the Analysis panel: Elemental analysis and other long values ran into their labels or were cut off at narrow panel widths.
+- The Help menu was clipped behind the document title when the window was not wide enough for every menu.
+- Escape did not close an open menu while the canvas had the keyboard focus.
+- Agents were refused commands right after a keyboard edit (such as Undo after `Ctrl+V`), because the engine still held the state from before the edit.
+- Crowded 2D layouts: in Taxol the substituent labels around the taxane core touched each other. Taxol, erythromycin and vancomycin now insert with no touching labels.
+- Export SMARTS in the desktop app saves a file instead of copying the SMARTS.
+- The m/z row of the Analysis panel showed only a dash.
+
+### Known issues
+
+- The macOS paths were not run for this version: the launch time of the one-folder engine, the signed build, the native save and folder dialogs, printing, the clipboard and the system Edit menu in the macOS app.
+- Paste from the canvas right-click menu may still show WebKit's small Paste prompt on macOS, which you have to click; `Cmd+V` and Edit > Paste do not.
+- Under the dark page, pictures placed in a drawing that use very saturated light colours (pure yellow, for example) show beige or brick on screen. Exports and printing keep the real colours.
+- A PNG that another program put on the clipboard as image data pastes as a plain picture in Chromium-based windows (Windows and browsers), because Chromium strips the embedded drawing. Copying the PNG file itself, or FormChem's own Copy as PNG, keeps it editable.
+- Chemical names are not read yet: pasting "aspirin" gives a text object with a note. Name to structure is planned for a later version.
+- Bridged polycycles such as morphine still have a bond crossing a ring in the 2D layout, because the layout only moves substituents, not ring systems.
+- The engine on Linux and Windows still ships as one file, so it unpacks at every launch (about 1.5 seconds on Linux).
+- CDXML and CDX are read and written through Indigo, which does not carry colours, fonts, the bond length, line breaks in text, curved arrows (written straight), structure names and data, or R-group members on reading. Query structures cannot be written as CDX.
+- EPS files were checked by reopening them, not by drawing them with a PostScript viewer.
+- The command line runs from the source tree; the desktop app does not include it yet.
+- 3D View and the other 3D commands arrive in 0.10.0.
+
+### Under the hood
+
+- New engine routes: `GET /api/formats` (every format with what it loses), `GET /api/documents/{id}/export`, `POST /api/chem/export`, `POST /api/documents/import` (reads a file for File > Import without opening it), `POST /api/files/write` (writes a file the window chose), `/api/pictures/fonts` and `/api/pictures/convert`, `/api/analysis/standardise` and `POST /api/commands/state`. `POST /api/chem/parse` also takes base64 for binary files. They are documented in `docs/FORMATS.md`; the command line is in `docs/CLI.md`.
+- Import and export report items share one shape (a stable code, a count, a sentence and a severity), so the list of what a format will lose before saving and the report after saving agree.
+- PDF and EPS come from FormChem's own small writer in the engine, with fontTools 4.69.1 (MIT) for the font subsets and label outlines; it is the one new dependency. Pictures are drawn from the document model off screen, never from the live canvas, so the dark page cannot reach them.
+- Batch conversion reads files record by record through one stream reader and never builds drawings, which is what keeps 10,000 records near a second.
+- The window tells the engine which commands are on within about 120 ms of any edit, and the engine no longer refuses a command from its copy: the window decides.
+- The drawing format gains the optional `style.grid`. Documents without it open and save unchanged.
+- The selection, hover and warning marks moved into their own SVG layer above the drawing, so the dark page filter leaves their colours alone.
+
 ## 0.6.0 · 2026-12-03
 
 Stereo, queries and analysis: FormChem now reads and edits stereochemistry in depth, draws query structures and R-groups, and computes properties, structure checks and isotope patterns with the method behind every number.

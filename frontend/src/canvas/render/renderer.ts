@@ -52,6 +52,7 @@ export interface FormChemRenderer extends Renderer {
 
 const LAYERS = ['page', 'objects', 'bonds', 'atoms', 'text', 'stereo', 'selection', 'hover', 'warnings', 'preview'] as const;
 type LayerName = (typeof LAYERS)[number];
+const MARK_LAYERS: ReadonlySet<LayerName> = new Set<LayerName>(['selection', 'hover', 'warnings', 'preview']);
 
 function effectiveDoc(state: RenderState): FormChemDocument {
   if (!state.preview?.length) return state.doc;
@@ -146,6 +147,8 @@ export function shownStyle(style: Style, d: RenderDisplay | undefined): ShownSty
 export function createRenderer(): FormChemRenderer {
   let svg: SVGSVGElement | null = null;
   let root: SVGGElement | null = null;
+  let marksSvg: SVGSVGElement | null = null;
+  let marksRoot: SVGGElement | null = null;
   const layers = {} as Record<LayerName, SVGGElement>;
   let pageRect: SVGRectElement | null = null;
   let pageId: Id | null = null;
@@ -647,10 +650,15 @@ export function createRenderer(): FormChemRenderer {
       svg = el;
       svg.classList.add('fc-canvas');
       root = svgEl('g', { class: 'fc-root' });
+      if (svg.parentNode) {
+        marksSvg = svgEl('svg', { class: 'fc-canvas fc-canvas-marks', 'aria-hidden': 'true' });
+        marksRoot = svgEl('g', { class: 'fc-root' });
+        marksSvg.appendChild(marksRoot);
+      }
       for (const name of LAYERS) {
         const g = svgEl('g', { class: `fc-layer fc-layer-${name}` });
         layers[name] = g;
-        root.appendChild(g);
+        (marksRoot && MARK_LAYERS.has(name) ? marksRoot : root).appendChild(g);
       }
       pageRect = svgEl('rect', { class: 'fc-page' });
       layers.page.appendChild(pageRect);
@@ -665,6 +673,7 @@ export function createRenderer(): FormChemRenderer {
       warnings = new MarkLayer(layers.warnings, 'fc-warn', 1.25);
       preview = new MarkLayer(layers.preview, 'fc-preview', 0.8);
       svg.appendChild(root);
+      if (marksSvg) svg.after(marksSvg);
       watchFonts();
       if (last) render(last);
     },
@@ -676,7 +685,10 @@ export function createRenderer(): FormChemRenderer {
       if (!root || !svg) return;
       const tf = `translate(${fmt(v.x)} ${fmt(v.y)}) scale(${v.zoom})`;
       if (root.getAttribute('transform') !== tf) root.setAttribute('transform', tf);
-      svg.style.setProperty('--fc-zoom', String(v.zoom * (window.devicePixelRatio || 1)));
+      if (marksRoot && marksRoot.getAttribute('transform') !== tf) marksRoot.setAttribute('transform', tf);
+      const zoom = String(v.zoom * (window.devicePixelRatio || 1));
+      svg.style.setProperty('--fc-zoom', zoom);
+      marksSvg?.style.setProperty('--fc-zoom', zoom);
     },
     labelBox(frag: Id, atom: Id) {
       const b = frags.get(frag)?.atoms.get(atom)?.view.box;
@@ -717,6 +729,9 @@ export function createRenderer(): FormChemRenderer {
       stereoInputs = [];
       chemMarks?.clear();
       chemMarks = null;
+      marksSvg?.remove();
+      marksSvg = null;
+      marksRoot = null;
       svg = null;
       root = null;
       pageRect = null;

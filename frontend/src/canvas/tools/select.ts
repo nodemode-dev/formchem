@@ -1,6 +1,7 @@
-import { bondBetween, bondsOf, isFragment, neighbours, newId, type Bond, type Fragment, type Id, type Point, type ShapeObject, type LineObject } from '../../engine/model';
+import { bondBetween, bondsOf, isFragment, neighbours, newId, type Bond, type FormChemDocument, type Fragment, type Id, type Point, type ShapeObject, type LineObject } from '../../engine/model';
 import { atomPath, bondPath, objectPath, pagePath, type Op } from '../../engine/ops';
 import { angleFrom, dist, inRect, pointInPolygon, polar, rectFrom, rectInside, rectsTouch, rectCentre, snapAngle, type Rect } from '../geom';
+import { snapPoint, snapShift } from '../grid';
 import { selectionKey, type Band, type Hit, type Selection, type Tool, type ToolContext, type ToolPointer } from '../types';
 import { MERGE_FRACTION } from './build';
 import { atomsOfSelection, commitDraft, draftFor, EMPTY_SELECTION, makeSelection, moved, objectBounds, previewDraft, selectFragment, selectionEmpty, splitKey, topLevelObjects } from './common';
@@ -10,6 +11,9 @@ import { dragHandle, handleAt, handleLabel, HANDLE_CURSORS, type ObjectHandle } 
 import { groupHit } from './objects';
 import { hoverKey } from './hotkeys';
 import { nudge, rotateHandle, rotateSelection, selectionBounds, translateSelection } from './transform';
+import { scaleFromDrag, scaleHandleAt, scaleSelection, selectionBondLength, SCALE_CURSORS, type ScaleHandle } from './scale';
+import { pref } from '../../ui/prefs/store';
+import type { Readout, ViewToolContext } from '../view';
 
 export const HANDLE_SLOP_PX = 8;
 export const DOUBLE_CLICK_MS = 400;
@@ -19,9 +23,33 @@ const MARQUEE_ID = 'o_preview_marquee';
 type Mode =
   | { kind: 'move'; start: ToolPointer; sel: Selection; dragging: boolean; duplicate: boolean }
   | { kind: 'rotate'; start: ToolPointer; sel: Selection; centre: Point }
+  | { kind: 'scale'; start: ToolPointer; sel: Selection; handle: ScaleHandle; bounds: Rect; bond: number | null }
   | { kind: 'handle'; start: ToolPointer; handle: ObjectHandle }
   | { kind: 'marquee'; start: ToolPointer; base: Selection; add: boolean; touch: boolean }
   | { kind: 'lasso'; start: ToolPointer; base: Selection; add: boolean; touch: boolean; points: Point[] };
+
+function readout(ctx: ToolContext, r: Readout | null, at?: Point): void {
+  (ctx as Partial<ViewToolContext>).readout?.(r, at);
+}
+
+function grabPoint(doc: FormChemDocument, h: Hit, at: Point): Point | null {
+  const near = (pts: Point[]): Point | null => (pts.length ? pts.reduce((a, b) => (dist(a, at) <= dist(b, at) ? a : b)) : null);
+  if (h.kind === 'atom' || h.kind === 'bond') {
+    const f = doc.objects[h.frag];
+    if (!isFragment(f)) return null;
+    const ids = h.kind === 'atom' ? [h.atom] : [f.bonds[h.bond]?.a, f.bonds[h.bond]?.b];
+    return near(ids.map((id) => (id ? f.atoms[id] : undefined)).filter((a) => !!a).map((a) => [a!.x, a!.y] as Point));
+  }
+  if (h.kind !== 'object') return null;
+  const o = doc.objects[h.object];
+  if (!o) return null;
+  if (isFragment(o)) return near(Object.values(o.atoms).map((a) => [a.x, a.y] as Point));
+  if (o.kind === 'arrow') return near([[o.x1, o.y1], [o.x2, o.y2]]);
+  if (o.kind === 'line') return near(o.points.map((q) => [q[0], q[1]] as Point));
+  if (o.kind === 'plus' || o.kind === 'orbital') return [o.x, o.y];
+  const r = objectBounds(doc, o);
+  return r ? near([[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) : null;
+}
 
 function hitSelected(sel: Selection, h: Hit): boolean {
   if (h.kind === 'atom') return sel.atoms.has(selectionKey(h.frag, h.atom));
@@ -160,6 +188,13 @@ export class SelectTool implements Tool {
       this.mode = { kind: 'handle', start: p, handle: grip };
       return;
     }
+    const corner = scaleHandleAt(ctx.client.doc, sel, p.doc, ctx.viewport().zoom, HANDLE_SLOP_PX);
+    const box = corner ? selectionBounds(ctx.client.doc, sel) : null;
+    if (corner && box) {
+      this.mode = { kind: 'scale', start: p, sel, handle: corner, bounds: box, bond: selectionBondLength(ctx.client.doc, sel) };
+      readout(ctx, { percent: 100, bond: this.mode.bond }, p.doc);
+      return;
+    }
     if (!selectionEmpty(sel)) {
       const h = rotateHandle(ctx.client.doc, sel, ctx.viewport().zoom);
       const r = selectionBounds(ctx.client.doc, sel);
@@ -191,11 +226,18 @@ export class SelectTool implements Tool {
     const m = this.mode;
     if (!m) {
       ctx.setHover(p.hit);
-      const grip = handleAt(ctx.client.doc, ctx.selection(), p.doc, ctx.viewport().zoom, HANDLE_SLOP_PX);
-      ctx.setCursor(grip ? HANDLE_CURSORS[grip.kind] : this.cursor);
+      const sel = ctx.selection();
+      const grip = handleAt(ctx.client.doc, sel, p.doc, ctx.viewport().zoom, HANDLE_SLOP_PX);
+      const corner = grip ? null : scaleHandleAt(ctx.client.doc, sel, p.doc, ctx.viewport().zoom, HANDLE_SLOP_PX);
+      ctx.setCursor(grip ? HANDLE_CURSORS[grip.kind] : corner ? SCALE_CURSORS[corner.corner] : this.cursor);
+      readout(ctx, corner ? { bond: selectionBondLength(ctx.client.doc, sel) } : null, p.doc);
       return;
     }
-    if (m.kind === 'handle') {
+    if (m.kind === 'scale') {
+      const { d, k } = this.scaleDraft(ctx, m, p);
+      previewDraft(ctx, d);
+      readout(ctx, { percent: k * 100, bond: m.bond === null ? null : m.bond * k }, p.doc);
+    } else if (m.kind === 'handle') {
       if (moved(m.start, p)) previewDraft(ctx, this.handleDraft(ctx, m, p));
     } else if (m.kind === 'move') {
       if (!m.dragging && !moved(m.start, p)) return;
@@ -228,7 +270,11 @@ export class SelectTool implements Tool {
     const m = this.mode;
     this.mode = null;
     if (!m) return;
-    if (m.kind === 'handle') {
+    if (m.kind === 'scale') {
+      readout(ctx, null);
+      if (moved(m.start, p)) commitDraft(ctx, 'Scale', this.scaleDraft(ctx, m, p).d);
+      else ctx.client.preview(null);
+    } else if (m.kind === 'handle') {
       if (moved(m.start, p)) commitDraft(ctx, handleLabel(m.handle), this.handleDraft(ctx, m, p));
       else ctx.client.preview(null);
     } else if (m.kind === 'move') {
@@ -269,6 +315,7 @@ export class SelectTool implements Tool {
   }
 
   private cancel(ctx: ToolContext): void {
+    readout(ctx, null);
     if (this.mode && (this.mode.kind === 'marquee' || this.mode.kind === 'lasso')) {
       clearBand(ctx);
       ctx.setSelection(this.mode.base);
@@ -293,7 +340,7 @@ export class SelectTool implements Tool {
         const c = d.pos(at.frag, nb[0]);
         const angle = p.alt ? angleFrom(c, p.doc) : snapAngle(angleFrom(c, p.doc), 15);
         target = polar(c, angle, dist(c, orig));
-      }
+      } else target = snapPoint(ctx, target, p.alt);
       const skip = new Set<Id>([at.atom, ...nb]);
       const into = d.nearestAtom(target, style.bond_length * MERGE_FRACTION, { skip });
       if (into) {
@@ -306,6 +353,9 @@ export class SelectTool implements Tool {
     if (p.shift) {
       if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
       else dx = 0;
+    } else {
+      const ref = grabPoint(d.doc, m.start.hit, m.start.doc);
+      if (ref) [dx, dy] = snapShift(ctx, ref, dx, dy, { free: p.alt, keepClass: true });
     }
     translateSelection(d, sel, dx, dy);
     return { d, sel };
@@ -313,8 +363,16 @@ export class SelectTool implements Tool {
 
   private handleDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'handle' }>, p: ToolPointer): Draft {
     const d = draftFor(ctx, [m.handle.object]);
-    dragHandle(d, m.handle, p.doc, { shift: p.shift, alt: p.alt });
+    const at = p.shift || m.handle.kind === 'bend' ? p.doc : snapPoint(ctx, p.doc, p.alt);
+    dragHandle(d, m.handle, at, { shift: p.shift, alt: p.alt });
     return d;
+  }
+
+  private scaleDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'scale' }>, p: ToolPointer): { d: Draft; k: number } {
+    const d = draftFor(ctx);
+    const { k, centre } = scaleFromDrag(m.handle, m.bounds, p.doc, p.alt, p.shift);
+    scaleSelection(d, m.sel, k, centre, { labels: pref('scaleLabels') });
+    return { d, k };
   }
 
   private rotateDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'rotate' }>, p: ToolPointer): Draft {

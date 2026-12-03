@@ -5,7 +5,7 @@ from app.core import ids
 from app.services.hub import HUB
 
 
-READ_ONLY: frozenset[str] = frozenset()
+READ_ONLY: frozenset[str] = frozenset({"render", "selection"})
 
 
 def windows(doc: str | None = None) -> list:

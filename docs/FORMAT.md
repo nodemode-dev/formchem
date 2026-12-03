@@ -76,7 +76,7 @@ In a map (a JSON object keyed by id, such as `objects`, `atoms`, `bonds`), the k
 | `objects` | the map of every object in the document by id, on every page |
 | `expansions` | optional map of abbreviation expansions by id (built from 0.6.0) |
 | `media` | optional map of media files by id: `{ "name": "tlc.png", "mime": "image/png", "bytes": 48211, "w": 800, "h": 600, "sha256": "..." }`. The bytes live in the package, never in document.json |
-| `meta` | free metadata: `author`, `app` (the writer and its version), `locale`, `notes`, and `data` (free key-value pairs for agents and lab notebooks). Readers keep keys they do not know |
+| `meta` | free metadata: `author`, `app` (the writer and its version), `locale`, `notes`, and `data` (free key-value pairs for agents and lab notebooks). Keys the app writes itself: `imported` (`name`, `format` and, from 0.7.0, `report`, the import report items of a file opened from another format), `embedded` (`scope` and `from`, on the copy of a drawing carried inside an exported picture, 0.7.0) and `clipboard` (`kind`, `from`, `page`, optional `media`, on a clipboard payload, 0.7.0). Readers keep keys they do not know |
 
 Readers keep top-level keys they do not know and write them back unchanged. A document never contains `derived` (see The derived cache); a reader that finds one drops it.
 
@@ -107,10 +107,30 @@ The document has exactly one active style. Every field is optional in the file; 
 | `lone_pair` | enum | `"dots"` | `"dots"` or `"bar"` |
 | `color_by_element` | boolean | false | CPK-like colours for labels |
 | `stereo_labels` | enum | `"none"` | `"none"`, `"cip"` (R, S, E, Z) or `"cip_enhanced"` (also abs, and, or groups). Built from 0.6.0 |
+| `grid` | grid | absent | the drawing's page grid (see Grid below). Absent: the window shows its own default grid. Built from 0.7.0 |
 
 A font is `{ "family": "Arimo", "size": 10, "bold": false, "italic": false }` (size in points). Arimo stands in for Arial and Helvetica and Tinos for Times; a reader that meets `Arial`, `Helvetica`, `Times` or `Times New Roman` in an imported file maps them to these families when the originals are missing, so output measures the same on every system. Both families ship with FormChem under the SIL Open Font License 1.1 (not Apache-2.0); their licence files sit beside the font files in `frontend/public/fonts`.
 
 Values derived from the style and never stored: the wedge wide end (1.5 x `bold_width`), sub- and superscript size (75 percent of the font size, baseline shift down 25 percent or up 40 percent), default arrow length (4 x `bond_length`), plus sign size (0.6 x `bond_length`), charge and radical distance from an unlabelled atom (0.4 x `bond_length`), lone pair distance (0.33 x `bond_length`), atom and map number text (70 percent of the label size).
+
+### Grid
+
+Built from 0.7.0. `style.grid` is optional and only ever read from the document's own style (an object's `style` never sets a grid, and presets carry none). It changes how the page looks on screen and where snapping puts things; it never changes export, printing or the chemistry. A document without it opens unchanged and shows the window's default grid (Preferences > Drawing > Grid). Setting it is one `set` op on `["style", "grid"]`, so changing the grid is one undo step.
+
+```json
+"style": { "preset": "journal-1996", "grid": { "type": "isometric", "spacing": "bond", "major": 5, "strength": "normal" } }
+```
+
+| Field | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | enum | `"lines"` | `"lines"` (square lines), `"dots"` (square dots), `"crosses"` (small plus marks at square intersections), `"isometric"` (triangular lines at 30, 90 and 150 degrees), `"isometric-dots"`, `"hex"` (hexagon edges) or `"hex-dots"` (hexagon corners) |
+| `spacing` | pt or `"bond"` | 7.2 for the square types, `"bond"` for the others | distance between neighbouring grid points: a number of points (1 to 288), or `"bond"` for the style's `bond_length`. For the isometric and hex types it is the side of a triangle or hexagon, so a chain or a six-membered ring drawn at the bond length lands on grid points |
+| `major` | count | 5 | a stronger line or point every this many cells; 0 or 1 for none. The hex types have no major lines |
+| `strength` | enum | `"normal"` | `"faint"`, `"normal"` or `"strong"` |
+
+Grid points are measured from the page origin (its top-left corner). For the square types they are `(i s, j s)`. For the isometric types, with `w = s * sqrt(3) / 2`, they are `(a w, a s / 2 + b s)` for integers `a` and `b`; the hex types use the same points except those where `(a - b) mod 3` is 2, which are the hexagon centres. Lengths are shown to the person in `units`; storage is always points. A reader that meets an unknown `type` or `strength` uses the default.
+
+The window keeps three things about the grid outside the document, per device: whether the grid is shown, whether snapping is on, and the default grid for drawings without `style.grid`. None of them is written into a file.
 
 ### Built-in presets
 
@@ -325,9 +345,9 @@ Built from 0.5.0. `page.reactions` lists reactions; each is `{ "id": "r...", "st
   "explicit": false, "coefficients": { "f1...": 2 } }
 ```
 
-`arrow` is the arrow object the step is bound to. Roles are object ids on the same page. With `explicit` false the roles were inferred from geometry (left of the tail: reactants; right of the head: products; in the arrow's band above or below: agents, and text there: conditions) and are recomputed when objects move; with `explicit` true the person or an agent set them and they are kept. Plus signs carry no role. Products of one step may be reactants of the next.
+`arrow` is the arrow object the step is bound to. Roles are object ids on the same page. With `explicit` false the roles were inferred from geometry (left of the tail: reactants; right of the head: products; in the arrow's band above or below: agents, and text there, `formula` text included: conditions) and are recomputed when objects move; with `explicit` true the person or an agent set them and they are kept. Plus signs carry no role. Products of one step may be reactants of the next.
 
-Inference measures along the arrow's shaft: an object is an agent or condition when its centre lies between the tail and the head and it comes within 1.5 bond lengths of the shaft; reactants and products must come within 2.5 bond lengths of the shaft's line and may overlap the tail or head by 0.5 bond lengths. Walking away from the arrow, the nearest structure takes the role and the next one joins only across a plus sign or a gap under 1 bond length. A retrosynthetic arrow swaps the sides; resonance, curved, fishhook, arc, plain, fragmentation and dissociation arrows are not steps. A step read from a reaction file has `explicit` true.
+Inference measures along the arrow's shaft: an object is an agent or condition when its centre lies between the tail and the head and it comes within 1.5 bond lengths of the shaft; reactants and products must come within 2.5 bond lengths of the shaft's line and may overlap the tail or head by 0.5 bond lengths. Walking away from the arrow, the nearest structure (or text with `formula` true) takes the role and the next one joins only across a plus sign or a gap under 1 bond length. A retrosynthetic arrow swaps the sides; resonance, curved, fishhook, arc, plain, fragmentation and dissociation arrows are not steps. A step read from a reaction file has `explicit` true.
 
 A step may carry `stoich` (built from 0.5.0), the person's amounts for a stoichiometry grid:
 

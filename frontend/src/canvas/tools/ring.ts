@@ -1,5 +1,6 @@
 import { isFragment, type Id } from '../../engine/model';
 import { norm, perp, sub, dot } from '../geom';
+import { snapRingCentre } from '../grid';
 import type { Hit, Tool, ToolContext, ToolPointer } from '../types';
 import { fuseRing, ringAt, RING_SPECS, spiroRing, substituentRing, type RingSpec } from './build';
 import { commitDraft, draftFor, moved, previewDraft } from './common';
@@ -80,7 +81,9 @@ export class RingTool implements Tool {
     }
     if (hit.kind === 'object') return null;
     const d = draftFor(ctx);
-    ringAt(d, pr.at.doc, spec, style);
+    const snap = snapRingCentre(ctx, pr.at.doc, pr.at.alt);
+    if (snap) ringAt(d, snap.centre, spec, style, spec.size === 6 ? snap.turn : 0);
+    else ringAt(d, pr.at.doc, spec, style);
     return d;
   }
 }

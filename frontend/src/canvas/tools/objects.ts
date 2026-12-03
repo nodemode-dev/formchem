@@ -1,5 +1,6 @@
 import { isFragment, newId, type Bounds, type DocObject, type FormChemDocument, type Fragment, type Id, type Point } from '../../engine/model';
 import { angleFrom, dist, polar, snapAngle, type Rect } from '../geom';
+import { snapPoint } from '../grid';
 import type { Hit, Tool, ToolContext, ToolPointer } from '../types';
 import { commitDraft, draftFor, moved, objectBounds, previewDraft, topLevelObjects } from './common';
 import type { Draft } from './draft';
@@ -34,7 +35,9 @@ export function boxFrom(a: Point, b: Point, opts: { square?: boolean; centre?: b
   return { x: Math.min(a[0], a[0] + dx), y: Math.min(a[1], a[1] + dy), w: Math.max(MIN_BOX, Math.abs(dx)), h: Math.max(MIN_BOX, Math.abs(dy)) };
 }
 
-export const boxAround = (c: Point, w: number, h: number): Rect => ({ x: c[0] - w / 2, y: c[1] - h / 2, w, h });
+const snapped = (ctx: ToolContext, q: ToolPointer, free: boolean): ToolPointer => ({ ...q, doc: snapPoint(ctx, q.doc, free) });
+
+export const boxAround =(c: Point, w: number, h: number): Rect => ({ x: c[0] - w / 2, y: c[1] - h / 2, w, h });
 
 export const inflateRect = (r: Rect, d: number): Rect => ({ x: r.x - d, y: r.y - d, w: r.w + 2 * d, h: r.h + 2 * d });
 
@@ -146,7 +149,7 @@ export abstract class BoxTool implements Tool {
     }
     if (!moved(s, p)) return;
     const d = draftFor(ctx);
-    previewDraft(ctx, this.build(ctx, d, this.rect(s, p), p, true) ? d : null);
+    previewDraft(ctx, this.build(ctx, d, this.rect(snapped(ctx, s, p.alt), snapped(ctx, p, p.alt)), p, true) ? d : null);
   }
 
   up(ctx: ToolContext, p: ToolPointer): void {
@@ -159,7 +162,7 @@ export abstract class BoxTool implements Tool {
       return;
     }
     const d = draftFor(ctx);
-    const r = dragged ? this.rect(s, p) : this.clickBox(ctx, s.doc);
+    const r = dragged ? this.rect(snapped(ctx, s, p.alt), snapped(ctx, p, p.alt)) : this.clickBox(ctx, snapPoint(ctx, s.doc, p.alt));
     if (!this.build(ctx, d, r, p, dragged)) {
       ctx.client.preview(null);
       return;

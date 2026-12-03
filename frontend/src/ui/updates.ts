@@ -71,7 +71,7 @@ async function run(quiet: boolean): Promise<string> {
     return text;
   }
   let report: UpdateReport | 'missing';
-  try { report = await shell<UpdateReport>('check_for_update'); } catch (e) { return say(`${t('Could not check for updates:')} ${errText(e)}`, 'error', quiet); }
+  try { report = await shell<UpdateReport>('check_for_update'); } catch (e) { return say(`${t('Could not check for updates:')} ${t(errText(e))}`, 'error', quiet); }
   if (report === 'missing') return say(t('This desktop build cannot check for updates from the window yet. New versions are on formai.tools/download.'), 'info', quiet);
   if (report.status !== 'available') return say(report.message || t('FormChem {0} is the newest version.').replace('{0}', VERSION), report.status === 'failed' ? 'error' : 'info', quiet);
   const again = !!report.version && local(SKIPPED_UPDATE_KEY) === report.version;
@@ -89,7 +89,7 @@ async function run(quiet: boolean): Promise<string> {
     const done = await shell<void>('install_update');
     if (done === 'missing') toast(t('This desktop build cannot install updates from the window yet.'), 'error');
   } catch (e) {
-    toast(`${t('Could not install the update:')} ${errText(e)}`, 'error');
+    toast(`${t('Could not install the update:')} ${t(errText(e))}`, 'error');
   }
   return report.message;
 }

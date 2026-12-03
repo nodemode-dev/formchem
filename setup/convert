@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+export FORMCHEM_CALLER_DIR="${FORMCHEM_CALLER_DIR:-$PWD}"
+fc_venv
+cd "$FORMCHEM_ROOT/backend"
+exec python -m app.cli "$@"

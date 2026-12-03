@@ -36,6 +36,10 @@ if /i "%CMD%"=="desktop" (
 if /i "%CMD%"=="doctor" ( call setup\doctor.bat %REST% & goto :eof )
 if /i "%CMD%"=="counts" ( call setup\counts.bat %REST% & goto :eof )
 if /i "%CMD%"=="claude" ( python setup\claude_launch.py %REST% & goto :eof )
+if "%CMD%"=="convert" ( call setup\convert.bat %* & goto :eof )
+if "%CMD%"=="batch" ( call setup\convert.bat %* & goto :eof )
+if "%CMD%"=="descriptors" ( call setup\convert.bat %* & goto :eof )
+if "%CMD%"=="render" ( call setup\convert.bat %* & goto :eof )
 if /i "%CMD%"=="cli" ( python setup\catalogue.py %REST% & goto :eof )
 if /i "%CMD%"=="i18n" ( python setup\i18n_tool.py %REST% & goto :eof )
 if /i "%CMD%"=="mcp" ( python setup\mcp_stdio.py %REST% & goto :eof )
@@ -67,10 +71,19 @@ echo   desktop dev^|build^|check  run, bundle (takes --config FILE) or check the
 echo   doctor              check the toolchain, installs and ports
 echo   counts [--check]    the README's code sizes (--check: exit 1 if README.md has drifted)
 echo   claude [args]       Claude Code in this terminal with FormChem's MCP tools attached
+echo   convert IN OUT [--from FMT] [--to FMT] [--standardise [STEPS]] [--errors FILE] [--jobs N]
+echo                       convert a structure file (SD, SMILES, CXSMILES, InChI, molfile, RXN, CML, CDXML, CDX, .fchem) without the window;
+echo                       --formats lists the formats, --steps the standardise steps (cleanup, normalise, salts, largest, reionise,
+echo                       neutralise, tautomer, isotopes, stereo, strip_h; the default set without a list)
+echo   batch DIR --to FMT [--out DIR] [--jobs N] [--standardise [STEPS]] [--recursive]
+echo                       convert every structure file in a folder (default DIR\converted, with formchem-batch-report.csv)
+echo   descriptors IN --csv OUT [--props LIST]  calculated properties of every record as CSV (--list for the columns and methods)
+echo   render IN --out DIR [--format svg^|png] [--size W[xH]]  one image per record in the journal style (PNG at 300 dpi)
+echo                       failed records never stop a run: they are listed, or written to --errors FILE; exit 1 when nothing was written
 echo   cli list^|describe^|run^|batch  the window's command catalogue from a terminal (the window must be open)
 echo   i18n check^|scan^|export^|import  the translations: check for gaps, find new strings, or a language as CSV for a native reviewer and back
 echo   mcp                 FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients
-echo   agents install^|sync  set up Claude Code, Codex, Cursor and Antigravity to draw with FormChem (install), or refresh the skills (sync)
+echo   agents install^|sync^|token  set up Claude Code, Codex, Cursor and Antigravity to draw with FormChem (install), refresh the skills (sync), or print the HTTP MCP token (token)
 echo   clean [--all]       remove build output (--all also venv and node_modules)
 echo   help                this text
 exit /b 0

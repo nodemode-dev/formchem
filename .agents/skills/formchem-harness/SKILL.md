@@ -1,49 +1,63 @@
 ---
 name: formchem-harness
-description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to work in FormChem: insert a structure from SMILES or a template, undo, run a menu command or extension, read the open fchem drawing, perceive or map a reaction, export reaction SMILES or RXN, read stoichiometry, set reaction roles, get cLogP, TPSA or Lipinski, check a structure, read R/S labels and stereo groups, find a substructure by SMARTS, add hydrogens, contract an abbreviation, define an R-group, or asks what FormChem can do, and FormChem is named or its tools (get_context, list_commands, run_command, extensions_list, extension_command, handoff, perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry, properties, check_structure, stereo, substructure) are available. Covers 127.0.0.1:8220, approval, handoff and what waits for 0.8.0. Not for changing FormChem's source (formchem-skillset), other Form apps such as FormDeck, or standalone RDKit scripts."
+description: "Drives FormChem, the FormAI family's chemical structure drawing suite, through its MCP server. Use whenever the person wants an agent to work in FormChem: draw a structure or reaction from SMILES or a molfile, build or edit it atom by atom, set a charge or R/S, replace a group, add arrows or captions, check the drawing with render, get_structure or validate, read its InChIKey, SMILES or molfile, convert files, open or save drawings, run a menu command or extension, perceive or map a reaction, read stoichiometry, get cLogP or TPSA, match SMARTS, hand off, or asks what FormChem can do, and FormChem is named or its tools (draw_from_smiles, render, get_structure, get_atoms, add_atom, run_command, handoff and the rest) are available. Covers 127.0.0.1:8220, the agent token, approval, Stop and Agent Activity. Not for changing FormChem's source (formchem-skillset), other Form apps such as FormDeck, or standalone RDKit scripts."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.6.0"
+  version: "0.8.0"
 ---
 
 # FormChem harness
 
-FormChem is a chemical structure drawing suite running on this computer. Its MCP server (`formchem`) lives in the engine and reaches the FormChem window, where the person sees everything an agent does. This pack is the method for using it.
+FormChem is a chemical structure drawing suite running on this computer. Its MCP server (`formchem`) lives in the engine and reaches the FormChem window, where the person sees everything an agent does. This pack is the method for using it well: draw with the tools, check what you drew, and hand back.
 
-## What exists today (0.6.0)
+## What exists today (0.8.0)
 
-FormChem 0.6.0 has drawings: `.fchem` documents kept by the engine with undo, autosave and versions, an RDKit chemistry service that computes SMILES, InChIKey, formula, masses, CIP labels and valence warnings after every change, and a 2D canvas where the person draws structures with tools and hover keys. 0.5.0 added reactions and annotations (arrows, brackets, shapes, tables, TLC plates, captions, reaction perception, atom mapping, balance, the Stoichiometry panel, 206 templates, Find and rulers). 0.6.0 adds stereo, queries and analysis: CIP labels and enhanced stereo groups, Assign Wedges, abbreviations, explicit hydrogens, atom lists and query bonds, R-groups and Markush enumeration, substructure search and SMARTS, calculated properties with their methods, the isotope pattern, the Check Structure panel and Set Reaction Roles. The family shell is still there: Home, menus, Preferences, the palette, the dock, Form extensions and Help.
+FormChem has drawings (`.fchem` documents kept by the engine with undo, autosave and versions), an RDKit chemistry service that computes SMILES, InChIKey, formula, masses, CIP labels and valence warnings after every change, and a 2D canvas the person draws on. Earlier versions added reactions and annotations (0.5.0), stereo, queries and analysis (0.6.0), and formats, pictures, the clipboard, Standardise, the command line, the dark page, scaling and grids (0.7.0).
 
-The MCP server has fourteen tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command`, `handoff`, the reaction tools `perceive_reactions`, `map_reaction`, `export_reaction` and `reaction_stoichiometry`, and the read-only analysis tools `properties`, `check_structure`, `stereo` and `substructure`, plus the resource `formchem://guide`. `references/tools.md` lists them with every argument; it is generated from the server.
+0.8.0 is the agent release. The MCP server has 42 tools; `references/tools.md` lists every argument and is generated from the server.
 
-**What an agent can do with a drawing now.** `get_context` lists the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula). Through `run_command`: open a `.fchem` or structure file by absolute path, insert a structure with `insert-smiles {smiles}` (it lands selected) or a template with `insert-template {id}`, undo and redo, save and close, and the canvas commands on the selection: select all, delete, duplicate, flip, rotate 90 degrees, align, distribute, stacking order, group, clean up, lay out and zoom (`window-commands`), plus the chemistry commands (wedges, stereo groups, hydrogens, abbreviations, query features, R-groups). Through the reaction tools: read the steps of a drawn scheme, map its atoms, export it as reaction SMILES or RXN, read its stoichiometry and balance, and set roles with `set-reaction-roles {role, objects}` (`reactions`). Through the analysis tools: properties with their methods, the structure check, CIP labels and stereo groups, and substructure hits by id (`structure-analysis`). Through a Form extension with the document permission: read the drawing with its derived SMILES, InChIKey, formula and valence errors, and change it by id (`extension-drawings`).
+| Group | Tools |
+| --- | --- |
+| Context and documents | `get_context`, `list_open_documents`, `new_document`, `open_document`, `save_document`, `close_document` |
+| Drawing | `draw_from_smiles` (reaction SMILES draws a scheme), `draw_from_molfile`, `add_reaction` |
+| Checking | `render` (a picture drawn by the window's own renderer), `get_structure` (SMILES, CXSMILES, InChI, InChIKey, molfile, masses), `validate`, `compute_properties` |
+| Editing by id | `get_atoms`; `add_atom`, `add_bond`, `set_charge`, `set_atom`, `set_stereo`, `replace_substructure`, `delete`, `move`, `scale`, `align`, `clean_layout`, `add_arrow`, `add_text` |
+| Converting | `convert`, `batch_convert` (the command line's own code and output) |
+| Window, extensions, handoff | `list_commands`, `run_command`, `extensions_list`, `extension_command`, `handoff` |
+| Reactions (0.5.0) and analysis (0.6.0) | `perceive_reactions`, `map_reaction`, `export_reaction`, `reaction_stoichiometry`, `properties`, `check_structure`, `stereo`, `substructure` |
 
-**What it cannot do yet.** There are no direct drawing tools: no drawing atoms, bonds, arrows or shapes by call or at a position, no reading the whole structure or its InChIKey back through MCP (the formula in `get_context`, the SMILES and CXSMILES in `stereo` and the other tools' answers are all), no rendering, no conversion. They arrive in 0.8.0. Amounts in the Stoichiometry panel are typed by the person; no tool writes them. When the person asks for something only those tools would do, say so plainly and offer the command or extension route. Never draw by other means and present it as FormChem's work.
+Every change an agent makes is one transaction and one undo step, labelled with the tool in the person's Edit > Undo, and every change answers with the structure it now holds (ids, SMILES, InChIKey, formula, warnings) and a PNG of it. The person sees which agent is editing in the title bar, with a Stop button, and Window > Agent Activity lists every call with undo for the latest one.
+
+What still is not there: drawing from a chemical name (`draw_from_name` waits on a packaging decision; use SMILES), typing amounts into the Stoichiometry panel, 3D (0.10.0). The export and copy commands still hand their file to the person, not to the agent; use `convert` or `get_structure` for text you can read. Never draw by other means and present it as FormChem's work.
 
 ## Doctrine (applies to every route)
 
-1. **Context first.** Call `get_context` before anything else. It says whether a window is open, whether agents are allowed, which drawings are open and how big the command catalogue is.
-2. **Honest about the version.** Only offer what the tools do. A command listed as off in `list_commands` is not available now (a later version, or nothing to act on); do not run it. A command that opens a prompt in the window waits for the person: say so instead of claiming the result.
-3. **The person decides.** Commands, extension commands and a handoff with a state ask the person in the window the first time. A refusal is an answer: report it and stop, never retry in a loop.
-4. **Hand off, do not announce in chat alone.** When done, `handoff {state: "ready", note}`; when you need the person, `handoff {state: "question", note}`. It shows in their window.
-5. **Read the error.** Every error names the next step. Do that once, then report.
+1. **Context first.** Call `get_context` before anything else: window open or not, agents allowed or not, the open drawings with ids and formulas, the catalogue size.
+2. **Draw with the tools, not the commands.** `draw_from_smiles`, `draw_from_molfile`, `add_reaction` and the edit tools place things in free space, work by id and answer with the structure. `run_command` is for what no tool does (export, print, clipboard, Standardise, grids, templates, dialogs).
+3. **Check before you claim.** A drawing is checked only when `render` was looked at and `get_structure` or `validate` agrees with what was asked (`visual-qa`). The write result's own SMILES and picture count as the first check.
+4. **The person decides.** The first change asks the person in the window (Deny, Allow once, Always allow); the person can Stop you at any time. A refusal or a stop is an answer: report it and stop, never retry in a loop.
+5. **One call, one undo step.** Plan changes so each call is a step the person would want to undo on its own. Never undo the person's work to fix your own; undo only your last call, and say so.
+6. **Hand off in the window.** When done, `handoff {state: "ready", note}`; when you need the person, `handoff {state: "question", note}` (`handoff`).
+7. **Read the error.** Every error names the next step. Do that once, then report.
 
 ## Layout of this pack
 
 ```
 formchem-harness/
   SKILL.md                         this router and the doctrine
-  references/tools.md              the MCP tools and their arguments (generated by ./formchem agents sync)
+  references/tools.md              the 42 MCP tools and their arguments (generated by ./formchem agents sync)
   EVALS.json                       evaluation prompts and trigger tests for this pack
   sub-skills/
-    session-and-connection/        connecting, get_context, the approval question, errors
-    window-commands/               drawing work through run_command; references/command-catalogue.md
-    reactions/                     the four reaction tools, the Reaction menu commands and Set Reaction Roles
-    structure-analysis/            the four analysis tools and the stereo, hydrogen, abbreviation and query commands
+    session-and-connection/        connecting, the agent token, get_context, approval, Stop, connection errors
+    drawing/                       documents, draw_from_smiles, draw_from_molfile, add_reaction, placement, convert
+    edit-by-id/                    get_atoms and the 14 edit tools: atoms, bonds, charges, stereo, groups, arrows, text
+    visual-qa/                     render, get_structure, validate and compute_properties to check your own work
+    handoff/                       handoff states and notes, what the person sees, Agent Activity
+    window-commands/               the window's commands through run_command; references/command-catalogue.md
+    reactions/                     reaction schemes, the four reaction tools, Set Reaction Roles
+    structure-analysis/            properties, the structure check, stereo, substructure and the chemistry commands
     extension-drawings/            reading and changing the drawing through a Form extension
-    handoff/                       handoff states, notes, clearing, what the person sees
-    visual-qa/                     checking what the person sees without a render tool
 ```
 
 Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `references/tools.md` and `EVALS.json` live at the pack root.
@@ -52,44 +66,46 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 
 | The request | Load |
 | --- | --- |
-| No FormChem tools, connection refused, "is FormChem running", the first call of a session | `session-and-connection` |
-| "What can FormChem do?", open Preferences, show the grid, run a menu command | `session-and-connection`, then `list_commands` and `run_command` |
-| Draw or insert a structure from SMILES, insert a template, open a drawing or structure file, undo, save, select all, clean up, group, stacking order, zoom | `window-commands` |
-| The reaction in the drawing: its steps, roles, atom mapping, reaction SMILES or RXN, balance, moles, limiting reagent, yield | `reactions` |
-| Properties (cLogP, TPSA, Lipinski), a structure check, R or S, stereo groups, a substructure or SMARTS match, hydrogens, abbreviations, atom lists, R-groups | `structure-analysis` |
-| Read atoms, bonds, InChIKey or valence errors from the open drawing, change it by id | `extension-drawings` (and `window-commands` when no extension fits) |
-| Run an extension's command, which extensions are installed | `session-and-connection`, then `extensions_list` and `extension_command` |
+| No FormChem tools, 401 or "needs the agent token", connection refused, "is FormChem running", the first call of a session, the agent was stopped | `session-and-connection` |
+| "What can FormChem do?" | `session-and-connection`, then answer from the table above |
+| Draw a structure or reaction from SMILES, a molfile or a reaction SMILES; make, open, save or close a drawing; convert a file or folder | `drawing`, then `visual-qa` |
+| Build a structure atom by atom; add or change a bond; set a charge, element, isotope, label, R/S or E/Z; replace a group; delete, move, scale, align or clean up by id; add an arrow, text or caption | `edit-by-id`, then `visual-qa` |
+| Does it look right, is it valid, what is its InChIKey, SMILES or molfile, show me | `visual-qa` |
+| The reaction in the drawing: steps, roles, atom mapping, reaction SMILES or RXN, balance, moles, yield | `reactions` |
+| cLogP, TPSA, Lipinski, the structure check, stereo groups, SMARTS hits, hydrogens, abbreviations, atom lists, R-groups | `structure-analysis` |
+| Export a picture or file for the person, print, the clipboard, Standardise, a template, the grid, the dark page, Preferences, any menu command | `window-commands` |
+| Run an extension's command, which extensions are installed, read the drawing through an extension | `extension-drawings` |
 | Tell the person you are done, ask them something, clear your note | `handoff` |
-| Check what the person sees, did the command work, which commands are on | `visual-qa` |
-| Draw atom by atom, place an arrow or shape, render an image, convert a format without opening it, 3D, names | Not yet: say the drawing tools arrive in 0.8.0 (3D in 0.10.0, names in 0.9.0) and offer what exists |
+| Draw from a name, 3D, type amounts into the Stoichiometry panel | Not yet: say so (names in a later version, 3D in 0.10.0) and offer SMILES, or ask the person |
 | Change FormChem's own code, add an MCP tool, edit this pack | Not this pack: `formchem-skillset` |
 
 ## When something fails
 
 | What you see | Meaning | Do |
 | --- | --- | --- |
-| No FormChem tools at all | The MCP server is not connected in this client | Ask the person to run `./formchem agents install` in the FormChem folder (or approve the server in `/mcp`), start FormChem with `./formchem`, then restart the client |
-| Connection refused | The engine is not running | Ask the person to run `./formchem` or open the app; the `formchem-stdio` entry starts the engine itself |
-| "No FormChem window is open" | Commands, extensions and the approval question need the window | Ask the person to open FormChem, then retry once |
-| "did not allow agents" or "blocked agents" | The person answered Deny, or blocked agents in Preferences | Stop and tell the person what you wanted to do; they can allow it in Preferences |
-| "The catalogue is empty" | No window has sent its commands yet | Ask the person to open FormChem, wait a few seconds, call `list_commands` again |
-| "No command has the id" | A stale or mistyped id | Use the ids `list_commands {text}` returns |
-| "is not available right now" | The command belongs to a later version, or has nothing to act on (no drawing open, nothing to undo) | Do not retry; tell the person the reason it gives |
-| "takes no parameters" | The command does not accept arguments in this build | Run it without `params`; if it prompts, ask the person to fill the prompt |
-| "Could not read the SMILES" | `insert-smiles {smiles}` got a string the engine cannot parse; nothing was inserted | Check the SMILES, fix it once, or ask the person |
-| "Give the absolute path" or "does not exist" | `open-recent` needs an absolute path to a file that exists | Ask the person for the full path |
-| "No reaction arrow has structures before or after it" | The scheme is not drawn where perception reads it | Ask the person to put the structures on the arrow's line and reagents above or below it |
-| An error naming `perceive_reactions` | A reaction or step id is unknown or stale | Call `perceive_reactions` once and use the ids it returns |
-| "Give smarts, or query_object" or "is not a fragment of this drawing" | `substructure` has no pattern, or the query fragment id is wrong | Pass a SMARTS or a fragment id from the tools' answers |
-| A fragment slot holding `error` in an analysis answer | The engine could not read that fragment; the others are fine | Report it for that fragment and go on with the rest |
+| No FormChem tools at all | The MCP server is not connected in this client | Ask the person to run `./formchem agents install` in the FormChem folder, start FormChem with `./formchem`, then restart the client |
+| 401, or "needs the agent token" | An HTTP setup without the 0.8.0 token | Ask the person to run `./formchem agents install` again, or to add `Authorization: Bearer` and the output of `./formchem agents token` to the client's FormChem entry; stdio (`./formchem mcp`) needs nothing |
+| Connection refused | The engine is not running | Ask the person to run `./formchem` or open the app; the stdio entry starts the engine itself |
+| "did not allow agents" or "blocked agents" | The person answered Deny, or blocked agents in Preferences | Stop and tell the person what you wanted to do |
+| "The person stopped [agent]'s access" | The person pressed Stop | Stop working. Tell them what you were about to do; they can Allow again in Agent Activity |
+| "Several drawings are open and no window shows one" | No `doc` and no active drawing | Call `list_open_documents` and pass `doc` |
+| "Could not read the SMILES" or "the molfile" | The text does not parse; no drawing was left behind | Fix the text once, or ask the person |
+| An edit error naming an id | A stale or wrong atom, bond or object id | Call `get_atoms` once and use the ids it returns |
+| "already exists" from `save_document` or `convert` | Agent tools never write over a file | Choose a new path, or ask the person to save over it in the window |
+| "has unsaved changes" from `close_document` | Only the person may discard changes | `save_document` first, or ask the person |
+| "is not available right now" | A window command is off (nothing selected, nothing to undo, a later version) | Do not retry; tell the person the reason it gives |
+| `renderer: "engine"` in a picture | No window answered; the engine drew the structures only | Fine for checking structures; say arrows and text were not drawn, or ask the person to open the window |
+
+When a call keeps failing in a way this table does not explain, call the same tool once with the simplest arguments (`get_context`, then `draw_from_smiles {smiles: "C"}`). If that fails too, the problem is the server or the connection, not the plan: report it to the person with the error text.
 
 ## Done means
 
 - `get_context` was called first and its answer shaped the plan.
-- Nothing was claimed that the tools did not do; a structure was called drawn only when a command or extension answer said so, reaction numbers were quoted from the reaction tools, and requests beyond them were answered with "the drawing tools arrive in 0.8.0".
-- Every command run returned without `isError`, or its error was reported to the person.
+- Every structure the agent drew was checked: the write result's SMILES or InChIKey matched what was asked, and anything about how it looks was confirmed with `render`.
+- Nothing was claimed that a tool did not say; values were quoted from tool answers.
+- Every change was one call and one undo step, and none was retried after a refusal or a stop.
 - The work ends with a `handoff` (`ready` with a note, or `question` with the question).
 
 ## Setup, for the person
 
-In the FormChem folder: `./formchem agents install` writes `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json`, the Antigravity config in `~/.gemini/config/mcp_config.json`, and copies this skill for Claude Code, Codex, Cursor and Antigravity. `./formchem` starts the engine (127.0.0.1:8220) and the window (http://localhost:5220). Claude Code alone: `claude mcp add --transport http formchem http://127.0.0.1:8220/mcp`. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are trusted and never asked.
+In the FormChem folder: `./formchem agents install` writes `.mcp.json` (its HTTP entry carries the agent token), `.codex/config.toml`, `.cursor/mcp.json` and Antigravity's `~/.gemini/config/mcp_config.json`, and copies this skill for Claude Code, Codex, Cursor and Antigravity. `./formchem agents token` prints the token; Window > Agents and MCP shows every setup line with it filled in. `./formchem` starts the engine (127.0.0.1:8220) and the window (http://localhost:5220). Claude Desktop and other stdio clients use `./formchem mcp`, which sends the token itself. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are trusted and never asked.

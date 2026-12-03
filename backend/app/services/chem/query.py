@@ -1,9 +1,8 @@
 import re
 
 from rdkit import Chem
-from rdkit.Chem import rdDepictor
 
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, perceive, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, layout, perceive, warning
 from app.services.model import ELEMENTS, new_id
 
 BT = Chem.BondType
@@ -157,7 +156,49 @@ def to_smarts(frag: dict, expansions: dict | None = None, atoms: list[str] | Non
         notes.append(warning("smarts_rgroups", "SMARTS cannot hold R-group definitions or their logic; R-groups are written as any atom."))
     if frag.get("stereo_groups"):
         notes.append(warning("smarts_stereo_groups", "SMARTS cannot hold enhanced stereo groups."))
-    return Chem.MolToSmarts(qm), notes
+    return smarts_text(qm), notes
+
+
+TETRA = (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW)
+
+
+def _odd(seq: list[int]) -> bool:
+    return sum(1 for i in range(len(seq)) for j in range(i + 1, len(seq)) if seq[i] > seq[j]) % 2 == 1
+
+
+def _wrong_centres(qm: Chem.Mol, written: Chem.Mol, text: str) -> list[int] | None:
+    try:
+        order = [int(x) for x in written.GetProp("_smilesAtomOutputOrder").strip("[]").split(",") if x.strip()]
+        back = Chem.MolFromSmarts(text)
+    except Exception:
+        return None
+    if back is None or back.GetNumAtoms() != len(order):
+        return None
+    wrong = []
+    for i, qi in enumerate(order):
+        a, b = qm.GetAtomWithIdx(qi), back.GetAtomWithIdx(i)
+        if a.GetChiralTag() not in TETRA or b.GetChiralTag() not in TETRA:
+            continue
+        pos = {n.GetIdx(): k for k, n in enumerate(a.GetNeighbors())}
+        seq = [pos.get(order[n.GetIdx()], -1) for n in b.GetNeighbors()]
+        if -1 not in seq and _odd(seq) == (a.GetChiralTag() == b.GetChiralTag()):
+            wrong.append(qi)
+    return wrong
+
+
+def smarts_text(qm: Chem.Mol) -> str:
+    first = Chem.RWMol(qm)
+    text = Chem.MolToSmarts(first)
+    if not any(a.GetChiralTag() in TETRA for a in qm.GetAtoms()):
+        return text
+    wrong = _wrong_centres(qm, first, text)
+    if not wrong:
+        return text
+    fixed = Chem.RWMol(qm)
+    for i in wrong:
+        fixed.GetAtomWithIdx(i).InvertChirality()
+    again = Chem.MolToSmarts(fixed)
+    return again if _wrong_centres(qm, fixed, again) == [] else text
 
 
 PRIMITIVE_LETTERS = {"A", "D", "H", "R", "X"}
@@ -276,12 +317,7 @@ def from_smarts(text: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tup
     if mol is None:
         raise ValueError("not valid SMARTS")
     notes: list[dict] = []
-    try:
-        mol.UpdatePropertyCache(strict=False)
-        Chem.FastFindRings(mol)
-    except Exception:
-        pass
-    rdDepictor.Compute2DCoords(mol)
+    layout.depict(mol)
     pts = convert._page_coords(mol, bond_length)
     if pts:
         dx, dy = origin[0] - min(p[0] for p in pts), origin[1] - min(p[1] for p in pts)
@@ -311,9 +347,12 @@ def from_smarts(text: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tup
             rec = {"id": aid, "x": x, "y": y, **found}
             if not rec["query"]:
                 del rec["query"]
-        if a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED:
-            notes.append(warning("smarts_chirality", "Chirality in the SMARTS is not drawn; set it with wedges.", [aid]))
         frag["atoms"][aid] = rec
+    wedges = convert._wedges_from_mol(mol) if any(a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for a in mol.GetAtoms()) else {}
+    wedged = {w[1] for w in wedges.values() if w[0] in ("wedge", "hash")}
+    for a in mol.GetAtoms():
+        if a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED and a.GetIdx() not in wedged:
+            notes.append(warning("smarts_chirality", "Chirality in the SMARTS is not drawn; set it with wedges.", [ids[a.GetIdx()]]))
     if opaque:
         notes.append(warning("smarts_opaque", "These atoms keep their SMARTS text as an opaque query.", opaque))
     for b in mol.GetBonds():
@@ -331,7 +370,13 @@ def from_smarts(text: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tup
         order, q = BOND_FROM_SMARTS.get(base, (1, None))
         if base not in BOND_FROM_SMARTS:
             notes.append(warning("smarts_bond_simplified", f"The bond query {text_b} is read as a single bond.", bonds=[bid]))
-        rec = {"id": bid, "a": ids[b.GetBeginAtomIdx()], "b": ids[b.GetEndAtomIdx()], "order": order}
+        i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
+        wedge = wedges.get(b.GetIdx())
+        if wedge and wedge[0] in ("wedge", "hash") and wedge[1] == j:
+            i, j = j, i
+        rec = {"id": bid, "a": ids[i], "b": ids[j], "order": order}
+        if wedge and wedge[0] in ("wedge", "hash") and order == 1:
+            rec["stereo"] = wedge[0]
         if q:
             rec["query"] = q
         if topo:

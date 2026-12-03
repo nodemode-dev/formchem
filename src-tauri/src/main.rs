@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine_start;
+mod packaged;
 mod reveal;
 mod traffic_lights;
 #[cfg(windows)]
@@ -196,6 +197,7 @@ fn chrome(builder: Builder<'_>) -> Builder<'_> {
         .title(TITLE)
         .min_inner_size(MIN_LOGICAL.0, MIN_LOGICAL.1)
         .accept_first_mouse(true)
+        .enable_clipboard_access()
         .visible(reveal::BUILD_VISIBLE)
         .background_color(reveal::BACKGROUND)
         .on_page_load(|window, payload| {
@@ -335,19 +337,19 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             reveal::round_splash(&handle);
-            let started = app
-                .shell()
-                .sidecar("formchem-engine")
-                .map_err(|_| engine_start::Failure::Missing)
-                .and_then(|engine| {
-                    engine
-                        .env("FORMCHEM_PORT", "0")
-                        .env("FORMCHEM_PORT_PREFER", "8221")
-                        .env("FORMCHEM_WINDOW_KEY_STDOUT", "1")
-                        .env(engine_start::SHELL_ENV, std::process::id().to_string())
-                        .spawn()
-                        .map_err(|err| engine_start::Failure::NotStarted(err.to_string()))
-                });
+            let engine = match packaged::engine_folder() {
+                Some(program) => Ok(app.shell().command(program)),
+                None => app.shell().sidecar("formchem-engine").map_err(|_| engine_start::Failure::Missing),
+            };
+            let started = engine.and_then(|engine| {
+                engine
+                    .env("FORMCHEM_PORT", "0")
+                    .env("FORMCHEM_PORT_PREFER", "8221")
+                    .env("FORMCHEM_WINDOW_KEY_STDOUT", "1")
+                    .env(engine_start::SHELL_ENV, std::process::id().to_string())
+                    .spawn()
+                    .map_err(|err| engine_start::Failure::NotStarted(err.to_string()))
+            });
             let (mut rx, child) = match started {
                 Ok(pair) => pair,
                 Err(failure) => {

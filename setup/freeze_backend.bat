@@ -17,7 +17,7 @@ if "%FORMCHEM_ENGINE_WINDOWED%"=="0" set "WINDOWED="
 cd backend
 if exist build\pyinstaller rmdir /s /q build\pyinstaller
 if exist dist-engine rmdir /s /q dist-engine
-pyinstaller --noconfirm --clean --onefile %WINDOWED% --name formchem-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%ROOT%\frontend\dist;frontend_dist" --add-data "%ROOT%\THIRD-PARTY-NOTICES.txt;." --add-data "%ROOT%\backend\app\data\templates;templates" --collect-submodules app --collect-submodules uvicorn --collect-all rdkit --collect-all indigo %FONTS% "%ROOT%\backend\formchem_engine.py" || exit /b 1
+pyinstaller --noconfirm --clean --onefile %WINDOWED% --name formchem-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%ROOT%\frontend\dist;frontend_dist" --add-data "%ROOT%\THIRD-PARTY-NOTICES.txt;." --add-data "%ROOT%\backend\app\data\templates;templates" --collect-submodules app --collect-submodules uvicorn --collect-all rdkit --collect-all indigo --collect-submodules fontTools %FONTS% "%ROOT%\backend\formchem_engine.py" || exit /b 1
 if not exist "%ROOT%\src-tauri\binaries" mkdir "%ROOT%\src-tauri\binaries"
 copy /y dist-engine\formchem-engine.exe "%ROOT%\src-tauri\binaries\formchem-engine-%TRIPLE%.exe" >nul || exit /b 1
 "%ROOT%\src-tauri\binaries\formchem-engine-%TRIPLE%.exe" --selfcheck || exit /b 1

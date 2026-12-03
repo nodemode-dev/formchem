@@ -40,6 +40,7 @@ function iface(): string {
   return grp('Theme', `<div class="fc-field is-top"><span>${h('Theme')}</span><div><div class="nm-theme-grid fc-prefs-themes">${themeSwatchesHtml(c.theme, c.accentColor)}</div><div class="fc-note fc-prefs-theme-name"></div></div></div>
 <div class="fc-field"><span>${h('Accent')}</span><div class="fc-prefs-accents">${accents}<label class="fc-prefs-color" title="${h('Custom accent')}">${icon('palette', 14)}<input type="color" aria-label="${h('Custom accent colour')}"></label></div></div>`
     + note('Theme and accent are shared with the other Form apps on this device.'))
+    + grp('Page', check('darkPage', 'Dark page', 'data-local') + note('Shows the drawing page dark with light bonds and labels on screen. Exports, printing and copies keep the real colours.'))
     + grp('Language and Density', `<label class="fc-field"><span>${h('Language')}</span><select class="fc-input fc-prefs-lang" aria-label="${h('Language')}" translate="no">${LANGUAGES.map(([code, name]) => `<option value="${code}">${escapeHtml(name)}</option>`).join('')}</select></label>
 <div class="fc-field"><span>${h('Density')}</span><div class="fc-seg" data-seg="density"><button type="button" data-v="compact">${h('Compact')}</button><button type="button" data-v="standard">${h('Standard')}</button><button type="button" data-v="comfortable">${h('Comfortable')}</button></div></div>`)
     + `<section class="fc-prefs-group" data-mac-only><h3 class="fc-prefs-label">${h('Menus')}</h3>${check('menus', 'Menus in the window', 'data-local')}${note('On the macOS desktop app the menus sit in the system menu bar. On, they show in the window instead, from the next start.')}</section>`;
@@ -49,7 +50,22 @@ function drawing(): string {
   return grp('Style', pick('drawStyle', 'Default style', [['journal1996', 'Journal standard (1996)'], ['journalCompact', 'Journal variant B'], ['presentation', 'Large screen'], ['largePrint', 'New document']])
     + num('bondLength', 'Bond length', 'pt', 4, 72, 0.1) + num('lineWidth', 'Line width', 'pt', 0.1, 8, 0.05) + num('boldWidth', 'Bold width', 'pt', 0.5, 16, 0.1) + num('labelSize', 'Label font size', 'pt', 4, 48, 0.5)
     + note('New drawings start from the default style with these values on top. Choosing a style fills them in from it.'))
-    + grp('Atoms', check('colorAtoms', 'Colour atoms by element') + pick('carbonLabels', 'Show carbon labels', [['none', 'None'], ['terminal', 'Terminal carbons'], ['all', 'All carbons']]));
+    + grp('Scaling', check('scaleLabels', 'Scale labels and text with structures')
+    + note('Arrange > Scale and the corner handles make the drawing itself larger or smaller. On, line widths, atom labels and text grow with it; off, they keep the drawing style. Zoom only changes the view.'))
+    + grp('Atoms', check('colorAtoms', 'Colour atoms by element') + pick('carbonLabels', 'Show carbon labels', [['none', 'None'], ['terminal', 'Terminal carbons'], ['all', 'All carbons']]))
+    + grid();
+}
+
+function grid(): string {
+  const sel = (key: string, label: string, options: Array<[string, string]>): string =>
+    `<label class="fc-field"><span>${h(label)}</span><select class="fc-input" data-grid="${key}">${options.map(([v, l]) => `<option value="${v}">${h(l)}</option>`).join('')}</select></label>`;
+  const types: Array<[string, string]> = [['lines', 'Lines'], ['dots', 'Dots'], ['crosses', 'Crosses'], ['isometric', 'Isometric'], ['isometric-dots', 'Isometric dots'], ['hex', 'Hexagonal'], ['hex-dots', 'Hexagonal dots']];
+  const spacing = `<div class="fc-field"><span>${h('Spacing')}</span><span class="fc-prefs-num"><input class="fc-input" type="number" inputmode="decimal" min="0" step="any" data-grid="spacing" aria-label="${h('Spacing')}"><select class="fc-input fc-prefs-gridunit" data-grid="unit" aria-label="${h('Unit')}">${['pt', 'mm', 'cm', 'in'].map((u) => `<option value="${u}">${u}</option>`).join('')}</select></span></div>`;
+  const major = `<label class="fc-field"><span>${h('Major line every')}</span><span class="fc-prefs-num"><input class="fc-input" type="number" inputmode="numeric" min="0" max="50" step="1" data-grid="major"><span class="fc-prefs-unit">${h('cells')}</span></span></label>`;
+  return grp('Grid', check('gridShown', 'Show grid', 'data-local') + check('snapToGrid', 'Snap to grid', 'data-local')
+    + sel('type', 'Grid type', types) + check('bond', 'Spacing follows the bond length', 'data-grid') + spacing + major
+    + sel('strength', 'Strength', [['faint', 'Faint'], ['normal', 'Normal'], ['strong', 'Strong']])
+    + note('New drawings, and drawings that never chose a grid, show this grid. View > Grid > Grid Settings changes the grid of one drawing, which keeps it when saved. With snapping on, hold Alt (Option) to place freely.'));
 }
 
 function chemistry(): string {

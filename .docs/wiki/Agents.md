@@ -1,68 +1,131 @@
 # Agents
 
-FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at `http://127.0.0.1:8220/mcp` and over stdio with `./formchem mcp` (`setup/mcp_stdio.py`, which starts the engine when needed). An agent works in the same window you see.
+FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at `http://127.0.0.1:8220/mcp` and over stdio with `./formchem mcp` (`setup/mcp_stdio.py`, which starts the engine when needed). An agent works in the same window you see. From 0.8.0 it draws there directly: it makes and opens drawings, draws structures and reaction schemes from SMILES or molfiles, edits them atom by atom by id, reads them back in machine form and checks its work with a picture drawn by the window's own renderer. Every change is one undo step, every call is listed in [Agent Activity](Agent-Activity), and you can stop an agent from the title bar.
+
+The full reference, with every tool's arguments and result shape and the recorded examples, is [`docs/AGENTS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/AGENTS.md).
 
 ## Setup
 
 | Client | How |
 | --- | --- |
-| All at once | `./formchem agents install` writes `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json`, adds FormChem to Antigravity's `~/.gemini/config/mcp_config.json` and installs the skills |
-| Claude Code | `claude mcp add --transport http formchem http://127.0.0.1:8220/mcp` |
-| Codex | `[mcp_servers.formchem]` with `url = "http://127.0.0.1:8220/mcp"` in `~/.codex/config.toml` |
-| Cursor | `{"mcpServers": {"formchem": {"url": "http://127.0.0.1:8220/mcp"}}}` in `~/.cursor/mcp.json` |
+| All at once | `./formchem agents install` writes `.mcp.json` (its HTTP entry carries the agent token), `.codex/config.toml` and `.cursor/mcp.json`, adds FormChem to Antigravity's `~/.gemini/config/mcp_config.json` and installs the skills |
+| Claude Code | `claude mcp add --transport http formchem http://127.0.0.1:8220/mcp --header "Authorization: Bearer <token>"` |
+| Codex | `[mcp_servers.formchem]` with `url = "http://127.0.0.1:8220/mcp"` and `http_headers = { "Authorization" = "Bearer <token>" }` in `~/.codex/config.toml` |
+| Cursor | `{"mcpServers": {"formchem": {"url": "http://127.0.0.1:8220/mcp", "headers": {"Authorization": "Bearer <token>"}}}}` in `~/.cursor/mcp.json` |
+| Claude Desktop and any stdio client | `./formchem mcp` (full path to your FormChem folder): no token to set, the transport reads it |
 
-`./formchem agents sync` mirrors `.claude/skills` into `.agents/skills` and writes `agents/manifest.json`; `sync --check` fails on drift.
+`<token>` is the agent token (below); the Agents dialog (Window > Agents and MCP) shows these lines with the token filled in. An agent that connected to 0.7.0 over HTTP needs the token from 0.8.0 on: run `./formchem agents install` again, or add the header yourself.
+
+`./formchem agents sync` regenerates the tools reference of the harness skill from the server, mirrors `.claude/skills` into `.agents/skills` and writes `agents/manifest.json`; `sync --check` fails on drift.
 
 ## Tools
 
-Fourteen tools: `get_context` (version, window, agent access, the open drawings, catalogue size, your last handoff), `list_commands`, `run_command`, `extensions_list`, `extension_command`, `handoff` (working, ready or question, with a note), from 0.5.0 four reaction tools and from 0.6.0 four analysis tools:
+42 tools. Reading never asks you; a tool that changes something asks you in the window the first time (Consent, below).
 
-| Tool | Kind | What it does |
+| Group | Tools | Kind |
 | --- | --- | --- |
-| `perceive_reactions {doc?, page?}` | changes the drawing | reads the reaction arrows and stores each step's reactants, products, agents and conditions (one undo step); steps set by hand are kept; lists reaction and step ids |
-| `map_reaction {doc?, reaction?, step?, mode?}` | changes the drawing | maps reactant atoms to product atoms and marks bonds broken, formed and changed (`mode`: `discard`, `keep`, `alter`, or `clear` to remove) |
-| `export_reaction {doc?, reaction?, step?, format?}` | reads | a step as reaction SMILES (`smiles`) or RXN (`rxn`, `rxnv3000`) with its map numbers |
-| `reaction_stoichiometry {doc?, reaction?, step?}` | reads | moles, equivalents, masses, volumes, the limiting reagent and yields from the amounts in the step, with the balance check |
-| `properties {doc?, object?}` | reads | per fragment: formula, MW, exact mass, cLogP, molar refractivity, TPSA (also with S and P), donors and acceptors, rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis, each with the RDKit method behind it |
-| `check_structure {doc?, object?, query?}` | reads | the structure check: issues with a code, a severity (error, warning, info), the atom and bond ids, and the fix the window can run; `query: true` leaves out query-feature notes |
-| `stereo {doc?, object?}` | reads | each stereocentre, double bond and axis with its CIP label (R, S, r, s, E, Z, M, P), defined, undefined or unknown, its enhanced stereo group and the CXSMILES |
-| `substructure {doc?, smarts or query_object, objects?, chirality?, max_hits?}` | reads | every hit of a SMARTS pattern, or of a fragment of the drawing drawn as the query, with its fragment id and the matched atom and bond ids |
+| Context | `get_context`, `list_open_documents` | read |
+| Documents (0.8.0) | `new_document`, `open_document`, `save_document`, `close_document` | change |
+| Drawing (0.8.0) | `draw_from_smiles` (also reaction SMILES), `draw_from_molfile`, `add_reaction` | change |
+| Checking (0.8.0) | `render`, `get_structure`, `validate`, `compute_properties` | read |
+| Editing by id (0.8.0) | `get_atoms` (read); `add_atom`, `add_bond`, `set_charge`, `set_atom`, `set_stereo`, `replace_substructure`, `delete`, `move`, `scale`, `align`, `clean_layout`, `add_arrow`, `add_text` | change |
+| Converting (0.8.0) | `convert`, `batch_convert` | change only when they write outside the temporary folder |
+| Window and extensions | `list_commands`, `extensions_list` (read); `run_command`, `extension_command` (change) | |
+| Handoff | `handoff` | change with a state |
+| Reactions (0.5.0) | `perceive_reactions`, `map_reaction` (change); `export_reaction`, `reaction_stoichiometry` (read) | |
+| Analysis (0.6.0) | `properties`, `check_structure`, `stereo`, `substructure` | read |
 
-`doc` may be left out when one drawing is open; `reaction` and `step` default to the first, and `object` (absent) means every fragment. `get_context`, `list_commands`, `extensions_list`, `export_reaction`, `reaction_stoichiometry` and the four analysis tools read; `run_command`, `extension_command`, `perceive_reactions`, `map_reaction` and `handoff` with a state change something and go through the consent question. One command catalogue feeds the menus, Find a Command, the keyboard map, `./formchem cli list|describe|run|batch` and the MCP tools, so anything a person can click an agent can run.
+| Tool | What it does |
+| --- | --- |
+| `get_context` | version, window, agent access, the open drawings, catalogue size, your last handoff |
+| `list_open_documents` | the open drawings (id, title, path, unsaved changes, revision, fragments, formula) and which one the window shows |
+| `new_document {title?}` | an empty drawing, shown in the window |
+| `open_document {path}` | a `.fchem`, a chemistry file or a picture with its drawing inside, shown in the window |
+| `save_document {doc?, path?}` | saves to the drawing's file, to `path`, or to a new name in the Drawings folder; never over another file |
+| `close_document {doc?}` | closes a drawing without unsaved changes |
+| `draw_from_smiles {smiles, doc?, x?, y?, name?}` | lays a structure out and places it in free space; reaction SMILES draws a whole scheme |
+| `draw_from_molfile {molfile, doc?, x?, y?}` | the same from a V2000 or V3000 molfile or SD text, keeping its coordinates |
+| `add_reaction {reaction_smiles, doc?, x?, y?, page?}` | a reaction scheme with its step and roles |
+| `render {doc?, scope?, ids?, format?, width?, height?, dpi?}` | a PNG or SVG of objects, your selection or the page, drawn by the window's renderer (by the engine when no window is open) |
+| `get_structure {doc?, object?, selection?}` | SMILES, CXSMILES, InChI, InChIKey, a molfile, formula, masses and elemental analysis per fragment |
+| `validate {doc?, object?}` | the structure check with `valid` |
+| `compute_properties {doc?, object?}` | the Analysis panel's properties with their methods |
+| `get_atoms {doc?, object?}` | every atom and bond with its id, position, charge, hydrogens and CIP label |
+| `add_atom`, `add_bond`, `set_charge`, `set_atom` | build and change atoms and bonds by id |
+| `set_stereo {atom or bond, label}` | R or S on a centre (rewrites its wedges), E or Z on a chain double bond |
+| `replace_substructure {smarts, replacement, object?, all?}` | swaps a SMARTS match for a SMILES group, keeping the rest in place |
+| `delete`, `move`, `scale`, `align`, `clean_layout` | arrange and tidy by id, without a window |
+| `add_arrow`, `add_text` | arrows (anchored to atoms and bonds for electron pushing) and text or captions |
+| `convert`, `batch_convert` | files and folders, with the same code and output as `./formchem convert` and `batch` |
+| `list_commands`, `run_command` | the window's command catalogue, the same commands as the menus |
+| `extensions_list`, `extension_command` | Form extensions and their commands |
+| `handoff {state?, note?}` | working, ready or question, with a note the person sees |
+| `perceive_reactions`, `map_reaction`, `export_reaction`, `reaction_stoichiometry` | reaction steps, atom mapping, reaction SMILES and RXN, amounts and yields ([Reactions](Reactions)) |
+| `properties`, `check_structure`, `stereo`, `substructure` | the 0.6.0 analysis tools ([Analysis](Analysis), [Stereo and Queries](Stereo-and-Queries)) |
 
-## Working on drawings
+## Drawing directly
 
-`get_context` lists every drawing open in the window, oldest first, as text and in `structuredContent.documents`:
+A typical session: `get_context`, then `draw_from_smiles {smiles: "CC(=O)Oc1ccccc1C(=O)O", name: "aspirin"}`. With no drawing open it makes one and shows it in the window. The structure is laid out with the scored 2D layout and placed in free space, right of what is on the page or below it, never on top of it and never after a reaction arrow, where it would read as a product.
+
+Every change an agent makes is one transaction and one undo step, labelled with the tool's name in Edit > Undo (Undo Draw from SMILES, Undo Add atom). Calls never merge with each other or with your edits.
+
+Every change answers with the structure it now holds and a picture: a text line per touched object (id, formula, SMILES, InChIKey, atom count, warnings), a PNG drawn by the window, and the same as `structuredContent` (`doc`, `rev`, `changed`, `undo: "one step"`, `objects`, `image`). An agent checks further with `render` (what you see, arrows and text included), `get_structure` (the machine form, with a V2000 molfile, or V3000 when the structure needs it) and `validate`.
+
+To build or change a structure by id: `get_atoms` lists the ids, `add_atom {element, bond_to}` adds an atom at the bond length in the freest direction (a zigzag for chains), `add_bond {atom1, atom2, order}` bonds two atoms or changes an existing bond, `set_charge`, `set_atom` and `set_stereo` change one atom or bond, and `replace_substructure` swaps a group. `move`, `scale`, `align` and `clean_layout` arrange; `add_arrow`, `add_text` and `add_reaction` build schemes. They all work without a window.
+
+Which drawing: `doc` when given; else the only open drawing; else the drawing the window shows; else the tool asks for `doc`. Coordinates are points, x right and y down; the default bond length is 14.4 points.
+
+`get_context` lists every drawing open, oldest first, as text and in `structuredContent.documents`:
 
 ```
-Documents: 1 open in the window (change them with run_command and the window's commands, write reactions with perceive_reactions and map_reaction, read them with export_reaction, reaction_stoichiometry, properties, check_structure, stereo and substructure; atom and bond tools arrive in 0.8.0)
+Documents: 1 open (draw on them with draw_from_smiles and draw_from_molfile, edit them by id with get_atoms and the edit tools, check them with render, get_structure and validate, write reactions with perceive_reactions and map_reaction, read them with export_reaction, reaction_stoichiometry, compute_properties, stereo and substructure)
 - d4n2k8q0z "Untitled" (unsaved changes) · rev 1 · 1 fragment · C6H6O · not saved yet
 ```
 
-Each entry has `id`, `title`, `path`, `dirty`, `rev`, `fragments` and `formula` (the fragments' formulas from the engine's derived cache, or `null` while the engine is still working out the latest revision).
+Each entry has `id`, `title`, `path`, `dirty`, `rev`, `fragments` and `formula` (from the engine's derived cache, or `null` while the engine is still working out the latest revision).
 
-An agent changes drawings with the window's own commands, so every change is one undo step the person sees and can undo:
+## The window's commands
+
+Commands reach what the drawing tools do not, and every change is still one undo step you can see. One command catalogue feeds the menus, Find a Command, the keyboard map, `./formchem cli list|describe|run|batch` and `run_command`, so anything you can click an agent can run.
 
 | Goal | Call |
 | --- | --- |
-| Add a structure | `run_command {id: "insert-smiles", params: {smiles: "c1ccccc1O"}}`: into the active drawing (a new one when none is open), centred in view, selected; the answer names the new fragment ids |
-| Open a file | `run_command {id: "open-recent", params: {path: "/abs/path/file.mol"}}` (a `.fchem`, or a structure file as a new drawing) |
-| Tidy or lay out | `clean-structure` or `layout-structure`: the selection, or every structure on the page |
-| Arrange the selection | `select-all`, then `delete`, `duplicate`, `flip-horizontal`, `flip-vertical`, `rotate-90`, `align-*`, `distribute-h`, `distribute-v`, `bring-front`, `send-back`, `group`, `ungroup` |
-| Insert a template | `run_command {id: "insert-template", params: {id: "benzene"}}`: one undo step, centred in view at the drawing's bond length; `GET /api/templates` lists the ids |
-| Reactions | `perceive-reactions`, `map-atoms`, `clear-mapping`, `balance-reaction` through `run_command`, or the four reaction tools above, which also return the results; `check-reaction` and the Stoichiometry panel (`show-stoichiometry`) open for the person |
-| Reaction roles | `set-reaction-roles {role, objects}` gives objects a role in the selected step (reactant, product, agent, condition or none) without the dialog |
-| Stereo, hydrogens, abbreviations | `assign-wedges`, `set-stereo-group-abs`, `set-stereo-group-and`, `set-stereo-group-or`, `clear-stereo-group`, `add-hydrogens`, `remove-hydrogens`, `expand-abbreviation`, `contract-abbreviation` on the selection; read the result back with `stereo` |
-| Queries and R-groups | `set-atom-list`, the `set-query-bond-` commands, `define-rgroup`, `enumerate-markush`, `copy-smarts`; search with the `substructure` tool |
-| Check and properties | the `check_structure` and `properties` tools return the issues and values; `check-structure` and `compute-properties` open the panels for the person |
-| Undo, save | `undo`, `redo`, `save` (a drawing without a file asks the person for a name) |
+| A structure into the view's centre, selected | `run_command {id: "insert-smiles", params: {smiles}}` (the drawing tools place in free space instead) |
+| A template | `run_command {id: "insert-template", params: {id: "benzene"}}`; `GET /api/templates` lists the ids |
+| Import a file into the drawing | `run_command {id: "import", params: {path}}`: in free space, selected, one undo step |
+| Export and print | `export-png`, `export-svg`, `export-pdf`, `export-eps`, `export-cdxml`, `export-mol`, `export-smiles`, `export-picture`, `print` (you pick where to save in the desktop app; use `convert` or `get_structure` for text the agent reads) |
+| Clipboard | `copy`, `cut`, `paste`, the `copy-*` commands, `paste-special` |
+| Standardise | `standardise {steps: ["salts", "neutralise"]}` on the selection or the page |
+| Stereo, hydrogens, abbreviations, queries, R-groups | `assign-wedges`, the stereo group commands, `add-hydrogens`, `remove-hydrogens`, `expand-abbreviation`, `contract-abbreviation`, `set-atom-list`, the `set-query-bond-` commands, `define-rgroup`, `enumerate-markush` |
+| Reaction roles | `set-reaction-roles {role, objects}` |
+| Page and grid | `dark-page {on}`, `show-grid {on}`, `snap-to-grid {on}`, `grid-type {type}`, `grid-spacing {value, unit}`, `grid-settings {...}`, each with `scope: "default"` for the default |
+| Undo, save | `undo`, `redo`, `save` |
 
-Form extensions with the document permission read a drawing (with its derived SMILES, InChIKey and valence errors) and apply transactions to it by id. Beyond the reaction and analysis tools, dedicated drawing tools for agents (atoms and bonds by id, reading whole structures back, rendering, conversion) arrive in 0.8.0. The engine's HTTP routes for reactions, analysis, templates and media are listed in [`docs/REACTIONS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/REACTIONS.md), [`docs/ANALYSIS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/ANALYSIS.md), [`docs/TEMPLATES.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/TEMPLATES.md) and [`docs/FORMAT.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/FORMAT.md).
+The window tells the engine within about 120 ms which commands are on after every edit, and a command that is off answers why ("X is not available right now: ..."). Form extensions with the document permission read a drawing (with its derived SMILES, InChIKey and valence errors) and apply transactions to it by id. The engine's HTTP routes for reactions, analysis, templates, formats and media are in [`docs/REACTIONS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/REACTIONS.md), [`docs/ANALYSIS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/ANALYSIS.md), [`docs/TEMPLATES.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/TEMPLATES.md), [`docs/FORMATS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/FORMATS.md) and [`docs/FORMAT.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/FORMAT.md).
 
-## Consent
+## Consent and Stop
 
-Agents can always read. When an outside agent asks to change something, the window asks: Deny, Allow once, or Always allow for that agent name. The app's own command line counts as an outside agent. Only the FormChem window can change the choice, and the engine seals the saved value with a key in the system keychain, so a change made outside the window reads as asking again.
+Agents can always read. When an outside agent first asks to change something, the window asks: Deny, Allow once (that call), or Always allow. The app's own command line counts as an outside agent; FormChem's own Claude Code, Codex, Cursor and Antigravity tabs are trusted and never asked. Only the FormChem window can change the choice, and the engine seals the saved value with a key in the system keychain, so a change made outside the window reads as asking again. `convert` asks only when it writes outside the temporary folder and `batch_convert` unless its output folder is there; neither writes over an existing file. `save_document` never writes over another file and `close_document` never closes a drawing with unsaved changes: those choices stay yours, in the window.
+
+While an agent changes the drawing you are looking at, the title bar shows "[agent] is editing" and Stop. Stop refuses every further call of that agent, reads included, and withdraws Always allow, so every outside agent asks again on its next change. A call already running finishes. Allow again in [Agent Activity](Agent-Activity) lets the agent back in.
+
+## The agent token
+
+From 0.8.0 the HTTP endpoint (`POST /mcp`, also `DELETE /mcp`) answers only a request that carries one of: `Authorization: Bearer <agent token>`, the token of one of FormChem's own agent tabs (`x-formchem-inapp`), or the window key. Anything else gets `401` with `WWW-Authenticate: Bearer realm="FormChem"` and a JSON-RPC error (code `-32001`) saying where the token is. The engine still listens on loopback only, and the origin check is unchanged.
+
+The token is one line in `agent-token` in the data folder (`~/formchem`, or `FORMCHEM_DATA_DIR`), created by the engine at start or by `./formchem agents install`, whichever runs first, readable by the owner only. `./formchem agents token` prints it. To change it, delete the file and restart the engine, then run `./formchem agents install` again. The stdio transport (`./formchem mcp`) and `./formchem cli` read the file themselves, so stdio clients need no change. The `.mcp.json` files that install writes hold the token: keep them out of version control (FormChem's own `.gitignore` does). The chat panel's copied prompt tells an outside agent how to send it, without putting the token itself on the clipboard.
+
+```
+$ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8220/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+401
+$ curl -s -X POST http://127.0.0.1:8220/mcp -H "Authorization: Bearer $(./formchem agents token)" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+{"jsonrpc": "2.0", "id": 1, "result": {}}
+```
+
+## Agent activity
+
+Every tool call, from any transport or from the window's own chat, is logged by the engine and listed in Window > Agent Activity, with undo for the call that is still the latest step of its drawing. [Agent Activity](Agent-Activity) describes the panel, the editing chip, the call log files and the `/api/agents` routes.
 
 ## Skills
 
-`formchem-harness` (using FormChem) and `formchem-skillset` (developing FormChem), in `.claude/skills` and mirrored to `.agents/skills`.
+`formchem-harness` (using FormChem: drawing with the tools, checking with render and get_structure, commands, reactions, analysis, handoff) and `formchem-skillset` (developing FormChem), in `.claude/skills` and mirrored to `.agents/skills`. The harness's `references/tools.md` is generated from the server and lists every argument.

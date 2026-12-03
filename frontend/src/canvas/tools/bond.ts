@@ -1,5 +1,6 @@
 import { bondBetween, isFragment, type Bond, type BondOrder, type DoublePosition, type Id, type Point } from '../../engine/model';
 import { angleFrom, polar, snapBondAngle } from '../geom';
+import { latticeAngle, settlePoint, snapActive, snapStart } from '../grid';
 import type { Hit, Tool, ToolContext, ToolPointer } from '../types';
 import {
   BOND_KINDS,
@@ -134,7 +135,7 @@ export class BondTool implements Tool {
     }
     if (hit.kind === 'object') return;
     const d = draftFor(ctx);
-    freeBond(d, pr.at.doc, 30, style, this.props);
+    freeBond(d, snapStart(ctx, pr.at.doc, 30, pr.at.alt), 30, style, this.props);
     commitDraft(ctx, 'Add bond', d);
   }
 
@@ -149,9 +150,13 @@ export class BondTool implements Tool {
       start = d.pos(from.frag, from.atom);
       refs = neighbourAngles(d, from);
       if (refs.length) ideal = nextDirection(d, from, style, this.props.order);
+    } else if (snapActive(ctx, p.alt)) {
+      const raw = angleFrom(start, p.doc);
+      start = snapStart(ctx, start, latticeAngle(ctx, start, raw, p.alt) ?? snapBondAngle(raw), p.alt);
     }
-    const angle = snapBondAngle(angleFrom(start, p.doc), { free: p.alt, refs, ideal });
-    const end = polar(start, angle, style.bond_length);
+    const raw = angleFrom(start, p.doc);
+    const angle = latticeAngle(ctx, start, raw, p.alt) ?? snapBondAngle(raw, { free: p.alt, refs, ideal });
+    const end = settlePoint(ctx, polar(start, angle, style.bond_length), p.alt);
     const skip = from ? [from] : [];
     const over = ctx.hitTest(p.doc, { ignoreAtoms: ignoreSet(skip) });
     let target: AtomRef | null = over.kind === 'atom' && (!from || over.atom !== from.atom) ? { frag: over.frag, atom: over.atom } : null;

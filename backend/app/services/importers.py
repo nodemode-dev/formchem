@@ -1,10 +1,11 @@
+import base64
 import copy
 import statistics
 from pathlib import Path
 
 from app import __version__
 from app.core import config
-from app.services import model
+from app.services import embedded_source, model, package
 
 FORMATS = {
     ".mol": "MDL molfile",
@@ -12,6 +13,10 @@ FORMATS = {
     ".sdf": "SD file",
     ".sd": "SD file",
     ".rxn": "MDL reaction file",
+    ".rdf": "RD file",
+    ".rd": "RD file",
+    ".sma": "SMARTS",
+    ".smarts": "SMARTS",
     ".smi": "SMILES",
     ".smiles": "SMILES",
     ".cxsmi": "CXSMILES",
@@ -24,6 +29,10 @@ FORMATS = {
 GAP_BONDS = 2.0
 PAD_BONDS = 0.5
 FRAGMENT_KEYS = ("id", "kind", "atoms", "bonds")
+INSERT_LIMIT = 50
+INSERT_MAX = 1000
+MEDIA_LIMIT = 16 * 1024 * 1024
+PICTURES = {".svg": "SVG picture", ".png": "PNG picture", ".pdf": "PDF picture", ".eps": "EPS picture"}
 
 
 class ImportFailed(ValueError):
@@ -34,18 +43,17 @@ def can_import(path: str | Path) -> bool:
     return Path(path).suffix.lower() in FORMATS
 
 
+def can_insert(path: str | Path) -> bool:
+    suffix = Path(path).suffix.lower()
+    return suffix in FORMATS or suffix == package.EXT or embedded_source.can_open(path)
+
+
 def _parser():
     try:
         from app.services.chem.io import read_file
     except Exception as exc:
         raise ImportFailed(f"The chemistry service is not available, so FormChem cannot read this file yet ({exc}).") from exc
     return read_file
-
-
-def _warning_text(w: object) -> str:
-    if isinstance(w, dict):
-        return str(w.get("text") or w.get("code") or "")
-    return str(w)
 
 
 def _locale() -> str | None:
@@ -170,32 +178,113 @@ def place(frags: list[dict], page: dict, bond_length: float) -> None:
         top += height + gap
 
 
-def _reaction(doc: dict, page: dict, result: object, bond_length: float, ids: _Ids, warnings: list[str], source: Path) -> bool:
+def grid(frags: list[dict], page: dict, bond_length: float) -> None:
+    _scale(frags, bond_length)
+    size = page.get("size") if isinstance(page.get("size"), dict) else model.page_size_for(None)
     margin = float(page.get("margins", 36))
+    pad = PAD_BONDS * bond_length
+    gap = GAP_BONDS * bond_length
+    boxes = [model.fragment_bounds(f) or {"x": 0, "y": 0, "w": 0, "h": 0} for f in frags]
+    n = len(boxes)
+    if not n:
+        return
+    usable = size["w"] - 2 * margin
+
+    def widths(cols: int) -> list[float]:
+        return [max(boxes[i]["w"] for i in range(c, n, cols)) + 2 * pad for c in range(cols)]
+
+    cols = n
+    while cols > 1 and sum(widths(cols)) + gap * (cols - 1) > usable:
+        cols -= 1
+    ws = widths(cols)
+    hs = [max(b["h"] for b in boxes[r:r + cols]) + 2 * pad for r in range(0, n, cols)]
+    xs = [margin + sum(ws[:c]) + gap * c for c in range(cols)]
+    ys = [margin + sum(hs[:r]) + gap * r for r in range(len(hs))]
+    for i, (f, b) in enumerate(zip(frags, boxes)):
+        row, col = divmod(i, cols)
+        _shift(f, xs[col] + ws[col] / 2 - (b["x"] + b["w"] / 2), ys[row] + hs[row] / 2 - (b["y"] + b["h"] / 2))
+
+
+def _left_out(warnings: list, kept: int, cut: int, exact: bool) -> list:
+    rest = [w for w in warnings if not (isinstance(w, dict) and w.get("code") == "truncated")]
+    skipped = [w for w in warnings if isinstance(w, dict) and w.get("code") == "truncated"]
+    left = cut + sum(int(w.get("count") or 1) for w in skipped)
+    if not left:
+        return warnings
+    if exact:
+        text = f"Inserted {kept} of {kept + left} structures; {left} {'was' if left == 1 else 'were'} left out."
+    else:
+        text = f"Inserted the first {kept} structures; the rest of the file was left out."
+    rest.append({"code": "left_out", "count": left, "severity": "warn",
+                 "text": f"{text} Use File > Open to open the whole file as a drawing of its own."})
+    return rest
+
+
+def _reaction(doc: dict, page: dict, result: object, bond_length: float, ids: _Ids, warnings: list, source: Path) -> bool:
+    margin = float(page.get("margins", 36))
+    reactions = getattr(result, "reactions", None) or [result.reaction]
     try:
-        from app.services.chem import scheme
-        comment = scheme.rxn_comment(source.read_text(encoding="utf-8", errors="replace")) if source.suffix.lower() == ".rxn" else ""
-        found = scheme.layout(result, bond_length, (margin, margin), ids.used, comment)
+        from app.services.chem import reactions as rx, scheme
+        if len(reactions) > 1:
+            found = scheme.layout_steps(result, bond_length, (margin, margin), ids.used)
+            steps = found["steps"]
+        else:
+            comment = str(reactions[0].get("conditions") or "")
+            if not comment and source.suffix.lower() == ".rxn":
+                comment = scheme.rxn_comment(source.read_text(encoding="utf-8", errors="replace"))
+            found = scheme.layout(result, bond_length, (margin, margin), ids.used, comment)
+            steps = found["reaction"]["steps"]
     except Exception as exc:
-        warnings.append(f"the reaction could not be laid out, so its structures are placed in rows ({exc})")
+        warnings.append({"code": "reaction_layout", "text": f"The reaction could not be laid out, so its structures are placed in rows ({exc})."})
         return False
     for obj in found["objects"]:
         doc["objects"][obj["id"]] = obj
         page["order"].append(obj["id"])
-    page["reactions"] = [found["reaction"]]
-    warnings[:] = [t for t in (_warning_text(w) for w in found["warnings"]) if t]
+    page["reactions"] = [{"id": rx.fresh_id(ids.used, "r"), "steps": steps}]
+    grouped, _ = rx.perceive_page(doc, page, ids.used)
+    if grouped:
+        page["reactions"] = grouped
+    warnings[:] = list(found["warnings"])
     return True
 
 
-def import_file(path: str | Path) -> tuple[dict, list[str]]:
+def _drawing(doc: dict, page: dict, result: object, ids: _Ids, warnings: list) -> bool:
+    texts: list[str] = []
+    frags = [f for f in (normalise_fragment(raw, ids, texts) for raw in result.fragments if isinstance(raw, dict)) if f is not None]
+    warnings.extend({"code": "bad_bond", "text": t} for t in texts)
+    for f in frags:
+        doc["objects"][f["id"]] = f
+        page["order"].append(f["id"])
+    for obj in getattr(result, "objects", None) or []:
+        if not isinstance(obj, dict):
+            continue
+        rec = copy.deepcopy(obj)
+        rec["id"] = ids.claim(obj.get("id"), "o")
+        doc["objects"][rec["id"]] = rec
+        page["order"].append(rec["id"])
+    if not page["order"]:
+        return False
+    try:
+        from app.services.chem import reactions as rx
+        found, _ = rx.perceive_page(doc, page, ids.used)
+    except Exception:
+        found = []
+    if found:
+        page["reactions"] = found
+    return True
+
+
+def import_file(path: str | Path, bond_length: float | None = None, limit: int | None = None) -> tuple[dict, list[str]]:
     p = Path(path).expanduser()
     if not can_import(p):
         raise ImportFailed(f"FormChem cannot import {p.suffix or 'this kind of'} files.")
     read_file = _parser()
     doc = model.empty_document(p.stem or "Untitled", _locale(), f"formchem {__version__}")
+    if bond_length:
+        doc["style"]["bond_length"] = float(bond_length)
     bond_length = float(model.resolve_style(doc).get("bond_length", 14.4))
     try:
-        result = read_file(str(p), bond_length=bond_length)
+        result = read_file(str(p), bond_length=bond_length, **({"max_records": limit} if limit else {}))
     except ImportFailed:
         raise
     except Exception as exc:
@@ -205,17 +294,94 @@ def import_file(path: str | Path) -> tuple[dict, list[str]]:
         raise ImportFailed(f"Could not read {p.name}: the chemistry service returned no structures.")
     page = doc["pages"][0]
     ids = _Ids({doc["id"], page["id"]})
-    warnings: list[str] = [t for t in (_warning_text(w) for w in getattr(result, "warnings", None) or []) if t]
-    if not (getattr(result, "reaction", None) and _reaction(doc, page, result, bond_length, ids, warnings, p)):
-        frags = [f for f in (normalise_fragment(raw, ids, warnings) for raw in parsed if isinstance(raw, dict)) if f is not None]
+    warnings: list = list(getattr(result, "warnings", None) or [])
+    if getattr(result, "objects", None):
+        if not _drawing(doc, page, result, ids, warnings):
+            raise ImportFailed(f"{p.name} holds nothing FormChem can draw.")
+    elif not (getattr(result, "reaction", None) and _reaction(doc, page, result, bond_length, ids, warnings, p)):
+        texts: list[str] = []
+        frags = [f for f in (normalise_fragment(raw, ids, texts) for raw in parsed if isinstance(raw, dict)) if f is not None]
+        warnings.extend({"code": "bad_bond", "text": t} for t in texts)
         if not frags:
             raise ImportFailed(f"{p.name} holds no structures FormChem can draw.")
-        place(frags, page, bond_length)
+        if limit:
+            cut = max(0, len(frags) - limit)
+            frags = frags[:limit]
+            warnings = _left_out(warnings, len(frags), cut, p.suffix.lower() not in (".rdf", ".rd"))
+            grid(frags, page, bond_length)
+        else:
+            place(frags, page, bond_length)
         for f in frags:
             doc["objects"][f["id"]] = f
             page["order"].append(f["id"])
-    doc["meta"]["imported"] = {"name": p.name, "format": FORMATS[p.suffix.lower()]}
+    from app.services.chem import report
+    items = report.collect(w if isinstance(w, dict) else {"code": "note", "text": str(w)} for w in warnings)
+    doc["meta"]["imported"] = {"name": p.name, "format": FORMATS[p.suffix.lower()], "report": items}
     errors = model.validate(doc)
     if errors:
         raise ImportFailed(f"{p.name} could not be turned into a FormChem drawing: {errors[0]}.")
-    return doc, warnings
+    return doc, report.lines(items)
+
+
+def _reachable(doc: dict, order: list) -> list[dict]:
+    seen: set[str] = set()
+    out: list[dict] = []
+    todo = list(order)
+    while todo:
+        oid = todo.pop()
+        obj = doc.get("objects", {}).get(oid)
+        if oid in seen or not isinstance(obj, dict):
+            continue
+        seen.add(oid)
+        out.append(obj)
+        if obj.get("kind") == "group" and isinstance(obj.get("children"), list):
+            todo.extend(obj["children"])
+    return out
+
+
+def _carried_media(doc: dict, blobs: dict[str, bytes]) -> dict[str, str]:
+    listed = doc.get("media") if isinstance(doc.get("media"), dict) else {}
+    out: dict[str, str] = {}
+    total = 0
+    for mid, data in blobs.items():
+        total += len(data)
+        if total > MEDIA_LIMIT:
+            break
+        mime = (listed.get(mid) or {}).get("mime") or "application/octet-stream"
+        out[mid] = f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+    return out
+
+
+def read_for_insert(path: str | Path, bond_length: float | None = None, limit: int = INSERT_LIMIT) -> dict:
+    p = Path(path).expanduser()
+    suffix = p.suffix.lower()
+    media: dict[str, str] = {}
+    if suffix in FORMATS:
+        doc, _ = import_file(p, bond_length, max(1, min(int(limit), INSERT_MAX)))
+        items = list(doc["meta"]["imported"].get("report") or [])
+        fmt, keep_style = FORMATS[suffix], False
+    elif suffix == package.EXT:
+        doc, blobs = package.read(p)
+        media = _carried_media(doc, blobs)
+        items, fmt, keep_style = [], "FormChem drawing", True
+    elif embedded_source.can_open(p):
+        doc, _ = embedded_source.open_picture(p)
+        items, fmt, keep_style = [], PICTURES.get(suffix, "picture"), True
+    else:
+        raise ImportFailed(f"FormChem cannot import {suffix or 'this kind of'} files.")
+    pages = [pg for pg in doc.get("pages") or [] if pg.get("order")]
+    if not pages:
+        raise ImportFailed(f"{p.name} holds nothing FormChem can draw.")
+    if len(pages) > 1:
+        n = len(pages) - 1
+        items.append({"code": "pages_left_out", "count": n, "severity": "warn",
+                      "text": f"Only the first page with content was inserted; {n} other {'page was' if n == 1 else 'pages were'} left out."})
+    lost = [o for o in _reachable(doc, pages[0]["order"]) if o.get("kind") == "image" and o.get("media") not in media]
+    if lost:
+        items.append({"code": "pictures_left_out", "count": len(lost), "severity": "warn",
+                      "text": f"{len(lost)} {'picture' if len(lost) == 1 else 'pictures'} inside the drawing could not be carried over.", "objects": [o["id"] for o in lost if isinstance(o.get("id"), str)]})
+    from app.services.chem import report
+    items = report.collect(items)
+    structures = sum(1 for o in _reachable(doc, pages[0]["order"]) if o.get("kind") == "fragment")
+    return {"name": p.name, "format": fmt, "document": doc, "media": media, "keep_style": keep_style,
+            "structures": structures, "report": items, "warnings": report.lines(items)}

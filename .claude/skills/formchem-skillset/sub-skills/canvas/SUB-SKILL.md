@@ -23,7 +23,10 @@ Let the person draw at the speed of thought while the document stays the only tr
 | `frontend/src/ui/tool-rail.ts` | The tool rail, flyouts and tool commands (`tool-select` and the rest); from 0.5.0 also the arrow (W), symbol (P), bracket (K), shape (G), table, TLC, image and orbital (O) groups |
 | Stereo and query marks (0.6.0) | `render/marks-layer.ts` (`ChemMarks`, one keyed layer cached per fragment; replaced `render/stereo.ts`), `marks-stereo.ts`, `marks-query.ts` and `canvas/marks-options.ts` belong to the `stereo-and-queries` specialist; the view toggles reach the renderer through `RenderDisplay.enhancedStereo`, `queryMarks` and `groupColours` |
 | Drawn objects (0.5.0) | The object kind registry (`render/objects.ts` and one module per kind), `hit-objects.ts`, the annotation tools, `tools/handles.ts` and `app/object-commands.ts` belong to the `annotations` specialist; load it for anything that is not atoms, bonds, labels or text |
-| `styles/canvas.css`, `styles/canvas-view.css`, `styles/tool-rail.css`, `public/fonts/` | Canvas styles, `@font-face` for the bundled fonts, the document grid on the paper |
+| `canvas/dark-page.ts` (0.7.0) | `darkPageOn`, `setDarkPage`, `onDarkPage`, `initDarkPage` (the zero-size defs svg with the `#fc-page-undark` colour matrices); state is `data-page-dark` on the root, set before first paint in `index.html`, key `formchem.darkPage` |
+| `canvas/grid.ts`, `canvas/grid-layer.ts` (0.7.0) | Lattices, `docSpec` (read straight from `doc.style.grid`), the window default and snap state in localStorage, `snapStart`, `snapPoint`, `latticeDirections`, `snapRingCentre`; `GridLayer` and `planGrid` draw one svg inside the paper as page-sized paths (patterns only for dots and crosses) |
+| `canvas/tools/scale.ts` (0.7.0) | `scaleSelection` (positions, sizes and, with Scale Labels on, per-object style overrides; residue-free), `scaleHandles`, `scaleHandleAt`, `scaleFromDrag`; the select tool's `scale` mode; the readout is one node patched by `view.setReadout` |
+| `styles/canvas.css`, `styles/canvas-view.css`, `styles/tool-rail.css`, `public/fonts/` | Canvas styles, `@font-face` for the bundled fonts, the dark page filter (inside `@media screen`) |
 | `references/hover-keys.md` | The hover and tool key map with routing rules. Open before adding or changing a key |
 
 ## Laws on the canvas
@@ -37,6 +40,10 @@ Let the person draw at the speed of thought while the document stays the only tr
 **One viewport convention.** `screen = doc * zoom + (x, y)`, in CSS pixels from the top-left of the stage; `zoom` is screen pixels per point, and 100 percent is 96/72. The renderer applies it as one `translate(x y) scale(zoom)` on its root group. Any code that converts between document and screen points (`view.toDoc`, `view.toScreen`, a tool, a test) uses exactly this. `tools/view.ts` (`zoomAbout`, `HandTool`) was written against a different reading; check it matches before relying on it.
 
 **Geometry rules.** Points, y down, angles counter-clockwise as seen; the default bond length is 14.4 pt and the chain angle 120 degrees. Free drags snap to 15 degrees, growth from a bonded atom to 30 degree steps; Alt is free.
+
+**The dark page filters whole boxes (0.7.0).** WebKit ignores CSS filter functions on SVG children, so the dark page puts `invert(0.9) hue-rotate(180deg)` on `.fc-canvas-paper` and the whole `.fc-canvas-svg`, and the selection, hover, warning and preview layers live in the sibling unfiltered `svg.fc-canvas-marks` with the same transform. Never move a coloured mark back into the drawing svg, never put a filter function on an SVG child (pictures use the `#fc-page-undark` url filter), and never let an export read the live canvas (`formats-and-export`).
+
+**Snapping and scaling (0.7.0).** Snapping keeps bond geometry on square grids and lands lattice atoms on isometric and hex grids at the bond length; `Alt` bypasses everywhere, `Shift` keeps its constraint meaning, scale corners and rotation never snap. Scaling is uniform from the corners only, one transaction on release, Escape cancels; Scale Up and Scale Down are exact inverses. Zoom never changes the drawing.
 
 **The document is the state.** Selection and hover live in the view; everything else is read from `client.view` (the mirror with any preview applied). Implicit hydrogens and double bond sides come from local rules until `derived` for the current revision arrives (`chemistry-engine`).
 

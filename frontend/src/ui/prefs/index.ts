@@ -1,3 +1,9 @@
+import { darkPageOn, onDarkPage, setDarkPage } from '../../canvas/dark-page';
+import {
+  clampSpacing, formatLength, gridShown, isGridStrength, isGridType, MAJOR_MAX, onGridChange, PT_PER, setGridShown, setSnap, setWindowGrid, snapOn,
+  SQUARE_SPACING, windowGrid, withType, type FullGridSpec,
+} from '../../canvas/grid';
+import type { Units } from '../../engine/model';
 import { commands } from '../../commands/registry';
 import { setLanguage, storedLanguage, t } from '../../i18n';
 import { confirmAction, Dialog, segOn, segSet } from '../dialogs';
@@ -29,7 +35,10 @@ class PreferencesDialog extends Dialog {
   private readonly claudeFields: HTMLInputElement[];
   private readonly programFields: HTMLInputElement[];
   private readonly menus: HTMLInputElement;
-  private readonly wire: { rail: HTMLElement; port: HTMLElement; shade: SVGPathElement; line: SVGPathElement };
+  private readonly darkPage: HTMLInputElement;
+  private readonly grid: { shown: HTMLInputElement; snap: HTMLInputElement; type: HTMLSelectElement; bond: HTMLInputElement; spacing: HTMLInputElement; unit: HTMLSelectElement; major: HTMLInputElement; strength: HTMLSelectElement };
+  private gridUnit: Units = 'pt';
+  private readonly wire:{ rail: HTMLElement; port: HTMLElement; shade: SVGPathElement; line: SVGPathElement };
   private current = '';
   private spyRaf = 0;
   private wireRaf = 0;
@@ -99,6 +108,13 @@ class PreferencesDialog extends Dialog {
     this.seal = q(box, '.fc-prefs-seal');
     this.claude = q(box, '.fc-prefs-claude');
     this.menus = q<HTMLInputElement>(box, '[data-local="menus"]');
+    this.darkPage = q<HTMLInputElement>(box, '[data-local="darkPage"]');
+    const gf = <T extends HTMLElement>(k: string): T => q<T>(box, `[data-grid="${k}"]`);
+    this.grid = {
+      shown: q<HTMLInputElement>(box, '[data-local="gridShown"]'), snap: q<HTMLInputElement>(box, '[data-local="snapToGrid"]'),
+      type: gf<HTMLSelectElement>('type'), bond: gf<HTMLInputElement>('bond'), spacing: gf<HTMLInputElement>('spacing'), unit: gf<HTMLSelectElement>('unit'),
+      major: gf<HTMLInputElement>('major'), strength: gf<HTMLSelectElement>('strength'),
+    };
     this.prefInputs = qa<HTMLInputElement | HTMLSelectElement>(box, '[data-pref]');
     this.claudeFields = qa<HTMLInputElement>(box, '[data-c]');
     this.programFields = qa<HTMLInputElement>(box, '[data-p]');
@@ -108,6 +124,7 @@ class PreferencesDialog extends Dialog {
     this.button(t('Done'), 'primary', () => this.close());
     this.wireLook();
     this.wirePrefs();
+    this.wireGrid();
     this.wirePlugins();
     q<HTMLButtonElement>(box, '[data-reset]').addEventListener('click', () => void this.reset());
     box.addEventListener('click', (e) => {
@@ -135,6 +152,8 @@ class PreferencesDialog extends Dialog {
       setLocal(MENUS_IN_WINDOW_KEY, this.menus.checked ? '1' : '0');
       toast(t('Menus move the next time FormChem starts.'));
     });
+    this.darkPage.addEventListener('change', () => { setDarkPage(this.darkPage.checked); });
+    onDarkPage((on) => setChecked(this.darkPage, on));
   }
 
   private wirePrefs(): void {
@@ -150,22 +169,59 @@ class PreferencesDialog extends Dialog {
           value = n;
         } else value = input.value;
         const patch = key === 'drawStyle' ? { drawStyle: value, ...drawStyleNumbers(String(value)) } : { [key]: value };
-        void saveSettings(patch).catch((e) => { toast(`${t('Could not save the preference:')} ${errText(e)}`, 'error'); this.syncPrefs(); });
+        void saveSettings(patch).catch((e) => { toast(`${t('Could not save the preference:')} ${t(errText(e))}`, 'error'); this.syncPrefs(); });
       });
     }
+  }
+
+  private wireGrid(): void {
+    const g = this.grid;
+    const save = (patch: Partial<FullGridSpec>): void => { setWindowGrid({ ...windowGrid(), ...patch }); };
+    const typed = (): number | null => {
+      const n = Number.parseFloat(g.spacing.value);
+      return Number.isFinite(n) && n > 0 ? clampSpacing(n * PT_PER[this.gridUnit]) : null;
+    };
+    g.shown.addEventListener('change', () => { setGridShown(g.shown.checked); });
+    g.snap.addEventListener('change', () => { setSnap(g.snap.checked); });
+    g.type.addEventListener('change', () => { if (isGridType(g.type.value)) setWindowGrid(withType(windowGrid(), g.type.value)); });
+    g.bond.addEventListener('change', () => save({ spacing: g.bond.checked ? 'bond' : typed() ?? SQUARE_SPACING }));
+    g.spacing.addEventListener('change', () => { const pt = typed(); if (pt === null) this.syncGrid(); else save({ spacing: pt }); });
+    g.unit.addEventListener('change', () => { this.gridUnit = g.unit.value as Units; this.syncGrid(); });
+    g.major.addEventListener('change', () => {
+      const n = Number.parseInt(g.major.value, 10);
+      if (Number.isInteger(n) && n >= 0 && n <= MAJOR_MAX) save({ major: n });
+      else this.syncGrid();
+    });
+    g.strength.addEventListener('change', () => { if (isGridStrength(g.strength.value)) save({ strength: g.strength.value }); });
+    onGridChange(() => { if (this.isOpen) this.syncGrid(); });
+  }
+
+  private syncGrid(): void {
+    const g = this.grid, s = windowGrid();
+    const bond = s.spacing === 'bond';
+    setChecked(g.shown, gridShown());
+    setChecked(g.snap, snapOn());
+    setValue(g.type, s.type);
+    setChecked(g.bond, bond);
+    setValue(g.unit, this.gridUnit);
+    setValue(g.spacing, formatLength(bond ? pref('bondLength') : (s.spacing as number), this.gridUnit));
+    setDisabled(g.spacing, bond);
+    setValue(g.major, String(s.major));
+    setDisabled(g.major, s.type === 'hex' || s.type === 'hex-dots');
+    setValue(g.strength, s.strength);
   }
 
   private wirePlugins(): void {
     this.agents.addEventListener('change', () => {
       const on = this.agents.checked;
-      void setAgentsAllowed(on).catch((e) => { toast(`${t('Could not change agent access:')} ${errText(e)}`, 'error'); void this.syncAgents(); });
+      void setAgentsAllowed(on).catch((e) => { toast(`${t('Could not change agent access:')} ${t(errText(e))}`, 'error'); void this.syncAgents(); });
     });
     for (const f of this.claudeFields) f.addEventListener('change', () => {
       const claude = Object.fromEntries(this.claudeFields.map((x) => [x.dataset.c ?? '', x.value.trim()]));
-      void saveSettings({ claude }).then(() => this.syncClaude()).catch((e) => toast(`${t('Could not save the preference:')} ${errText(e)}`, 'error'));
+      void saveSettings({ claude }).then(() => this.syncClaude()).catch((e) => toast(`${t('Could not save the preference:')} ${t(errText(e))}`, 'error'));
     });
     for (const f of this.programFields) f.addEventListener('change', () => {
-      void saveSettings({ [f.dataset.p ?? '']: f.value.trim() }).catch((e) => toast(`${t('Could not save the preference:')} ${errText(e)}`, 'error'));
+      void saveSettings({ [f.dataset.p ?? '']: f.value.trim() }).catch((e) => toast(`${t('Could not save the preference:')} ${t(errText(e))}`, 'error'));
     });
   }
 
@@ -192,6 +248,7 @@ class PreferencesDialog extends Dialog {
     setValue(this.lang, storedLanguage());
     segSet(this.density, readDensity());
     setChecked(this.menus, local(MENUS_IN_WINDOW_KEY) === '1');
+    setChecked(this.darkPage, darkPageOn());
   }
 
   private syncPrefs(): void {
@@ -316,6 +373,7 @@ class PreferencesDialog extends Dialog {
     if (!settingsLoaded()) await Promise.race([loadSettings(), new Promise((r) => window.setTimeout(r, 400))]);
     this.syncLook();
     this.syncPrefs();
+    this.syncGrid();
     this.syncRuns();
     this.showSection(want || this.current || SECTIONS[0].id);
     this.open(this.themes.querySelector<HTMLElement>('.is-active'));

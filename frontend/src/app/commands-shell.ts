@@ -36,14 +36,18 @@ export interface ShellCommandDeps {
   cut(): unknown;
   copy(): unknown;
   paste(): unknown;
+  canCopy?(): boolean;
+  canCut?(): boolean;
+  canPaste?(): boolean;
   selectAll(): unknown;
-  showGrid(): unknown;
+  showGrid(on?: boolean): unknown;
   helpGithub(): unknown;
   saveDocument(): unknown;
   saveAs(): unknown;
   saveCopy(): unknown;
   closeDocument(): unknown;
   insertSmiles(smiles?: string): unknown;
+  importFiles(path?: string): unknown;
   hasDocument(): boolean;
   canUndo?(): boolean;
   canRedo?(): boolean;
@@ -119,7 +123,6 @@ const LATER: Record<string, string> = {
   '0.3.0': 'Arrives in 0.3.0 with documents',
   '0.4.0': 'Arrives in 0.4.0 with the drawing canvas',
   '0.5.0': 'Arrives in 0.5.0 with reactions and annotations',
-  '0.7.0': 'Arrives in 0.7.0 with formats and exchange',
   '0.9.0': 'Arrives in 0.9.0 with names and spectra',
   '0.10.0': 'Arrives in 0.10.0 with 3D',
   '0.13.0': 'Arrives in 0.13.0 with the demos',
@@ -149,29 +152,18 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'save', label: () => t('Save'), group: 'File', keys: ['Mod+S'], icon: 'save', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveDocument() },
     { id: 'save-as', label: () => t('Save As...'), group: 'File', keys: ['Shift+Mod+S'], when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveAs() },
     { id: 'save-copy', label: () => t('Save a Copy...'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveCopy() },
-    later('import', 'Import...', 'File', '0.7.0', 'upload'),
-    later('export-png', 'Export as PNG...', 'File', '0.7.0', 'fileImage'),
-    later('export-svg', 'Export as SVG...', 'File', '0.7.0'),
-    later('export-pdf', 'Export as PDF...', 'File', '0.7.0', 'filePdf'),
-    later('export-cdxml', 'Export as CDXML...', 'File', '0.7.0'),
-    later('export-mol', 'Export as Molfile...', 'File', '0.7.0'),
-    later('export-smiles', 'Export as SMILES...', 'File', '0.7.0'),
-    later('print', 'Print...', 'File', '0.7.0'),
+    { id: 'import', label: () => t('Import...'), group: 'File', icon: 'upload', mutates: true, description: 'Inserts the structures, reactions and objects of chemistry files (molfile, SD, RXN, RD, SMILES, CXSMILES, SMARTS, InChI, CML, CDXML, CDX), FormChem drawings, or PNG, SVG, PDF and EPS pictures that carry their FormChem drawing into the active drawing (a new one when none is open): in free space to the right of or below what is there, selected, one undo step per file, with the import report. An SD file brings at most 50 structures in a grid and the report says how many were left out. Without path it asks the person to pick one or more files.', params: { path: { type: 'string', description: 'Absolute path of a file on this computer to import; leave it out to ask the person', example: '/Users/me/Documents/ligands.sdf' } }, run: (params) => deps.importFiles(typeof params?.path === 'string' ? params.path : undefined) },
     { id: 'preferences', label: preferencesLabel, group: 'File', keys: ['Mod+,'], icon: 'settings', run: () => deps.preferences() },
     { id: 'close-document', label: () => t('Close Drawing'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.closeDocument() },
 
     { id: 'undo', label: () => t('Undo'), group: 'Edit', keys: ['Mod+Z'], icon: 'undo', mutates: true, enabled: () => !!focusedField() || (deps.canUndo?.() ?? false), run: () => (fieldHistory('undo') ? undefined : deps.undo()) },
     { id: 'redo', label: () => t('Redo'), group: 'Edit', keys: ['Shift+Mod+Z', 'Mod+Y'], icon: 'redo', mutates: true, enabled: () => !!focusedField() || (deps.canRedo?.() ?? false), run: () => (fieldHistory('redo') ? undefined : deps.redo()) },
-    { id: 'cut', label: () => t('Cut'), group: 'Edit', icon: 'cut', when: 'A text field has focus', enabled: () => { const f = focusedField(); return !!f && hasSelection(f); }, run: fieldOr('cut', deps.cut) },
-    { id: 'copy', label: () => t('Copy'), group: 'Edit', icon: 'copy', when: 'A text field has focus', enabled: () => { const f = focusedField(); return !!f && hasSelection(f); }, run: fieldOr('copy', deps.copy) },
-    later('copy-smiles', 'Copy as SMILES', 'Edit', '0.7.0'),
-    later('copy-molfile', 'Copy as Molfile', 'Edit', '0.7.0'),
-    later('copy-inchi', 'Copy as InChI', 'Edit', '0.7.0'),
-    later('copy-svg', 'Copy as SVG', 'Edit', '0.7.0'),
-    { id: 'paste', label: () => t('Paste'), group: 'Edit', icon: 'paste', when: 'A text field has focus', enabled: () => !!focusedField(), run: fieldOr('paste', deps.paste) },
+    { id: 'cut', label: () => t('Cut'), group: 'Edit', keys: ['Mod+X'], icon: 'cut', mutates: true, description: 'Cuts the selected text in a text field, or copies the selection on the canvas (in every clipboard flavour Copy writes) and deletes it as one undo step.', when: 'Select something on the canvas first', enabled: () => { const f = focusedField(); return f ? hasSelection(f) : deps.canCut?.() ?? false; }, run: fieldOr('cut', deps.cut) },
+    { id: 'copy', label: () => t('Copy'), group: 'Edit', keys: ['Mod+C'], icon: 'copy', description: 'Copies the selected text in a text field, or the canvas selection (the whole page when nothing is selected) as FormChem data, SMILES or reaction SMILES text, a PNG and an SVG picture that carry the editable drawing, and HTML, as far as the platform allows.', when: NO_DRAWING, enabled: () => { const f = focusedField(); return f ? hasSelection(f) : deps.canCopy?.() ?? false; }, run: fieldOr('copy', deps.copy) },
+    { id: 'paste', label: () => t('Paste'), group: 'Edit', keys: ['Mod+V'], icon: 'paste', mutates: true, description: 'Pastes into a text field, or onto the canvas: FormChem data, a PNG or SVG with an embedded drawing, SMILES, CXSMILES, SMARTS, reaction SMILES, molfile, SDF, RXN, InChI, CDXML or CML text, a picture, or else plain text as a text object; at the pointer or the middle of the view, selected, as one undo step.', enabled: () => !!focusedField() || (deps.canPaste?.() ?? false), run: fieldOr('paste', deps.paste) },
     { id: 'select-all', label: () => t('Select All'), group: 'Edit', keys: ['Mod+A'], icon: 'selectAll', run: () => (fieldSelectAll() ? undefined : deps.selectAll()) },
 
-    { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', checked: () => deps.gridOn?.() ?? true, run: () => deps.showGrid() },
+    { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', description: 'Shows or hides the drawing grid on the page in this window. View > Grid > Grid Settings chooses its type, spacing, major lines and strength. On by default; the choice is remembered.', params: { on: { type: 'boolean', description: 'Show or hide the grid instead of toggling' } }, checked: () => deps.gridOn?.() ?? true, run: (p) => deps.showGrid(typeof p?.on === 'boolean' ? p.on : undefined) },
     { id: 'toggle-analysis', label: () => t('Analysis Panel'), group: 'View', icon: 'panelProps', checked: () => deps.analysisOpen(), run: () => deps.toggleAnalysis() },
     { id: 'show-stoichiometry', label: () => t('Stoichiometry Panel'), group: 'View', icon: 'table', checked: () => deps.stoichOpen(), run: () => deps.toggleStoich() },
     { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', checked: () => deps.terminalOpen?.() ?? false, run: () => deps.terminal() },

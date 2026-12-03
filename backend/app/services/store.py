@@ -11,12 +11,14 @@ from app import __version__
 from app.core import config, files
 from app.services import history, importers, library, model, package
 from app.services import ops as opsmod
+from app.services import embedded_source
 from app.services.hub import HUB
 
 HISTORY_LIMIT = 500
 DRAWINGS = "Drawings"
 LABEL_LIMIT = 120
 OUTSIDE_ORIGINS = ("user", "agent", "system")
+AFTER_CHANGE: list = []
 log = logging.getLogger("formchem.store")
 
 
@@ -209,6 +211,14 @@ class Store:
                 raise StoreError(str(exc)) from exc
             s = self.add(doc, dirty=True)
             _remember(p)
+            await self._announce("opened", s)
+            return {**self.info(s), "imported": str(p), "warnings": warnings, "report": doc["meta"]["imported"].get("report", [])}
+        if embedded_source.can_open(p):
+            try:
+                doc, warnings = await asyncio.to_thread(embedded_source.open_picture, p)
+            except (OSError, ValueError) as exc:
+                raise StoreError(str(exc)) from exc
+            s = self.add(doc, dirty=True)
             await self._announce("opened", s)
             return {**self.info(s), "imported": str(p), "warnings": warnings}
         if p.suffix.lower() != package.EXT:
@@ -432,6 +442,11 @@ class Store:
             if agent:
                 message["agent"] = agent
         await HUB.broadcast_all(message)
+        for hook in list(AFTER_CHANGE):
+            try:
+                await hook(doc_id, result)
+            except Exception:
+                log.exception("a change hook failed for %s", doc_id)
         self.schedule_derive(s)
         history.after_change(s, result["tx"].get("origin", "user"))
 

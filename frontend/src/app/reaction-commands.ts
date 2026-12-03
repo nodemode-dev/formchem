@@ -23,7 +23,7 @@ const NEED_DRAWING = 'Open or create a drawing first';
 const NEED_REACTION = 'Draw a reaction arrow with reactants and products first';
 const EXT: Record<ReactionFormat, string> = { rxn: 'rxn', rxnv3000: 'rxn', smiles: 'smi' };
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 const fail = (what: string) => (e: unknown): void => { toast(`${t(what)}: ${errText(e)}`, 'error'); };
 
 function scopeIds(view: CanvasView): Id[] | null {

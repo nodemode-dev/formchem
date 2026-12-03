@@ -162,7 +162,7 @@ fi
 step "preparing"
 if [ "$CLEAN" = 1 ]; then
   say "removing earlier build output"
-  rm -rf src-tauri/target frontend/dist backend/build backend/dist-engine src-tauri/binaries/formchem-engine-*
+  rm -rf src-tauri/target frontend/dist backend/build backend/dist-engine src-tauri/binaries/formchem-engine-* src-tauri/engine
 fi
 mkdir -p src-tauri/binaries
 [ -f THIRD-PARTY-NOTICES.txt ] || die "THIRD-PARTY-NOTICES.txt is missing; run python3 setup/notices.py after ./formchem install, then run ./build_app again"
@@ -226,18 +226,23 @@ step "freezing the engine into the app"
 SEP=":"
 EXTRA=()
 [ -d backend/app/fonts ] && EXTRA+=(--add-data "$ROOT/backend/app/fonts${SEP}fonts")
+MODE=--onefile
+if [ "$OS" = macos ]; then
+  MODE=--onedir
+  [ -z "${APPLE_SIGNING_IDENTITY:-}" ] || EXTRA+=(--codesign-identity "$APPLE_SIGNING_IDENTITY" --osx-entitlements-file "$ROOT/src-tauri/entitlements.plist")
+fi
 freeze() {
   (
     cd backend
     rm -rf build/pyinstaller build/pyinstaller-cache dist-engine
     PYINSTALLER_CONFIG_DIR="$ROOT/backend/build/pyinstaller-cache" \
-    "$VPY" -m PyInstaller --noconfirm --clean --onefile --log-level WARN --name formchem-engine \
+    "$VPY" -m PyInstaller --noconfirm --clean "$MODE" --log-level WARN --name formchem-engine \
       --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
       --add-data "$ROOT/frontend/dist${SEP}frontend_dist" \
       --add-data "$ROOT/THIRD-PARTY-NOTICES.txt${SEP}." \
       --add-data "$ROOT/backend/app/data/templates${SEP}templates" \
       --collect-submodules app --collect-submodules uvicorn \
-      --collect-all rdkit --collect-all indigo \
+      --collect-all rdkit --collect-all indigo --collect-submodules fontTools \
       ${EXTRA[@]+"${EXTRA[@]}"} \
       "$ROOT/backend/formchem_engine.py"
   )
@@ -246,11 +251,15 @@ if ! freeze; then
   say "PyInstaller stopped; clearing its cache and freezing the engine once more"
   freeze || die "freezing the engine failed twice; the log above shows the error"
 fi
-SIDECAR="src-tauri/binaries/formchem-engine-$TRIPLE"
-cp backend/dist-engine/formchem-engine "$SIDECAR"
-chmod +x "$SIDECAR"
-"$SIDECAR" --selfcheck >/dev/null || { "$SIDECAR" --selfcheck || true; die "the frozen engine is missing modules (see above)"; }
-say "engine ready: $SIDECAR ($(du -h "$SIDECAR" | awk '{print $1}'))"
+if [ "$MODE" = --onedir ]; then
+  ( source setup/lib.sh && fc_engine_folder backend/dist-engine/formchem-engine ) || die "the engine folder could not be made ready (see above)"
+else
+  SIDECAR="src-tauri/binaries/formchem-engine-$TRIPLE"
+  cp backend/dist-engine/formchem-engine "$SIDECAR"
+  chmod +x "$SIDECAR"
+  "$SIDECAR" --selfcheck >/dev/null || { "$SIDECAR" --selfcheck || true; die "the frozen engine is missing modules (see above)"; }
+  say "engine ready: $SIDECAR ($(du -h "$SIDECAR" | awk '{print $1}'))"
+fi
 
 step "building and bundling the app ($BUNDLES)"
 if [ ! -f src-tauri/icons/icon.icns ] || [ ! -f src-tauri/icons/icon.ico ] || [ ! -f src-tauri/icons/128x128.png ]; then

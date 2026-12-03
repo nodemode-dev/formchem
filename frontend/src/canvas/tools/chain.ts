@@ -1,5 +1,6 @@
 import { isFragment, type Point } from '../../engine/model';
-import { angleFrom, DEG, dist, normAngle, snapBondAngle, zigzag } from '../geom';
+import { angleFrom, DEG, dist, flipAbout, normAngle, rotateAbout, snapAngle, snapBondAngle, zigzag } from '../geom';
+import { latticeGrid, onGrid, settlePoint, snapActive, snapStart } from '../grid';
 import type { Hit, Tool, ToolContext, ToolPointer } from '../types';
 import { chainAlong, freeBond, growBond, isFull } from './build';
 import { atomRef, commitDraft, draftFor, moved, noteOps, previewDraft } from './common';
@@ -7,12 +8,13 @@ import type { AtomRef, Draft } from './draft';
 import { hoverKey } from './hotkeys';
 
 export const MAX_CHAIN = 99;
+const LATTICE_AXIS = 60;
 
 interface Press { at: ToolPointer; from: AtomRef | null; dragging: boolean; typed: string }
 
-export function chainPoints(start: Point, pointer: Point, chainAngle: number, edge: number, opts: { free?: boolean; count?: number } = {}): { points: Point[]; count: number } {
+export function chainPoints(start: Point, pointer: Point, chainAngle: number, edge: number, opts: { free?: boolean; count?: number; axisStep?: number } = {}): { points: Point[]; count: number } {
   const raw = angleFrom(start, pointer);
-  const axis = snapBondAngle(raw, { free: opts.free });
+  const axis = opts.axisStep ? snapAngle(raw, opts.axisStep) : snapBondAngle(raw, { free: opts.free });
   const half = (180 - chainAngle) / 2;
   const step = edge * Math.cos(half * DEG);
   const along = dist(start, pointer) * Math.cos((raw - axis) * DEG);
@@ -68,7 +70,7 @@ export class ChainTool implements Tool {
     }
     if (pr.at.hit.kind !== 'none') return;
     const d = draftFor(ctx);
-    freeBond(d, pr.at.doc, 30, style, { order: 1 });
+    freeBond(d, snapStart(ctx, pr.at.doc, 30, pr.at.alt), 30, style, { order: 1 });
     commitDraft(ctx, 'Add bond', d);
   }
 
@@ -96,9 +98,22 @@ export class ChainTool implements Tool {
     const style = ctx.style();
     const d = draftFor(ctx, pr.from ? [pr.from.frag] : []);
     let from = pr.from && isFragment(d.doc.objects[pr.from.frag]) ? pr.from : null;
-    const start: Point = from ? d.pos(from.frag, from.atom) : pr.at.doc;
+    let start: Point = from ? d.pos(from.frag, from.atom) : pr.at.doc;
     const typed = pr.typed ? parseInt(pr.typed, 10) : 0;
-    const { points, count } = chainPoints(start, p.doc, style.chain_angle, style.bond_length, { free: p.alt, count: typed > 0 ? typed : undefined });
+    const lattice = latticeGrid(ctx, p.alt);
+    const opts = { free: p.alt, count: typed > 0 ? typed : undefined, axisStep: lattice ? LATTICE_AXIS : undefined };
+    let pointer = p.doc;
+    let { points, count } = chainPoints(start, pointer, style.chain_angle, style.bond_length, opts);
+    if (!from && points.length && snapActive(ctx, p.alt)) {
+      start = snapStart(ctx, start, angleFrom(start, points[0]), p.alt);
+      ({ points, count } = chainPoints(start, pointer, style.chain_angle, style.bond_length, opts));
+    }
+    if (lattice && points.length && !onGrid(lattice, points[0])) {
+      const axis = snapAngle(angleFrom(start, pointer), LATTICE_AXIS);
+      pointer = rotateAbout(flipAbout(rotateAbout(pointer, start, -axis), start, 'v'), start, axis);
+      ({ points, count } = chainPoints(start, pointer, style.chain_angle, style.bond_length, opts));
+    }
+    points = points.map((q) => settlePoint(ctx, q, p.alt));
     if (!from) {
       const fid = d.newFragment();
       from = { frag: fid, atom: d.addAtom(fid, start) };

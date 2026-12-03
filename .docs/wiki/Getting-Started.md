@@ -24,7 +24,20 @@ Aspirin, with the mouse and a few keys:
 5. Open the Analysis panel (title bar or View > Analysis Panel): formula C9H8O4, molecular weight 180.16, exact mass 180.0423 and the elemental analysis. The formula also sits in the status bar.
 6. Structure > Clean Up Structure tidies bond lengths and angles in one undo step. `Ctrl+S` (`Cmd+S` on macOS) saves; a new drawing asks for a name.
 
-Faster: Insert > Structure from SMILES and paste `CC(=O)Oc1ccccc1C(=O)O`. Molfile, SDF, SMILES, CML and CDXML files open from File > Open or by dropping them on Home. [Drawing](Drawing) lists every tool and hover key, and how to draw with the keyboard alone.
+Faster: copy `CC(=O)Oc1ccccc1C(=O)O` and press `Ctrl+V` on the canvas, or use Insert > Structure from SMILES. Molfile, SDF, RXN, SMILES, InChI, CML, CDXML and CDX files open from File > Open or by dropping them on Home, and File > Export saves PNG, SVG, PDF and EPS pictures that open again as the drawing ([Formats and Export](Formats-and-Export)). The page is dark by default; View > Dark Page turns it off ([Grid and Page](Grid-and-Page)). [Drawing](Drawing) lists every tool and hover key, and how to draw with the keyboard alone.
+
+## Connect an agent
+
+Claude Code, Codex, Cursor, Antigravity or any MCP client can draw in the window you have open:
+
+1. Start FormChem (`./formchem`, or the desktop app).
+2. In the FormChem folder run `./formchem agents install`. It writes the configs for Claude Code (`.mcp.json`), Codex, Cursor and Antigravity with the agent token, and installs the FormChem skill so the agent knows the tools. For another client, Window > Agents and MCP shows the setup lines with the token filled in, or use `./formchem mcp` as a stdio server, which needs no token.
+3. Restart the agent and ask it, for example: "Draw aspirin in FormChem and check it."
+4. The first time it changes something, the window asks you: Deny, Allow once or Always allow.
+
+The agent calls `draw_from_smiles`: the structure appears in a new drawing, the title bar shows "[agent] just edited" with Stop, and what it drew is outlined for a moment. It then checks its work with `render` (a picture drawn by the window) and `get_structure` (SMILES, InChIKey, molfile). `Ctrl+Z` undoes the whole call in one step; Window > Agent Activity lists every call with undo for the latest one. [Agents](Agents) lists the tools and [Agent Activity](Agent-Activity) the panel.
+
+An agent you connected to 0.7.0 over HTTP needs the token from 0.8.0 on: run `./formchem agents install` again (`./formchem agents token` prints the token).
 
 ## Commands
 
@@ -34,12 +47,13 @@ Faster: Insert > Structure from SMILES and paste `CC(=O)Oc1ccccc1C(=O)O`. Molfil
 | `./formchem backend`, `./formchem frontend` | one half only |
 | `./formchem build`, `./formchem serve` | build the frontend, serve it from the engine (preview on 5221) |
 | `./formchem install-desktop`, `./formchem desktop dev`, `./formchem desktop build` | the Tauri desktop app |
-| `./formchem freeze` | freeze the engine into the desktop sidecar |
+| `./formchem freeze` | freeze the engine for the desktop app (a folder in `src-tauri/engine` on macOS, a one-file sidecar elsewhere) |
+| `./formchem convert`, `batch`, `descriptors`, `render` | convert structure files and folders, write properties to CSV, draw every record ([Command Line](Command-Line)) |
 | `./formchem i18n check`, `scan`, `export`, `import` | the interface languages: gaps, new strings, CSV out and in |
 | `./formchem counts` | lines of code per language |
 | `./formchem doctor`, `./formchem clean` | checks, cleanup |
 | `./formchem mcp` | the MCP server over stdio |
-| `./formchem agents install`, `./formchem agents sync` | agent configs and skills |
+| `./formchem agents install`, `./formchem agents sync`, `./formchem agents token` | agent configs with the agent token, and skills; print the token |
 | `./formchem cli list`, `describe`, `run`, `batch` | the window's command catalogue from a terminal; `run` needs the window open |
 | `./formchem claude` | Claude Code in this terminal with FormChem's MCP tools attached |
 
@@ -47,4 +61,4 @@ Each command has a `formchem.bat` twin on Windows.
 
 ## Ports and folders
 
-The engine listens on 127.0.0.1:8220 (`FORMCHEM_PORT`), the Vite app on localhost:5220. The desktop shell starts the engine on a free port and prefers 8221. The data folder is `~/formchem` (`FORMCHEM_DATA_DIR`); it holds `settings.json`, `library.json` (Home's lists), `commands-catalogue.json` and, while the engine runs, `engine.json`.
+The engine listens on 127.0.0.1:8220 (`FORMCHEM_PORT`), the Vite app on localhost:5220. The desktop shell starts the engine on a free port and prefers 8221. The data folder is `~/formchem` (`FORMCHEM_DATA_DIR`); it holds `settings.json`, `library.json` (Home's lists), `commands-catalogue.json`, `agent-token` (0.8.0), the `Agent log` folder (0.8.0) and, while the engine runs, `engine.json`.

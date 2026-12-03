@@ -3,27 +3,106 @@ import statistics
 
 from rdkit import Chem
 from rdkit.Chem import rdCoordGen, rdDepictor
-from rdkit.Geometry import Point2D
+from rdkit.Geometry import Point2D, Point3D
 
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, layout_refine, layout_score, warning
 
 Point = tuple[float, float]
 
 
-def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None) -> None:
+CANDIDATE_LIMIT = 300
+SCORE_LIMIT = 600
+SAMPLED_LIMIT = 150
+SWITCH_MARGIN = 0.5
+
+
+def _coordgen(mol: Chem.Mol, fixed: dict[int, Point] | None) -> None:
+    params = rdCoordGen.CoordGenParams()
+    if fixed:
+        params.SetCoordMap({i: Point2D(x, y) for i, (x, y) in fixed.items()})
+    rdCoordGen.AddCoords(mol, params)
+
+
+def _native(mol: Chem.Mol, fixed: dict[int, Point] | None, templates: bool, seed: int = 0) -> None:
+    coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
+    rdDepictor.Compute2DCoords(mol, coordMap=coord_map, clearConfs=True, forceRDKit=True, useRingTemplates=templates,
+                               nFlipsPerSample=1 if seed else 0, nSample=10 if seed else 0, sampleSeed=seed, bondLength=1.0)
+
+
+def _candidates(mol: Chem.Mol, fixed: dict[int, Point] | None):
+    n = mol.GetNumAtoms()
+    makers = [("coordgen", lambda m: _coordgen(m, fixed))]
+    if n >= 3:
+        makers.append(("rdkit-templates", lambda m: _native(m, fixed, True)))
+        makers.append(("rdkit", lambda m: _native(m, fixed, False)))
+        if not fixed and n <= SAMPLED_LIMIT:
+            makers += [(f"rdkit-sampled-{seed}", lambda m, seed=seed: _native(m, None, False, seed)) for seed in (1, 2)]
+    for name, make in makers:
+        m = Chem.Mol(mol)
+        try:
+            make(m)
+        except Exception:
+            continue
+        if not m.GetNumConformers() or not all(math.isfinite(c) for p in m.GetConformer().GetPositions() for c in p):
+            continue
+        yield name, m
+        if fixed or n < 3:
+            continue
+        straight = Chem.Mol(m)
+        try:
+            rdDepictor.StraightenDepiction(straight)
+        except Exception:
+            continue
+        yield name + "-straight", straight
+
+
+def _distance(m: Chem.Mol, reference: list[Point]) -> float:
+    pts = [(float(x), float(y)) for x, y in layout_score.conformer_points(m)]
+    return min(_fit(pts, reference, False)[0], _fit(pts, reference, True)[0])
+
+
+def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None,
+           reference: list[Point] | None = None) -> layout_score.Score | None:
     try:
         mol.UpdatePropertyCache(strict=False)
         Chem.FastFindRings(mol)
     except Exception:
         pass
-    try:
-        params = rdCoordGen.CoordGenParams()
-        if fixed:
-            params.SetCoordMap({i: Point2D(x, y) for i, (x, y) in fixed.items()})
-        rdCoordGen.AddCoords(mol, params)
-    except Exception:
+    if mol.GetNumAtoms() > CANDIDATE_LIMIT:
+        try:
+            _coordgen(mol, fixed)
+        except Exception:
+            coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
+            rdDepictor.Compute2DCoords(mol, coordMap=coord_map, clearConfs=True)
+        return None
+    shape = None
+    found: list[tuple[layout_score.Score, Chem.Mol, str]] = []
+    for name, m in _candidates(mol, fixed):
+        if shape is None:
+            shape = layout_score.shape(m)
+        found.append((layout_score.evaluate(shape, layout_score.conformer_points(m)), m, name))
+    if not found:
         coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
-        rdDepictor.Compute2DCoords(mol, coordMap=coord_map or None, clearConfs=True)
+        rdDepictor.Compute2DCoords(mol, coordMap=coord_map, clearConfs=True)
+        return None
+    keep = bool(reference) and len(reference) == mol.GetNumAtoms() > 2
+    if keep:
+        least = min(f[0].hard for f in found)
+        near = sorted((f for f in found if f[0].hard <= least), key=lambda f: _distance(f[1], reference))
+    else:
+        floor = min(f[0].total for f in found) + SWITCH_MARGIN
+        near = [f for f in found if f[0].total <= floor] or found[:1]
+    score, chosen, name = near[0]
+    conf = Chem.Conformer(chosen.GetConformer())
+    if mol.GetNumAtoms() <= CANDIDATE_LIMIT and shape is not None and (score.hard > 0 or not keep):
+        pts, score, tries = layout_refine.refine(mol, shape, layout_score.conformer_points(chosen), score, set(fixed or {}))
+        if tries:
+            for i, (x, y) in enumerate(pts):
+                conf.SetAtomPosition(i, Point3D(float(x), float(y), 0.0))
+    mol.RemoveAllConformers()
+    mol.AddConformer(conf, assignId=True)
+    score.parts["method"] = name
+    return score
 
 
 def _fit(src: list[Point], dst: list[Point], reflect: bool) -> tuple[float, callable]:
@@ -151,7 +230,10 @@ def clean(frag: dict, ids: list[str] | None = None, bond_length: float | None = 
             continue
         sub = _subfragment(frag, comp)
         conv = _prepared(sub)
-        depict(conv.mol)
+        drawn = [(0.0, 0.0)] * conv.mol.GetNumAtoms()
+        for a in comp:
+            drawn[conv.index[a]] = (atoms[a]["x"] / length, -atoms[a]["y"] / length)
+        depict(conv.mol, reference=drawn)
         new = _scaled(conv.mol, list(range(conv.mol.GetNumAtoms())), length)
         src = [new[conv.index[a]] for a in comp]
         dst = [(atoms[a]["x"], atoms[a]["y"]) for a in comp]
@@ -160,6 +242,23 @@ def clean(frag: dict, ids: list[str] | None = None, bond_length: float | None = 
             x, y = move(p)
             out[a] = (round(x, 3), round(y, 3))
     return out
+
+
+def score_fragment(frag: dict, coords: dict[str, Point] | None = None) -> dict | None:
+    atoms = frag.get("atoms") or {}
+    if not atoms or len(atoms) > SCORE_LIMIT:
+        return None
+    try:
+        conv = _prepared(frag)
+        if len(conv.index) != conv.mol.GetNumAtoms():
+            return None
+        pts = [(0.0, 0.0)] * conv.mol.GetNumAtoms()
+        for aid, a in atoms.items():
+            x, y = (coords or {}).get(aid, (a["x"], a["y"]))
+            pts[conv.index[aid]] = (x, -y)
+        return layout_score.evaluate(layout_score.shape(conv.mol), pts).as_dict()
+    except Exception:
+        return None
 
 
 def restereo(frag: dict, coords: dict[str, Point]) -> tuple[dict[str, str], list[dict]]:

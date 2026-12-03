@@ -63,7 +63,11 @@ Commands that work in 0.3.0 (besides the window ones such as New Drawing, Open, 
 | `redo` | | redoes it |
 | `insert-smiles` | | asks for a SMILES string and adds the structure to the middle of the first page |
 | `toggle-analysis` | | shows or hides the Analysis panel |
-| `show-grid` | | shows or hides the drawing grid |
+| `show-grid` | `on` | shows or hides the drawing grid (toggles without `on`) |
+| `snap-to-grid` | `on` | turns snapping to grid points on or off (toggles without `on`); built from 0.7.0 |
+| `grid-type` | `type`, `scope` | sets the grid type: `lines`, `dots`, `crosses`, `isometric`, `isometric-dots`, `hex` or `hex-dots`, for the drawing (one undo step) or, with `scope` `default`, for new drawings; built from 0.7.0 |
+| `grid-spacing` | `value`, `unit`, `scope` | sets the distance between grid points: a number in `unit` (`pt`, `mm`, `cm`, `in`; default the drawing units) or `"bond"` for the bond length; built from 0.7.0 |
+| `grid-settings` | `type`, `spacing`, `unit`, `major`, `strength`, `scope` | applies any of these at once; without arguments it opens the Grid Settings dialog; built from 0.7.0 |
 | `command-palette` | | opens Find a Command |
 | `view-terminal` | | shows or hides the terminal dock |
 | `new-terminal` | | opens another terminal tab |

@@ -44,20 +44,16 @@ def _stereo_counts(mol: Chem.Mol, conv) -> tuple[int, int]:
     return len(found), sum(1 for si in found if si.specified != Chem.StereoSpecified.Specified)
 
 
-def compute(frag: dict, expansions: dict | None = None) -> dict:
-    conv = perceive.prepare(frag, expansions)
-    mol = ids.identifier_mol(conv.mol)
+def measure(whole: Chem.Mol, conv=None) -> tuple[dict, list[dict]]:
+    mol = ids.identifier_mol(whole)
     Chem.SanitizeMol(mol, Chem.SanitizeFlags.SANITIZE_ALL ^ Chem.SanitizeFlags.SANITIZE_PROPERTIES, catchErrors=True)
     mol.UpdatePropertyCache(strict=False)
     Chem.GetSymmSSSR(mol)
-    notes = [w for w in conv.warnings if w.get("code") in ("unknown_label", "abbreviation_bonds", "bad_expansion")]
-    excluded = sorted({conv.owner[a.GetIdx()] for a in conv.mol.GetAtoms() if a.GetAtomicNum() == 0})
-    if excluded:
-        notes.append(warning("incomplete", f"{len(excluded)} label(s) or R-group(s) are not counted; descriptors treat them as dummy atoms.", excluded))
+    notes: list[dict] = []
     values: dict = {
-        "formula": ids.formula(conv.mol),
-        "mw": mass.average_mass(conv.mol),
-        "exact_mass": mass.exact_mass(conv.mol),
+        "formula": ids.formula(whole),
+        "mw": mass.average_mass(whole),
+        "exact_mass": mass.exact_mass(whole),
         "formal_charge": Chem.GetFormalCharge(mol),
         "heavy_atoms": mol.GetNumHeavyAtoms(),
         "pieces": len(Chem.GetMolFrags(mol, sanitizeFrags=False)),
@@ -82,11 +78,22 @@ def compute(frag: dict, expansions: dict | None = None) -> dict:
         except Exception as exc:
             values[key] = None
             notes.append(warning("property_failed", f"{key} could not be computed: {exc}"))
-    values["stereocentres"], values["undefined_stereocentres"] = _stereo_counts(conv.mol, conv)
+    values["stereocentres"], values["undefined_stereocentres"] = _stereo_counts(whole, conv)
     for key, digits in ROUND.items():
         if isinstance(values.get(key), float):
             values[key] = round(values[key], digits)
-    rows = [{"key": k, "label": label, "value": values.get(k), "unit": unit, "method": method, "note": note} for k, label, unit, method, note in ROWS]
+    return values, notes
+
+
+def compute(frag: dict, expansions: dict | None = None) -> dict:
+    conv = perceive.prepare(frag, expansions)
+    notes = [w for w in conv.warnings if w.get("code") in ("unknown_label", "abbreviation_bonds", "bad_expansion")]
+    excluded = sorted({conv.owner[a.GetIdx()] for a in conv.mol.GetAtoms() if a.GetAtomicNum() == 0})
+    if excluded:
+        notes.append(warning("incomplete", f"{len(excluded)} label(s) or R-group(s) are not counted; descriptors treat them as dummy atoms.", excluded))
+    values, failed = measure(conv.mol, conv)
+    notes.extend(failed)
+    rows =[{"key": k, "label": label, "value": values.get(k), "unit": unit, "method": method, "note": note} for k, label, unit, method, note in ROWS]
     return {
         "rows": rows,
         "values": values,

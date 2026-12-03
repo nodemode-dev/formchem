@@ -1,0 +1,308 @@
+import { mediaCache } from '../canvas/render/image';
+import { createRenderer } from '../canvas/render';
+import { union, type Box } from '../canvas/render/geom';
+import { EMPTY_SELECTION } from '../canvas/selection';
+import type { RenderDisplay } from '../canvas/types';
+import type { Derived, FormChemDocument, Id } from '../engine/model';
+import { post } from '../io/api';
+import { embedInPng, embedInSvg } from './embedded-source';
+import { toBase64 } from './save-file';
+
+export type PictureBackground = 'transparent' | 'white';
+
+export interface PictureOptions {
+  scale: number;
+  margin: number;
+  background: PictureBackground;
+  embedSource: boolean;
+  fonts: 'subset' | 'full' | 'none';
+  crop?: boolean;
+  display?: RenderDisplay;
+}
+
+export interface Picture { svg: string; width: number; height: number; box: Box; warnings: string[] }
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const XLINK_NS = 'http://www.w3.org/1999/xlink';
+const CONTENT_LAYERS = ['objects', 'bonds', 'atoms', 'text', 'stereo'];
+const MAX_SIDE = 16384;
+const MAX_AREA = 120_000_000;
+const MEDIA_WAIT = 6000;
+const FONT_FILES: Record<string, string> = {
+  'Arimo|0|0': 'Arimo-VariableFont_wght.ttf',
+  'Arimo|1|0': 'Arimo-VariableFont_wght.ttf',
+  'Arimo|0|1': 'Arimo-Italic-VariableFont_wght.ttf',
+  'Arimo|1|1': 'Arimo-Italic-VariableFont_wght.ttf',
+  'Tinos|0|0': 'Tinos-Regular.ttf',
+  'Tinos|1|0': 'Tinos-Bold.ttf',
+  'Tinos|0|1': 'Tinos-Italic.ttf',
+  'Tinos|1|1': 'Tinos-BoldItalic.ttf',
+};
+const CLASS_ATTRS: Record<string, Record<string, string>> = {
+  'fc-mk-group': { 'font-weight': '600' },
+  'fc-mk-flag': { 'font-weight': '600' },
+  'fc-mk-query': { 'font-weight': '500' },
+  'fc-mk-qbond': { 'font-weight': '500' },
+  'fc-mk-rgdef': { 'font-weight': '500' },
+  'fc-mk-rglabel': { 'font-weight': '500' },
+  'fc-map': { 'fill-opacity': '0.85' },
+};
+const NO_WARNINGS = { valenceWarnings: false };
+
+const fmt = (v: number): string => String(Math.round(v * 1000) / 1000);
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function bundled(familyList: string | null): string | null {
+  for (const raw of (familyList ?? '').split(',')) {
+    const name = raw.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
+    if (['arimo', 'arial', 'helvetica', 'helvetica neue', 'sans-serif'].includes(name)) return 'Arimo';
+    if (['tinos', 'times', 'times new roman', 'serif'].includes(name)) return 'Tinos';
+    if (name) return null;
+  }
+  return null;
+}
+
+const isBold = (w: string | null): boolean => !!w && (w === 'bold' || w === 'bolder' || Number(w) >= 600);
+
+async function fontsReady(): Promise<void> {
+  const set = (document as Document & { fonts?: FontFaceSet }).fonts;
+  if (!set) return;
+  await Promise.all(['10px "Arimo"', 'bold 10px "Arimo"', 'italic 10px "Arimo"', 'bold italic 10px "Arimo"', '10px "Tinos"', 'bold 10px "Tinos"', 'italic 10px "Tinos"', 'bold italic 10px "Tinos"']
+    .map((f) => set.load(f).catch(() => [])));
+  await set.ready;
+}
+
+async function mediaReady(doc: FormChemDocument): Promise<void> {
+  const media = Object.values(doc.objects).filter((o) => o.kind === 'image').map((o) => (o as { media: Id }).media);
+  const pending = (): boolean => media.some((m) => { const r = mediaCache.ref(doc, m); return !r.href && !r.failed; });
+  if (!pending()) return;
+  await new Promise<void>((resolve) => {
+    const timer = window.setTimeout(done, MEDIA_WAIT);
+    const off = mediaCache.subscribe(() => { if (!pending()) done(); });
+    function done(): void { window.clearTimeout(timer); off(); resolve(); }
+  });
+}
+
+function hiddenHost(): HTMLDivElement {
+  const host = document.createElement('div');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = 'position:fixed;left:-100000px;top:0;width:10px;height:10px;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict;';
+  document.body.appendChild(host);
+  return host;
+}
+
+function flatten(doc: FormChemDocument, ids: readonly Id[], out: Id[] = []): Id[] {
+  for (const id of ids) {
+    const o = doc.objects[id];
+    if (!o || o.hidden) continue;
+    if (o.kind === 'group') flatten(doc, o.children, out);
+    else out.push(id);
+  }
+  return out;
+}
+
+function inlineClasses(root: Element): void {
+  for (const node of [root, ...Array.from(root.querySelectorAll('*'))]) {
+    const cls = node.getAttribute('class');
+    if (cls) {
+      for (const name of cls.split(/\s+/)) {
+        const extra = CLASS_ATTRS[name];
+        if (extra) for (const [k, v] of Object.entries(extra)) if (!node.hasAttribute(k)) node.setAttribute(k, v);
+      }
+      node.removeAttribute('class');
+    }
+    for (const a of Array.from(node.attributes)) if (a.name.startsWith('data-')) node.removeAttribute(a.name);
+    const style = node.getAttribute('style');
+    if (style !== null) {
+      const kept = style.split(';').map((s) => s.trim()).filter((s) => s && !s.startsWith('--'));
+      if (kept.length) node.setAttribute('style', kept.join(';'));
+      else node.removeAttribute('style');
+    }
+  }
+}
+
+async function inlineMedia(root: Element, warnings: string[]): Promise<void> {
+  const cache = new Map<string, string | null>();
+  for (const img of Array.from(root.querySelectorAll('image'))) {
+    const href = img.getAttribute('href') ?? img.getAttributeNS(XLINK_NS, 'href') ?? '';
+    if (!href || href.startsWith('data:')) continue;
+    if (!cache.has(href)) {
+      try {
+        const res = await fetch(href);
+        if (!res.ok) throw new Error(String(res.status));
+        const mime = res.headers.get('content-type')?.split(';')[0] || 'image/png';
+        cache.set(href, `data:${mime};base64,${toBase64(new Uint8Array(await res.arrayBuffer()))}`);
+      } catch {
+        cache.set(href, null);
+      }
+    }
+    const data = cache.get(href);
+    if (data) img.setAttribute('href', data);
+    else { img.remove(); warnings.push('A picture inside the drawing could not be read and was left out.'); }
+  }
+}
+
+interface FaceUse { family: string; bold: boolean; italic: boolean; chars: Set<string> }
+
+function usedFaces(root: Element): FaceUse[] {
+  const out = new Map<string, FaceUse>();
+  const walk = (node: Element, fam: string | null, weight: string | null, style: string | null): void => {
+    const f = node.getAttribute('font-family') ?? fam;
+    const w = node.getAttribute('font-weight') ?? weight;
+    const s = node.getAttribute('font-style') ?? style;
+    const tag = node.localName;
+    if (tag === 'text' || tag === 'tspan') {
+      let own = '';
+      for (const c of Array.from(node.childNodes)) if (c.nodeType === Node.TEXT_NODE) own += c.textContent ?? '';
+      const family = bundled(f);
+      if (own && family) {
+        const key = `${family}|${isBold(w) ? 1 : 0}|${s === 'italic' || s === 'oblique' ? 1 : 0}`;
+        let use = out.get(key);
+        if (!use) out.set(key, (use = { family, bold: isBold(w), italic: s === 'italic' || s === 'oblique', chars: new Set() }));
+        for (const ch of own) use.chars.add(ch);
+      }
+    }
+    for (const kid of Array.from(node.children)) walk(kid, f, w, s);
+  };
+  walk(root, null, null, null);
+  return [...out.values()];
+}
+
+const faceRule = (u: { family: string; bold: boolean; italic: boolean }, src: string): string =>
+  `@font-face{font-family:'${u.family}';font-weight:${u.bold ? 700 : 400};font-style:${u.italic ? 'italic' : 'normal'};src:url(${src});}`;
+
+async function fullFace(u: FaceUse): Promise<string | null> {
+  const file = FONT_FILES[`${u.family}|${u.bold ? 1 : 0}|${u.italic ? 1 : 0}`];
+  try {
+    const res = await fetch(`/fonts/${file}`);
+    if (!res.ok) return null;
+    const rule = faceRule(u, `data:font/ttf;base64,${toBase64(new Uint8Array(await res.arrayBuffer()))}`);
+    return u.family === 'Arimo' ? rule.replace(`font-weight:${u.bold ? 700 : 400}`, 'font-weight:400 700') : rule;
+  } catch {
+    return null;
+  }
+}
+
+async function fontRules(faces: FaceUse[], mode: PictureOptions['fonts'], warnings: string[]): Promise<string> {
+  if (mode === 'none' || !faces.length) return '';
+  const rules: string[] = [];
+  let left = faces;
+  if (mode === 'subset') {
+    try {
+      const out = await post<{ faces: { family: string; bold: boolean; italic: boolean; woff: string }[] }>('/api/pictures/fonts', {
+        faces: faces.map((f) => ({ family: f.family, bold: f.bold, italic: f.italic, text: [...f.chars].join('') })),
+      });
+      for (const f of out.faces) rules.push(faceRule(f, `data:font/woff;base64,${f.woff}`));
+      left = faces.filter((f) => !out.faces.some((g) => g.family === f.family && g.bold === f.bold && g.italic === f.italic));
+    } catch {
+      left = faces;
+    }
+  }
+  for (const f of left) {
+    const rule = await fullFace(f);
+    if (rule) rules.push(rule);
+    else warnings.push(`The ${f.family} font could not be embedded; viewers fall back to a matching system font.`);
+  }
+  return rules.join('');
+}
+
+function contentBox(renderer: ReturnType<typeof createRenderer>, layers: SVGGElement[], ids: Id[]): Box | null {
+  const boxes: Box[] = [];
+  for (const id of ids) {
+    const b = renderer.objectBox(id);
+    if (b) boxes.push(b);
+  }
+  for (const g of layers) {
+    try {
+      const b = g.getBBox();
+      if (b.width > 0 || b.height > 0) boxes.push({ x: b.x, y: b.y, w: b.width, h: b.height });
+    } catch { continue; }
+  }
+  return union(boxes);
+}
+
+export async function pictureSvg(doc: FormChemDocument, derived: Derived | null, opts: PictureOptions): Promise<Picture> {
+  const warnings: string[] = [];
+  await fontsReady();
+  await mediaReady(doc);
+  const page = doc.pages[0];
+  const host = hiddenHost();
+  const stage = document.createElementNS(SVG_NS, 'svg');
+  host.appendChild(stage);
+  const renderer = createRenderer();
+  try {
+    renderer.mount(stage);
+    renderer.update({ doc, rev: derived?.rev ?? 0, display: opts.display ? { ...opts.display, ...NO_WARNINGS } : undefined, derived, selection: EMPTY_SELECTION, hover: { kind: 'none' }, preview: null });
+    const root = stage.querySelector('.fc-root') as SVGGElement | null;
+    if (!root || !page) throw new Error('nothing to draw');
+    const layers = CONTENT_LAYERS.map((n) => root.querySelector(`.fc-layer-${n}`) as SVGGElement | null).filter((g): g is SVGGElement => !!g);
+    const ids = flatten(doc, page.order);
+    let box: Box | null;
+    if (opts.crop === false && page.size !== 'auto') box = { x: 0, y: 0, w: page.size.w, h: page.size.h };
+    else {
+      const c = contentBox(renderer, layers, ids);
+      const m = Math.max(0, opts.margin);
+      box = c ? { x: c.x - m, y: c.y - m, w: c.w + 2 * m, h: c.h + 2 * m } : null;
+    }
+    if (!box || box.w <= 0 || box.h <= 0) throw new Error('there is nothing to export');
+    const body = document.createElementNS(SVG_NS, 'g');
+    for (const g of layers) if (g.childNodes.length) body.appendChild(g.cloneNode(true));
+    inlineClasses(body);
+    await inlineMedia(body, warnings);
+    const faces = usedFaces(body);
+    const style = await fontRules(faces, opts.fonts, warnings);
+    const scale = opts.scale > 0 ? opts.scale : 1;
+    const width = box.w * scale, height = box.h * scale;
+    const title = doc.title ? `<title>${esc(doc.title)}</title>` : '';
+    const bg = opts.background === 'white' ? `<rect x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.w)}" height="${fmt(box.h)}" fill="#ffffff"/>` : '';
+    const inner = new XMLSerializer().serializeToString(body).replace(/^<g xmlns="http:\/\/www\.w3\.org\/2000\/svg">/, '<g>');
+    let svg = `<svg xmlns="${SVG_NS}" xmlns:xlink="${XLINK_NS}" version="1.1" width="${fmt(width)}pt" height="${fmt(height)}pt" viewBox="${fmt(box.x)} ${fmt(box.y)} ${fmt(box.w)} ${fmt(box.h)}">`
+      + `${title}<style>${style}text{white-space:pre}</style>${bg}${inner}</svg>`;
+    if (opts.embedSource) svg = embedInSvg(svg, doc);
+    return { svg, width, height, box, warnings };
+  } finally {
+    renderer.destroy();
+    host.remove();
+  }
+}
+
+const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
+
+export function pngSize(pic: Picture, dpi: number): { w: number; h: number; clamped: boolean } {
+  let w = Math.max(1, Math.round((pic.width / 72) * dpi));
+  let h = Math.max(1, Math.round((pic.height / 72) * dpi));
+  const k = Math.min(1, MAX_SIDE / w, MAX_SIDE / h, Math.sqrt(MAX_AREA / (w * h)));
+  if (k < 1) { w = Math.max(1, Math.floor(w * k)); h = Math.max(1, Math.floor(h * k)); }
+  return { w, h, clamped: k < 1 };
+}
+
+export async function picturePng(pic: Picture, dpi: number, background: PictureBackground, source: FormChemDocument | null): Promise<Uint8Array> {
+  const { w, h, clamped } = pngSize(pic, dpi);
+  if (clamped) pic.warnings.push('The picture was made smaller to fit the largest image the window can draw.');
+  const url = URL.createObjectURL(new Blob([pic.svg], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.decoding = 'sync';
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('the window cannot draw pictures');
+    const paint = (): void => {
+      ctx.clearRect(0, 0, w, h);
+      if (background === 'white') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+      ctx.drawImage(img, 0, 0, w, h);
+    };
+    paint();
+    await frame();
+    await frame();
+    paint();
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('the window could not encode the PNG');
+    return embedInPng(new Uint8Array(await blob.arrayBuffer()), source, dpi);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

@@ -57,6 +57,9 @@
   try { tauriMac = '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform); } catch (e) {}
   if (tauriMac) root.classList.add('has-overlay-titlebar');
   try { if (tauriMac && localStorage.getItem('formchem.menusInWindow') !== '1') root.classList.add('has-native-menus'); } catch (e) {}
+  var darkPage = true;
+  try { darkPage = localStorage.getItem('formchem.darkPage') !== '0'; } catch (e) {}
+  if (darkPage) root.setAttribute('data-page-dark', '');
   for (i = 0; i < NAMES.length; i++) root.style.setProperty(NAMES[i], p[i]);
   root.style.setProperty('--bg-node', p[10] || p[1]);
   root.style.setProperty('--shadow-lg', LIGHT[theme] ? '0 4px 14px rgba(96, 90, 70, 0.16)' : '0 8px 32px rgba(0, 0, 0, 0.5)');
@@ -108,6 +111,9 @@
   <link rel="stylesheet" href="/src/styles/canvas-view.css">
   <link rel="stylesheet" href="/src/styles/chem-marks.css">
   <link rel="stylesheet" href="/src/styles/chem-ui.css">
+  <link rel="stylesheet" href="/src/styles/standardise.css">
+  <link rel="stylesheet" href="/src/styles/clipboard.css">
+  <link rel="stylesheet" href="/src/styles/agent-activity.css">
   <link rel="stylesheet" href="/src/styles/tool-rail.css">
   <link rel="stylesheet" href="/src/styles/light-mode.css">
   <link rel="stylesheet" href="/src/styles/scrollbars.css">
@@ -115,6 +121,7 @@
   <link rel="stylesheet" href="/src/styles/dock-tokens.css">
   <link rel="stylesheet" href="/src/dock/dock.css">
   <link rel="stylesheet" href="/src/styles/terminal.css">
+  <link rel="stylesheet" href="/src/styles/print.css">
 </head>
 <body>
   <div id="app"></div>

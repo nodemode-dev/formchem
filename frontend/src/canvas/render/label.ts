@@ -1,3 +1,4 @@
+import { HYDRIDE_FIRST } from '../../chem/valence';
 import type { Atom, Bond, Style } from '../../engine/model';
 import { ELEMENTS } from '../../engine/model';
 import type { Box } from './geom';
@@ -36,7 +37,7 @@ export function labelSide(atom: Atom, nbrs: readonly Neighbour[], bondLength: nu
   if (forced === 'left') return 'left';
   if (forced === 'above' || forced === 'below') return forced;
   if (forced === 'right' || forced === 'centre') return 'right';
-  if (!nbrs.length) return 'right';
+  if (!nbrs.length) return HYDRIDE_FIRST.has(atom.element) && !atom.label ? 'left' : 'right';
   return nbrs.every((n) => n.atom.x > atom.x + 0.1 * bondLength) ? 'left' : 'right';
 }
 

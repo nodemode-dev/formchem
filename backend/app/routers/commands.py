@@ -88,8 +88,6 @@ async def execute(cid: str, params: dict) -> dict:
     found = find(cid)
     if _state["commands"] and found is None:
         return {"ok": False, "error": unknown(cid)}
-    if found and found.get("enabled") is False:
-        return {"ok": False, "error": f"{cid} is off in the window right now: it arrives in a later version of FormChem, or there is nothing for it to act on."}
     if not bridge.window_connected():
         return {"ok": False, "error": NO_WINDOW}
     out = await bridge.window_call("run_command", {"id": cid, "params": params or {}}, None, 120)
@@ -114,6 +112,24 @@ def mirror(body: Mirror, request: Request) -> dict:
     except OSError:
         pass
     return {"ok": True, "size": _state["size"]}
+
+
+class State(BaseModel):
+    enabled: dict[str, bool] = Field(default_factory=dict)
+    checked: dict[str, bool] = Field(default_factory=dict)
+
+
+@router.post("/state")
+def state(body: State, request: Request) -> dict:
+    require_local(request)
+    with _lock:
+        for c in _state["commands"]:
+            cid = c.get("id")
+            if cid in body.enabled:
+                c["enabled"] = body.enabled[cid]
+            if cid in body.checked:
+                c["checked"] = body.checked[cid]
+    return {"ok": True, "changed": len(body.enabled)}
 
 
 @router.get("")

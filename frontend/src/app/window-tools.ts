@@ -4,6 +4,14 @@ import type { LiveClient, LiveMessage } from '../io/live';
 
 const ANSWERED_ELSEWHERE = new Set(['consent']);
 
+export type WindowToolFn = (args: Record<string, unknown>) => Promise<ToolResult>;
+const ADDED = new Map<string, WindowToolFn>();
+
+export function addWindowTool(name: string, fn: WindowToolFn): () => void {
+  ADDED.set(name, fn);
+  return () => { if (ADDED.get(name) === fn) ADDED.delete(name); };
+}
+
 const ok = (text: string, data?: Record<string, unknown>): ToolResult => ({ content: [{ type: 'text', text }], ...(data ? { structuredContent: data } : {}) });
 const fail = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
 const plain = (v: unknown): boolean => v === null || ['string', 'number', 'boolean'].includes(typeof v);
@@ -29,6 +37,8 @@ async function runCommand(registry: CommandRegistry, args: Record<string, unknow
 
 export async function windowTool(registry: CommandRegistry, name: string, args: Record<string, unknown>): Promise<ToolResult> {
   if (name === 'run_command') return runCommand(registry, args);
+  const added = ADDED.get(name);
+  if (added) return added(args);
   if ((AGENT_TOOLS as readonly string[]).includes(name)) {
     const host = extensions();
     return host ? host.agent(name, args) : fail('The FormChem window has not loaded its extensions yet. Retry in a moment.');

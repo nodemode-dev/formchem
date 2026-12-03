@@ -295,6 +295,9 @@ export class PopupMenu {
 
 const itemsOf = (def: MenuDef): MenuItem[] => (typeof def.items === 'function' ? def.items() : def.items);
 
+const BARS: MenuBar[] = [];
+export const menuBarOpen = (): boolean => BARS.some((b) => b.isOpen);
+
 export class MenuBar {
   private readonly bars: Array<{ btn: HTMLButtonElement; menu: PopupMenu; def: MenuDef }> = [];
   private openIndex = -1;
@@ -303,12 +306,18 @@ export class MenuBar {
   private returnTo: HTMLElement | null = null;
   private barBack: HTMLElement | null = null;
   private altLone = false;
+  private readonly moreAt: number;
+  private keep: number;
 
-  constructor(host: HTMLElement, commands: CommandRegistry, defs: MenuDef[]) {
-    defs.forEach((def, i) => {
-      const btn = el<HTMLButtonElement>('<button class="fc-menu-btn" type="button" aria-haspopup="menu" aria-expanded="false"></button>');
-      setText(btn, t(def.label));
-      btn.dataset.menu = def.label.toLowerCase();
+  constructor(private readonly host: HTMLElement, commands: CommandRegistry, defs: MenuDef[]) {
+    this.moreAt = this.keep = defs.length;
+    BARS.push(this);
+    const overflow: MenuDef = { label: 'More menus', items: () => this.bars.slice(this.keep, this.moreAt).map((b) => ({ label: b.def.label, items: itemsOf(b.def) })) };
+    [...defs, overflow].forEach((def, i) => {
+      const more = def === overflow;
+      const btn = el<HTMLButtonElement>(`<button class="fc-menu-btn${more ? ' fc-menu-overflow is-folded' : ''}" type="button" aria-haspopup="menu" aria-expanded="false">${more ? icon('more3', 16) : ''}</button>`);
+      if (more) { setTitle(btn, t(def.label)); btn.setAttribute('aria-label', t(def.label)); } else setText(btn, t(def.label));
+      btn.dataset.menu = more ? 'more' : def.label.toLowerCase();
       host.appendChild(btn);
       const menu = new PopupMenu(commands);
       menu.setItems(itemsOf(def));
@@ -347,6 +356,47 @@ export class MenuBar {
 
   get isOpen(): boolean { return this.openIndex >= 0; }
 
+  private live(i: number): boolean { return i === this.moreAt ? this.keep < this.moreAt : i < this.keep; }
+
+  private step(from: number, dir: 1 | -1): number {
+    const n = this.bars.length;
+    let i = from;
+    do i = (i + dir + n) % n; while (!this.live(i));
+    return i;
+  }
+
+  private widths(): { gap: number; each: number[] } {
+    return { gap: Number.parseFloat(getComputedStyle(this.host).columnGap) || 0, each: this.bars.map((b) => b.btn.getBoundingClientRect().width) };
+  }
+
+  need(): number {
+    const { gap, each } = this.widths();
+    return each.slice(0, this.moreAt).reduce((s, w) => s + w + gap, -gap);
+  }
+
+  fold(room: number): void {
+    const { gap, each } = this.widths();
+    let keep = this.moreAt;
+    if (each.slice(0, this.moreAt).reduce((s, w) => s + w + gap, -gap) > room) {
+      let used = each[this.moreAt];
+      keep = 0;
+      while (keep < this.moreAt && used + gap + each[keep] <= room) { used += gap + each[keep]; keep += 1; }
+    }
+    if (keep === this.keep) return;
+    if (this.openIndex >= 0) this.close();
+    this.keep = keep;
+    this.bars.forEach((b, i) => setClass(b.btn, 'is-folded', !this.live(i)));
+  }
+
+  private reveal(i: number, keyboard: boolean): void {
+    const more = this.bars[this.moreAt].menu;
+    const row = more.panel.querySelector<HTMLElement>(`[data-sub="${CSS.escape(this.bars[i].def.label.toLowerCase())}"]`);
+    const sub = row ? more.openSubAt(row) : null;
+    if (!row || !sub || !keyboard) return;
+    more.focusRow(row);
+    sub.focusFirst();
+  }
+
   private mark(btn: HTMLButtonElement, on: boolean): void {
     setClass(btn, 'is-open', on);
     btn.setAttribute('aria-expanded', String(on));
@@ -371,7 +421,7 @@ export class MenuBar {
     e.preventDefault();
     const from = document.activeElement;
     this.barBack = from instanceof HTMLElement && !this.bars.some((b) => b.btn === from) ? from : this.barBack;
-    this.bars[0].btn.focus();
+    this.bars[this.step(this.bars.length - 1, 1)].btn.focus();
   }
 
   private leaveBar(): void {
@@ -391,11 +441,11 @@ export class MenuBar {
       if (modalOpen() || e.ctrlKey || e.metaKey || !this.shown()) return;
       const at = this.bars.findIndex((b) => b.btn === document.activeElement);
       if (at >= 0 && !e.altKey && !e.shiftKey) {
-        const focus = (i: number): void => this.bars[(i + this.bars.length) % this.bars.length].btn.focus();
-        if (e.key === 'ArrowRight') { stop(); focus(at + 1); return; }
-        if (e.key === 'ArrowLeft') { stop(); focus(at - 1); return; }
-        if (e.key === 'Home') { stop(); focus(0); return; }
-        if (e.key === 'End') { stop(); focus(-1); return; }
+        const focus = (i: number): void => this.bars[i].btn.focus();
+        if (e.key === 'ArrowRight') { stop(); focus(this.step(at, 1)); return; }
+        if (e.key === 'ArrowLeft') { stop(); focus(this.step(at, -1)); return; }
+        if (e.key === 'Home') { stop(); focus(this.step(this.bars.length - 1, 1)); return; }
+        if (e.key === 'End') { stop(); focus(this.step(0, -1)); return; }
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') { stop(); this.open(at, true); return; }
         if (e.key === 'Escape') { stop(); this.leaveBar(); return; }
         if (e.key.length === 1 && /\S/.test(e.key)) {
@@ -416,14 +466,14 @@ export class MenuBar {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const cur = this.bars[this.openIndex].menu.deepest();
     if (cur.nav(e)) { stop(); return; }
-    const n = this.bars.length;
-    if (e.key === 'ArrowRight') { stop(); this.open((this.openIndex + 1) % n, true); }
-    else if (e.key === 'ArrowLeft') { stop(); this.open((this.openIndex + n - 1) % n, true); }
+    if (e.key === 'ArrowRight') { stop(); this.open(this.step(this.openIndex, 1), true); }
+    else if (e.key === 'ArrowLeft') { stop(); this.open(this.step(this.openIndex, -1), true); }
     else if (e.key === 'Escape') { stop(); this.close(); }
     else if (e.key === 'Tab') { stop(); this.close(); }
   }
 
   open(i: number, keyboard = false): void {
+    if (!this.live(i)) { if (i !== this.moreAt) { this.open(this.moreAt, keyboard); this.reveal(i, keyboard); } return; }
     const from = document.activeElement, keep = this.returnTo;
     this.shut();
     this.returnTo = keep ?? (keyboard && from instanceof HTMLElement && !from.closest('.fc-menu') && !this.bars.some((b) => b.btn === from) ? from : null);

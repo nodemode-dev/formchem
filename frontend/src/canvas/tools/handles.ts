@@ -114,7 +114,11 @@ export function dragHandle(d: Draft, h: ObjectHandle, p: Point, m: HandleDrag): 
   if (!BOXED.has(o.kind) || h.kind.length > 2 || !/^[nsew]+$/.test(h.kind)) return;
   const r = objectBounds(d.doc, o);
   if (!r) return;
-  const next = resizeBox(r, h.kind as BoxHandle, p, m.shift || o.kind === 'image');
+  setBox(d, o, r, resizeBox(r, h.kind as BoxHandle, p, m.shift || o.kind === 'image'));
+}
+
+export function setBox(d: Draft, o: DocObject, r: Rect, next: Rect): void {
+  const set = (key: string, value: unknown): void => d.push({ op: 'set', path: objectPath(o.id, key), value });
   if (o.kind === 'table') {
     const kx = next.w / Math.max(r.w, 1e-9);
     const ky = next.h / Math.max(r.h, 1e-9);
@@ -124,6 +128,7 @@ export function dragHandle(d: Draft, h: ObjectHandle, p: Point, m: HandleDrag): 
     set('rows', o.rows.map((row) => ({ ...row, h: row.h * ky })));
     return;
   }
+  if (!BOXED.has(o.kind)) return;
   set('x', next.x);
   set('y', next.y);
   set('w', next.w);

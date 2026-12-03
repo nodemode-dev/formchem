@@ -86,7 +86,7 @@ export interface AtomLabel {
 }
 
 const LINEAR_TOLERANCE = 10;
-const HYDRIDE_FIRST = new Set(['O', 'S', 'Se', 'Te', 'F', 'Cl', 'Br', 'I']);
+export const HYDRIDE_FIRST: ReadonlySet<string> = new Set(['O', 'S', 'Se', 'Te', 'F', 'Cl', 'Br', 'I']);
 
 export function chargeText(charge: number | undefined): string {
   if (!charge) return '';

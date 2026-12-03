@@ -9,6 +9,7 @@ import { askSaveChanges, promptName } from '../ui/dialogs';
 import { inTauri } from '../ui/dom';
 import { chooseStructureFiles } from '../ui/home';
 import { setStoichSource } from '../ui/stoich-panel';
+import { showImportReportOf, type ImportedMeta } from '../ui/import-report';
 import { setDocTitle } from '../ui/titlebar';
 import { toast } from '../ui/toast';
 import { commandStateChanged } from './commands-shell';
@@ -26,20 +27,24 @@ export interface DocumentHooks {
 
 interface ParseAnswer { fragments?: Fragment[]; warnings?: { text?: string }[] }
 
-const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'inchi', 'cml', 'cdxml', 'cdx'];
+const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'rdf', 'rd', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'sma', 'smarts', 'inchi', 'cml', 'cdxml', 'cdx', 'svg', 'png', 'pdf', 'eps'];
 const UPLOAD_URL = '/api/documents/upload';
 const PARSE_URL = '/api/chem/parse';
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 const stem = (path: string): string => (path.split(/[\\/]/).pop() ?? path).replace(/\.fchem$/i, '');
 const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
 
-async function dialogOpen(): Promise<string | null> {
+export async function dialogOpenPaths(multiple: boolean, title?: string): Promise<string[]> {
   const { invoke } = await tauriCore();
   const found = await invoke<string | string[] | null>('plugin:dialog|open', {
-    options: { multiple: false, directory: false, filters: [{ name: t('Drawings and structures'), extensions: OPEN_EXTENSIONS }] },
+    options: { multiple, directory: false, ...(title ? { title } : {}), filters: [{ name: t('Drawings and structures'), extensions: OPEN_EXTENSIONS }] },
   });
-  return Array.isArray(found) ? found[0] ?? null : found;
+  return (Array.isArray(found) ? found : found ? [found] : []).filter((p): p is string => typeof p === 'string' && !!p);
+}
+
+async function dialogOpen(): Promise<string | null> {
+  return (await dialogOpenPaths(false))[0] ?? null;
 }
 
 async function dialogSave(defaultPath: string): Promise<string | null> {
@@ -78,7 +83,9 @@ export class DocumentActions {
 
   async openPath(path: string): Promise<EngineDocumentClient | null> {
     try {
-      return await session.open(path);
+      const client = await session.open(path);
+      showImportReportOf(path.split(/[\\/]/).pop() ?? path, client.doc.meta.imported as ImportedMeta | undefined);
+      return client;
     } catch (e) {
       toast(`${t('Could not open')} ${stem(path)}: ${errText(e)}`, 'error');
       return null;
@@ -91,7 +98,7 @@ export class DocumentActions {
         const info = await upload<{ id: string; warnings?: unknown[] }>(UPLOAD_URL, [file], 'file');
         const client = await session.attach(info.id);
         session.activate(client.id);
-        if (Array.isArray(info.warnings) && info.warnings.length) toast(`${file.name}: ${String(info.warnings[0])}`);
+        showImportReportOf(file.name, client.doc.meta.imported as ImportedMeta | undefined);
       } catch (e) {
         toast(`${t('Could not open')} ${file.name}: ${errText(e)}`, 'error');
       }
@@ -189,7 +196,7 @@ export class DocumentActions {
       return refuse(`${t('Could not read the SMILES')}: ${errText(e)}`);
     }
     const frags = (answer.fragments ?? []).filter((f) => isFragment(f) && Object.keys(f.atoms).length > 0);
-    if (!frags.length) return refuse(`${t('Could not read the SMILES')}: ${answer.warnings?.find((w) => w?.text)?.text ?? t('it holds no structure')}`);
+    if (!frags.length) return refuse(`${t('Could not read the SMILES')}: ${t(answer.warnings?.find((w) => w?.text)?.text ?? 'it holds no structure')}`);
     let created = '';
     const c = session.active ?? await session.create(this.createOpts()).catch((e: unknown) => { created = errText(e); return null; });
     if (!c) return refuse(`${t('Could not create a drawing')}: ${created}`);

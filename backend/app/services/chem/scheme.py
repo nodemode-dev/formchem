@@ -1,7 +1,7 @@
 import math
 
 from app.services import model
-from app.services.chem import DEFAULT_BOND_LENGTH, geometry, io, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, geometry, ids, io, perceive, warning
 from app.services.chem.reactions import ReactionError, fresh_id, used_ids
 
 GAP_BONDS = 1.0
@@ -136,6 +136,130 @@ def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, ori
     if repaired:
         notes.append(warning("no_coordinates", f"{len(repaired)} structure{'s' if len(repaired) != 1 else ''} got no 2D layout and {'were' if len(repaired) != 1 else 'was'} drawn as a row of atoms; clean them up."))
     return {"objects": objects, "reaction": {"id": fresh_id(used, "r"), "steps": [step]}, "warnings": notes}
+
+
+def _same_key(frag: dict) -> str | None:
+    try:
+        return ids.smiles(ids.identifier_mol(perceive.prepare(frag).mol)) or None
+    except Exception:
+        return None
+
+
+def _joined_steps(steps: list[dict], frags: dict[str, dict]) -> tuple[list[dict], set[str]]:
+    out = [dict(s) for s in steps]
+    dropped: set[str] = set()
+    for k in range(1, len(out)):
+        made = {}
+        for i in out[k - 1].get("products") or []:
+            key = _same_key(frags[i]) if i in frags else None
+            if key:
+                made.setdefault(key, i)
+        joined = []
+        for i in out[k].get("reactants") or []:
+            key = _same_key(frags[i]) if i in frags and made else None
+            if key in made and made[key] != i:
+                dropped.add(i)
+                joined.append(made.pop(key))
+            else:
+                joined.append(i)
+        out[k]["reactants"] = joined
+    return out, dropped
+
+
+def layout_steps(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0),
+                 used: set[str] | None = None) -> dict:
+    used = used if used is not None else set()
+    frags = {f["id"]: f for f in parsed.fragments}
+    for f in parsed.fragments:
+        _repair(f, bond_length)
+    p = _Placer(bond_length)
+    bl = bond_length
+    objects: list[dict] = []
+    steps: list[dict] = []
+    placed: set[str] = set()
+    x0, top = origin
+    x, cy, row_bottom = x0, 0.0, top
+    previous: list[str] = []
+    reactions, dropped = _joined_steps(parsed.reactions, frags)
+    for roles in reactions:
+        reactants = [frags[i] for i in roles.get("reactants") or [] if i in frags]
+        products = [frags[i] for i in roles.get("products") or [] if i in frags]
+        agents = [frags[i] for i in roles.get("agents") or [] if i in frags]
+        if not reactants and not products:
+            continue
+        chained = bool(previous) and {f["id"] for f in reactants} <= set(previous) and all(f["id"] in placed for f in reactants)
+        if not chained:
+            row = [f for f in reactants + products if f["id"] not in placed]
+            height = max((p.box(f)[3] - p.box(f)[1] for f in row), default=bl)
+            agent_h = max((p.box(f)[3] - p.box(f)[1] for f in agents), default=0.0)
+            cy = row_bottom + max(height / 2, agent_h + END_BONDS * bl if agents else 0.0)
+            x = x0
+            for n, f in enumerate(reactants):
+                if n:
+                    x += GAP_BONDS * bl
+                    objects.append({"id": fresh_id(used, "o"), "kind": "plus", "x": round(x + PLUS_BONDS * bl / 2, 3), "y": round(cy, 3), "symbol": "plus"})
+                    x += PLUS_BONDS * bl + GAP_BONDS * bl
+                if f["id"] not in placed:
+                    x = p.put(f, x, cy)
+                    objects.append(f)
+                    placed.add(f["id"])
+        tail = x + END_BONDS * bl
+        widths = [p.box(f)[2] - p.box(f)[0] for f in agents]
+        span = sum(widths) + GAP_BONDS * bl * max(0, len(agents) - 1)
+        text = str(roles.get("conditions") or "")
+        note = {"id": fresh_id(used, "o"), "kind": "text", "x": 0.0, "y": round(cy + END_BONDS * bl, 3), "align": "c", "runs": [{"t": text}]} if text else None
+        note_w = (geometry.text_box(note, p.style)[2] - geometry.text_box(note, p.style)[0]) if note else 0.0
+        length = max(ARROW_BONDS * bl, span + 2 * CONDITION_PAD, note_w + 2 * CONDITION_PAD)
+        ax = tail + (length - span) / 2
+        for f, w in zip(agents, widths):
+            if f["id"] in placed:
+                continue
+            b = p.box(f)
+            _move(f, ax - b[0], cy - END_BONDS * bl - b[3])
+            objects.append(f)
+            placed.add(f["id"])
+            ax += w + GAP_BONDS * bl
+        head = tail + length
+        arrow = {"id": fresh_id(used, "o"), "kind": "arrow", "type": "forward", "x1": round(tail, 3), "y1": round(cy, 3),
+                 "x2": round(head, 3), "y2": round(cy, 3), "head": "full", "tail": "none"}
+        objects.append(arrow)
+        if note:
+            note["x"] = round((tail + head) / 2, 3)
+            objects.append(note)
+        x = head + END_BONDS * bl
+        for n, f in enumerate(products):
+            if n:
+                x += GAP_BONDS * bl
+                objects.append({"id": fresh_id(used, "o"), "kind": "plus", "x": round(x + PLUS_BONDS * bl / 2, 3), "y": round(cy, 3), "symbol": "plus"})
+                x += PLUS_BONDS * bl + GAP_BONDS * bl
+            if f["id"] not in placed:
+                x = p.put(f, x, cy)
+                objects.append(f)
+                placed.add(f["id"])
+        row_bottom = max([row_bottom] + [p.box(f)[3] for f in reactants + products + agents] + ([geometry.text_box(note, p.style)[3]] if note else [])) + ROW_GAP_BONDS * bl
+        steps.append({"id": fresh_id(used, "r"), "arrow": arrow["id"], "reactants": [f["id"] for f in reactants], "products": [f["id"] for f in products],
+                      "agents": [f["id"] for f in agents], "conditions": [note["id"]] if note else [], "explicit": True})
+        previous = [f["id"] for f in products]
+    x = x0
+    for f in parsed.fragments:
+        if f["id"] in placed or f["id"] in dropped:
+            continue
+        b = p.box(f)
+        _move(f, x - b[0], row_bottom - b[1])
+        x += b[2] - b[0] + ROW_GAP_BONDS * bl
+        objects.append(f)
+    renamed = {}
+    for f in parsed.fragments:
+        if f["id"] in dropped:
+            continue
+        old = f["id"]
+        _claim(f, used)
+        renamed[old] = f["id"]
+    for s in steps:
+        for key in ("reactants", "products", "agents"):
+            s[key] = [renamed.get(i, i) for i in s[key]]
+    notes = [w for w in parsed.warnings if w.get("code") != "reaction_arrow"]
+    return {"objects": objects, "steps": steps, "warnings": notes}
 
 
 def parse(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0),

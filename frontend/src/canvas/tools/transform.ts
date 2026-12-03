@@ -202,13 +202,6 @@ export function flipSelection(d: Draft, sel: Selection, axis: 'h' | 'v', opts: {
   mapSelection(d, sel, (p) => flipAbout(p, c, axis), { mirror: axis, invertWedges: !opts.keepWedges });
 }
 
-export function scaleSelection(d: Draft, sel: Selection, k: number, centre?: Point): void {
-  const r = selectionBounds(d.doc, sel);
-  if (!r || k <= 0 || k === 1) return;
-  const c = centre ?? rectCentre(r);
-  mapSelection(d, sel, (p) => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]);
-}
-
 export type AlignHow = 'left' | 'centre' | 'right' | 'top' | 'middle' | 'bottom';
 
 function moveUnit(d: Draft, u: Unit, dx: number, dy: number): void {
@@ -266,8 +259,6 @@ export const rotate90 = (ctx: ToolContext, dir: 'left' | 'right'): boolean =>
   run(ctx, dir === 'left' ? 'Rotate 90 left' : 'Rotate 90 right', (d, s) => rotateSelection(d, s, dir === 'left' ? 90 : -90));
 
 export const rotateBy = (ctx: ToolContext, deg: number): boolean => run(ctx, 'Rotate', (d, s) => rotateSelection(d, s, deg));
-
-export const scaleBy = (ctx: ToolContext, k: number): boolean => run(ctx, 'Scale', (d, s) => scaleSelection(d, s, k));
 
 export const align = (ctx: ToolContext, how: AlignHow): boolean => run(ctx, 'Align', (d, s) => alignSelection(d, s, how));
 

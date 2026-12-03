@@ -163,6 +163,7 @@ export function refreshAnalysis(): void {
   const fresh = !!derived && found.every((d) => !!d);
   const counts = documentCounts(s.doc, frags.map((f) => f.id), fresh ? derived : null);
   if (!fresh) {
+    if (panel) setHidden(q(panel, '.fc-ap-empty'), true);
     setStatusFormula(hillFormula(counts), true);
     return;
   }

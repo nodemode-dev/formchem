@@ -25,6 +25,13 @@ def data_dir() -> Path:
     return Path(raw).expanduser() if raw else Path.home() / "formchem"
 
 
+def agent_token() -> str:
+    try:
+        return (data_dir() / "agent-token").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
 def port() -> int:
     raw = os.environ.get("FORMCHEM_PORT")
     if raw:
@@ -85,20 +92,32 @@ def start_engine() -> bool:
     return False
 
 
-def post(line: str, msg: dict) -> tuple[str, dict]:
+def post(line: str, msg: dict, again: bool = True) -> tuple[str, dict]:
     version = ((msg.get("params") or {}).get("_meta") or {}).get("io.modelcontextprotocol/protocolVersion") or STATE["version"] or (msg.get("params") or {}).get("protocolVersion") or "2025-11-25"
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": version}
     if STATE["session"] and msg.get("method") != "initialize":
         headers["Mcp-Session-Id"] = STATE["session"]
     token = os.environ.get(TOKEN_VAR)
+    sent = "" if token else agent_token()
     if token:
         headers[INAPP_HEADER] = token
+    elif sent:
+        headers["Authorization"] = "Bearer " + sent
     req = urllib.request.Request(base() + "/mcp", data=line.encode("utf-8"), method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=900) as r:
             return r.read().decode("utf-8"), dict(r.headers)
     except urllib.error.HTTPError as exc:
-        return exc.read().decode("utf-8", "replace"), dict(exc.headers or {})
+        if exc.code == 401 and again and not token and agent_token() != sent:
+            return post(line, msg, False)
+        body = exc.read().decode("utf-8", "replace")
+        if exc.code == 401:
+            try:
+                said = json.loads(body)["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                said = "FormChem refused the request without the agent token."
+            body = json.dumps({"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32001, "message": said}})
+        return body, dict(exc.headers or {})
 
 
 def forward(line: str) -> str | None:

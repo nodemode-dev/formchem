@@ -1,3 +1,4 @@
+import { commands } from '../commands/registry';
 import { t } from '../i18n';
 import { api } from '../io/api';
 import { VERSION } from '../version';
@@ -9,15 +10,16 @@ import { toast } from './toast';
 const DEFAULT_PORT = '8220';
 const WINDOW_PORTS = new Set(['5220', '5221']);
 
-interface Setup { id: string; tab: string; title: string; note: string; text: (url: string) => string }
+interface Setup { id: string; tab: string; title: string; note: string; text: (url: string, token: string) => string }
 
 const SETUP: Setup[] = [
-  { id: 'install', tab: 'All at once', title: 'In the FormChem folder', note: 'Writes the Claude Code, Codex, Cursor and Antigravity configs and installs the FormChem skill, so agents know the drawing format and tools.', text: () => './formchem agents install' },
-  { id: 'claude', tab: 'Claude Code', title: 'In a terminal', note: 'Run once. Then ask Claude Code to draw or edit a structure.', text: (u) => `claude mcp add --transport http formchem ${u}` },
-  { id: 'codex', tab: 'Codex', title: '~/.codex/config.toml', note: 'Add this table, then restart Codex.', text: (u) => `[mcp_servers.formchem]\nurl = "${u}"` },
-  { id: 'cursor', tab: 'Cursor', title: '~/.cursor/mcp.json', note: 'Or .cursor/mcp.json inside a project. Cursor picks it up on the next chat.', text: (u) => `{\n  "mcpServers": {\n    "formchem": { "url": "${u}" }\n  }\n}` },
-  { id: 'desktop', tab: 'Claude Desktop', title: 'claude_desktop_config.json', note: 'Claude Desktop starts local servers over stdio: ./formchem mcp runs the same tools. Use the full path to your FormChem folder.', text: () => '{\n  "mcpServers": {\n    "formchem": { "command": "/path/to/formchem/formchem", "args": ["mcp"] }\n  }\n}' },
+  { id: 'install', tab: 'All at once', title: 'In the FormChem folder', note: 'Writes the Claude Code, Codex, Cursor and Antigravity configs with the agent token and installs the FormChem skill, so agents know the drawing format and tools.', text: () => './formchem agents install' },
+  { id: 'claude', tab: 'Claude Code', title: 'In a terminal', note: 'Run once. Then ask Claude Code to draw or edit a structure.', text: (u, k) => `claude mcp add --transport http formchem ${u} --header "Authorization: Bearer ${k}"` },
+  { id: 'codex', tab: 'Codex', title: '~/.codex/config.toml', note: 'Add this table, then restart Codex.', text: (u, k) => `[mcp_servers.formchem]\nurl = "${u}"\nhttp_headers = { "Authorization" = "Bearer ${k}" }` },
+  { id: 'cursor', tab: 'Cursor', title: '~/.cursor/mcp.json', note: 'Or .cursor/mcp.json inside a project. Cursor picks it up on the next chat.', text: (u, k) => `{\n  "mcpServers": {\n    "formchem": { "url": "${u}", "headers": { "Authorization": "Bearer ${k}" } }\n  }\n}` },
+  { id: 'desktop', tab: 'Claude Desktop', title: 'claude_desktop_config.json', note: 'Claude Desktop starts local servers over stdio: ./formchem mcp runs the same tools and sends the token itself. Use the full path to your FormChem folder.', text: () => '{\n  "mcpServers": {\n    "formchem": { "command": "/path/to/formchem/formchem", "args": ["mcp"] }\n  }\n}' },
 ];
+const TOKEN_HOLDER = '<token>';
 
 const h = (s: string): string => escapeHtml(t(s));
 
@@ -25,6 +27,7 @@ class AgentsDialog extends Dialog {
   private port = location.port && !WINDOW_PORTS.has(location.port) ? location.port : DEFAULT_PORT;
   private tab = 'install';
   private dataDir = '';
+  private token = '';
   private readonly allow: HTMLInputElement;
   private readonly badge: HTMLElement;
   private readonly url: HTMLElement;
@@ -58,9 +61,12 @@ class AgentsDialog extends Dialog {
 <li>${h('Agents see the same drawing you do, live, and their edits land as they work.')}</li>
 <li>${h('Agents use the same command catalogue as the menus and the command palette.')}</li>
 <li>${h('The MCP server listens on 127.0.0.1 only. Nothing leaves this computer unless your agent sends it.')}</li>
+<li>${h('HTTP requests must carry the agent token shown above (./formchem agents token prints it). Keep it private like a password.')}</li>
+<li>${h('Agent Activity, in the Window menu, lists every call an agent makes, undoes the latest one and stops an agent.')}</li>
 <li>${h('Turn access off here or in Preferences > Plugins at any time. Only this window can turn it on.')}</li>
 </ul></div>`);
     this.body.append(card, this.tabs, ...this.blocks, how);
+    this.button(t('Agent Activity'), 'ghost', () => { this.close(); if (commands.has('agent-activity')) commands.run('agent-activity'); });
     this.button(t('Done'), 'primary', () => this.close());
     this.body.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-copy]');
@@ -71,7 +77,7 @@ class AgentsDialog extends Dialog {
     this.allow.addEventListener('change', () => {
       const on = this.allow.checked;
       this.syncBadge();
-      void setAgentsAllowed(on).catch((e) => { toast(`${t('Could not change agent access:')} ${errText(e)}`, 'error'); void this.syncAllow(); });
+      void setAgentsAllowed(on).catch((e) => { toast(`${t('Could not change agent access:')} ${t(errText(e))}`, 'error'); void this.syncAllow(); });
     });
     document.addEventListener(PREFS_EVENT, (e) => {
       const keys = (e as CustomEvent<{ keys?: string[] }>).detail?.keys ?? [];
@@ -87,6 +93,9 @@ class AgentsDialog extends Dialog {
     const caps = await api.capabilities().catch((): Record<string, unknown> => ({}));
     if (typeof caps.port === 'number' || typeof caps.port === 'string') this.port = String(caps.port);
     this.dataDir = str(caps.dataDir);
+    this.syncPort();
+    const said = await api.get<{ token?: unknown }>('/api/agents/token').catch((): { token?: unknown } => ({}));
+    this.token = str(said.token);
     this.syncPort();
   }
 
@@ -109,7 +118,7 @@ class AgentsDialog extends Dialog {
     setText(this.url, url);
     setText(this.engine, `FormChem ${VERSION} ${t('on port')} ${this.port}${this.dataDir ? ` · ${this.dataDir}` : ''}`);
     this.engine.title = this.dataDir;
-    SETUP.forEach((s, i) => setText(q(this.blocks[i], '.fc-dlg-code-text'), s.text(url)));
+    SETUP.forEach((s, i) => setText(q(this.blocks[i], '.fc-dlg-code-text'), s.text(url, this.token || TOKEN_HOLDER)));
   }
 
   private syncTabs(): void {

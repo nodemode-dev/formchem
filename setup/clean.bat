@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0.."
-for %%p in (frontend\dist backend\build backend\dist-engine src-tauri\target src-tauri\gen) do if exist %%p rmdir /s /q %%p
+for %%p in (frontend\dist backend\build backend\dist-engine src-tauri\target src-tauri\gen src-tauri\engine) do if exist %%p rmdir /s /q %%p
 for /d /r backend %%d in (__pycache__) do if exist "%%d" rmdir /s /q "%%d"
 del /q src-tauri\binaries\formchem-engine-* 2>nul
 del /q build_app.log 2>nul

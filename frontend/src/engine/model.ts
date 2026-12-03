@@ -11,6 +11,9 @@ export type Units = 'pt' | 'mm' | 'cm' | 'in';
 export type TerminalCarbon = 'line' | 'ch3' | 'me';
 export type LonePairStyle = 'dots' | 'bar';
 export type StereoLabels = 'none' | 'cip' | 'cip_enhanced';
+export type GridType = 'lines' | 'dots' | 'crosses' | 'isometric' | 'isometric-dots' | 'hex' | 'hex-dots';
+export type GridStrength = 'faint' | 'normal' | 'strong';
+export interface GridSpec { type?: GridType; spacing?: number | 'bond'; major?: number; strength?: GridStrength }
 
 export interface Style {
   preset: string;
@@ -34,6 +37,7 @@ export interface Style {
   lone_pair: LonePairStyle;
   color_by_element: boolean;
   stereo_labels: StereoLabels;
+  grid?: GridSpec;
 }
 export type StyleOverride = Partial<Style>;
 export interface StylePreset extends StyleOverride { id: Id; name: string }

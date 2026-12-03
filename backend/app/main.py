@@ -10,13 +10,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.core import config
+from app.core import agent_token, config
 from app.core.local_guard import LocalGuard
 from app.core.window_key import WindowKeyGuard
 from app.routers import analysis, chat, chem, commands, documents, extensions, library, live, mcp, reactions, system, templates, terminal
 from app.services import claude_code, consent, history
 from app.services import terminal as terminals
 from app.services.chat import engine as chat_engine
+from app.routers import files as file_writes
+from app.routers import pictures
+from app.routers import agent_activity
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -43,6 +46,7 @@ def _clear_discovery() -> None:
 @asynccontextmanager
 async def lifespan(this: FastAPI):
     _write_discovery()
+    agent_token.value()
     claude_code.sweep()
     terminals.bind(asyncio.get_running_loop())
     history.start()
@@ -71,6 +75,9 @@ app.include_router(extensions.router)
 app.include_router(terminal.router)
 app.include_router(live.router)
 app.include_router(mcp.router)
+app.include_router(agent_activity.router)
+app.include_router(file_writes.router)
+app.include_router(pictures.router)
 
 _dist = config.dist_dir()
 if _dist is not None:

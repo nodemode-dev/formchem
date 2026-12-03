@@ -17,8 +17,11 @@ import { mountToolRail, type ToolRail } from '../ui/tool-rail';
 import { registerCanvasCommands } from './canvas-commands';
 import { registerChemCommands } from './chem-commands';
 import { commandStateChanged } from './commands-shell';
+import { registerExportCommands } from './export-commands';
+import { registerGridCommands } from './grid-commands';
 import { objectCommandDefs } from './object-commands';
 import { registerReactionCommands } from './reaction-commands';
+import { registerStandardiseCommand } from './standardise-command';
 
 export interface CanvasHosts { stage: HTMLElement; stageCol: HTMLElement }
 
@@ -31,7 +34,7 @@ export interface MountedCanvas {
   style(): StyleOverride;
 }
 
-function display(): RenderDisplay {
+export function display(): RenderDisplay {
   const carbons = pref('carbonLabels');
   return {
     colorByElement: pref('colorAtoms'),
@@ -55,9 +58,12 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   const find = mountFindBar(h.stage, view);
   find.onChange(() => commandStateChanged());
   registerCanvasCommands({ view, homeOpen, find, rulers });
+  registerGridCommands(view, homeOpen);
   commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
   registerReactionCommands({ view, homeOpen });
   registerChemCommands({ host: view, homeOpen });
+  registerExportCommands({ view, homeOpen, display });
+  registerStandardiseCommand({ host: view, homeOpen });
   onMarksView(() => view.setDisplay(display()));
 
   view.setDisplay(display());

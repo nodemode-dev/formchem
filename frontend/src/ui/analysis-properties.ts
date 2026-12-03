@@ -4,7 +4,7 @@ import type { IsotopePattern } from '../engine/client-api';
 import type { FormChemDocument, Fragment } from '../engine/model';
 import { t } from '../i18n';
 import { copyButtonHtml, copyText, flashCopied } from './dialogs';
-import { el, pendingClass, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from './dom';
+import { el, patchList, pendingClass, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from './dom';
 import { mountIsotopePlot } from './isotope-plot';
 import { toast } from './toast';
 
@@ -25,6 +25,25 @@ function merged(doc: FormChemDocument, frags: readonly Fragment[]): Source {
   const src: Source = { fragment };
   if (doc.expansions && Object.keys(doc.expansions).length) src.expansions = doc.expansions;
   return src;
+}
+
+const NBSP = String.fromCharCode(0xa0);
+const glued = (v: string): string => v.replace(/([A-Z][a-z]?) (?=\d)/g, `$1${NBSP}`).replace(/(\d) (?=[^\s\d(][^\s,]*$)/, `$1${NBSP}`);
+
+const PROTON = 1.007276467;
+
+function ionMz(p: Properties, pattern: IsotopePattern | null): string {
+  const m = p.values.exact_mass?.value;
+  const given = p.values.charge?.value;
+  const z = pattern ? pattern.charge : typeof given === 'number' ? given : 0;
+  if (z) {
+    const a = pattern?.adducts[0];
+    if (a) return a.mz.toFixed(4);
+    return typeof m === 'number' ? (m / Math.abs(z)).toFixed(4) : '';
+  }
+  const a = pattern?.adducts.find((x) => x.ion === '[M+H]+');
+  if (a) return `${a.ion} ${a.mz.toFixed(4)}`;
+  return typeof m === 'number' ? `[M+H]+ ${(m + PROTON).toFixed(4)}` : '';
 }
 
 const sameRefs = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -61,8 +80,8 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
 
   const paint = (): void => {
     for (const { row, dt, dd, def } of cells.values()) {
-      const v = props ? rowValue(def, props) : '';
-      setText(dd, v || DASH);
+      const v = props ? rowValue(def, props) || (def.key === 'mz' ? ionMz(props, pattern) : '') : '';
+      setText(dd, v ? glued(v) : DASH);
       const method = `${t('Method')}: ${rowMethod(def, props)}`;
       setTitle(dt, method);
       setTitle(dd, v ? `${v}\n${method}` : method);
@@ -75,10 +94,17 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
     }
     iso.update(pattern);
     setDisabled(copyBtn, !props);
-    const warn = [...new Set(props?.warnings.map((w) => w.text) ?? [])].join(' ');
-    setText(note, warn);
-    setClass(note, 'is-error', false);
-    setHidden(note, !warn);
+    showNotes([...new Set(props?.warnings.map((w) => w.text) ?? [])], false);
+  };
+
+  const showNotes = (texts: string[], error: boolean): void => {
+    patchList(note, texts, {
+      key: (s) => s,
+      create: (s) => { const n = document.createElement('span'); n.className = 'fc-apx-note-item'; setText(n, s); return n; },
+      update: () => undefined,
+    });
+    setClass(note, 'is-error', error);
+    setHidden(note, !texts.length);
   };
 
   const settle = (): void => {
@@ -103,9 +129,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
     }, (e: unknown) => {
       if (mine !== ticket || c.signal.aborted) return;
       settle();
-      setText(note, `${t('Properties could not be computed')}: ${e instanceof Error ? e.message : String(e)}`);
-      setClass(note, 'is-error', true);
-      setHidden(note, false);
+      showNotes([`${t('Properties could not be computed')}: ${t(e instanceof Error ? e.message : String(e))}`], true);
     });
   };
 

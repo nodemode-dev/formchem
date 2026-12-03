@@ -25,6 +25,13 @@ class Font(TypedDict):
     italic: NotRequired[bool]
 
 
+class Grid(TypedDict, total=False):
+    type: Literal["lines", "dots", "crosses", "isometric", "isometric-dots", "hex", "hex-dots"]
+    spacing: float | Literal["bond"]
+    major: int
+    strength: Literal["faint", "normal", "strong"]
+
+
 class Style(TypedDict, total=False):
     preset: str
     chain_angle: float
@@ -47,6 +54,7 @@ class Style(TypedDict, total=False):
     lone_pair: Literal["dots", "bar"]
     color_by_element: bool
     stereo_labels: Literal["none", "cip", "cip_enhanced"]
+    grid: Grid
 
 
 class Atom(TypedDict):

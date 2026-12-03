@@ -44,6 +44,21 @@ select.fc-input { padding-right: 6px; }
 .fc-dialog .fc-seg button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
 .fc-dialog .fc-check { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--fc-13); cursor: pointer; }
 .fc-dialog .fc-check:hover { color: var(--text-primary); }
+.fc-scale-num { display: flex; align-items: center; gap: var(--space-2); }
+.fc-scale-num > .fc-input { width: 112px; font-variant-numeric: tabular-nums; }
+.fc-scale-unit { color: var(--text-muted); font-size: var(--fc-12); }
+.fc-scrim.fc-scrim-clear { justify-content: flex-end; padding-right: var(--space-6); background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.fc-grid-dlg { box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5); }
+.fc-grid-dlg { grid-template-columns: minmax(0, 1fr); }
+.fc-grid-dlg .fc-dlg-stack { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.fc-grid-dlg .fc-dialog-foot { flex-wrap: wrap; }
+.fc-grid-spacing, .fc-grid-major { display: grid; gap: var(--space-2); min-width: 0; }
+.fc-grid-spacing .fc-scale-num > .fc-input { width: 112px; }
+.fc-grid-spacing .fc-scale-num > .fc-grid-unit { width: 72px; }
+.fc-grid-checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+@media (max-width: 640px) { .fc-scrim.fc-scrim-clear { justify-content: center; padding-right: 0; } }
+.fc-scale-now { margin-top: 0; font-variant-numeric: tabular-nums; }
+.fc-dialog .fc-scale-labels { margin-top: var(--space-1); }
 .fc-dialog input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent-color); cursor: pointer; }
 .fc-dialog .fc-swatch { display: inline-block; flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); border-radius: var(--radius-sm); background: var(--swatch, var(--surface-2)); cursor: pointer; }
 .fc-dialog .fc-swatch:hover { outline: 1px solid var(--cta-bg); outline-offset: 1px; }
@@ -56,9 +71,9 @@ select.fc-input { padding-right: 6px; }
 .fc-badge::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .fc-badge.is-on { border-color: color-mix(in srgb, var(--ok) 45%, var(--line-2)); background: color-mix(in srgb, var(--ok) 14%, var(--surface-2)); color: color-mix(in srgb, var(--ok) 70%, var(--text-primary)); }
 .fc-badge.is-off { border-color: var(--line-1); background: var(--surface-1); color: var(--text-muted); }
-.fc-kv { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: var(--fc-12); }
-.fc-kv > dt { color: var(--text-muted); }
-.fc-kv > dd { min-width: 0; margin: 0; overflow: hidden; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+.fc-kv { display: grid; grid-template-columns: minmax(0, max-content) minmax(min(16ch, 50%), 1fr); align-items: baseline; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fc-12); line-height: 1.4; }
+.fc-kv > dt { min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.fc-kv > dd { min-width: 0; margin: 0; color: var(--text-primary); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .fc-dlg-stack { display: grid; gap: var(--space-3); }
 .fc-dlg-section { display: grid; gap: 10px; }
@@ -76,7 +91,7 @@ select.fc-input { padding-right: 6px; }
 .fc-dlg-code-text { max-height: 220px; margin: 0; padding: 10px 12px; overflow: auto; color: var(--text-primary); font-family: var(--font-mono); font-size: var(--fc-12); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .fc-dlg-code > .fc-note { padding: 0 12px 10px; }
 .fc-copy-label { min-width: 6ch; text-align: left; }
-.fc-copy.is-done { color: var(--ok-soft); }
+.fc-copy.is-done { color: var(--ok-ink); }
 .fc-sysinfo { min-height: 220px; max-height: 50vh; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-field); color: var(--text-primary); font: var(--fc-12)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 textarea.fc-sysinfo { width: 100%; min-height: 200px; resize: vertical; }
 

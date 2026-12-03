@@ -1,6 +1,6 @@
 ---
 name: reactions
-description: "Works with reactions in an open FormChem drawing through the four MCP reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and the Reaction menu commands: reading the steps of a drawn scheme, mapping atoms, exporting reaction SMILES or RXN, reading moles, equivalents, the limiting reagent and yields, checking balance, inserting a template or a pasted reaction, setting roles by hand with set-reaction-roles, and saying plainly what only the person can do (typing amounts). Use when the person asks an agent about the reaction, the scheme, atom mapping, the stoichiometry or yield, or for a reaction as SMILES or RXN in FormChem."
+description: "Works with reactions in FormChem: drawing a scheme from reaction SMILES (draw_from_smiles or add_reaction) or piece by piece with add_arrow and add_text, the four MCP reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and the Reaction menu commands: reading the steps of a drawn scheme, mapping atoms, exporting reaction SMILES or RXN, reading moles, equivalents, the limiting reagent and yields, checking balance, inserting a template or a pasted reaction, setting roles by hand with set-reaction-roles, and saying plainly what only the person can do (typing amounts). Use when the person asks an agent about the reaction, the scheme, atom mapping, the stoichiometry or yield, or for a reaction as SMILES or RXN in FormChem."
 ---
 
 # Reactions
@@ -11,7 +11,13 @@ Answer reaction questions from what FormChem computes, not from the agent's own 
 
 ## Preconditions
 
-`get_context` has been called (`session-and-connection`) and lists the drawing. The scheme is drawn: structures, a reaction arrow, plus signs, reagents or conditions text in the band above or below the arrow. An agent cannot draw arrows or place structures by position before 0.8.0; `insert-smiles` and `insert-template` put things in the middle of the view, so a scheme is the person's to arrange.
+`get_context` has been called (`session-and-connection`) and lists the drawing. The scheme is drawn: structures, a reaction arrow, plus signs, reagents or conditions text in the band above or below the arrow.
+
+## Drawing a scheme (0.8.0)
+
+- **Whole scheme at once.** `draw_from_smiles {smiles: "CCO.CC(=O)OC>[H+]>CC(=O)OCC.CO"}` or `add_reaction {reaction_smiles}` draws the reactants, plus signs, the arrow with the agents above it and the products, and records the step with its roles, as one undo step. The answer gives the `reaction` id and every object id; no `perceive_reactions` is needed for it.
+- **Piece by piece.** Draw each structure with `draw_from_smiles` (they go into free space, growing downwards once an arrow is on the page), then `add_arrow {from: "[reactant id]", to: "[product id]"}`, `add_text {text: "NaOH, H2O", x, y}` above or below the arrow for conditions (formula text counts as conditions too), `add_text {text: "1", below: "[id]"}` for compound numbers, then `perceive_reactions` to record the step. Use `move` or `align` to put the structures on the arrow's line first: perception reads structures within 2.5 bond lengths of the line and reagents within 1.5.
+- **Check** the scheme with `render {scope: "page"}` (`visual-qa`): the window draws arrows, plus signs and text; the engine fallback leaves them out.
 
 ## Tools and commands
 
@@ -56,4 +62,4 @@ Reaction and step ids, the quoted answers, and a ready or question handoff.
 
 ## Owned resources
 
-None of its own. `references/tools.md` at the pack root holds the generated arguments of all fourteen tools; `window-commands` and its `references/command-catalogue.md` hold the Reaction, Insert and Arrange commands.
+None of its own. `references/tools.md` at the pack root holds the generated arguments of all 42 tools; `drawing` and `edit-by-id` hold the drawing tools; `window-commands` and its `references/command-catalogue.md` hold the Reaction, Insert and Arrange commands.

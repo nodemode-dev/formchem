@@ -3,14 +3,17 @@ import { bondBetween, emptyDocument, neighbours, newId, type Atom, type FormChem
 import { atomPath, bondPath, objectPath, pagePath, type Op } from '../engine/ops';
 import { t } from '../i18n';
 import { contextMenuOpen } from '../ui/context-menu';
-import { el, isMac, q, setClass, setStyleVar } from '../ui/dom';
-import { modalOpen } from '../ui/menu';
+import { el, isMac, overlayRoot, q, setClass, setHidden, setText } from '../ui/dom';
+import { menuBarOpen, modalOpen } from '../ui/menu';
 import { openCanvasMenu } from './context';
+import { onGridChange, resolveGrid } from './grid';
+import { GridLayer } from './grid-layer';
 import { fmt } from './render/geom';
 import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, visibleOrder, type Box } from './hit';
 import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
 import { TextEditor, type TextEditOptions } from './text-editor';
 import { objectHandles } from './tools/handles';
+import { scaleHandles } from './tools/scale';
 import type { Band, Hit, RenderDisplay, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
 
 export const PT_PX = 96 / 72;
@@ -19,7 +22,6 @@ export const ZOOM_MAX = 64;
 const ZOOM_STEPS = [5, 10, 25, 33.3, 50, 66.7, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3200, 4800];
 const FIT_PAD = 28;
 const KEEP_VISIBLE = 48;
-const GRID_PT = 7.2;
 const WHEEL_ZOOM = 0.006;
 const CLICK_MS = 420;
 const CLICK_PX = 5;
@@ -27,14 +29,18 @@ const HANDLE_STEM = 24;
 const OBJECT_HANDLE_PX = 7;
 const OBJECT_HANDLE_TOOLS = new Set(['select', 'lasso']);
 const REVEAL_PAD = 24;
+const READOUT_OFFSET = { x: 16, y: 18 };
 
 export type { Band };
 
 export interface Insets { top: number; right: number; bottom: number; left: number }
 
+export interface Readout { percent?: number; bond?: number | null }
+
 export interface ViewToolContext extends ToolContext {
   readonly view: CanvasView;
   band(b: Band | null): void;
+  readout(r: Readout | null, at?: Point): void;
 }
 
 export interface ViewPointer extends ToolPointer { clicks: number; pointerType: string }
@@ -154,10 +160,13 @@ export class CanvasView {
   readonly renderer: Renderer;
   readonly editor: TextEditor;
   private readonly paper: HTMLElement;
+  private readonly grid: GridLayer;
   private readonly overlay: SVGSVGElement;
   private readonly bandPath: SVGPathElement;
   private readonly cursorPath: SVGPathElement;
   private readonly handlePath: SVGPathElement;
+  private readonly framePath: SVGPathElement;
+  private readonly readoutEl: HTMLElement;
   private readonly live: HTMLElement;
   private readonly docLayers: SVGGElement[] = [];
   private insets_: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -201,7 +210,8 @@ export class CanvasView {
     this.renderer = opts.renderer;
     this.root = el(`<div class="fc-canvas" tabindex="0" role="application" aria-roledescription="${t('drawing canvas')}" aria-label="${t('Drawing')}"><div class="fc-canvas-paper" aria-hidden="true"></div></div>`);
     this.paper = q(this.root, '.fc-canvas-paper');
-    this.svg = document.createElementNS(SVG_NS, 'svg');
+    this.grid = new GridLayer(this.paper);
+    this.svg =document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('class', 'fc-canvas-svg');
     this.svg.setAttribute('aria-hidden', 'true');
     this.overlay = document.createElementNS(SVG_NS, 'svg');
@@ -213,7 +223,11 @@ export class CanvasView {
     this.cursorPath.setAttribute('class', 'fc-canvas-keycursor');
     this.handlePath = document.createElementNS(SVG_NS, 'path');
     this.handlePath.setAttribute('class', 'fc-canvas-handle');
-    this.overlay.append(this.cursorPath, this.handlePath, this.bandPath);
+    this.framePath = document.createElementNS(SVG_NS, 'path');
+    this.framePath.setAttribute('class', 'fc-canvas-frame');
+    this.overlay.append(this.cursorPath, this.framePath, this.handlePath, this.bandPath);
+    this.readoutEl = el('<div class="fc-scale-readout" aria-hidden="true" hidden><span class="fc-scale-readout-k"></span><span class="fc-scale-readout-bond"></span></div>');
+    overlayRoot().appendChild(this.readoutEl);
     this.live = el('<div class="fc-canvas-live" aria-live="polite" aria-atomic="true"></div>');
     this.root.append(this.svg, this.overlay, this.live);
     host.classList.add('has-canvas');
@@ -237,6 +251,7 @@ export class CanvasView {
       editText: (at, initial, done) => view.editText(at, initial, done),
       setTool: (id) => { view.setTool(id); },
       band: (b) => view.setBand(b),
+      readout: (r, at) => view.setReadout(r, at),
     };
 
     this.editor = new TextEditor({
@@ -634,7 +649,10 @@ export class CanvasView {
       this.placeKeyCursor();
       this.emit('viewport');
     }
-    if (handle) this.placeHandle();
+    if (handle) {
+      this.placeHandle();
+      this.placeGrid();
+    }
     if (this.renderDirty) {
       this.renderDirty = false;
       const pid = this.doc_ ? this.page()?.id ?? null : null;
@@ -654,16 +672,44 @@ export class CanvasView {
       const r = 4.5;
       d = `M${x.toFixed(1)} ${(y + r).toFixed(1)}V${(y + HANDLE_STEM).toFixed(1)}M${(x + r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x - r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x + r).toFixed(1)} ${y.toFixed(1)}Z`;
     }
+    let frame = '';
     if (this.doc_ && this.activated && OBJECT_HANDLE_TOOLS.has(this.toolId)) {
+      const s = OBJECT_HANDLE_PX / 2;
       for (const h of objectHandles(this.doc, this.sel)) {
         const [x, y] = this.toScreen(h.at);
-        const s = OBJECT_HANDLE_PX / 2;
         d += h.kind === 'bend'
           ? `M${(x + s).toFixed(1)} ${y.toFixed(1)}A${s} ${s} 0 1 0 ${(x - s).toFixed(1)} ${y.toFixed(1)}A${s} ${s} 0 1 0 ${(x + s).toFixed(1)} ${y.toFixed(1)}Z`
           : `M${(x - s).toFixed(1)} ${(y - s).toFixed(1)}h${2 * s}v${2 * s}h${-2 * s}Z`;
       }
+      const corners = at ? scaleHandles(this.doc, this.sel, this.vp.zoom).map((h) => this.toScreen(h.at)) : [];
+      for (const [x, y] of corners) d += `M${(x - s).toFixed(1)} ${(y - s).toFixed(1)}h${2 * s}v${2 * s}h${-2 * s}Z`;
+      const only = this.sel.objects.size === 1 ? `${[...this.sel.objects][0]}/` : '';
+      const boxed = !!only && [...this.sel.atoms, ...this.sel.bonds].every((k) => k.startsWith(only));
+      if (corners.length === 4 && !boxed) {
+        frame = corners.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('') + 'Z';
+      }
     }
     if (this.handlePath.getAttribute('d') !== d) this.handlePath.setAttribute('d', d);
+    if (this.framePath.getAttribute('d') !== frame) this.framePath.setAttribute('d', frame);
+  }
+
+  setReadout(r: Readout | null, at?: Point): void {
+    const box = this.readoutEl;
+    if (!r || !at) {
+      setHidden(box, true);
+      return;
+    }
+    const k = box.firstElementChild as HTMLElement;
+    const bond = box.lastElementChild as HTMLElement;
+    setText(k, r.percent === undefined ? '' : `${t('Scale')} ${Math.round(r.percent)}%`);
+    setHidden(k, r.percent === undefined);
+    setText(bond, r.bond ? `${t('Bond')} ${r.bond.toFixed(1)} pt` : '');
+    setHidden(bond, !r.bond);
+    const c = this.toClient(at);
+    const x = Math.round(c.x + READOUT_OFFSET.x), y = Math.round(c.y + READOUT_OFFSET.y);
+    const tr = `translate(${x}px, ${y}px)`;
+    if (box.style.transform !== tr) box.style.transform = tr;
+    setHidden(box, false);
   }
 
   private settledRev(): number {
@@ -678,9 +724,7 @@ export class CanvasView {
     const bg = page?.background ?? this.style().background;
     const x = Math.round(this.vp.x + b.x * z), y = Math.round(this.vp.y + b.y * z);
     const w = Math.round(b.w * z), h = Math.round(b.h * z);
-    let step = GRID_PT * z;
-    while (step < 6) step *= 5;
-    const key = `${x},${y},${w},${h},${bg},${step.toFixed(2)},${this.doc_ ? 1 : 0}`;
+    const key = `${x},${y},${w},${h},${bg},${this.doc_ ? 1 : 0}`;
     if (key === this.placed) return;
     this.placed = key;
     this.paper.style.transform = `translate(${x}px, ${y}px)`;
@@ -688,7 +732,17 @@ export class CanvasView {
     this.paper.style.height = `${h}px`;
     this.paper.style.backgroundColor = bg;
     this.paper.hidden = !this.doc_;
-    setStyleVar(this.paper, '--fc-grid-step', `${step.toFixed(2)}px`);
+  }
+
+  private placeGrid(): void {
+    const z = this.vp.zoom, b = this.pageBox();
+    const ox = this.vp.x - Math.round(this.vp.x + b.x * z), oy = this.vp.y - Math.round(this.vp.y + b.y * z);
+    this.grid.update(this.doc_ ? resolveGrid(this.doc) : null, z, ox, oy, Math.round(b.w * z), Math.round(b.h * z));
+  }
+
+  gridChanged(): void {
+    this.viewDirty = true;
+    this.invalidate();
   }
 
   private pointer(e: PointerEvent, button: number): ViewPointer {
@@ -888,7 +942,7 @@ export class CanvasView {
 
   private ours(): boolean {
     if (!this.root.isConnected || !this.root.getClientRects().length) return false;
-    if (modalOpen() || contextMenuOpen() || document.body.classList.contains('fc-home-open')) return false;
+    if (modalOpen() || menuBarOpen() || contextMenuOpen() || document.body.classList.contains('fc-home-open')) return false;
     const a = document.activeElement;
     return this.inside || this.root.contains(a) || a === document.body || a === null;
   }
@@ -1154,7 +1208,7 @@ export class CanvasView {
     add(r, 'pointerenter', () => { this.inside = true; this.syncCursor(); });
     add(r, 'pointerleave', () => {
       this.inside = false;
-      if (!this.gesture) this.setHover(NO_HIT);
+      if (!this.gesture) { this.setHover(NO_HIT); this.setReadout(null); }
       this.syncCursor();
     });
     add(r, 'wheel', (e) => this.onWheel(e), { passive: false });
@@ -1166,6 +1220,7 @@ export class CanvasView {
     const ro = new ResizeObserver(() => this.onResize());
     ro.observe(r);
     this.off.push(() => ro.disconnect());
+    this.off.push(onGridChange(() => this.gridChanged()));
   }
 
   private onResize(): void {
@@ -1193,6 +1248,7 @@ export class CanvasView {
     for (const f of this.off.splice(0)) f();
     this.editor.destroy();
     this.renderer.destroy();
+    this.readoutEl.remove();
     this.root.parentElement?.classList.remove('has-canvas');
     this.root.remove();
   }

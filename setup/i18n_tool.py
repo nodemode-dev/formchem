@@ -23,11 +23,38 @@ NOT_TEXT = {
     "Separator", "Services", "Quit", "Minimize", "Maximize", "Fullscreen", "Plus",
     "Antigravity", "Apache License 2.0", "Apache-2.0", "Copyright 2026 NodeAgentc, Inc. ·",
     "Copyright 2026 NodeAgentc, Inc. Apache-2.0", "by nodemode.ai", "FormChem",
+    "{0} Copyright 2026 NodeAgentc, Inc. · {1}", "Cmd", "in",
+    "web {0}", "no {0}", "image/svg+xml, {0}", "HTTP {0}", "claude mcp add --transport http formchem {0}",
+    "IEND", "IHDR", "Software", "Software\\0FormChem", "/Subtype /application#2Fx-formchem+json", "font-weight:400 700",
+    "duplicate command: {0}", "missing element: {0}", "no fragment {0}", "no atom {0}", "unhandled: {0}", "(none given)",
+    "SMILES: {0}", "not {0}", "occ {0}", "if R{0} then R{1}",
+    "FormChem {0}", "FormChem {0}{1}", "FormChem {0} {1} {2}{3}", "Claude Code {0} {1} {2}{3}", "(desktop app)",
+    "Engine {0} · Python {1} · {2}", "RDKit {0} · Indigo {1}", "{0} {1} · Python {2} · RDKit {3} · Indigo {4}",
+    "OS {0}", "Browser {0}", "Language {0}", "Theme {0} · accent {1} · density {2}", "{0}\\n\\nSession errors:\\n{1}",
+    'claude mcp add --transport http formchem {0} --header "Authorization: Bearer {1}"', "(prefers-reduced-motion: reduce)", "{0} ms",
+    "The engine sent no drawing to render.", "The drawing has no page to render.",
+    "The drawing {0} is not the one shown in the FormChem window, so it has no selection there. Give ids, or scope page.",
+    "Nothing is selected in the FormChem window. Ask the person to select what to render, or give ids.",
+    "The window could not draw it: {0}.", "Drew {0} object{1} as SVG in the window.", "Drew {0} object{1} as a {2} x {3} PNG in the window.",
+    "The window could not make the PNG: {0}.", "Give doc, the drawing to show.", "The window could not open the drawing {0}: {1}.",
+    "The drawing {0} was already open in the window.", "Opened the drawing {0} in the window.", "{0} object{1} selected.",
 }
-NOT_TEXT_RE = re.compile(r"((Shift|Mod|Alt|Ctrl|Cmd|Option)\+)+\S+|Key[A-Z]|X-[A-Za-z-]+|U\+[0-9A-Fa-f-]+")
+KEYED_WHOLE = {
+    "1 thing was lost or changed on import", "things were lost or changed on import", "opened with notes",
+    "Scaled to", "bond length", "Bond", "Bond length now", "Copied as", "Pasted", "Exported", "files",
+    "Nothing is selected, so every structure on the page is standardised together",
+    "The selected structures are standardised together",
+}
+NOT_TEXT_RE = re.compile(
+    r"((Shift|Mod|Alt|Ctrl|Cmd|Option)\+)+\S+|Key[A-Z]|X-[A-Za-z-]+|U\+[0-9A-Fa-f-]+"
+    r"|[A-Z][a-z]+\|\d\|\d|[\w-]+\.(ttf|otf|woff2?)|((bold|italic) )+\d+px \"[^\"]+\"|\[(\"[^\"]*\"(, )?)+\]"
+    r"|(\{\d+\}|[\s:,.%x]|p[tx]\b)+"
+)
 FILL_TEMPLATE = re.compile(r"\{[a-z]+\}")
 
 TOKEN = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`")
+EXPR = re.compile(r"\$\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}")
+T_CALL = re.compile(r"\b[thx]\(\s*(?:'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\")\s*\)")
 
 
 def languages() -> list[str]:
@@ -47,13 +74,15 @@ def locale_of(lang: str, part: str) -> dict[str, str]:
     return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
 
 
-def keep(s: str) -> str | None:
+def keep(s: str, called: bool = False) -> str | None:
     s = s.strip()
     if len(s) < 2 or len(s) > 400 or not re.search(r"[A-Za-z]{2}", s):
         return None
-    if s in NOT_TEXT or NOT_TEXT_RE.fullmatch(s) or FILL_TEMPLATE.search(s):
+    if s in NOT_TEXT or s in KEYED_WHOLE or NOT_TEXT_RE.fullmatch(s) or FILL_TEMPLATE.search(s):
         return None
-    if re.search(r"[{};=]\s*$|^[a-z0-9_.:/-]+$|^#|^\.|^--|^\$|https?://|^[a-z]+\(|=>|\bconst\b|\breturn\b|querySelector|\bfc-|\bnm-|\.json$|\.ts$|\.css$", s):
+    if called and re.fullmatch(r"[a-z]+", s):
+        return s
+    if re.search(r"(?:[{;=]|(?<!\{\d)\})\s*$|^[a-z0-9_.:/-]+$|^#|^\.|^--|^\$|https?://|^[a-z]+\(|=>|\bconst\b|\breturn\b|querySelector|\bfc-|\bnm-|\.json$|\.ts$|\.css$", s):
         return None
     if re.fullmatch(r"[A-Za-z]+[A-Z][a-z]+[A-Za-z]*", s) and " " not in s:
         return None
@@ -81,22 +110,24 @@ def source_strings() -> list[str]:
     found: list[str] = []
     seen: set[str] = set()
 
-    def push(s: str) -> None:
-        k = keep(s)
+    def push(s: str, called: bool = False) -> None:
+        k = keep(s, called)
         if k and k not in seen:
             seen.add(k)
             found.append(k)
 
-    for f in sorted(SRC.rglob("*.ts")):
-        if any(d in f.relative_to(SRC).parts for d in SKIP):
-            continue
-        text = re.sub(r"^\s*import .*$", "", f.read_text(encoding="utf-8"), flags=re.M)
+    def visit(text: str) -> None:
+        for m in T_CALL.finditer(text):
+            s = m.group(1) if m.group(1) is not None else m.group(2)
+            push(s.replace("\\'", "'").replace('\\"', '"'), True)
         for m in TOKEN.finditer(text):
             s = m.group(1) if m.group(1) is not None else m.group(2)
             if s is not None:
                 push(s.replace("\\'", "'").replace('\\"', '"'))
                 continue
             body = m.group(3)
+            for expr in EXPR.findall(body):
+                visit(expr)
             if "<" in body:
                 for seg in re.findall(r">([^<>]+)<", body):
                     seg = seg.strip()
@@ -107,6 +138,11 @@ def source_strings() -> list[str]:
                     push(html.unescape(template_text(a)))
             else:
                 push(template_text(body))
+
+    for f in sorted(SRC.rglob("*.ts")):
+        if any(d in f.relative_to(SRC).parts for d in SKIP):
+            continue
+        visit(re.sub(r"^\s*import .*$", "", f.read_text(encoding="utf-8"), flags=re.M))
     return found
 
 

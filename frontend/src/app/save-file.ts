@@ -1,0 +1,121 @@
+import { t } from '../i18n';
+import { post } from '../io/api';
+import { inTauri } from '../ui/dom';
+
+export interface SaveFileRequest {
+  name: string;
+  mime: string;
+  data: string | Uint8Array;
+  kind?: string;
+}
+
+export interface SaveFileResult { saved: boolean; name: string; path?: string; via: 'desktop' | 'download' }
+
+const WRITE_URL = '/api/files/write';
+const FOLDER_KEY = 'formchem.saveFolder';
+const CHUNK = 0x8000;
+
+const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
+
+export function safeFileName(raw: string, fallback = 'Untitled'): string {
+  const text = raw.replace(/[\x00-\x1f<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[ .-]+|[ .]+$/g, '');
+  return text.slice(0, 120) || fallback;
+}
+
+const extOf = (name: string): string => {
+  const at = name.lastIndexOf('.');
+  return at > 0 ? name.slice(at + 1).toLowerCase() : '';
+};
+
+const sepOf = (path: string): string => (path.includes('\\') && !path.includes('/') ? '\\' : '/');
+
+function folderOf(path: string): string {
+  const at = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+  return at > 0 ? path.slice(0, at) : '';
+}
+
+function lastFolder(): string {
+  try { return localStorage.getItem(FOLDER_KEY) ?? ''; } catch { return ''; }
+}
+
+function rememberFolder(folder: string): void {
+  if (!folder) return;
+  try { localStorage.setItem(FOLDER_KEY, folder); } catch { return; }
+}
+
+export function toBase64(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) out += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  return btoa(out);
+}
+
+async function writeAt(path: string, data: string | Uint8Array): Promise<string> {
+  const body = typeof data === 'string' ? { path, text: data, picked: true } : { path, base64: toBase64(data), picked: true };
+  const out = await post<{ path: string }>(WRITE_URL, body);
+  return out.path;
+}
+
+async function pickPath(req: SaveFileRequest): Promise<string | null> {
+  const { invoke } = await tauriCore();
+  const ext = extOf(req.name);
+  const folder = lastFolder();
+  const defaultPath = folder ? `${folder}${sepOf(folder)}${req.name}` : req.name;
+  const filters = ext ? [{ name: req.kind || ext.toUpperCase(), extensions: [ext] }] : [];
+  return invoke<string | null>('plugin:dialog|save', { options: { defaultPath, filters } });
+}
+
+async function pickFolder(): Promise<string | null> {
+  const { invoke } = await tauriCore();
+  const folder = lastFolder();
+  const found = await invoke<string | string[] | null>('plugin:dialog|open', {
+    options: { directory: true, multiple: false, title: t('Choose a folder for the files'), ...(folder ? { defaultPath: folder } : {}) },
+  });
+  return Array.isArray(found) ? found[0] ?? null : found;
+}
+
+function download(req: SaveFileRequest): void {
+  const part: BlobPart = typeof req.data === 'string' ? req.data : req.data.slice().buffer;
+  const url = URL.createObjectURL(new Blob([part], { type: req.mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = req.name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export async function saveFile(req: SaveFileRequest): Promise<SaveFileResult> {
+  if (!inTauri()) {
+    download(req);
+    return { saved: true, name: req.name, via: 'download' };
+  }
+  const path = await pickPath(req);
+  if (!path) return { saved: false, name: req.name, via: 'desktop' };
+  const written = await writeAt(path, req.data);
+  rememberFolder(folderOf(written));
+  return { saved: true, name: written.split(/[\\/]/).pop() ?? req.name, path: written, via: 'desktop' };
+}
+
+export async function saveFiles(reqs: SaveFileRequest[]): Promise<SaveFileResult[]> {
+  if (reqs.length === 1) return [await saveFile(reqs[0])];
+  if (!inTauri()) {
+    const out: SaveFileResult[] = [];
+    for (const req of reqs) {
+      download(req);
+      out.push({ saved: true, name: req.name, via: 'download' });
+      await new Promise((r) => window.setTimeout(r, 120));
+    }
+    return out;
+  }
+  const folder = await pickFolder();
+  if (!folder) return reqs.map((r) => ({ saved: false, name: r.name, via: 'desktop' as const }));
+  rememberFolder(folder);
+  const out: SaveFileResult[] = [];
+  for (const req of reqs) {
+    const path = await writeAt(`${folder}${sepOf(folder)}${req.name}`, req.data);
+    out.push({ saved: true, name: req.name, path, via: 'desktop' });
+  }
+  return out;
+}
