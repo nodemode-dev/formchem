@@ -49,7 +49,7 @@
 .fc-btn-ghost { border-color: transparent; background: transparent; color: var(--text-secondary); }
 .fc-btn-ghost:hover { background: var(--surface-raised); color: var(--text-primary); }
 .fc-btn-danger { border-color: var(--danger-fill); background: transparent; color: var(--danger-soft); }
-.fc-btn-danger:hover { background: color-mix(in srgb, var(--danger-fill) 14%, transparent); color: var(--danger-text); }
+.fc-btn-danger:hover { background: color-mix(in srgb, var(--danger-fill) 14%, transparent); color: var(--danger-ink); }
 .fc-btn-sm { height: var(--ctl-sm); padding: 0 8px; border-radius: var(--radius); font-size: var(--fc-12); }
 .fc-btn-lg { height: 36px; padding: 0 16px; border-radius: 9px; font-size: var(--fc-14); }
 .fc-key { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 5px; background: var(--surface-raised); color: var(--text-primary); font: inherit; font-size: var(--fc-11); font-weight: 500; }
