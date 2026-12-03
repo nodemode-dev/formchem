@@ -20,6 +20,8 @@ LEGACY = ["2025-06-18", "2025-03-26", "2024-11-05"]
 DRAWING_FROM = "0.8.0"
 HANDOFF_STATES = ("working", "ready", "question", "clear")
 OPEN_ROWS = 40
+STRUCTURE_ROWS = 200
+MOLFILES_IN_TEXT = 3
 SERVER = {"name": "formchem", "title": "FormChem", "version": config.VERSION}
 CAPS = {"tools": {}, "resources": {}}
 LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
@@ -121,6 +123,10 @@ TOOLS = [
           "(laid out when it has none), placed in free space right of or below what is on the page, as one undo step. With no drawing open it makes one. Returns ids, SMILES, InChIKey, formula, warnings and a picture.",
           {"molfile": {"type": "string", "description": "Molfile or SD text, with its line breaks"}, "doc": _DOC,
            "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"}}, ["molfile"]),
+    _tool("get_structure", "The structures of a drawing in machine form: SMILES, CXSMILES, InChI, InChIKey, a molfile (V2000, or V3000 when the structure needs it), formula, average and monoisotopic mass, m/z of "
+          "charged structures and elemental analysis, per fragment. For one object (a fragment or a group), the person's selection in the window (selection true) or every fragment. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; left out: every fragment"},
+           "selection": {"type": "boolean", "description": "True: the fragments the person has selected in the FormChem window"}}, read=True),
     _tool("list_open_documents", "The drawings open in FormChem: id, title, path, unsaved changes, revision, fragment count and formula, and which one the window shows. get_context gives the same list with the rest of the context.",
           {}, read=True),
     _tool("new_document", "Makes a new empty drawing and shows it in the FormChem window. Returns its id for the drawing tools.",
@@ -498,6 +504,47 @@ async def t_draw_from_smiles(a: Agent, args: dict) -> dict:
     if not text:
         raise ToolError("Give smiles, such as CC(=O)Oc1ccccc1C(=O)O.")
     return await _draw(a, args, text, "smiles", "Draw from SMILES", "SMILES")
+
+
+async def t_get_structure(a: Agent, args: dict) -> dict:
+    from app.services import agent_out
+    from app.services.store import STORE
+    doc_id, _ = await _doc_id(args)
+    with STORE.get(doc_id).lock:
+        doc = copy.deepcopy(STORE.get(doc_id).doc)
+    objects = doc.get("objects") or {}
+    wanted = str(args.get("object") or "").strip()
+    if args.get("selection") is True:
+        try:
+            found = await agent_out.selection(doc_id)
+        except agent_out.RenderError as exc:
+            raise ToolError(str(exc)) from None
+        if found.get("doc") != doc_id or not found.get("ids"):
+            raise ToolError("Nothing of this drawing is selected in the FormChem window. Ask the person to select the structure, or give object.")
+        frags = agent_out.fragments_in(doc, list(found["ids"]))
+    elif wanted:
+        if wanted not in objects:
+            raise ToolError(f"{wanted} is not an object of {doc_id}; give a fragment or group id (list_open_documents, or the ids a drawing tool returned), not an atom id.")
+        frags = agent_out.fragments_in(doc, [wanted])
+    else:
+        frags = [k for k, o in objects.items() if isinstance(o, dict) and o.get("kind") == "fragment"]
+    frags = [f for f in frags if objects[f].get("atoms")]
+    if not frags:
+        raise ToolError("There is no structure there. draw_from_smiles draws one.")
+    rows = await asyncio.to_thread(agent_out.full_structures, doc_id, frags[:STRUCTURE_ROWS])
+    lines = []
+    for r in rows:
+        lines += [f"{r['id']}" + (f" \"{r['name']}\"" if r.get("name") else "") + f": {r['formula']} · {r['atoms']} atoms",
+                  f"  SMILES {r['smiles']}", f"  CXSMILES {r['cxsmiles']}", f"  InChI {r['inchi']}", f"  InChIKey {r['inchikey']}",
+                  f"  MW {r['mw']} · monoisotopic {r['exact_mass']}" + (f" · m/z {r['mz']}" if r.get("mz") is not None else "")]
+        lines += [f"  Note: {w['text']}" for w in r["warnings"][:6] if isinstance(w, dict) and w.get("text")]
+        if len(rows) <= MOLFILES_IN_TEXT and r.get("molfile"):
+            lines += [f"  Molfile ({r['molfile_version']}):", r["molfile"].rstrip("\n")]
+    if len(rows) > MOLFILES_IN_TEXT:
+        lines.append("Molfiles are in structuredContent (fragments[].molfile).")
+    if len(frags) > STRUCTURE_ROWS:
+        lines.append(f"{len(frags) - STRUCTURE_ROWS} more fragments left out; ask for one object at a time.")
+    return _ok("\n".join(lines), {"doc": doc_id, "fragments": rows, "more": max(0, len(frags) - STRUCTURE_ROWS)})
 
 
 async def t_draw_from_molfile(a: Agent, args: dict) -> dict:
