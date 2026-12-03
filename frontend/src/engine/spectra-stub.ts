@@ -89,7 +89,7 @@ export function stubData(_doc: FormChemDocument, obj: SpectrumObject, q: Spectru
       y.push(absorb ? toAbs(best) : best);
     }
   }
-  const all = m.sticks ? m.lines.map((l) => l.h) : Array.from({ length: 512 }, (_, i) => value(m, m.range[0] + ((m.range[1] - m.range[0]) * i) / 511));
+  const all = m.sticks ? m.lines.map((l) => l.h) : [...Array.from({ length: 512 }, (_, i) => value(m, m.range[0] + ((m.range[1] - m.range[0]) * i) / 511)), ...m.lines.map((l) => value(m, l.at))];
   const ys = absorb ? all.map(toAbs) : all;
   const predicted = 'predicted' in obj.source ? obj.source.predicted : null;
   return {
