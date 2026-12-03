@@ -28,7 +28,7 @@
 
 ## Features
 
-FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas with the mouse or the keyboard, and the chemistry engine checks and measures every change.
+FormChem draws structures and reactions: draw on the canvas with the mouse or the keyboard, annotate with arrows, brackets, shapes, tables and TLC plates, and the chemistry engine checks every change, reads reaction schemes, maps their atoms and works out the amounts.
 
 <table>
   <tr>
@@ -42,7 +42,12 @@ FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas wit
     <td width="33%" valign="top"><h3>Arrange and style</h3>Duplicate, delete, flip, rotate, align and distribute the selection; Drawing preferences set the default style and its bond length, widths and label size; element colours, carbon labels and stereo labels on request.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><h3>MCP server</h3>Six tools over HTTP and stdio: agents see the open drawings with their formulas, insert structures from SMILES and run the same commands as the menus.</td>
+    <td width="33%" valign="top"><h3>Reactions</h3>Perceive Reactions reads reactants, products, reagents and conditions around each arrow, multi-step schemes included. Atom mapping with reacting bonds, balance checks with suggested coefficients, and reaction SMILES and RXN in and out.</td>
+    <td width="33%" valign="top"><h3>Annotations</h3>Fifteen arrow types and anchored electron-pushing arrows, plus signs, brackets, shapes, lines, tables, TLC plates, orbitals, pictures and attached captions, with handles, stacking order and groups.</td>
+    <td width="33%" valign="top"><h3>Stoichiometry and templates</h3>A stoichiometry panel for moles, equivalents, the limiting reagent and yields, insertable as a table, and 206 original templates from rings to glassware. Find and rulers with guides.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><h3>MCP server</h3>Ten tools over HTTP and stdio: agents see the open drawings with their formulas, run the same commands as the menus, and perceive, map, export and measure reactions.</td>
     <td width="33%" valign="top"><h3>The family shell</h3>Home, Preferences, twelve menus with full keyboard use, Find a Command, the terminal and agent dock, Help and updates, in 26 interface languages.</td>
     <td width="33%" valign="top"><h3>Form extensions</h3>Extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel, and ask before they read or change a drawing.</td>
   </tr>
@@ -50,7 +55,6 @@ FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas wit
 
 ### Coming next
 
-- Reactions, arrows and annotations
 - Stereochemistry, query structures and analysis
 - Reading and writing the common chemical file formats
 - Names, predicted spectra and spectrum viewing
@@ -59,7 +63,7 @@ FormChem 0.4.0 draws: open or start a drawing, draw structures on the canvas wit
 
 ## Built for agents
 
-The engine's MCP server drives the same command catalogue as the window through six tools: `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`. Reading is always open; the window asks before an outside agent changes anything. `get_context` lists the open drawings with their formulas, and `run_command insert-smiles {"smiles": "c1ccccc1O"}` puts a structure on the canvas as one undo step. Dedicated drawing tools for agents arrive in 0.8.0.
+The engine's MCP server drives the same command catalogue as the window through `get_context`, `list_commands`, `run_command`, `extensions_list`, `extension_command` and `handoff`, plus four reaction tools: `perceive_reactions`, `map_reaction`, `export_reaction` and `reaction_stoichiometry`. Reading is always open; the window asks before an outside agent changes anything. `get_context` lists the open drawings with their formulas, and `run_command insert-smiles {"smiles": "c1ccccc1O"}` puts a structure on the canvas as one undo step. Dedicated drawing tools for agents arrive in 0.8.0.
 
 ```sh
 ./formchem agents install    # writes .mcp.json, .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
@@ -96,7 +100,7 @@ cd formchem
 `./formchem desktop dev` opens the desktop window instead. On Windows use `formchem.bat install` and `formchem.bat`. The engine listens on `127.0.0.1:8220` (MCP at `/mcp`); `FORMCHEM_DATA_DIR` moves the data folder from `~/formchem`.
 
 > [!IMPORTANT]
-> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures; reactions, export, stereo tools and 3D come in later versions. Nothing is built or released for download yet.
+> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures and reactions; export, stereo tools and 3D come in later versions. Nothing is built or released for download yet.
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to FormCompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`.docs/BRANCHING.md`](.docs/BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
 
@@ -104,7 +108,7 @@ cd formchem
 
 | Path | What it is |
 |---|---|
-| `backend/` | FastAPI engine: documents, live channel, terminal dock, extensions, MCP |
+| `backend/` | FastAPI engine: documents, chemistry and reactions, templates, live channel, terminal dock, extensions, MCP |
 | `frontend/` | Vanilla TypeScript and Vite window: the drawing canvas and tools, shell, menus, Home, Preferences, dock |
 | `setup/` | Install, boot, build, freeze and agent setup scripts |
 | `src-tauri/` | Desktop shell and the engine sidecar |
