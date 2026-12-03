@@ -3,6 +3,7 @@
 - [Home](Home)
 - [Getting Started](Getting-Started)
 - [Drawing](Drawing)
+- [Reactions](Reactions)
 - [Agents](Agents)
 - [Terminal](Terminal)
 - [Extensions](Extensions)

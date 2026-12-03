@@ -8,6 +8,7 @@ FormChem is in development. 0.1.0 is the family skeleton (dispatcher, engine, wi
 | --- | --- |
 | [Getting Started](Getting-Started) | Install, boot, your first structure, the dispatcher commands, ports and the data folder |
 | [Drawing](Drawing) | The tools, the hover keys, drawing with the keyboard alone, and styles |
+| [Reactions](Reactions) | Reaction schemes, roles, atom mapping, balance, stoichiometry, RXN and reaction SMILES |
 | [Agents](Agents) | The MCP server, agent configs, skills and consent |
 | [Terminal](Terminal) | The terminal and agent dock |
 | [Extensions](Extensions) | Form extensions in FormChem |
