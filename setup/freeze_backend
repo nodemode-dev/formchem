@@ -18,6 +18,7 @@ pyinstaller --noconfirm --clean --onefile --name formchem-engine \
   --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
   --add-data "$FORMCHEM_ROOT/frontend/dist${sep}frontend_dist" \
   --add-data "$FORMCHEM_ROOT/THIRD-PARTY-NOTICES.txt${sep}." \
+  --add-data "$FORMCHEM_ROOT/backend/app/data/templates${sep}templates" \
   --collect-submodules app --collect-submodules uvicorn \
   --collect-all rdkit --collect-all indigo \
   ${extra[@]+"${extra[@]}"} \
