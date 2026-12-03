@@ -4,10 +4,12 @@ import { componentEdit, stepEdit, stoichTableOps, type ComponentField, type Step
 import type { DocEvent } from '../engine/client-api';
 import type { Derived, FormChemDocument, Id } from '../engine/model';
 import type { Op } from '../engine/ops';
+import { reactionsApi } from '../engine/reactions-api';
 import { t } from '../i18n';
 import { get } from '../io/api';
 import { el, escapeHtml, patchList, q, qa, setAttr, setClass, setDisabled, setHidden, setHtml, setText, setTitle, setValue } from './dom';
 import { icon } from './icons';
+import { toast } from './toast';
 
 export const STOICH_OPEN_KEY = 'formchem.stoichOpen';
 
@@ -376,6 +378,11 @@ export function insertStoichTable(): Id | null {
   if (!s) return null;
   const entry = shown?.entry ?? resolveEntry(s.doc);
   if (!entry) return null;
+  const bound = Object.values(s.doc.objects).find((o) => o.kind === 'table' && o.stoich?.reaction === entry.ref.reaction && o.stoich.step === entry.ref.step);
+  if (bound) {
+    void reactionsApi.stoichTable(s.id, entry.ref).catch((e: unknown) => toast(`${t('Could not refresh the stoichiometry table')}: ${e instanceof Error ? e.message : String(e)}`, 'error'));
+    return bound.id;
+  }
   const derived = s.derived && s.derived.rev === s.rev ? s.derived : null;
   const result = shown?.entry === entry ? shown.result : computeStoich(s.doc, entry.step, derived, engineMw);
   const built = stoichTableOps(s.doc, entry.ref, result, {
