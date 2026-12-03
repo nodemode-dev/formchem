@@ -47,6 +47,7 @@ export interface ShellCommandDeps {
   saveCopy(): unknown;
   closeDocument(): unknown;
   insertSmiles(smiles?: string): unknown;
+  importFiles(path?: string): unknown;
   hasDocument(): boolean;
   canUndo?(): boolean;
   canRedo?(): boolean;
@@ -122,7 +123,6 @@ const LATER: Record<string, string> = {
   '0.3.0': 'Arrives in 0.3.0 with documents',
   '0.4.0': 'Arrives in 0.4.0 with the drawing canvas',
   '0.5.0': 'Arrives in 0.5.0 with reactions and annotations',
-  '0.7.0': 'Arrives in 0.7.0 with formats and exchange',
   '0.9.0': 'Arrives in 0.9.0 with names and spectra',
   '0.10.0': 'Arrives in 0.10.0 with 3D',
   '0.13.0': 'Arrives in 0.13.0 with the demos',
@@ -152,7 +152,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'save', label: () => t('Save'), group: 'File', keys: ['Mod+S'], icon: 'save', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveDocument() },
     { id: 'save-as', label: () => t('Save As...'), group: 'File', keys: ['Shift+Mod+S'], when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveAs() },
     { id: 'save-copy', label: () => t('Save a Copy...'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveCopy() },
-    later('import', 'Import...', 'File', '0.7.0', 'upload'),
+    { id: 'import', label: () => t('Import...'), group: 'File', icon: 'upload', mutates: true, description: 'Inserts the structures, reactions and objects of chemistry files (molfile, SD, RXN, RD, SMILES, CXSMILES, SMARTS, InChI, CML, CDXML, CDX), FormChem drawings, or PNG, SVG, PDF and EPS pictures that carry their FormChem drawing into the active drawing (a new one when none is open): in free space to the right of or below what is there, selected, one undo step per file, with the import report. An SD file brings at most 50 structures in a grid and the report says how many were left out. Without path it asks the person to pick one or more files.', params: { path: { type: 'string', description: 'Absolute path of a file on this computer to import; leave it out to ask the person', example: '/Users/me/Documents/ligands.sdf' } }, run: (params) => deps.importFiles(typeof params?.path === 'string' ? params.path : undefined) },
     { id: 'preferences', label: preferencesLabel, group: 'File', keys: ['Mod+,'], icon: 'settings', run: () => deps.preferences() },
     { id: 'close-document', label: () => t('Close Drawing'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.closeDocument() },
 

@@ -4,6 +4,7 @@ import { mirrorCatalogue } from './app/catalogue';
 import { mountClipboard } from './app/clipboard';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
 import { DocumentActions } from './app/documents';
+import { mountImport } from './app/import-files';
 import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
@@ -207,6 +208,7 @@ export function startApp(): ShellHosts {
     createOptions: () => { const preset = canvas.preset(); return { ...(preset ? { preset } : {}), style: canvas.style() }; },
   };
   const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {} });
+  const imports = mountImport({ clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
   let native: NativeMenus | null = null;
   let recentIds: string[] = [];
   let recentOff: () => void = () => undefined;
@@ -252,6 +254,7 @@ export function startApp(): ShellHosts {
     saveCopy: () => void docs.saveCopy(),
     closeDocument: () => void docs.close(),
     insertSmiles: (smiles?: string) => docs.insertSmiles(smiles),
+    importFiles: (path?: string) => imports.run(path),
     hasDocument: () => docs.hasDocument(),
     canUndo: () => docs.canUndo(),
     canRedo: () => docs.canRedo(),
