@@ -6,6 +6,7 @@ import type { BondKindId } from './build';
 import { ChainTool } from './chain';
 import { CurvedArrowTool } from './curved';
 import { EraserTool } from './eraser';
+import { ImageTool } from './image';
 import { ElementTool, LabelTool, TextTool } from './label';
 import { LineTool } from './line';
 import { OrbitalTool, type OrbitalType } from './orbital';
@@ -97,6 +98,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'line', label: 'Line and polyline', icon: 'line', group: 'shape', create: () => new LineTool('line') },
   { id: 'table', label: 'Table', icon: 'table', group: 'table', create: () => new TableTool('table') },
   { id: 'tlc', label: 'TLC plate', icon: 'tlcPlate', group: 'tlc', create: () => new TlcTool('tlc') },
+  { id: 'image', label: 'Image', icon: 'image', group: 'image', create: () => new ImageTool('image') },
   orbital('p', 'p orbital', 'orbitalP'),
   orbital('s', 's orbital', 'orbitalS'),
   orbital('d', 'd orbital', 'orbitalD'),
@@ -118,6 +120,7 @@ export { BracketTool, editBracketLabel } from './bracket';
 export { ChainTool } from './chain';
 export { CurvedArrowTool, arcMid, bendThrough, anchorPoint } from './curved';
 export { EraserTool } from './eraser';
+export { ImageTool, placeImage, setMediaUploader, uploadMedia, type MediaUpload, type MediaUploader } from './image';
 export { ElementTool, LabelTool, TextTool } from './label';
 export { LineTool } from './line';
 export { OrbitalTool, orbitalObject, type OrbitalType } from './orbital';
