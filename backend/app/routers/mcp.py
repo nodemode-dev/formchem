@@ -223,10 +223,30 @@ TOOLS = [
     _tool("get_atoms", "The atoms and bonds of a drawing's fragments by id, so edit tools can address them: per fragment its formula, SMILES and InChIKey; per atom the element, x and y in points "
           "(y down), charge, isotope, label, implicit hydrogens, CIP label and bond ids; per bond the two atom ids, order, wedge and E or Z. Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; absent: every fragment of the drawing"}}, read=True),
+    _tool("add_atom", "Adds one atom as one undo step. With bond_to it bonds to that atom and sits at the drawing's bond length in the freest direction (zigzag for chains, the widest gap at branches) "
+          "unless x and y are given; without bond_to it starts a new fragment (or joins fragment, unbonded) in free space or at x, y. Returns the new atom and bond ids, the structure and a picture.",
+          {"doc": _DOC, "element": {"type": "string", "description": "Element symbol such as C, N, O, Cl, or * for any atom"},
+           "bond_to": {"type": "string", "description": "Atom id to bond the new atom to (get_atoms lists them)"},
+           "order": {"description": "Bond order for bond_to: 1, 2, 3, 1.5 (aromatic) or single, double, triple, aromatic; default 1"},
+           "fragment": {"type": "string", "description": "Fragment id to add to; absent: bond_to's fragment, or a new fragment"},
+           "x": {"type": "number", "description": "Page x in points (right); give with y"}, "y": {"type": "number", "description": "Page y in points (down); give with x"}},
+          ["element"]),
+    _tool("add_bond", "Bonds two atoms by id as one undo step; when they are already bonded it sets that bond's order and wedge instead. Atoms of two fragments are joined into one fragment. "
+          "A wedge or hash has its narrow end at atom1.",
+          {"doc": _DOC, "atom1": {"type": "string", "description": "First atom id (the narrow end of a wedge)"}, "atom2": {"type": "string", "description": "Second atom id"},
+           "order": {"description": "1, 2, 3, 4, 1.5 (aromatic), single, double, triple, aromatic, dative, zero, hydrogen or ionic; default 1"},
+           "stereo": {"type": "string", "enum": ["none", "wedge", "hash", "hollow", "wavy", "either"], "description": "Wedge drawn on the bond; default none"}},
+          ["atom1", "atom2"]),
+    _tool("set_charge", "Sets the formal charge of one atom by id as one undo step; hydrogens follow from the valence.",
+          {"doc": _DOC, "atom": {"type": "string", "description": "Atom id"}, "charge": {"type": "integer", "description": "Formal charge from -15 to 15; 0 removes it"}}, ["atom", "charge"]),
+    _tool("set_atom", "Changes one atom by id as one undo step: its element (dropping a label, hydrogen count and isotope, as the window's element menu does), isotope, label text or radical.",
+          {"doc": _DOC, "atom": {"type": "string", "description": "Atom id"}, "element": {"type": "string", "description": "New element symbol"},
+           "isotope": {"type": "integer", "description": "Mass number; 0 for natural abundance"}, "label": {"type": "string", "description": "Text shown for the atom such as OH or D; empty shows the element"},
+           "radical": {"type": "string", "enum": ["none", "doublet", "singlet", "triplet"]}}, ["atom"]),
 ]
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
-            "draw_from_smiles", "draw_from_molfile"}
+            "draw_from_smiles", "draw_from_molfile", "add_atom", "add_bond", "set_charge", "set_atom"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -1015,6 +1035,95 @@ async def _edit_doc(args: dict, create: bool = False) -> tuple[str, dict]:
     if not wanted and not STORE.sessions and create:
         wanted = (await STORE.new())["id"]
     return _drawing({**args, "doc": wanted} if wanted else args)
+
+
+def _structure_result(doc_id: str, done: dict | None, ids: list[str], text: str, extra: dict) -> dict:
+    from app.services.store import STORE
+    derived = STORE.derive_now(doc_id) or {}
+    s = STORE.get(doc_id)
+    rows = []
+    with s.lock:
+        objects = s.doc.get("objects") or {}
+        for oid in ids:
+            o = objects.get(oid)
+            if not isinstance(o, dict):
+                continue
+            row = {"id": oid, "kind": o.get("kind")}
+            if o.get("kind") == "fragment":
+                d = (derived.get("fragments") or {}).get(oid) or {}
+                row.update({"atoms": len(o.get("atoms") or {}), "bonds": len(o.get("bonds") or {}), **{k: d.get(k) for k in ("smiles", "cxsmiles", "inchikey", "formula")},
+                            "warnings": d.get("warnings") or []})
+            rows.append(row)
+        rev = s.rev
+    lines = [text] + [f"{r['id']}: {r.get('formula') or '?'} · {r.get('smiles') or ''} · {r.get('inchikey') or ''}".rstrip(" ·") for r in rows if r["kind"] == "fragment"]
+    return _ok("\n".join(lines), {"doc": doc_id, "rev": done["rev"] if done else rev, "changed": bool(done), "undo": "one step" if done else None, "objects": rows, **extra})
+
+
+async def _written(doc_id: str, done: dict | None, ids: list[str], text: str, extra: dict) -> dict:
+    try:
+        from app.services import agent_out
+    except ImportError:
+        return await asyncio.to_thread(_structure_result, doc_id, done, ids, text, extra)
+    return await agent_out.write_result(doc_id, done, ids, text, extra)
+
+
+def _touched(info: dict) -> list[str]:
+    out = []
+    for key in ("fragment", "object", "fragments", "objects"):
+        v = info.get(key)
+        out += [v] if isinstance(v, str) else [i for i in v if isinstance(i, str)] if isinstance(v, list) else []
+    return list(dict.fromkeys(out))
+
+
+async def _edit(a: Agent, args: dict, fn, label: str, say, create: bool = False) -> dict:
+    from app.services import agent_edits
+    from app.services.store import STORE
+    doc_id, doc = await _edit_doc(args, create)
+    try:
+        ops, info = await asyncio.to_thread(fn, doc, args)
+    except agent_edits.EditError as exc:
+        raise ToolError(str(exc)) from None
+    done = await _apply(a, doc_id, label, ops)
+    s = STORE.get(doc_id)
+    with s.lock:
+        ids = [i for i in _touched(info) if i in (s.doc.get("objects") or {})]
+    text = f"{say(info)} " + (f"Rev {done['rev']}, one undo step ({label})." if done else "Nothing changed, so there is nothing to undo.")
+    return await _written(doc_id, done, ids, text, {"edit": info})
+
+
+def _order_text(order: object) -> str:
+    return {1: "single", 2: "double", 3: "triple", 4: "quadruple", 1.5: "aromatic"}.get(order, str(order))
+
+
+async def t_add_atom(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+
+    def say(i: dict) -> str:
+        where = f"bonded to {i['bond_to']} by {_order_text(i['order'])} bond {i['bond']}" if i.get("bond") else "as a new fragment" if i.get("new_fragment") else "unbonded"
+        return f"Added {i['element']} atom {i['atom']} to fragment {i['fragment']}, {where}."
+    return await _edit(a, args, agent_edits.add_atom, "Add atom", say, create=True)
+
+
+async def t_add_bond(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+
+    def say(i: dict) -> str:
+        wedge = f", {i['stereo']}" if i.get("stereo") != "none" else ""
+        if i.get("existing"):
+            return f"{i['atom1']} and {i['atom2']} were already bonded by {i['bond']}; it is now {_order_text(i['order'])}{wedge}."
+        return f"Bonded {i['atom1']} to {i['atom2']} with {_order_text(i['order'])} bond {i['bond']}{wedge}" + (f"; fragment {i['merged']} joined {i['fragment']}." if i.get("merged") else ".")
+    return await _edit(a, args, agent_edits.add_bond, "Add bond", say)
+
+
+async def t_set_charge(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    return await _edit(a, args, agent_edits.set_charge, "Set charge", lambda i: f"Charge of {i['atom']}: {i['was']} -> {i['charge']}.")
+
+
+async def t_set_atom(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    return await _edit(a, args, agent_edits.set_atom, "Set atom",
+                       lambda i: f"Changed {', '.join(i['changed'])} of {i['atom']}." if i["changed"] else f"{i['atom']} already reads so.")
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:
