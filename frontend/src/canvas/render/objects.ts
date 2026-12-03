@@ -5,6 +5,7 @@ import { plusKind } from './plus';
 import { bracketKind } from './bracket';
 import { shapeKind } from './shape';
 import { lineKind } from './line';
+import { tableKind } from './table';
 import type { Box, V } from './geom';
 import type { NodeSpec } from './svg';
 
@@ -33,6 +34,7 @@ export type ObjectOf<K extends ObjectKind> = Extract<DocObject, { kind: K }>;
 export interface ObjectKindDef<K extends ObjectKind> {
   view(obj: ObjectOf<K>, ctx: ObjectCtx): ObjectView;
   deps?(obj: ObjectOf<K>, doc: FormChemDocument): unknown[];
+  derived?: boolean;
 }
 
 type Registry = { [K in ObjectKind]?: ObjectKindDef<K> };
@@ -43,6 +45,7 @@ export const OBJECT_KINDS: Registry = {
   bracket: bracketKind,
   shape: shapeKind,
   line: lineKind,
+  table: tableKind,
 };
 
 export function kindDef(kind: string): ObjectKindDef<ObjectKind> | undefined {
