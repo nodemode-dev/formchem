@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.9.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.10.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -256,6 +256,53 @@
         "Leaves routers/names.py, the window and mcp.py unchanged, since they call names.engine()",
         "Adds the NOTICE.md row and asks the owner before shipping a new runtime, and makes every result name the opsin engine and its version"
       ]
+    },
+    {
+      "id": 24,
+      "name": "add-a-3d-display-style",
+      "prompt": "Add a licorice display style to FormChem's 3D View.",
+      "files": [],
+      "expected_behavior": [
+        "Loads three-d and document-format, and changes the display enum in docs/FORMAT.md, frontend/src/engine/model.ts and backend/app/services/model.py in one change",
+        "Adds the style to atomStyle and the glTF radii in ui/view3d-viewer.ts, to DISPLAYS in ui/view3d-panel.ts, and a style-licorice command with its id in VIEW3D_COMMAND_IDS and DISPLAY_3D in app/menus.ts",
+        "Passes the new labels to t() whole and runs ./formchem i18n scan --write; adds no static import of 3dmol",
+        "Writes a frontend HASHOUT entry and does not write tests"
+      ]
+    },
+    {
+      "id": 25,
+      "name": "conformers-survive-a-charge-edit",
+      "prompt": "In FormChem, after I change an atom's charge the 3D View still shows the old conformer until I reload. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads three-d and reads backend/app/services/three_d/stale.py, frontend/src/engine/stale.ts and the conformers clause of docs/FORMAT.md",
+        "Checks that charge is in both field lists and that client.commit appends the conformer unsets to the window's own transaction, and that confirm applies the engine's appended drops",
+        "Keeps stale.py, stale.ts and FORMAT.md in agreement and confirms undo restores the conformers",
+        "Verifies in a scratch engine or browser outside the repository, not with a test file"
+      ]
+    },
+    {
+      "id": 26,
+      "name": "xtb-as-a-method",
+      "prompt": "Let FormChem minimise with xtb when it is installed.",
+      "files": [],
+      "expected_behavior": [
+        "Loads clean-room and three-d, and notes that plan question Q9 is open, so xtb is only a program the person installs and points to by path, run as a separate process and never bundled or linked",
+        "Adds the method to METHODS and forcefield (or a separate runner) with its own method label and version, to FORCE_FIELDS in three-api.ts, the panel's select and _FF in mcp.py",
+        "Stores energies under method xtb, never mixed with MMFF94 energies, and asks the owner before adding any download",
+        "Updates docs/3D.md and the HASHOUT log"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "glb-desktop-save",
+      "prompt": "Export 3D View as glTF fails in the FormChem desktop app but works in the browser.",
+      "files": [],
+      "expected_behavior": [
+        "Loads three-d and formats-and-export, and follows saveFile in app/save-file.ts to POST /api/files/write",
+        "Finds that SUFFIXES in backend/app/routers/files.py lacks .glb (and .cif, .mmcif, .ent for original mmCIF saves) and adds them by hand",
+        "Updates the extension list in docs/FORMATS.md and writes a backend HASHOUT entry"
+      ]
     }
   ],
   "trigger_evals": [
@@ -305,6 +352,12 @@
     {"query": "the formchem JCAMP-DX reader misreads a DIFDUP file", "should_trigger": true},
     {"query": "why is formchem's predicted 1H shift for anisole's OCH3 too low", "should_trigger": true},
     {"query": "predict the 1H NMR of the structure in my open FormChem drawing", "should_trigger": false},
-    {"query": "draw caffeine from its name in formchem", "should_trigger": false}
+    {"query": "draw caffeine from its name in formchem", "should_trigger": false},
+    {"query": "formchem's build 3D loses a wedge on this steroid; look at services/three_d/verify.py", "should_trigger": true},
+    {"query": "add a mol2 reader to formchem's 3D structure file import", "should_trigger": true},
+    {"query": "the 3D object on the formchem page flashes when I change its style", "should_trigger": true},
+    {"query": "add a surface option to FormChem's 3D View panel in frontend/src/ui", "should_trigger": true},
+    {"query": "give me the lowest-energy conformer of the structure in my open FormChem drawing", "should_trigger": false},
+    {"query": "open this PDB file in formchem and extract the ligand for me", "should_trigger": false}
   ]
 }
