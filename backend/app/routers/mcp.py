@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import copy
 import json
 import time
@@ -96,10 +97,18 @@ def _tool(name: str, description: str, props: dict, required: list[str] | None =
 
 
 _S = {"type": "string"}
+_DOC = {"type": "string", "description": "Drawing id from list_open_documents; may be left out when one drawing is open or the window shows one"}
+_IDS = {"type": "array", "items": {"type": "string"}, "description": "Object ids: fragments, arrows, plus signs, text or groups"}
 TOOLS = [
     _tool("get_context", "FormChem's version, whether a window is open, whether agents are allowed, the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula), "
           f"the command catalogue size and your last handoff. Change drawings with run_command and the window's commands; perceive_reactions and map_reaction write reactions; "
           f"properties, check_structure, stereo and substructure read chemistry; tools that add atoms and bonds by id arrive in {DRAWING_FROM}.", {}, read=True),
+    _tool("render", "A picture of what the person sees: objects by id, the person's selection in the window or the whole page, as PNG (an image) or SVG (text). With a FormChem window open, the window's own "
+          "renderer draws it, arrows, plus signs and text included; with none open the engine draws the structures in the journal style. The answer says which renderer drew it.",
+          {"doc": _DOC, "scope": {"type": "string", "enum": ["object", "selection", "page"], "description": "object (the ids given), selection (what the person selected in the window) or page; default object when ids are given, else page"},
+           "ids": _IDS, "format": {"type": "string", "enum": ["png", "svg"], "description": "png (default) or svg"},
+           "width": {"type": "integer", "description": "Fit into this many pixels across (16 to 8192)"}, "height": {"type": "integer", "description": "Fit into this many pixels down (16 to 8192)"},
+           "dpi": {"type": "integer", "description": "PNG resolution at 72 points to the inch (default 144; 18 to 1200)"}}, read=True),
     _tool("list_commands", "The window's command catalogue, the same commands as the menus, title bar and palette: id, label, group and what it does; commands of a later version are listed as off. "
           "text narrows by words (all must match), group by one group; id returns one command in full.",
           {"text": _S, "group": _S, "id": _S, "limit": {"type": "integer", "description": "Most rows to return (default 60)"}}, read=True),
@@ -280,6 +289,61 @@ async def t_get_context(a: Agent, args: dict) -> dict:
     lines.extend(WORKFLOW)
     return _ok("\n".join(lines), {"app": config.APP_NAME, "version": config.VERSION, "window": bool(wins), "windows": len(wins), "agentsAllowed": allowed, "agentsBlocked": blocked,
                                   "inapp": a.inapp, "documents": docs, "drawingTools": False, "drawingFrom": DRAWING_FROM, "commands": count, "handoff": mine})
+
+
+async def _active_doc() -> str | None:
+    from app.services import agent_out
+    if not bridge.window_connected():
+        return None
+    try:
+        return (await agent_out.selection()).get("doc")
+    except agent_out.RenderError:
+        return None
+
+
+async def _doc_id(args: dict, create: bool = False) -> tuple[str, bool]:
+    from app.services.store import STORE
+    wanted = str(args.get("doc") or "").strip()
+    if wanted:
+        if wanted not in STORE.sessions:
+            raise ToolError(f"No open drawing has the id {wanted}. list_open_documents lists the open drawings.")
+        return wanted, False
+    open_ids = list(STORE.sessions)
+    if len(open_ids) == 1:
+        return open_ids[0], False
+    if open_ids:
+        active = await _active_doc()
+        if active in STORE.sessions:
+            return active, False
+        raise ToolError("Several drawings are open and no window shows one of them; give doc, an id from list_open_documents.")
+    if not create:
+        raise ToolError("No drawing is open. draw_from_smiles or new_document makes one; open_document {path} opens a file.")
+    info = await STORE.new()
+    return info["id"], True
+
+
+def _id_list(value: object) -> list[str]:
+    return [v for v in value if isinstance(v, str) and v] if isinstance(value, list) else []
+
+
+async def t_render(a: Agent, args: dict) -> dict:
+    from app.services import agent_out
+    doc_id, _ = await _doc_id(args)
+    ids = _id_list(args.get("ids"))
+    scope = str(args.get("scope") or ("object" if ids else "page"))
+    fmt = str(args.get("format") or "png")
+    try:
+        pic = await agent_out.render_image(doc_id, scope, ids, fmt, {k: args[k] for k in ("width", "height", "dpi") if args.get(k) is not None})
+    except agent_out.RenderError as exc:
+        raise ToolError(str(exc)) from None
+    who = "the FormChem window's own renderer, as the person sees it" if pic["renderer"] == "window" else "the engine (RDKit in the journal style, structures only)"
+    shown = ", ".join(pic["ids"][:8]) + (f" and {len(pic['ids']) - 8} more" if len(pic["ids"]) > 8 else "")
+    text = f"{fmt.upper()} of the {scope} ({shown}) of {doc_id}, {pic['width']} x {pic['height']}, drawn by {who}." + "".join(f" {w}" for w in pic["warnings"])
+    data = {"doc": doc_id, "scope": scope, "ids": pic["ids"], "format": fmt, "renderer": pic["renderer"], "width": pic["width"], "height": pic["height"], "warnings": pic["warnings"]}
+    if fmt == "svg":
+        svg = pic["bytes"].decode("utf-8")
+        return {"content": [{"type": "text", "text": text}, {"type": "text", "text": svg}], "structuredContent": {**data, "svg": svg}}
+    return {"content": [{"type": "text", "text": text}, {"type": "image", "data": base64.b64encode(pic["bytes"]).decode("ascii"), "mimeType": pic["mime"]}], "structuredContent": data}
 
 
 def _param_line(c: dict) -> str:
