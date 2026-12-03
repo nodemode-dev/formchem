@@ -295,12 +295,12 @@
     },
     {
       "id": 27,
-      "name": "glb-desktop-save",
-      "prompt": "Export 3D View as glTF fails in the FormChem desktop app but works in the browser.",
+      "name": "new-3d-export-desktop-save",
+      "prompt": "I added a .usdz export to the FormChem 3D View; it downloads in the browser but the desktop app refuses to save it.",
       "files": [],
       "expected_behavior": [
         "Loads three-d and formats-and-export, and follows saveFile in app/save-file.ts to POST /api/files/write",
-        "Finds that SUFFIXES in backend/app/routers/files.py lacks .glb (and .cif, .mmcif, .ent for original mmCIF saves) and adds them by hand",
+        "Finds that SUFFIXES in backend/app/routers/files.py lacks .usdz (as it lacked .glb, .cif, .mmcif and .ent until 0.10.0) and adds it by hand",
         "Updates the extension list in docs/FORMATS.md and writes a backend HASHOUT entry"
       ]
     }
