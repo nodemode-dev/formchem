@@ -5,9 +5,12 @@ import copy
 import dataclasses
 import math
 
+import numpy as np
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
 from app.core import window_key
+from app.services import model
+from app.services import ops as opsmod
 from app.services.spectra import READER, display, jcamp, measure, source
 from app.services.spectra import technique as tech
 from app.services.store import STORE
@@ -140,6 +143,136 @@ def _parse(data: bytes, name: str | None, n: int) -> dict:
         pts = display.points(sp, None, None, n)
         block["preview"] = {"x": pts["x"], "y": pts["y"]}
     return out
+
+
+def _client(body: dict) -> str | None:
+    found = body.get("client")
+    return found if isinstance(found, str) and found else None
+
+
+def _origin(body: dict) -> str:
+    return body.get("origin") if body.get("origin") in ("user", "system") else "user"
+
+
+def _used_ids(doc: dict) -> set[str]:
+    used = {doc.get("id")} | {p.get("id") for p in doc.get("pages") or [] if isinstance(p, dict)}
+    for oid, obj in (doc.get("objects") or {}).items():
+        used.add(oid)
+        if isinstance(obj, dict) and obj.get("kind") == "spectrum":
+            for key in ("peaks", "integrals", "multiplets"):
+                used.update(i.get("id") for i in obj.get(key) or [] if isinstance(i, dict))
+    return {u for u in used if isinstance(u, str)}
+
+
+def _fresh(used: set[str], prefix: str) -> str:
+    found = model.new_id(prefix)
+    while found in used:
+        found = model.new_id(prefix)
+    used.add(found)
+    return found
+
+
+async def _commit(doc_id: str, label: str, ops: list[dict], body: dict, rev: int) -> dict:
+    if not ops or body.get("dry_run") is True:
+        return {"changed": False, "tx": None, "rev": rev}
+    try:
+        result = await STORE.apply(doc_id, {"label": label, "ops": ops}, _origin(body), client=_client(body))
+    except opsmod.OpError as exc:
+        raise HTTPException(409, {"message": str(exc), "errors": exc.errors})
+    except KeyError:
+        raise HTTPException(404, f"The drawing {doc_id} was closed.")
+    return {"changed": True, "tx": result["tx"], "rev": result["rev"]}
+
+
+def _list_ops(obj_id: str, key: str, current: object, items: list[dict], replace: bool) -> list[dict]:
+    if replace or not isinstance(current, list):
+        return [{"op": "set", "path": ["objects", obj_id, key], "value": (items if replace or not isinstance(current, list) else current + items)}]
+    return [{"op": "ins", "path": ["objects", obj_id, key], "value": item} for item in items]
+
+
+def _spacing(sp: jcamp.Spectrum) -> float:
+    if sp.kind == tech.STICKS or sp.x.size < 2:
+        return 0.25
+    return 0.5 * float(np.median(np.abs(np.diff(sp.x))))
+
+
+@router.post("/api/documents/{doc_id}/spectra/{obj_id}/peaks", dependencies=GUARD)
+async def pick_peaks(doc_id: str, obj_id: str, body: dict = Body(default={})) -> dict:
+    got = await _load(doc_id, obj_id)
+    sp = got.spectrum
+    limit = body.get("max", 50)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= measure.MAX_PEAKS:
+        raise HTTPException(422, f"max must be a whole number from 1 to {measure.MAX_PEAKS}.")
+    mode = _y_mode(got.obj, body.get("y_mode"))
+    found = await asyncio.to_thread(measure.peaks, sp, _num(body.get("from"), "from"), _num(body.get("to"), "to"), mode, limit,
+                                    _num(body.get("prominence"), "prominence"), _num(body.get("threshold"), "threshold"))
+    replace = body.get("replace") is True
+    current = got.obj.get("peaks")
+    existing = [p for p in current or [] if isinstance(p, dict)] if not replace else []
+    tol = _spacing(sp)
+    with got.session.lock:
+        used = _used_ids(got.session.doc)
+    added, skipped = [], 0
+    for p in found:
+        if any(isinstance(e.get("x"), (int, float)) and abs(float(e["x"]) - p["x"]) <= tol for e in existing + added):
+            skipped += 1
+            continue
+        added.append({"id": _fresh(used, "k"), **p})
+    ops = _list_ops(obj_id, "peaks", current, added, replace) if added or replace else []
+    out = await _commit(doc_id, "Pick Peaks", ops, body, got.rev)
+    return {**out, "peaks": added, "skipped": skipped, "y_mode": display.mode(sp, mode) if sp.y_modes() else None, "method": READER}
+
+
+def _range(pair: object, what: str) -> tuple[float, float]:
+    if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+        raise HTTPException(422, f"{what} must be a pair of x values.")
+    a, b = _num(pair[0], what), _num(pair[1], what)
+    if a is None or b is None or a == b:
+        raise HTTPException(422, f"{what} must be two different x values.")
+    return a, b
+
+
+@router.post("/api/documents/{doc_id}/spectra/{obj_id}/integrals", dependencies=GUARD)
+async def integrate(doc_id: str, obj_id: str, body: dict = Body(default={})) -> dict:
+    got = await _load(doc_id, obj_id)
+    sp = got.spectrum
+    if sp.kind == tech.STICKS:
+        raise HTTPException(422, "Stick spectra have no areas to integrate.")
+    value = _num(body.get("value"), "value")
+    if value is not None and value <= 0:
+        raise HTTPException(422, "value must be greater than zero.")
+    current = got.obj.get("integrals")
+    existing = [dict(i) for i in current or [] if isinstance(i, dict) and isinstance(i.get("id"), str)]
+    ref = body.get("id") if isinstance(body.get("id"), str) else None
+    pairs: list[tuple[float, float]] = []
+    if ref is not None:
+        if not any(i["id"] == ref for i in existing):
+            raise HTTPException(404, f"The spectrum has no integral {ref}.")
+        if value is None:
+            raise HTTPException(422, "Give the value the integral should read.")
+    elif isinstance(body.get("ranges"), list):
+        pairs = [_range(p, "ranges") for p in body["ranges"]]
+    else:
+        pairs = [_range([body.get("from"), body.get("to")], "from and to")]
+    if len(pairs) > 200:
+        raise HTTPException(422, "Send at most 200 ranges at once.")
+    decreasing = sp.direction == tech.DECREASING
+    with got.session.lock:
+        used = _used_ids(got.session.doc)
+    new = [{"id": _fresh(used, "k"), "from": max(a, b) if decreasing else min(a, b), "to": min(a, b) if decreasing else max(a, b)} for a, b in pairs]
+    if new and value is not None:
+        ref = new[0]["id"]
+    rows, scale = await asyncio.to_thread(measure.integrals, sp, existing + new, ref, value, body.get("baseline") is not False)
+    ops: list[dict] = []
+    before = {i["id"]: i.get("value") for i in existing}
+    for row in rows[:len(existing)]:
+        if row["value"] is not None and before.get(row["id"]) != row["value"]:
+            ops.append({"op": "set", "path": ["objects", obj_id, "integrals", {"id": row["id"]}, "value"], "value": row["value"]})
+    fresh = [{k: v for k, v in row.items() if k != "area" and v is not None} for row in rows[len(existing):]]
+    if fresh:
+        ops += _list_ops(obj_id, "integrals", current, fresh, False)
+    out = await _commit(doc_id, "Integrate", ops, body, got.rev)
+    return {**out, "integrals": rows, "scale": scale, "method": READER}
 
 
 @router.post("/api/spectra/parse")
