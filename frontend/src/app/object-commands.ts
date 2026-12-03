@@ -1,7 +1,8 @@
-import { splitKey } from '../canvas/selection';
-import type { Selection } from '../canvas/types';
+import { makeSelection, splitKey, topLevel } from '../canvas/selection';
+import { currentPage, Draft } from '../canvas/tools/draft';
+import { selectionKey, type Selection } from '../canvas/types';
 import type { DocumentClient } from '../engine/client-api';
-import type { FormChemDocument, Id } from '../engine/model';
+import { isFragment, newId, type FormChemDocument, type GroupObject, type Id } from '../engine/model';
 import { objectPath, pagePath, type Op, type Path } from '../engine/ops';
 import { t } from '../i18n';
 
@@ -73,7 +74,86 @@ export function arrange(client: DocumentClient, sel: Selection, how: ZOrder): bo
   return ops.length > 0 && client.commit(t(Z_LABELS[how]), ops) !== null;
 }
 
-export const bringToFront = (client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'front');
+export function selectObjects(doc: FormChemDocument, ids: Iterable<Id>): Selection {
+  const atoms: string[] = [], bonds: string[] = [], objects: Id[] = [];
+  for (const id of ids) {
+    const o = doc.objects[id];
+    if (!o) continue;
+    objects.push(id);
+    if (isFragment(o)) {
+      for (const a of Object.keys(o.atoms)) atoms.push(selectionKey(id, a));
+      for (const b of Object.keys(o.bonds)) bonds.push(selectionKey(id, b));
+    }
+  }
+  return makeSelection(atoms, bonds, objects);
+}
+
+export function groupDraft(d: Draft, sel: Selection): Id | null {
+  const page = d.doc.pages.find((p) => p.id === d.page) ?? d.doc.pages[0];
+  const tops = new Set(selectedIds(sel).map((id) => topLevel(d.doc, id)));
+  const items = page.order.filter((id) => tops.has(id));
+  if (items.length < 2) return null;
+  const at = page.order.indexOf(items[items.length - 1]) - (items.length - 1);
+  for (const id of items) d.push({ op: 'del', path: pagePath(page.id, 'order'), id });
+  const group: GroupObject = { id: newId('o'), kind: 'group', children: items };
+  d.push({ op: 'set', path: objectPath(group.id), value: group }, { op: 'ins', path: pagePath(page.id, 'order'), index: at, value: group.id });
+  return group.id;
+}
+
+export function groupsToUngroup(doc: FormChemDocument, sel: Selection): Id[] {
+  const parent = new Map<Id, Id>();
+  for (const o of Object.values(doc.objects)) if (o.kind === 'group') for (const c of o.children) parent.set(c, o.id);
+  const out = new Set<Id>();
+  for (const id of selectedIds(sel)) {
+    if (doc.objects[id]?.kind === 'group') out.add(id);
+    else if (parent.has(id)) out.add(parent.get(id)!);
+  }
+  for (const id of [...out]) {
+    let up = parent.get(id);
+    while (up) {
+      if (out.has(up)) { out.delete(id); break; }
+      up = parent.get(up);
+    }
+  }
+  return [...out];
+}
+
+export function ungroupDraft(d: Draft, sel: Selection): Id[] {
+  const freed: Id[] = [];
+  for (const gid of groupsToUngroup(d.doc, sel)) {
+    const g = d.doc.objects[gid];
+    const c = containerOf(d.doc, gid);
+    if (!g || g.kind !== 'group' || !c) continue;
+    const at = c.list.indexOf(gid);
+    const kids = [...g.children];
+    d.push({ op: 'del', path: c.path, id: gid });
+    kids.forEach((kid, k) => d.push({ op: 'ins', path: c.path, index: at + k, value: kid }));
+    d.push({ op: 'set', path: objectPath(gid) });
+    freed.push(...kids);
+  }
+  return freed;
+}
+
+const draftOn = (client: DocumentClient, sel: Selection, page?: Id): Draft => {
+  const doc = client.doc;
+  return new Draft(doc, page && doc.pages.some((p) => p.id === page) ? page : currentPage(doc, selectedIds(sel)));
+};
+
+export function groupSelection(client: DocumentClient, sel: Selection, page?: Id): Selection | null {
+  const d = draftOn(client, sel, page);
+  const gid = groupDraft(d, sel);
+  if (!gid || !client.commit(t('Group'), d.ops)) return null;
+  return makeSelection([], [], [gid]);
+}
+
+export function ungroupSelection(client: DocumentClient, sel: Selection, page?: Id): Selection | null {
+  const d = draftOn(client, sel, page);
+  const freed = ungroupDraft(d, sel);
+  if (!freed.length || !client.commit(t('Ungroup'), d.ops)) return null;
+  return selectObjects(client.doc, freed);
+}
+
+export const bringToFront =(client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'front');
 export const bringForward = (client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'forward');
 export const sendBackward = (client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'backward');
 export const sendToBack = (client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'back');
