@@ -37,7 +37,7 @@ Stereo, queries and analysis: FormChem now reads and edits stereochemistry in de
 
 ### Fixed
 
-- The desktop build stopped with "the Tauri CLI did not install", because the window's packages never listed the Tauri CLI. It is now pinned at 2.12.6, matching the Tauri crate 2.12, and the message says what to check.
+- The desktop build stopped with "the Tauri CLI did not install", because the window's packages never listed the Tauri CLI. It is now pinned at 2.12.6, matching the Tauri crate 2.12, and the message says what to check. With the pin, `./build_app` built the desktop app on macOS (Apple silicon, Python 3.14).
 - `./build_app` left the template library out of the engine it froze, so Insert > Template was empty in a desktop app built that way.
 - Sodium and other metal cations in salts, such as Na+, were reported as valence errors.
 - Query atoms (A, Q, X, M and atom lists) and a bare `*` attachment point were reported as unknown labels.
