@@ -34,6 +34,7 @@ INSERT_MAX = 1000
 MEDIA_LIMIT = 16 * 1024 * 1024
 PICTURES = {".svg": "SVG picture", ".png": "PNG picture", ".pdf": "PDF picture", ".eps": "EPS picture"}
 SPECTRA = {".jdx": "JCAMP-DX", ".dx": "JCAMP-DX", ".jcamp": "JCAMP-DX"}
+MODELS_3D = {".pdb": "PDB", ".ent": "PDB", ".cif": "mmCIF", ".mmcif": "mmCIF"}
 
 
 class ImportFailed(ValueError):
@@ -44,13 +45,26 @@ def is_spectrum(path: str | Path) -> bool:
     return Path(path).suffix.lower() in SPECTRA
 
 
+def is_model3d(path: str | Path) -> bool:
+    return Path(path).suffix.lower() in MODELS_3D
+
+
 def can_import(path: str | Path) -> bool:
-    return Path(path).suffix.lower() in FORMATS or is_spectrum(path)
+    return Path(path).suffix.lower() in FORMATS or is_spectrum(path) or is_model3d(path)
 
 
 def can_insert(path: str | Path) -> bool:
     suffix = Path(path).suffix.lower()
-    return suffix in FORMATS or suffix == package.EXT or embedded_source.can_open(path) or is_spectrum(path)
+    return suffix in FORMATS or suffix == package.EXT or embedded_source.can_open(path) or is_spectrum(path) or is_model3d(path)
+
+
+def import_model3d(path: str | Path) -> tuple[dict, dict[str, bytes], list[str]]:
+    from app.services.three_d import document
+    try:
+        doc, media, items = document.open_file(path)
+    except document.StructureFileError as exc:
+        raise ImportFailed(str(exc)) from exc
+    return doc, media, [i["text"] for i in items if i.get("severity") != "info"]
 
 
 def import_spectrum(path: str | Path) -> tuple[dict, dict[str, bytes], list[str]]:
@@ -65,8 +79,20 @@ def import_spectrum(path: str | Path) -> tuple[dict, dict[str, bytes], list[str]
 def import_with_media(path: str | Path) -> tuple[dict, dict[str, bytes], list[str]]:
     if is_spectrum(path):
         return import_spectrum(path)
+    if is_model3d(path):
+        return import_model3d(path)
     doc, warnings = import_file(path)
     return doc, {}, warnings
+
+
+def _with_conformers(p: Path, bond_length: float, used: set[str]):
+    from app.services.three_d import document
+    if p.suffix.lower() not in document.MDL_SUFFIXES:
+        return None
+    try:
+        return document.mdl_with_conformers(p, bond_length, used)
+    except Exception:
+        return None
 
 
 def _parser():
@@ -297,7 +323,7 @@ def _drawing(doc: dict, page: dict, result: object, ids: _Ids, warnings: list) -
 
 def import_file(path: str | Path, bond_length: float | None = None, limit: int | None = None) -> tuple[dict, list[str]]:
     p = Path(path).expanduser()
-    if not can_import(p) or is_spectrum(p):
+    if not can_import(p) or is_spectrum(p) or is_model3d(p):
         raise ImportFailed(f"FormChem cannot import {p.suffix or 'this kind of'} files as structures.")
     read_file = _parser()
     doc = model.empty_document(p.stem or "Untitled", _locale(), f"formchem {__version__}")
@@ -305,7 +331,7 @@ def import_file(path: str | Path, bond_length: float | None = None, limit: int |
         doc["style"]["bond_length"] = float(bond_length)
     bond_length = float(model.resolve_style(doc).get("bond_length", 14.4))
     try:
-        result = read_file(str(p), bond_length=bond_length, **({"max_records": limit} if limit else {}))
+        result = _with_conformers(p, bond_length, {doc["id"], doc["pages"][0]["id"]}) or read_file(str(p), bond_length=bond_length, **({"max_records": limit} if limit else {}))
     except ImportFailed:
         raise
     except Exception as exc:
@@ -382,6 +408,12 @@ def read_for_insert(path: str | Path, bond_length: float | None = None, limit: i
         try:
             return document.for_insert(p)
         except document.SpectrumFileError as exc:
+            raise ImportFailed(str(exc)) from exc
+    if is_model3d(p):
+        from app.services.three_d import document as document3d
+        try:
+            return document3d.for_insert(p)
+        except document3d.StructureFileError as exc:
             raise ImportFailed(str(exc)) from exc
     if suffix in FORMATS:
         doc, _ = import_file(p, bond_length, max(1, min(int(limit), INSERT_MAX)))
