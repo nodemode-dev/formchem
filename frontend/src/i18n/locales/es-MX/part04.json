@@ -1,0 +1,9 @@
+{
+  "0": "Agrega la estructura de una cadena SMILES al dibujo activo (uno nuevo si no hay ninguno abierto) en el centro de la página visible, seleccionada, como un solo paso de deshacer. Con smiles inserta esa cadena; sin él, se la pide a la persona.",
+  "1": "SMILES por insertar, como c1ccccc1O; omítelo para preguntar a la persona",
+  "2": "Estándar de revista (1996)",
+  "3": "Variante B de revista",
+  "4": "Pantalla grande",
+  "5": "Documento nuevo",
+  "6": "Los dibujos nuevos parten del estilo predeterminado con estos valores encima. Al elegir un estilo, se llenan a partir de él."
+}

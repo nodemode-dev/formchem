@@ -1,0 +1,9 @@
+{
+  "0": "Fügt die Struktur aus einer SMILES-Zeichenfolge in die aktive Zeichnung ein (in eine neue, wenn keine geöffnet ist), in der Mitte der sichtbaren Seite, ausgewählt, als ein einziger Rückgängig-Schritt. Mit smiles wird diese Zeichenfolge eingefügt; ohne wird die Person danach gefragt.",
+  "1": "Einzufügendes SMILES, z. B. c1ccccc1O; weglassen, um die Person zu fragen",
+  "2": "Zeitschriftenstandard (1996)",
+  "3": "Zeitschriftenvariante B",
+  "4": "Großer Bildschirm",
+  "5": "Neues Dokument",
+  "6": "Neue Zeichnungen beginnen mit dem Standardstil, wobei diese Werte darüber gelegt werden. Die Wahl eines Stils füllt sie daraus aus."
+}

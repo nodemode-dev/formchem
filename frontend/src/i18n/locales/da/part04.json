@@ -1,0 +1,9 @@
+{
+  "0": "Tilføjer strukturen fra en SMILES-streng til den aktive tegning (en ny, hvis ingen er åben) midt på den synlige side, markeret, som ét fortrydelsestrin. Med smiles indsættes den streng; uden spørges brugeren om en.",
+  "1": "SMILES der skal indsættes, f.eks. c1ccccc1O; udelad for at spørge brugeren",
+  "2": "Tidsskriftstandard (1996)",
+  "3": "Tidsskriftvariant B",
+  "4": "Stor skærm",
+  "5": "Nyt dokument",
+  "6": "Nye tegninger starter fra standardstilen med disse værdier oven på. Når du vælger en stil, udfyldes de ud fra den."
+}
