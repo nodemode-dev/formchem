@@ -122,6 +122,9 @@
   --danger: #ef4444;
   --danger-soft: #f87171;
   --danger-text: #fca5a5;
+  --ok-ink: var(--ok-soft);
+  --warn-ink: var(--warn);
+  --danger-ink: var(--danger-text);
   --success-fill: #059669;
   --success-fill-hover: #047857;
   --danger-fill: #dc2626;
@@ -188,6 +191,9 @@ body.theme-light {
   --cta-bg: var(--text-primary);
   --cta-bg-hover: color-mix(in srgb, var(--text-primary) 85%, var(--bg-primary));
   --cta-text: var(--bg-secondary);
+  --ok-ink: color-mix(in srgb, var(--ok) 55%, var(--text-primary));
+  --warn-ink: color-mix(in srgb, var(--warn) 45%, var(--text-primary));
+  --danger-ink: color-mix(in srgb, var(--danger) 70%, var(--text-primary));
   --bg-input: var(--bg-secondary);
   --bg-hover: rgba(0, 0, 0, 0.06);
   --bg-scrim: rgba(40, 36, 28, 0.45);
