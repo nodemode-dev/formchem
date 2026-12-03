@@ -37,6 +37,7 @@ They act on the person's selection, or on the page when nothing is selected; the
 | `set-atom-list`, the `set-query-bond-` commands, `clear-query-bond` | atom lists (a dialog) and query bonds on the selection |
 | `define-rgroup`, `enumerate-markush` | R-group definition and enumeration open dialogs for the person |
 | `copy-smarts`, `compute-properties`, `check-structure`, `search-substructure` | copy SMARTS to the person's clipboard, or open the panels; the tools above return the same data to the agent |
+| `standardise {steps}` (0.7.0) | removes salts and solvents, neutralises, normalises functional groups, picks the canonical tautomer and more, on the selection or the page, as one undo step; read the result back with `stereo` (its CXSMILES) or `properties`. Without `steps` the dialog opens for the person |
 
 ## Procedure
 

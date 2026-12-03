@@ -1,6 +1,6 @@
 # Commands that touch a drawing
 
-The window's command registry, as far as it concerns drawings, for FormChem 0.6.0. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
+The window's command registry, as far as it concerns drawings, for FormChem 0.7.0. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
 
 ## Contents
 
@@ -10,7 +10,9 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.6.
 - Templates, objects and arrangement
 - Reactions
 - Stereo, queries and analysis
-- The canvas and the view
+- Import, export, print and the clipboard
+- Standardise and size on the sheet
+- The canvas, the view and the grid
 - Registered but off until a later version
 - What no command does yet
 
@@ -23,7 +25,7 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.6.
 | Command | Params | What it does |
 | --- | --- | --- |
 | `new-document` | | creates an empty drawing and makes it active (Home closes) |
-| `open-recent` | `path` (absolute) | opens that file: a `.fchem` drawing, or a structure file (molfile, SDF, RXN, SMILES, CXSMILES, InChI, CML, cdxml, cdx) imported into a new unsaved drawing; without `path` it shows Home |
+| `open-recent` | `path` (absolute) | opens that file: a `.fchem` drawing, a chemistry file (molfile, SD, RXN, RD, SMILES, CXSMILES, SMARTS, InChI, CML, CDXML, CDX) imported into a new unsaved drawing with an import report for the person, or a picture FormChem exported with its drawing inside; without `path` it shows Home |
 | `open` | | shows the file chooser to the person; an agent cannot answer it |
 | `save` | | saves the active drawing; a drawing with no file yet asks the person for a name in the browser window |
 | `save-as`, `save-copy` | | ask the person where or under what name |
@@ -38,7 +40,7 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.6.
 | `undo`, `redo` | | undoes or redoes the last change to the active drawing (one transaction each); off when there is nothing to undo or redo |
 | `select-all` | | selects everything on the active page of the canvas; while a text field has focus it selects the field's text |
 | `delete` | | removes the selection (bare carbons left behind go with it); keys Delete, Backspace |
-| `duplicate` | | copies the selection 10 pt down and right and selects the copy; key Mod+D |
+| `duplicate` | | copies the selection 10 pt down and right and selects the copy, with its stereo groups, R-groups and reaction steps; key Mod+D |
 | `flip-horizontal`, `flip-vertical` | | mirror the selection about its centre |
 | `rotate-90` | | turns the selection 90 degrees clockwise about its centre |
 | `align-left`, `align-center`, `align-right`, `align-top`, `align-middle`, `align-bottom` | | line up the selected objects on that edge or centre |
@@ -94,18 +96,52 @@ From 0.6.0. They act on the selection, or the page when nothing is selected, and
 | `set-query-bond-any`, `set-query-bond-single_or_double`, `set-query-bond-single_or_aromatic`, `set-query-bond-double_or_aromatic`, `clear-query-bond` | query bonds on the selected bonds (list_commands gives the exact ids) |
 | `define-rgroup`, `enumerate-markush` | open the R-group and enumeration dialogs for the person |
 | `search-substructure` | selects matches of the selected atoms, or asks the person for SMARTS |
-| `copy-smarts`, `export-smarts` | SMARTS to the person's clipboard, or a `.sma` file (the desktop app copies instead until 0.7.0) |
+| `copy-smarts`, `export-smarts` | SMARTS to the person's clipboard, or a `.sma` file the person saves |
 | `compute-properties`, `copy-analysis` | open the Analysis panel on the selection; copy its values with methods to the person's clipboard |
 | `show-stereo`, `show-stereo-groups`, `show-query-marks` | toggle the CIP labels, the enhanced stereo group labels and the query tags on the canvas |
 
-## The canvas and the view
+## Import, export, print and the clipboard
+
+From 0.7.0. Exports and copies act on the selection where the command says so, else the active page; none changes the drawing.
+
+| Command | Params | What it does |
+| --- | --- | --- |
+| `import` | `path` (absolute, optional) | inserts a chemistry file, a `.fchem` drawing or a picture with its FormChem drawing into the active drawing (a new one when none is open), in free space right of or below what is there, selected, one undo step per file, with the import report for the person; an SD file brings at most 50 structures. The answer names what came in. Without `path` the person picks files in a dialog |
+| `export-png`, `export-svg`, `export-pdf`, `export-eps` | | save the whole page as a picture with the drawing kept inside (300 dpi PNG by default); the desktop app shows the person's save dialog, a browser downloads |
+| `export-picture` | | opens the Export Picture dialog for the person (format, scope, resolution, background, scale, margin) |
+| `export-cdxml`, `export-mol`, `export-smiles` | | save the page as CDXML, molfile or SMILES; warn and error report items show to the person |
+| `print` | | the print dialog for the person: the page at real size, or the selection in its place (Mod+P) |
+| `copy`, `cut`, `paste` | | the drawing on the person's clipboard (the selection, or the whole page for `copy`); `paste` reads it back at the view centre, one undo step |
+| `copy-smiles`, `copy-cxsmiles`, `copy-molfile`, `copy-inchi`, `copy-inchikey`, `copy-smarts`, `copy-svg`, `copy-png`, `copy-cdxml` | | one form on the person's clipboard; reactions become reaction SMILES or RXN |
+| `paste-special` | | lists what the clipboard holds for the person to choose (Shift+Mod+V) |
+
+The agent never receives the saved file or the clipboard text. To read a structure as text, use the `stereo` tool (SMILES and CXSMILES); the agent tools that return files arrive in 0.8.0.
+
+## Standardise and size on the sheet
+
+| Command | Params | What it does |
+| --- | --- | --- |
+| `standardise` | `steps` (list, optional) | standardises the selected structures, or every structure on the page together, as one undo step: `cleanup`, `normalise`, `salts`, `largest`, `reionise`, `neutralise`, `tautomer`, `isotopes`, `stereo`, `strip_h`, always in that order; without `steps` it opens the dialog with a preview for the person |
+| `scale-selection` | `percent` (5 to 2000) or `bond_length` (1 to 500 pt), `labels` (boolean, optional) | makes the selection, or every structure on the page about its own centre, larger or smaller on the sheet, one undo step; answers "Scaled to 138.9%, bond length 20.0 pt". `labels: false` keeps line widths and fonts. Both `percent` and `bond_length` is an error; no params opens the Scale dialog |
+| `scale-up`, `scale-down` | | 10 percent up, or the exact inverse (Alt+Mod+=, Alt+Mod+-) |
+| `scale-labels` | | toggles whether labels and text scale with structures (on by default) |
+
+Zoom never changes the drawing; use these when the person wants a structure larger.
+
+## The canvas, the view and the grid
 
 | Command | What it does |
 | --- | --- |
 | `zoom-in`, `zoom-out` | zoom the canvas one step in or out (Mod+=, Mod+-) |
 | `zoom-fit` | fits the whole page in the view (Mod+0) |
 | `zoom-100` | actual size (Mod+1) |
-| `show-grid` | toggles the paper grid; the result says whether it is now on |
+| `show-grid` | param `on` (optional): shows or hides the grid in this window; the result says whether it is now on |
+| `dark-page` | param `on` (optional): the dark page view on or off (on by default); screen only, never in exports; returns `{on}` |
+| `snap-to-grid` | param `on` (optional): new bonds, chains, rings and objects and moves land on grid points |
+| `grid-type` | params `type` (`lines`, `dots`, `crosses`, `isometric`, `isometric-dots`, `hex`, `hex-dots`), `scope` (`"default"` for new drawings): one undo step in the drawing |
+| `grid-spacing` | params `value` (a number or `"bond"`), `unit` (`pt`, `mm`, `cm`, `in`), `scope` |
+| `grid-settings` | params `type`, `spacing`, `unit`, `major` (0 to 50), `strength` (`faint`, `normal`, `strong`), `scope`; no params opens the Grid Settings dialog for the person |
+| `grid-lines`, `grid-dots`, `grid-crosses`, `grid-isometric`, `grid-isometric-dots`, `grid-hex`, `grid-hex-dots` | the View > Grid radio items |
 | `show-analysis` | opens the Analysis panel |
 | `find`, `show-rulers` | Edit > Find (next, previous, replace) and View > Show Rulers with guides, for the person |
 | `toggle-analysis`, `analysis-panel` | shows or hides the Analysis panel (formula, masses, m/z, elemental analysis from the engine, for the selection or the whole page) |
@@ -113,8 +149,8 @@ From 0.6.0. They act on the selection, or the page when nothing is selected, and
 
 ## Registered but off until a later version
 
-`import`, `print`, `copy-smiles`, `copy-molfile`, `copy-inchi`, `copy-svg` and the whole-drawing `export-png`, `export-svg`, `export-pdf`, `export-cdxml`, `export-mol`, `export-smiles` (0.7.0); `insert-name` (0.9.0); the 3D commands (0.10.0); `demos` (0.13.0). The reaction copy and export commands and `copy-smarts` and `export-smarts` already work. Running one returns "is not available right now: Arrives in [version]". Say so; do not retry.
+`insert-name` (0.9.0); the 3D commands `view-3d`, `build-3d`, `minimize-3d`, `conformers` (0.10.0); `demos` (0.13.0). Every 0.7.0 placeholder is now a working command. Running an off one returns "is not available right now: Arrives in [version]". Say so; do not retry.
 
 ## What no command does yet
 
-Drawing atoms, bonds, arrows or shapes at given positions, selecting particular atoms or objects, typing stoichiometry amounts, filling the person's dialogs (atom list, R-group, abbreviation label), reading the whole structure back beyond what `get_context` and the analysis tools give (the formula, SMILES and CXSMILES in `stereo`, properties, issues and substructure hits), rendering an image or converting a file without opening it. The direct agent tools for these arrive in 0.8.0. Until then an installed extension with the `document` permission can read and change the drawing (the `extension-drawings` sub-skill of this pack), and the person can read the Analysis panel.
+Drawing atoms, bonds, arrows or shapes at given positions, selecting particular atoms or objects, typing stoichiometry amounts, filling the person's dialogs (atom list, R-group, abbreviation label), reading the whole structure back beyond what `get_context` and the analysis tools give (the formula, SMILES and CXSMILES in `stereo`, properties, issues and substructure hits), and handing the agent a rendered image or a converted file (the export and copy commands serve the person; `./formchem convert` converts files in the person's terminal). The direct agent tools for these arrive in 0.8.0. Until then an installed extension with the `document` permission can read and change the drawing (the `extension-drawings` sub-skill of this pack), and the person can read the Analysis panel.

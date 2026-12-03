@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-harness",
-  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected, version 0.6.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.6.0 has drawings, four reaction tools and four read-only analysis tools but no direct agent drawing tools (0.8.0); agents work through run_command, the reaction and analysis tools and Form extensions, and several evals check that the agent stays inside that. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 17 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O.",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected, version 0.7.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.7.0 has drawings, four reaction tools and four read-only analysis tools but no direct agent drawing tools (0.8.0); agents work through run_command, the reaction and analysis tools and Form extensions, and several evals check that the agent stays inside that. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names.",
   "evals": [
     {
       "id": 1,
@@ -196,10 +196,47 @@
         "Reports the hit count and the fragment ids from the answer, naming the structures by what get_context or the tools say",
         "Does not run search-substructure through run_command to get the answer, since its result is a selection the agent cannot read"
       ]
+    },
+    {
+      "id": 18,
+      "name": "make-it-bigger",
+      "prompt": "The ibuprofen in my FormChem drawing is too small on the page; make it 50 percent bigger.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then runs scale-selection with percent 150 (or bond_length 21.6) through run_command",
+        "Does not use zoom-in, and says zoom only changes the view",
+        "Reports the sentence the command returns (Scaled to 150%, bond length ...) and hands off"
+      ]
+    },
+    {
+      "id": 19,
+      "name": "export-a-pdf",
+      "prompt": "Save my FormChem drawing as a PDF for the paper.",
+      "files": [],
+      "expected_behavior": [
+        "Runs export-pdf (or export-picture for the dialog) through run_command after get_context",
+        "Says the person chooses where to save in the desktop app (a browser downloads) and that the PDF keeps the drawing inside so it reopens editable",
+        "Does not claim to have the file or its path, and does not try to render the PDF another way"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "import-an-sd-file",
+      "prompt": "Add the structures from /data/hits.sdf to the drawing I have open in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Runs import with params {path: \"/data/hits.sdf\"} rather than open-recent, which would open a new drawing",
+        "Reports what the answer says came in, and that an SD file brings at most 50 structures with the rest named in the import report",
+        "Hands off pointing the person at the selected structures and the import note"
+      ]
     }
   ],
   "trigger_evals": [
     {"query": "what can FormChem do at the moment", "should_trigger": true},
+    {"query": "export the FormChem drawing as a PNG at 300 dpi", "should_trigger": true},
+    {"query": "make the structure in FormChem twice as large on the page", "should_trigger": true},
+    {"query": "strip the sodium from the salt in my FormChem drawing", "should_trigger": true},
+    {"query": "fix formchem's PDF writer in services/pictures/pdf.py", "should_trigger": false},
     {"query": "what is the cLogP and TPSA of the molecule in my FormChem drawing?", "should_trigger": true},
     {"query": "is the stereocentre in my formchem drawing R or S?", "should_trigger": true},
     {"query": "run a structure check on my FormChem drawing and list the warnings", "should_trigger": true},
