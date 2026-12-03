@@ -1,7 +1,8 @@
 import math
 
-from app.services.chem import warning
-from app.services.chem.reactions import coefficient, roles_of
+from app.services import model
+from app.services.chem import geometry, warning
+from app.services.chem.reactions import bond_length, coefficient, find_step, fresh_id, roles_of
 from app.services.chem.rxnio import fragments_in, plain_text
 
 FIELDS = ("equiv", "mass_mg", "volume_ml", "density_g_ml", "conc_m", "purity_pct", "mw")
@@ -138,3 +139,107 @@ def compute(doc: dict, reaction: dict, step: dict, derived: dict | None) -> dict
     return {"reaction": reaction.get("id"), "step": step.get("id"), "scale_mmol": scale, "reference_mmol": _r(reference),
             "limiting": limiting["id"] if limiting else None, "limiting_source": "entered" if limiting_set else "computed" if limiting else None,
             "rows": rows, "yield": summary, "warnings": notes}
+
+
+HEADERS = ("Compound", "Formula", "Role", "MW", "Equiv", "Amount", "Mass", "Volume", "Yield")
+ROLE_NAMES = {"reactant": "reactant", "agent": "reagent", "product": "product"}
+PADDING = 3.0
+GRID_GAP_BONDS = 1.5
+
+
+def sig3(v: float) -> str:
+    if v == 0:
+        return "0"
+    places = max(0, 2 - int(math.floor(math.log10(abs(v)))))
+    return f"{round(v, places):.{places}f}"
+
+
+def _scaled(v: float | None, steps: tuple[tuple[float, str], ...]) -> str:
+    if v is None:
+        return ""
+    for factor, unit in reversed(steps):
+        if abs(v) * factor >= 0.1 or unit == steps[0][1]:
+            return f"{sig3(v * factor)} {unit}"
+    return ""
+
+
+def amount_text(mmol: float | None) -> str:
+    return _scaled(mmol, ((1000.0, "µmol"), (1.0, "mmol"), (0.001, "mol")))
+
+
+def mass_text(mg: float | None) -> str:
+    return _scaled(mg, ((1000.0, "µg"), (1.0, "mg"), (0.001, "g"), (0.000001, "kg")))
+
+
+def volume_text(ml: float | None) -> str:
+    return _scaled(ml, ((1000.0, "µL"), (1.0, "mL"), (0.001, "L")))
+
+
+def _formula_runs(text: str) -> list[dict]:
+    runs: list[dict] = []
+    for ch in text:
+        sub = ch.isdigit() and bool(runs) and (runs[-1].get("sub") or not runs[-1]["t"][-1:].isspace())
+        if runs and bool(runs[-1].get("sub")) == sub:
+            runs[-1]["t"] += ch
+        else:
+            runs.append({"t": ch, "sub": True} if sub else {"t": ch})
+    return runs or [{"t": ""}]
+
+
+def _cells(row: dict) -> list[list[dict]]:
+    texts = [
+        row["label"],
+        None,
+        ROLE_NAMES.get(row["role"], row["role"]) + (", limiting" if row.get("limiting") else ""),
+        f"{row['mw']:.2f}" if row["mw"] else "",
+        sig3(row["equiv"]) if row.get("equiv") else "",
+        amount_text(row["mmol"]),
+        mass_text(row["actual_mg"] if row["role"] == "product" and row.get("actual_mg") else row["mass_mg"]),
+        volume_text(row.get("volume_ml")),
+        f"{row['yield_pct']:.1f}%" if row.get("yield_pct") is not None else "",
+    ]
+    out = []
+    for n, t in enumerate(texts):
+        out.append(_formula_runs(row["formula"] or "") if n == 1 else [{"t": t or ""}])
+    return out
+
+
+def _width(runs: list[dict], size: float) -> float:
+    return sum(len(r["t"]) * size * (0.75 if r.get("sub") else 1.0) for r in runs) * 0.55
+
+
+def grid(view: dict, size: float = 10.0) -> tuple[list[float], list[list[list[dict]]]]:
+    body = [[[{"t": h}] for h in HEADERS]] + [_cells(r) for r in view["rows"]]
+    cols = [round(max(_width(row[c], size) for row in body) + 2 * PADDING + 2, 1) for c in range(len(HEADERS))]
+    return cols, body
+
+
+def table_ops(doc: dict, page: dict, view: dict, used: set[str], at: tuple[float, float] | None = None) -> tuple[list[dict], dict]:
+    style = model.resolve_style(doc)
+    size = float((style.get("caption_font") or {}).get("size") or 10)
+    cols, body = grid(view, size)
+    height = round(size * 1.2 + 2 * PADDING, 1)
+    link = {"reaction": view["reaction"], "step": view["step"]}
+    objects = doc.get("objects") or {}
+    existing = next((objects[o] for o in page.get("order") or [] if isinstance(objects.get(o), dict)
+                     and objects[o].get("kind") == "table" and objects[o].get("stoich") == link), None)
+    old_rows = existing.get("rows") if existing and isinstance(existing.get("rows"), list) else []
+    rows = []
+    for n, cells in enumerate(body):
+        rid = old_rows[n].get("id") if n < len(old_rows) and isinstance(old_rows[n], dict) and old_rows[n].get("id") else fresh_id(used, "l")
+        rows.append({"id": rid, "h": height, "cells": [{"runs": runs} for runs in cells]})
+    if existing is not None:
+        ops = []
+        for key, value in (("cols", cols), ("rows", rows)):
+            if existing.get(key) != value:
+                ops.append({"op": "set", "path": ["objects", existing["id"], key], "value": value})
+        return ops, {**existing, "cols": cols, "rows": rows}
+    if at is None:
+        _, _, step = find_step(doc, view["reaction"], view["step"], page.get("id"))
+        ids = [step.get("arrow")] + [o for k in ("reactants", "products", "agents", "conditions") for o in step.get(k) or []]
+        box = geometry.union([geometry.object_box(doc, o, style) for o in ids if isinstance(o, str)])
+        at = (box[0], box[3] + GRID_GAP_BONDS * bond_length(doc)) if box else (float(page.get("margins", 36)),) * 2
+    table = {"id": fresh_id(used, "o"), "kind": "table", "x": round(at[0], 3), "y": round(at[1], 3), "cols": cols, "rows": rows,
+             "padding": PADDING, "header": True, "borders": "all", "stoich": link}
+    return [{"op": "set", "path": ["objects", table["id"]], "value": table},
+            {"op": "ins", "path": ["pages", {"id": page["id"]}, "order"], "value": table["id"]}], table
