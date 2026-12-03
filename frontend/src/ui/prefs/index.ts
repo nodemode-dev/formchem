@@ -1,3 +1,4 @@
+import { darkPageOn, onDarkPage, setDarkPage } from '../../canvas/dark-page';
 import { commands } from '../../commands/registry';
 import { setLanguage, storedLanguage, t } from '../../i18n';
 import { confirmAction, Dialog, segOn, segSet } from '../dialogs';
@@ -29,6 +30,7 @@ class PreferencesDialog extends Dialog {
   private readonly claudeFields: HTMLInputElement[];
   private readonly programFields: HTMLInputElement[];
   private readonly menus: HTMLInputElement;
+  private readonly darkPage: HTMLInputElement;
   private readonly wire: { rail: HTMLElement; port: HTMLElement; shade: SVGPathElement; line: SVGPathElement };
   private current = '';
   private spyRaf = 0;
@@ -99,6 +101,7 @@ class PreferencesDialog extends Dialog {
     this.seal = q(box, '.fc-prefs-seal');
     this.claude = q(box, '.fc-prefs-claude');
     this.menus = q<HTMLInputElement>(box, '[data-local="menus"]');
+    this.darkPage = q<HTMLInputElement>(box, '[data-local="darkPage"]');
     this.prefInputs = qa<HTMLInputElement | HTMLSelectElement>(box, '[data-pref]');
     this.claudeFields = qa<HTMLInputElement>(box, '[data-c]');
     this.programFields = qa<HTMLInputElement>(box, '[data-p]');
@@ -135,6 +138,8 @@ class PreferencesDialog extends Dialog {
       setLocal(MENUS_IN_WINDOW_KEY, this.menus.checked ? '1' : '0');
       toast(t('Menus move the next time FormChem starts.'));
     });
+    this.darkPage.addEventListener('change', () => { setDarkPage(this.darkPage.checked); });
+    onDarkPage((on) => setChecked(this.darkPage, on));
   }
 
   private wirePrefs(): void {
@@ -192,6 +197,7 @@ class PreferencesDialog extends Dialog {
     setValue(this.lang, storedLanguage());
     segSet(this.density, readDensity());
     setChecked(this.menus, local(MENUS_IN_WINDOW_KEY) === '1');
+    setChecked(this.darkPage, darkPageOn());
   }
 
   private syncPrefs(): void {
