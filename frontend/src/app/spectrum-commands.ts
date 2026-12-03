@@ -62,7 +62,7 @@ function rangeOf(params: Record<string, unknown> | undefined, obj: SpectrumObjec
 async function pickPeaks(view: CanvasView, params?: Record<string, unknown>): Promise<string> {
   const { client, obj } = need(view, params);
   const done = await spectraApi.pickPeaks(client, obj, rangeOf(params, obj), { threshold: numOf(params?.threshold), replace: params?.replace === true });
-  const text = done.changed ? `${t('Peaks picked')}: ${done.count}${done.skipped ? ` (${t('already there')}: ${done.skipped})` : ''}` : t('No new peaks in that range.');
+  const text = !done.changed ? t('No new peaks in that range.') : done.skipped ? t(`Peaks picked: ${done.count} (already there: ${done.skipped})`) : t(`Peaks picked: ${done.count}`);
   toast(text);
   return text;
 }
@@ -138,7 +138,7 @@ async function exportSpectrum(view: CanvasView, params?: Record<string, unknown>
   const ext = format === 'csv' ? 'csv' : 'jdx';
   const base = safeFileName(file.name.replace(/\.[^.]+$/, '') || client.doc.title || 'Spectrum', 'Spectrum');
   const done = await saveFile({ name: `${base}.${ext}`, mime: file.mime, data: file.text, kind: format === 'csv' ? 'CSV' : 'JCAMP-DX' });
-  if (done.saved) toast(`${t('Exported')}: ${done.name}`);
+  if (done.saved) toast(t(`Exported: ${done.name}`));
   return done.saved ? `Exported the spectrum as ${done.path ?? done.name}` : undefined;
 }
 
