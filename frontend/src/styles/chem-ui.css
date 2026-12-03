@@ -100,7 +100,7 @@
 .fc-apx-row:last-child { border-bottom: 0; }
 .fc-apx-row dt { overflow: hidden; color: var(--text-secondary); font-size: var(--fc-12); text-overflow: ellipsis; white-space: nowrap; cursor: help; }
 .fc-apx-val { min-width: min(var(--fc-apx-w, 8ch), 100%); max-width: 100%; margin: 0; overflow: hidden; color: var(--text-primary); font: var(--fc-12)/1.35 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; text-overflow: ellipsis; white-space: nowrap; transition: opacity var(--transition-fast); user-select: text; -webkit-user-select: text; }
-.fc-apx-row[data-row="elemental"] .fc-apx-val { white-space: normal; overflow-wrap: anywhere; }
+.fc-apx-row[data-row="elemental"], .fc-apx-row[data-row="lipinski"] { grid-template-columns: auto minmax(0, 1fr); }
 .fc-apx-row.is-empty .fc-apx-val { color: var(--text-muted); }
 .fc-apx-row.is-pass .fc-apx-val { color: var(--ok-soft); }
 .fc-apx-row.is-fail .fc-apx-val { color: var(--warn); }
