@@ -38,6 +38,30 @@ something outside it could get in:
   engine seals that saved value with a key in the system keychain, so a change made
   outside the window puts the choice back to asking. Anything that lets another
   program change it without the window counts.
+- **The agent token** (from 0.8.0): the MCP endpoint over HTTP answers only
+  requests that carry `Authorization: Bearer <token>`, the token of one of
+  FormChem's own agent tabs, or the window key; everything else gets 401. The
+  token is one line in `agent-token` in the data folder (`~/formchem`, or
+  `FORMCHEM_DATA_DIR`), created with owner-only permissions, compared in
+  constant time, and written by `./formchem agents install` into the agent
+  configs. Treat it like a password: the `.mcp.json` files that install writes
+  hold it, so keep them out of version control, and delete the file and restart
+  the engine to change it. The engine still listens on loopback only, so the
+  token protects against other programs and other users on the same machine,
+  not against the network. Anything that lets a request without the token
+  reach a tool, or that leaks the token to a page, an extension or another
+  user, counts.
+- **Agent edits, Stop and the call log** (from 0.8.0): agents change drawings
+  only through the consent question above, one undo step per call. Agent
+  tools never write over an existing file and never close a drawing with
+  unsaved changes. Stop in the title bar refuses every further call of that
+  agent and withdraws Always allow; only the FormChem window (it holds the
+  window key) can stop, allow again, undo an agent call from Agent Activity or
+  read the token. Every call is logged in memory and in `Agent log` in the data
+  folder, with secret-looking arguments shown as `(hidden)`; the log does hold
+  SMILES, file paths and tool names. Anything that lets an agent act after
+  Stop, undo or change someone else's work through the call log, or skip the
+  log, counts.
 - **Files**: opening or importing documents, structure files, media or archives in a
   way that writes outside where it should.
 
