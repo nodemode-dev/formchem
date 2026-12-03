@@ -33,7 +33,7 @@ body.fc-home-open #overlay-root { z-index: var(--z-home-modal); }
 body.fc-home-open #toast-root { z-index: var(--z-home-modal); }
 
 .fc-toast { max-width: 380px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font-size: var(--fc-12); box-shadow: var(--shadow-lg); pointer-events: auto; }
-.fc-toast.is-error { border-color: var(--danger-fill); color: var(--danger-text); }
+.fc-toast.is-error { border-color: var(--danger-fill); color: var(--danger-ink); }
 .fc-toast-undo { display: flex; align-items: center; gap: var(--space-3); }
 .fc-toast-undo > .fc-toast-text { flex: 1 1 auto; min-width: 0; }
 
