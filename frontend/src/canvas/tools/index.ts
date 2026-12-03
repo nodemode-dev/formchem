@@ -6,6 +6,7 @@ import { ChainTool } from './chain';
 import { CurvedArrowTool } from './curved';
 import { EraserTool } from './eraser';
 import { ElementTool, LabelTool, TextTool } from './label';
+import { PlusTool } from './plus';
 import { RingTool } from './ring';
 import { SelectTool } from './select';
 import { ShapeTool } from './shape';
@@ -70,6 +71,9 @@ export const TOOLS: ToolDef[] = [
   arrow('plain', 'Line arrow', 'arrowPlain'),
   { id: 'arrow-curved', label: 'Electron-pushing arrow', icon: 'arrowCurved', group: 'arrow', create: () => new CurvedArrowTool('arrow-curved', 'full') },
   { id: 'arrow-fishhook', label: 'Fishhook arrow', icon: 'arrowFishhook', group: 'arrow', create: () => new CurvedArrowTool('arrow-fishhook', 'half') },
+  { id: 'plus', label: 'Plus sign', icon: 'plus', group: 'symbol', create: () => new PlusTool('plus', 'plus') },
+  { id: 'plus-equals', label: 'Equals sign', icon: 'equals', group: 'symbol', create: () => new PlusTool('plus-equals', 'equals') },
+  { id: 'plus-dot', label: 'Adduct dot', icon: 'adductDot', group: 'symbol', create: () => new PlusTool('plus-dot', 'dot') },
   { id: 'shape-rect', label: 'Rectangle', icon: 'shapes', group: 'shape', create: () => new ShapeTool('shape-rect', 'rect') },
   { id: 'shape-round-rect', label: 'Rounded rectangle', icon: 'shapeRoundRect', group: 'shape', create: () => new ShapeTool('shape-round-rect', 'round_rect') },
   { id: 'shape-ellipse', label: 'Ellipse', icon: 'shapeEllipse', group: 'shape', create: () => new ShapeTool('shape-ellipse', 'ellipse') },
@@ -88,6 +92,7 @@ export { ChainTool } from './chain';
 export { CurvedArrowTool, arcMid, bendThrough, anchorPoint } from './curved';
 export { EraserTool } from './eraser';
 export { ElementTool, LabelTool, TextTool } from './label';
+export { PlusTool } from './plus';
 export { RingTool } from './ring';
 export { SelectTool } from './select';
 export { ShapeTool } from './shape';
