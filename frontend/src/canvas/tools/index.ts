@@ -1,4 +1,5 @@
 import type { Tool, ToolDef } from '../types';
+import { ArrowTool, type ArrowKind } from './arrow';
 import { BondTool } from './bond';
 import type { BondKindId } from './build';
 import { ChainTool } from './chain';
@@ -27,6 +28,14 @@ const ring = (id: string, label: string, icon: string, keys?: string[]): ToolDef
   create: () => new RingTool(id),
 });
 
+const arrow = (kind: ArrowKind, label: string, icon: string): ToolDef => ({
+  id: `arrow-${kind}`,
+  label,
+  icon,
+  group: 'arrow',
+  create: () => new ArrowTool(`arrow-${kind}`, kind),
+});
+
 export const TOOLS: ToolDef[] = [
   { id: 'select', label: 'Select', icon: 'cursor', group: 'select', keys: ['V'], create: () => new SelectTool('select') },
   { id: 'lasso', label: 'Lasso', icon: 'lasso', group: 'select', keys: ['L'], create: () => new SelectTool('lasso', true) },
@@ -51,6 +60,13 @@ export const TOOLS: ToolDef[] = [
   { id: 'label', label: 'Atom label', icon: 'atomLabel', group: 'atom', keys: ['A'], create: () => new LabelTool() },
   { id: 'text', label: 'Text', icon: 'textBox', group: 'text', keys: ['T'], create: () => new TextTool() },
   { id: 'eraser', label: 'Eraser', icon: 'eraser', group: 'eraser', keys: ['E'], create: () => new EraserTool() },
+  arrow('forward', 'Reaction arrow', 'arrow'),
+  arrow('equilibrium', 'Equilibrium arrow', 'arrowEquilibrium'),
+  arrow('retro', 'Retrosynthetic arrow', 'arrowRetro'),
+  arrow('resonance', 'Resonance arrow', 'arrowResonance'),
+  arrow('nogo', 'No-go arrow', 'arrowNogo'),
+  arrow('dashed', 'Dashed arrow', 'arrowDashed'),
+  arrow('plain', 'Line arrow', 'arrowPlain'),
   { id: 'shape-rect', label: 'Rectangle', icon: 'shapes', group: 'shape', create: () => new ShapeTool('shape-rect', 'rect') },
   { id: 'shape-round-rect', label: 'Rounded rectangle', icon: 'shapeRoundRect', group: 'shape', create: () => new ShapeTool('shape-round-rect', 'round_rect') },
   { id: 'shape-ellipse', label: 'Ellipse', icon: 'shapeEllipse', group: 'shape', create: () => new ShapeTool('shape-ellipse', 'ellipse') },
@@ -63,6 +79,7 @@ export const toolDef = (id: string): ToolDef | undefined => TOOLS.find((t) => t.
 
 export const elementTool = (symbol: string): Tool => new ElementTool(symbol);
 
+export { ArrowTool, arrowObject, ARROW_KINDS, type ArrowKind } from './arrow';
 export { BondTool } from './bond';
 export { ChainTool } from './chain';
 export { EraserTool } from './eraser';
