@@ -17,6 +17,7 @@ _lock: list[asyncio.Lock] = []
 _declined = [0.0]
 _tasks: set = set()
 _open: dict[str, asyncio.Future] = {}
+STOPPED: dict[str, float] = {}
 
 
 def asked(name: str, args: dict | None = None) -> str:
@@ -99,6 +100,20 @@ async def refusal(agent_name: str, summary: str, inapp: bool = False) -> str | N
             return None
         _declined[0] = time.monotonic() + DECLINE_PAUSE
         return "The person did not allow agents to edit drawings in FormChem. Ask them to allow it in the FormChem window, then retry."
+
+
+def stop(agent_name: str) -> None:
+    STOPPED[agent_name] = time.time()
+    if config.read_settings().get("agentsAllowed"):
+        config.write_settings({"agentsAllowed": False})
+
+
+def resume(agent_name: str) -> bool:
+    return STOPPED.pop(agent_name, None) is not None
+
+
+def stopped(agent_name: str) -> bool:
+    return agent_name in STOPPED
 
 
 async def ask(agent_name: str, summary: str) -> bool:
