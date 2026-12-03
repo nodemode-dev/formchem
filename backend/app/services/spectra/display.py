@@ -96,7 +96,7 @@ def minmax(idx: np.ndarray, y: np.ndarray, n: int) -> np.ndarray:
         keep[k] = a + int(np.argmin(low[a:b]))
         keep[k + 1] = a + int(np.argmax(high[a:b]))
         k += 2
-    return idx[np.unique(keep[:k])]
+    return idx[np.unique(np.concatenate(([0, m - 1], keep[:k])))]
 
 
 def tallest(idx: np.ndarray, y: np.ndarray, n: int) -> np.ndarray:
