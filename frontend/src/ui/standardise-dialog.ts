@@ -47,7 +47,7 @@ class StandardiseDialog extends Dialog {
   private resolve: ((v: string[] | null) => void) | null = null;
 
   constructor() {
-    super(t('Standardize'), 560);
+    super(t('Standardise'), 560);
     this.scope = el('<p class="fc-note fc-std-scope"></p>');
     this.list = el(`<fieldset class="fc-std-steps"><legend class="fc-std-legend">${t('Steps')}</legend></fieldset>`);
     const preview = el(`<div class="fc-std-preview"><span class="fc-std-key">${t('Before')}</span><code class="fc-std-smiles" data-before></code><span class="fc-std-key">${t('After')}</span><code class="fc-std-smiles" data-after></code></div>`);
@@ -83,8 +83,8 @@ class StandardiseDialog extends Dialog {
     for (const [step, row] of this.rows) setChecked(row.box, keep.has(step));
     const n = req.count;
     setText(this.scope, req.page
-      ? `${t('Nothing is selected, so every structure on the page is standardized together')} (${n}).`
-      : `${t('The selected structures are standardized together')} (${n}).`);
+      ? `${t('Nothing is selected, so every structure on the page is standardised together')} (${n}).`
+      : `${t('The selected structures are standardised together')} (${n}).`);
     this.paint(null, '');
     this.open(this.ok);
     this.schedule(0);

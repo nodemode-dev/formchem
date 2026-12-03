@@ -524,7 +524,7 @@ def standardise_fragments(frags: dict[str, dict], steps: list[str], expansions: 
         "after": smiles(final),
         "changed": bool(ops),
         "removed": removed,
-        "tx": {"label": "Standardize", "ops": ops} if ops else None,
+        "tx": {"label": "Standardise", "ops": ops} if ops else None,
         "warnings": notes,
         "engine": ENGINE,
     }

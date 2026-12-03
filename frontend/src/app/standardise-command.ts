@@ -41,7 +41,7 @@ function stepsOf(v: unknown): string[] | null {
 
 function summary(res: StandardiseResult): string {
   const changed = res.steps.filter((s) => s.changed).map((s) => t(s.label).toLowerCase());
-  return `${t('Standardized')}: ${changed.join(', ')}`;
+  return `${t('Standardised')}:${changed.join(', ')}`;
 }
 
 let busy = false;
@@ -55,7 +55,7 @@ async function apply(host: ChemHost, steps: string[] | null, ids: Id[]): Promise
   try {
     res = await standardiseApi.run(client.id, ids, steps);
   } catch (e) {
-    toast(`${t('Standardize')}: ${errText(e)}`, 'error');
+    toast(`${t('Standardise')}: ${errText(e)}`, 'error');
     return false;
   } finally {
     busy = false;
@@ -68,7 +68,7 @@ async function apply(host: ChemHost, steps: string[] | null, ids: Id[]): Promise
     toast(t('Already standard: nothing to change.'));
     return true;
   }
-  if (!client.commit(t('Standardize'), res.tx.ops)) return false;
+  if (!client.commit(t('Standardise'), res.tx.ops)) return false;
   toast(summary(res));
   return true;
 }
@@ -76,12 +76,12 @@ async function apply(host: ChemHost, steps: string[] | null, ids: Id[]): Promise
 export async function standardiseWithDialog(host: ChemHost): Promise<void> {
   const client = host.client;
   const { ids, page } = targets(host);
-  if (!client || !ids.length) { toast(t('Draw or select a structure to standardize.')); return; }
+  if (!client || !ids.length) { toast(t('Draw or select a structure to standardise.')); return; }
   let steps: string[] | null;
   try {
     steps = await askStandardise({ page, count: ids.length, preview: (chosen, signal) => standardiseApi.run(client.id, ids, chosen, signal) });
   } catch (e) {
-    toast(`${t('Standardize')}: ${errText(e)}`, 'error');
+    toast(`${t('Standardise')}: ${errText(e)}`, 'error');
     return;
   }
   if (steps) await apply(host, steps, ids);
@@ -93,7 +93,7 @@ export function registerStandardiseCommand(deps: StandardiseDeps): () => void {
   const open = (): boolean => !!host.client && !deps.homeOpen();
   return commands.register({
     id: 'standardise',
-    label: () => t('Standardize...'),
+    label: () => t('Standardise...'),
     group: 'Structure',
     icon: 'magic',
     mutates: true,
