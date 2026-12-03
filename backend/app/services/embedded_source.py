@@ -82,11 +82,11 @@ def from_pdf(data: bytes) -> dict | None:
     if mark < 0:
         return None
     start = data.rfind(b"<<", 0, mark)
-    end = data.find(b">>", mark)
-    length = _PDF_LENGTH.search(data, start, end)
-    stream = data.find(b"stream", end)
-    if not length or stream < 0:
+    stream = data.find(b"stream", mark)
+    found = list(_PDF_LENGTH.finditer(data, start, stream)) if stream > 0 else []
+    if not found:
         return None
+    length = found[-1]
     at = stream + 6
     if data[at:at + 1] == b"\r":
         at += 1

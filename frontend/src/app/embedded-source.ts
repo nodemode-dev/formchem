@@ -275,10 +275,10 @@ export function extractFromPdf(pdf: Uint8Array): EmbeddedSource | null {
   const mark = text.indexOf(PDF_MARK);
   if (mark < 0) return null;
   const open = text.lastIndexOf('<<', mark);
-  const close = text.indexOf('>>', mark);
-  const len = /\/Length\s+(\d+)/.exec(text.slice(open, close));
-  const stream = text.indexOf('stream', close);
-  if (!len || stream < 0) return null;
+  const stream = text.indexOf('stream', mark);
+  const lens = stream > 0 ? [...text.slice(open, stream).matchAll(/\/Length\s+(\d+)/g)] : [];
+  const len = lens[lens.length - 1];
+  if (!len) return null;
   let start = stream + 6;
   if (text[start] === '\r') start++;
   if (text[start] === '\n') start++;
