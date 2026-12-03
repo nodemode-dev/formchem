@@ -69,7 +69,7 @@ export async function copyName(host: ChemHost, kind?: unknown, fromAgent = false
   if (!item) return refuse(found.reason ? t(found.reason) : t('FormChem has no name for this structure.'));
   const ok = await copyText(item.text);
   if (!ok && !fromAgent) return refuse(t('Could not copy to the clipboard'));
-  toast(`${t('Copied name')}: ${item.text}`);
+  toast(t(`Copied name: ${item.text}`));
   return `${ok ? 'Copied' : 'Named'} "${item.text}" (${item.kind}, ${methodLabel(item.method)}, ${item.confidence} confidence, ${found.engine} ${found.version})`;
 }
 
