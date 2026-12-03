@@ -1,4 +1,5 @@
-import { mountCanvas } from './app/canvas';
+import { registerAgentWindow } from './app/agent-window';
+import { display as canvasDisplay, mountCanvas } from './app/canvas';
 import { gridShown, onGridChange, setGridShown } from './canvas/grid';
 import { mirrorCatalogue } from './app/catalogue';
 import { mountClipboard } from './app/clipboard';
@@ -344,6 +345,7 @@ export function startApp(): ShellHosts {
   if (!session.active) home.open('start');
 
   answerWindowTools(commands, live);
+  registerAgentWindow({ view: canvas.view, display: canvasDisplay, hideHome: leaveHome });
   mirrorCatalogue(commands, live, () => menus);
   showHandoffs(live);
   live.onStatus((s) => { if (s === 'open' && home?.isOpen()) void home.refresh(); });

@@ -34,7 +34,7 @@ export interface MountedCanvas {
   style(): StyleOverride;
 }
 
-function display(): RenderDisplay {
+export function display(): RenderDisplay {
   const carbons = pref('carbonLabels');
   return {
     colorByElement: pref('colorAtoms'),
