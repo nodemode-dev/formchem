@@ -28,6 +28,10 @@
 .fc-canvas-band { fill: color-mix(in srgb, var(--fc-sel) 10%, transparent); stroke: var(--fc-sel); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .fc-canvas:not(.has-band) .fc-canvas-band { display: none; }
 .fc-canvas-handle { fill: var(--bg-secondary); stroke: var(--fc-sel); stroke-width: 1.4; }
+.fc-canvas-frame { fill: none; stroke: color-mix(in srgb, var(--fc-sel) 45%, transparent); stroke-width: 1; shape-rendering: crispEdges; }
+.fc-scale-readout { position: fixed; left: 0; top: 0; z-index: var(--z-raised); display: flex; gap: var(--space-2); padding: 2px 6px; border: 1px solid var(--line-2); border-radius: var(--radius-xs); background: var(--surface-1); color: var(--text-primary); box-shadow: var(--shadow-sm); font-size: var(--fc-11); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; will-change: transform; }
+.fc-scale-readout[hidden], .fc-scale-readout > [hidden] { display: none; }
+.fc-scale-readout-bond { color: var(--text-secondary); }
 .fc-canvas.is-space, .fc-canvas.is-space * { cursor: grab; }
 .fc-canvas.is-space:active, .fc-canvas.is-space:active * { cursor: grabbing; }
 .fc-canvas-svg text { cursor: inherit; }
