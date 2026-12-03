@@ -50,6 +50,16 @@ def _origin(body: dict) -> str:
     return body.get("origin") if body.get("origin") in ("user", "system") else "user"
 
 
+class AgentCall:
+    def __init__(self, name: str):
+        self.name = name or "agent"
+
+
+def _agent(body: dict) -> str | None:
+    found = body.get("_agent")
+    return found.name if isinstance(found, AgentCall) else None
+
+
 def _number(body: dict, key: str, default: float, low: float, high: float, integer: bool = False) -> float | int:
     value = body.get(key)
     if value is None:
@@ -106,8 +116,9 @@ async def commit(doc_id: str, label: str, ops: list[dict], body: dict, rev: int,
         return {"changed": False, "tx": None, "rev": rev}
     if guard is not None:
         _unchanged(doc_id, *guard)
+    agent = _agent(body)
     try:
-        result = await STORE.apply(doc_id, {"label": label, "ops": ops}, _origin(body), client=_client(body))
+        result = await STORE.apply(doc_id, {"label": label, "ops": ops}, "agent" if agent else _origin(body), agent=agent, client=_client(body))
     except opsmod.OpError as exc:
         raise HTTPException(409, {"message": str(exc), "errors": exc.errors})
     except KeyError:
@@ -321,8 +332,13 @@ async def parse_3d(request: Request) -> dict:
 
 @router.post("/api/documents/{doc_id}/3d/open", dependencies=GUARD)
 async def open_3d(doc_id: str, request: Request) -> dict:
-    s, doc = _snapshot(doc_id)
+    _snapshot(doc_id)
     data, name, fields = await _payload(request)
+    return await open_bytes(doc_id, data, name, fields)
+
+
+async def open_bytes(doc_id: str, data: bytes, name: str, fields: dict) -> dict:
+    s, doc = _snapshot(doc_id)
     x, y = _number(fields, "x", 72.0, -1e6, 1e6), _number(fields, "y", 72.0, -1e6, 1e6)
     page = _page(doc, fields.get("page"))
     style = docmodel.resolve_style(doc)
