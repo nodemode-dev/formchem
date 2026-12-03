@@ -950,3 +950,163 @@ def set_stereo(doc: dict, args: dict) -> tuple[list[dict], dict]:
     if label.upper() not in ("E", "Z"):
         raise EditError("A double bond takes label E or Z.")
     return _bond_stereo(doc, bid, label.upper())
+
+
+MAX_MATCHES = 1000
+
+
+def fragment_diff_ops(old: dict, new: dict) -> list[dict]:
+    fid = old["id"]
+    ops: list[dict] = []
+    for kind, path in (("bonds", bond_path), ("atoms", atom_path)):
+        before, after = old.get(kind) or {}, new.get(kind) or {}
+        ops.extend({"op": "set", "path": path(fid, k)} for k in before if k not in after)
+    for kind, path in (("atoms", atom_path), ("bonds", bond_path)):
+        before, after = old.get(kind) or {}, new.get(kind) or {}
+        ops.extend({"op": "set", "path": path(fid, k), "value": v} for k, v in after.items() if before.get(k) != v)
+    return ops
+
+
+def _replacement(text: str):
+    from rdkit import Chem
+    from app.services.chem import convert
+    rm = Chem.MolFromSmiles(text)
+    if rm is None or not rm.GetNumAtoms():
+        raise EditError(f"replacement {text} is not valid SMILES; give the group to put in, such as O, OC, C(=O)O or *N(C)C (a * marks the atom that takes the bond).")
+    stubs = [a for a in rm.GetAtoms() if a.GetAtomicNum() == 0 and a.GetDegree() == 1 and not a.GetIsotope()]
+    if len(stubs) > 1:
+        raise EditError("replacement has more than one * attachment; give one * (or none, and the first atom takes the bond).")
+    stub = stubs[0].GetIdx() if stubs else None
+    connect = stubs[0].GetNeighbors()[0].GetIdx() if stubs else 0
+    return rm, stub, connect, convert
+
+
+def _apply_match(work: dict, match_ids: list[str], rm, stub, connect, convert, used: set[str], length: float) -> tuple[list[str], str, list[str]]:
+    rf = convert.from_mol(rm, length, (0.0, 0.0), used=used)
+    ids = list(rf["atoms"])
+    if stub is not None:
+        sid = ids[stub]
+        rf["bonds"] = {k: b for k, b in rf["bonds"].items() if sid not in (b["a"], b["b"])}
+        del rf["atoms"][sid]
+    cid = ids[connect]
+    gone = set(match_ids)
+    external = [b for b in work["bonds"].values() if (b["a"] in gone) != (b["b"] in gone)]
+    first = next((a for a in match_ids if any(a in (b["a"], b["b"]) for b in external)), match_ids[0])
+    anchor = (work["atoms"][first]["x"], work["atoms"][first]["y"])
+    centre = (statistics.fmean(work["atoms"][a]["x"] for a in match_ids), statistics.fmean(work["atoms"][a]["y"] for a in match_ids))
+    work["bonds"] = {k: b for k, b in work["bonds"].items() if b["a"] not in gone and b["b"] not in gone}
+    for a in match_ids:
+        del work["atoms"][a]
+    rx = statistics.fmean(a["x"] for a in rf["atoms"].values())
+    ry = statistics.fmean(a["y"] for a in rf["atoms"].values())
+    shift = (anchor[0] - rf["atoms"][cid]["x"], anchor[1] - rf["atoms"][cid]["y"]) if external else (centre[0] - rx, centre[1] - ry)
+    for a in rf["atoms"].values():
+        a["x"], a["y"] = _r(a["x"] + shift[0]), _r(a["y"] + shift[1])
+    work["atoms"].update(rf["atoms"])
+    work["bonds"].update(rf["bonds"])
+    joined: set[str] = set()
+    gained = 0
+    for b in external:
+        out = b["b"] if b["a"] in gone else b["a"]
+        if out in joined:
+            continue
+        joined.add(out)
+        bid = fresh_id(used, "b")
+        keep = b.get("stereo") if b.get("stereo") in WEDGES and b["a"] == out else None
+        rec = {"id": bid, "a": out, "b": cid, "order": b.get("order", 1)}
+        if keep:
+            rec["stereo"] = keep
+        work["bonds"][bid] = rec
+        gained += valence_of(b.get("order", 1))
+    h = work["atoms"][cid].get("hydrogens")
+    if stub is None and isinstance(h, int) and gained:
+        if h - gained > 0:
+            work["atoms"][cid]["hydrogens"] = h - gained
+        else:
+            work["atoms"][cid].pop("hydrogens", None)
+    free = [a for a in rf["atoms"] if a != cid] if external else []
+    return list(rf["atoms"]), cid, free
+
+
+def _cross_check(frag: dict, expansions: dict | None, qm, rm, stub, connect, every: bool) -> str | None:
+    from rdkit import Chem
+    from app.services.chem import ids as chem_ids, perceive
+    try:
+        repl = Chem.RWMol(rm)
+        if stub is not None:
+            repl.RemoveAtom(stub)
+            connect -= 1 if stub < connect else 0
+        base = perceive.prepare(frag, expansions).mol
+        out = Chem.ReplaceSubstructs(base, qm, repl.GetMol(), replaceAll=every, replacementConnectionPoint=connect)[0]
+        Chem.SanitizeMol(out)
+        return chem_ids.smiles(out)
+    except Exception:
+        return None
+
+
+def replace_substructure(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    from app.services.chem import ids as chem_ids, layout, perceive, search
+    smarts = str(args.get("smarts") or "").strip()
+    text = str(args.get("replacement") or "").strip()
+    if not smarts or not text:
+        raise EditError("Give smarts (what to find, such as Cl or [OH]) and replacement (SMILES of what to put in, such as O).")
+    try:
+        qm, _, _ = search.query_from(None, smarts)
+    except ValueError:
+        raise EditError(f"{smarts} is not valid SMARTS; give a pattern such as Cl, [OH], C(=O)O or c1ccccc1.") from None
+    rm, stub, connect, convert = _replacement(text)
+    every = args.get("all") is True
+    given = str(args.get("object") or "").strip()
+    targets = Target(doc, [given]).fragment_ids() if given else [fid for oid in _structures(doc) for fid in Target(doc, [oid]).fragment_ids()]
+    if not targets:
+        raise EditError(f"{given} holds no structure; get_atoms lists the fragments." if given else "The drawing has no structures to search; draw one first.")
+    expansions = doc.get("expansions")
+    used = used_ids(doc)
+    ops: list[dict] = []
+    done: dict[str, dict] = {}
+    skipped = count = 0
+    for fid in targets:
+        frag = fragment(doc, fid)
+        if not frag.get("atoms"):
+            continue
+        conv = perceive.prepare(frag, expansions)
+        matches = conv.mol.GetSubstructMatches(qm, uniquify=True, maxMatches=MAX_MATCHES)
+        work = copy.deepcopy(frag)
+        taken: set[str] = set()
+        added: list[str] = []
+        free: list[str] = []
+        removed: list[str] = []
+        for m in matches:
+            if any(not conv.drawn[i] for i in m):
+                skipped += 1
+                continue
+            ids = list(dict.fromkeys(conv.owner[i] for i in m))
+            if taken & set(ids):
+                continue
+            taken |= set(ids)
+            new, _, loose = _apply_match(work, ids, rm, stub, connect, convert, used, bond_length(doc, frag))
+            added += new
+            free += loose
+            removed += ids
+            count += 1
+            if not every:
+                break
+        if not removed:
+            continue
+        if free:
+            coords = layout.compute_coords(work, free, bond_length(doc, frag))
+            for aid, (x, y) in coords.items():
+                work["atoms"][aid]["x"], work["atoms"][aid]["y"] = x, y
+        ops.extend(fragment_diff_ops(frag, work))
+        try:
+            got = chem_ids.smiles(perceive.prepare(work, expansions).mol)
+        except Exception:
+            got = None
+        rd = _cross_check(frag, expansions, qm, rm, stub, connect, every)
+        done[fid] = {"removed": removed, "added": added, "smiles": got, **({"rdkit": rd} if rd and got and rd != got else {})}
+        if not every:
+            break
+    if not done:
+        why = f" ({skipped} hit(s) fall inside abbreviations; expand them first with run_command expand-abbreviation)" if skipped else ""
+        raise EditError(f"Nothing in {given or 'the drawing'} matches {smarts}{why}; the substructure tool shows what a pattern finds.")
+    return ops, {"smarts": smarts, "replacement": text, "replaced": count, "fragments": list(done), "detail": done}
