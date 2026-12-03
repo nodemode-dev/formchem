@@ -1,0 +1,9 @@
+[
+"Adds the structure of a SMILES string to the active drawing (a new one when none is open) at the middle of the visible page, selected, as one undo step. With smiles it inserts that string; without it asks the person for one.",
+"SMILES to insert, such as c1ccccc1O; leave it out to ask the person",
+"Journal standard (1996)",
+"Journal variant B",
+"Large screen",
+"New document",
+"New drawings start from the default style with these values on top. Choosing a style fills them in from it."
+]
