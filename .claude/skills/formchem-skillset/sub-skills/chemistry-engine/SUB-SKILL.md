@@ -20,7 +20,7 @@ Compute everything chemical in one place, from the drawing as the person drew it
 | `chem/mass.py` | `average_mass`, `exact_mass`, `mz` (charged only), `elemental_analysis`, `isotope_pattern`, `properties(conv)` |
 | `chem/layout.py` | `compute_coords(frag, ids, bond_length, fixed)` (CoordGen, RDKit fallback), `clean(frag, ids)`, `restereo(frag, coords)` (wedge fixes after a move) |
 | `chem/io.py` | `detect`, `read_text`, `read_file` (`ParseResult` with fragments, warnings, reaction), `export`, `to_molfile`, `to_smiles`; SDF, RXN, reaction SMILES, CML, cdxml and cdx (Indigo), InChI; at most 1000 records per call |
-| `chem/abbrev.py` | 75 built-in abbreviations with attachment SMILES; `resolve`, `element_like`, `reversed_label` |
+| `chem/abbrev.py` | 106 built-in abbreviations in six categories plus the person's `abbreviations.json`; `resolve`, `element_like`, `reversed_label`, `library`, `match` |
 | `chem/derive.py` | `derive_fragment(frag, expansions, rev)`, `derive_document(doc, rev, only)`, `content_key`, an LRU cache of 2048 fragments |
 | `backend/app/routers/chem.py` | `POST /api/chem/parse`, `/derive`, `/layout`, `/convert`, `/properties`; 422 for bad input, 413 over 20 MB of text, at most 5000 atoms |
 | `backend/app/services/store.py` | `schedule_derive` and `_derive_loop`: after each transaction, derive in a thread on a deep copy and broadcast `{t: "derived", doc, rev, derived}` |
@@ -28,6 +28,7 @@ Compute everything chemical in one place, from the drawing as the person drew it
 | `frontend/src/canvas/render/valence.ts`, `render/rings.ts` | The renderer's own fast implicit-H table and ring perception, used while drawing |
 | `references/warning-codes.md` | Every warning code, the module that raises it and when. Open before adding or interpreting a warning |
 | Reaction modules (0.5.0) | `chem/geometry.py`, `reactions.py`, `mapping.py`, `balance.py`, `stoich.py`, `rxnio.py`, `scheme.py`, `derive.reaction_checks` and `routers/reactions.py` belong to the `reactions` specialist; they reuse `convert.to_mol` and the rules here |
+| Analysis modules (0.6.0) | `chem/stereo.py`, `superatom.py`, `hydrogens.py`, `query.py`, `search.py`, `v3000.py`, `markush.py`, `props.py`, `check.py`, `isotopes.py` and `routers/analysis.py` belong to the `stereo-and-queries` specialist. Here they changed `convert.py` (stereo groups and the chiral flag after perception, query atoms and bare `*` as generics), `perceive.py` (`stereo_unknown`, `undefined_double_bond`, cumulenes skipped, charged atoms judged by the allowed list so Na+ is no valence error) and `derive.content_key` (`FRAGMENT_FIELDS`) |
 
 ## Rules
 

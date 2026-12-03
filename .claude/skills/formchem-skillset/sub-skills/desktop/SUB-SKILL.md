@@ -31,8 +31,14 @@ Wrap the same window and engine in a native app: a thin Rust shell that starts t
 - Releases are built by formcompiler from `tauri.conf.json`; do not hand-build release artifacts.
 - Do not run cargo build, tauri build or pyinstaller on a shared or small machine unless the task says so.
 
+## The Tauri CLI pin
+
+`@tauri-apps/cli` is a pinned dev dependency in `frontend/package.json` (2.12.6). The rule: its major.minor equals the `tauri` crate's in `src-tauri/Cargo.lock` (2.12.7), and each `@tauri-apps/plugin-*` package shares major.minor with its `tauri-plugin-*` crate; bump them together in one change, with `package-lock.json`. Tauri refuses to build across minor versions. Until 0.6.0 package.json did not list the CLI, so `npm ci` installed no `tauri` binary and `./build_app` stopped with "the Tauri CLI did not install"; with the pin, the owner's `./build_app` on macOS arm64 (Python 3.14) built the app.
+
+`build_app` checks in order: the system (Xcode Command Line Tools, or WebKitGTK 4.1 on Linux), Python 3.12 or newer, Node 20.19 or newer, one Rust install matching the machine, `THIRD-PARTY-NOTICES.txt`, the engine and window packages (reinstalled when their lock or the toolchain changes), the Tauri CLI binary and the version rule above, then builds the window, freezes the engine with the window, the notices and `backend/app/data/templates` (`--add-data`, the same as `setup/freeze_backend`), runs the frozen engine's `--selfcheck`, and bundles. A data folder the engine reads when frozen must be added to both `build_app` and `setup/freeze_backend` (and its `.bat`), or the desktop app ships without it.
+
 ## Gate
 
-- [ ] `./formchem desktop check` passes (rustc and cargo agree, Tauri CLI readable).
+- [ ] `./formchem desktop check` passes (rustc and cargo agree, Tauri CLI readable, CLI and crate share major.minor).
 - [ ] The desktop dev run opens the window without a white flash and the engine answers `/api/health` on its port.
 - [ ] Quitting the app ends the engine process on every platform touched.

@@ -30,11 +30,12 @@ Read `docs/FORMAT.md` (Reactions on a page, the table `stoich` rule, the derived
 | `frontend/src/ui/stoich-panel.ts`, `styles/stoich.css` | the panel in row 2 of `.fc-workspace` |
 | `frontend/src/canvas/render/table.ts` | draws a `stoich` table live from `computeStoich` |
 | `frontend/src/engine/reactions-api.ts`, `app/reaction-commands.ts` | the typed route client and the Reaction menu commands |
+| `frontend/src/chem/reaction-roles.ts`, `ui/roles-dialog.ts` | Set Reaction Roles (0.6.0): `reactionRoleOps` moves changed ids between role lists, sets `explicit: true` and drops coefficients and `stoich` entries that no longer fit, in one transaction; `canTakeRole` (fragments, text, captions, groups, images, shapes, tables, never the arrow); the keyed roles dialog. Window-side, no engine route |
 
 ## Laws
 
 - **One reading of stoichiometry.** The engine's `stoich.py` and the window's `chem/stoich.ts` follow the same precedence: `scale_mmol` is the reference when present, else the limiting reagent's typed amount over its equiv, else the first amount; typed amounts beat typed equivalents. Never add a third computation; the renderer's own copy was deleted for disagreeing. Only typed values are stored, and the window's write rules (mass, volume or equiv replaces the other two; scale and the limiting reagent's amount replace each other) keep the two readings equal.
-- **Roles from geometry, kept when explicit.** Perception never touches a step with `explicit: true`; re-running keeps ids and writes nothing when equal. A change to a distance constant is a contract change in FORMAT.md.
+- **Roles from geometry, kept when explicit.** Perception never touches a step with `explicit: true` (set by Set Reaction Roles, an agent's `set-reaction-roles {role, objects}`, or a reaction file); re-running keeps ids and writes nothing when equal. A change to a distance constant is a contract change in FORMAT.md.
 - **Routes are transactions.** A changing route builds ops on a copy and applies them with `STORE.apply`, returning `{changed, tx, rev}` and broadcasting the tx with the caller's `client`; no change means `changed: false` and no undo step. Agents go through `_apply` with origin `agent`.
 - **Map numbers are atom data.** `Atom.map` and `Bond.reacting` are the only places mapping lives, so chained steps share the numbers of a shared structure.
 - **Exchange keeps what the format can carry.** Kekulise RXN, keep reaction SMILES aromatic, put conditions on RXN line 4, report what is dropped as a warning code.
