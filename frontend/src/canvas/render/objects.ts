@@ -7,6 +7,7 @@ import { shapeKind } from './shape';
 import { lineKind } from './line';
 import { tableKind } from './table';
 import { imageKind } from './image';
+import { tlcKind } from './tlc';
 import type { Box, V } from './geom';
 import type { NodeSpec } from './svg';
 
@@ -48,6 +49,7 @@ export const OBJECT_KINDS: Registry = {
   line: lineKind,
   table: tableKind,
   image: imageKind,
+  tlc: tlcKind,
 };
 
 export function kindDef(kind: string): ObjectKindDef<ObjectKind> | undefined {
