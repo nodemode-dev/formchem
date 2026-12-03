@@ -1,7 +1,7 @@
 import math
 
 from app.services import model
-from app.services.chem import DEFAULT_BOND_LENGTH, geometry, io, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, geometry, ids, io, perceive, warning
 from app.services.chem.reactions import ReactionError, fresh_id, used_ids
 
 GAP_BONDS = 1.0
@@ -138,6 +138,34 @@ def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, ori
     return {"objects": objects, "reaction": {"id": fresh_id(used, "r"), "steps": [step]}, "warnings": notes}
 
 
+def _same_key(frag: dict) -> str | None:
+    try:
+        return ids.smiles(ids.identifier_mol(perceive.prepare(frag).mol)) or None
+    except Exception:
+        return None
+
+
+def _joined_steps(steps: list[dict], frags: dict[str, dict]) -> tuple[list[dict], set[str]]:
+    out = [dict(s) for s in steps]
+    dropped: set[str] = set()
+    for k in range(1, len(out)):
+        made = {}
+        for i in out[k - 1].get("products") or []:
+            key = _same_key(frags[i]) if i in frags else None
+            if key:
+                made.setdefault(key, i)
+        joined = []
+        for i in out[k].get("reactants") or []:
+            key = _same_key(frags[i]) if i in frags and made else None
+            if key in made and made[key] != i:
+                dropped.add(i)
+                joined.append(made.pop(key))
+            else:
+                joined.append(i)
+        out[k]["reactants"] = joined
+    return out, dropped
+
+
 def layout_steps(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0),
                  used: set[str] | None = None) -> dict:
     used = used if used is not None else set()
@@ -152,7 +180,8 @@ def layout_steps(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGT
     x0, top = origin
     x, cy, row_bottom = x0, 0.0, top
     previous: list[str] = []
-    for roles in parsed.reactions:
+    reactions, dropped = _joined_steps(parsed.reactions, frags)
+    for roles in reactions:
         reactants = [frags[i] for i in roles.get("reactants") or [] if i in frags]
         products = [frags[i] for i in roles.get("products") or [] if i in frags]
         agents = [frags[i] for i in roles.get("agents") or [] if i in frags]
@@ -213,7 +242,7 @@ def layout_steps(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGT
         previous = [f["id"] for f in products]
     x = x0
     for f in parsed.fragments:
-        if f["id"] in placed:
+        if f["id"] in placed or f["id"] in dropped:
             continue
         b = p.box(f)
         _move(f, x - b[0], row_bottom - b[1])
@@ -221,6 +250,8 @@ def layout_steps(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGT
         objects.append(f)
     renamed = {}
     for f in parsed.fragments:
+        if f["id"] in dropped:
+            continue
         old = f["id"]
         _claim(f, used)
         renamed[old] = f["id"]
