@@ -21,6 +21,7 @@ import { registerExportCommands } from './export-commands';
 import { registerGridCommands } from './grid-commands';
 import { objectCommandDefs } from './object-commands';
 import { registerReactionCommands } from './reaction-commands';
+import { registerStandardiseCommand } from './standardise-command';
 
 export interface CanvasHosts { stage: HTMLElement; stageCol: HTMLElement }
 
@@ -62,6 +63,7 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   registerReactionCommands({ view, homeOpen });
   registerChemCommands({ host: view, homeOpen });
   registerExportCommands({ view, homeOpen, display });
+  registerStandardiseCommand({ host: view, homeOpen });
   onMarksView(() => view.setDisplay(display()));
 
   view.setDisplay(display());
