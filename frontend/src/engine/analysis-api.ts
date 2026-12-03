@@ -249,8 +249,8 @@ export const analysisApi = {
     return { tx: txOf(r.tx), count, kept: ids(r.kept), warnings: warningsOf(r.warnings) };
   },
 
-  async substructure(query: Fragment, targets: Record<Id, Fragment>, opts: { maxHits?: number; chirality?: boolean } = {}, signal?: AbortSignal): Promise<SubstructureResult> {
-    const body: Rec = { query, fragments: targets };
+  async substructure(query: Fragment | { smarts: string }, targets: Record<Id, Fragment>, opts: { maxHits?: number; chirality?: boolean } = {}, signal?: AbortSignal): Promise<SubstructureResult> {
+    const body: Rec = 'smarts' in query ? { smarts: query.smarts, fragments: targets } : { query, fragments: targets };
     if (opts.maxHits) body.max_hits = opts.maxHits;
     if (opts.chirality) body.chirality = true;
     const r = await post<Rec>(`${ANALYSIS}/substructure`, body, signal);
