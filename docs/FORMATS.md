@@ -120,6 +120,9 @@ Import codes (File > Open, File > Import, paste, `POST /api/chem/parse`):
 | `abbreviations_expanded` | info | abbreviations read as their full structures |
 | `inchi_normalised` | info | InChI normalised the tautomer or charges |
 | `bond_length_changed`, `reaction_layout` | info | routine layout notes |
+| `left_out` | warn | File > Import read only the first `limit` records; the count says how many were left out |
+| `pages_left_out` | warn | File > Import inserted only the first page with content of a drawing |
+| `pictures_left_out` | warn | pictures inside an embedded drawing could not be carried over |
 
 Export codes (File > Export, Copy As, `GET /api/documents/{id}/export`, `POST /api/chem/export`):
 
@@ -190,6 +193,16 @@ Body `text` and an optional `format`, `bond_length` and `origin`, as before 0.7.
 
 As before, plus `report` when the file was imported from another format; `warnings` (strings) stays and holds the report texts. Both also open `.svg`, `.png`, `.pdf` and `.eps` pictures that carry a FormChem drawing, and refuse one that does not with a 400 whose message says it "has no FormChem drawing inside".
 
+### POST /api/documents/import
+
+Reads a file for File > Import without opening it as a drawing: nothing is added to the open drawings, the recent list or the Imports folder.
+
+```json
+{ "path": "/Users/me/data/three.sdf", "bond_length": 14.4, "limit": 50 }
+```
+
+Send JSON with an absolute `path`, or a multipart field `file` with `?bond_length=&limit=` in the query. `bond_length` (1 to 500) is the target drawing's, so the structures arrive at its size; `limit` (1 to 1000, default 50) caps the records read. The answer is `{ "name", "format", "document", "media", "keep_style", "structures", "report", "warnings" }`: `document` is a document.json holding the structures laid out as a table, `media` the bytes of placed pictures of a `.fchem` file as data URLs, and `keep_style` says whether the window should keep the file's look (FormChem drawings and pictures) or use the target's (chemistry files). Chemistry files, `.fchem` files and pictures that carry a drawing are accepted, up to 50 MB; a relative or missing path is a 400. The window inserts the document through the clipboard's paste plan, as one undo step per file.
+
 ### POST /api/files/write
 
 The desktop window shows the native save dialog and asks the engine to write the file, because the window cannot.
@@ -209,7 +222,7 @@ Send `text` (written as UTF-8) or `base64`. The answer is `{ "path", "bytes" }`.
 ## The window
 
 - **File > Open** reads every format above, pictures that carry a drawing and `.fchem`. A file from another program opens as a new, unsaved drawing, with the import report.
-- **File > Import...** brings what one or more files hold into the drawing that is open, as one undo step.
+- **File > Import...** brings the structures, reactions and objects of one or more files (chemistry files, `.fchem` drawings and pictures that carry a drawing) into the drawing that is open, in free space to the right of or below what is there, selected, as one undo step per file, with the import report. An SD file brings at most 50 structures, laid out in a table, and the report says how many were left out; File > Open reads the whole file. Agents pass `path`.
 - **File > Export** has Export Picture... (the dialog: format, scope, resolution, background, scale, margin and "Keep the editable drawing inside the file", remembered between exports), Export as PNG..., SVG..., PDF..., EPS..., CDXML..., Molfile... and SMILES..., and Print.... In the desktop app each one shows the native save dialog (Each structure asks for a folder); in a browser it downloads.
 - **Edit > Copy As** writes SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, SVG, PNG or CDXML to the clipboard, and **Paste** reads every text format above. The clipboard is described in the wiki page Clipboard.
 - Agents run the same through `run_command`: `export-png`, `export-svg`, `export-pdf`, `export-eps`, `export-picture`, `export-cdxml`, `export-mol`, `export-smiles`, `print`, the `copy-*` commands and `paste-special`.

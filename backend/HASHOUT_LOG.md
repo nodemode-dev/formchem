@@ -24,6 +24,7 @@ backend/app/services/chem/   abbrev, convert, perceive, ids, mass, layout, io, d
                              stereo, superatom, hydrogens, query, search, v3000, markush, props, check, isotopes (analysis, 0.6.0)
                              layout_score, layout_refine (scored 2D layout, 0.7.0)
                              formats, report, writers, cdxio, rdfio, cml, stream, records, standardise, depict (formats, 0.7.0)
+backend/app/services/importers.py  also reads files for File > Import without opening them (read_for_insert, 0.7.0)
 backend/app/services/        also embedded_source.py (the drawing inside pictures), batch.py (convert, batch, descriptors,
                              render runners), pictures/ (fonts, svgdraw, pdf, eps: the picture writers), 0.7.0
 backend/app/routers/         also files (POST /api/files/write) and pictures (font subsets, PDF and EPS), 0.7.0
@@ -175,6 +176,7 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 129. The engine takes quick command state and lets the window decide · routers/commands.py state, execute
 130. Preferences, model and guide additions of 0.7.0 · routers/system.py PREF_SHAPES, services/model.py Grid, routers/mcp.py GUIDE
 131. The i18n scanner reads template placeholders and t() wrappers · setup/i18n_tool.py
+132. Import reads a file for insertion without opening it · routers/documents.py import_for_insert, services/importers.py read_for_insert
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -699,6 +701,10 @@ The mirrored catalogue's `enabled` flags lagged behind keyboard edits (the windo
 ## 131. The i18n scanner reads template placeholders and t() wrappers · _v0.7.0 (setup/i18n_tool.py EXPR, T_CALL, keep)
 
 The scanner skipped every string inside `${...}` of a template literal (how every HTML template passes text), lone lowercase words passed to `t()` and strings ending in a `{N}` placeholder, and it did not know the escaping wrappers `h()` and `x()`. It now visits placeholder expressions recursively, keeps every argument of `t()`, `h()` and `x()`, and no longer treats a closing `{N}` as code. The scan grew from 220 to 502 strings, 243 of them older than this version (Home, Help, About, Agents, Preferences, the stoichiometry and check panels, the find count). Some scanned strings are not UI text (MIME types, PNG chunk names, font keys) and belong in `NOT_TEXT`.
+
+## 132. Import reads a file for insertion without opening it · _v0.7.0 (routers/documents.py import_for_insert, _read_for_insert, _insert_number; services/importers.py read_for_insert, can_insert, grid, _left_out, INSERT_LIMIT, INSERT_MAX; services/chem/io.py)
+
+File > Import puts a file's contents into the drawing that is open, so the engine must read it without adding a document to the store, the recent list or the Imports folder. `POST /api/documents/import` takes JSON `{path, bond_length?, limit?}` (an absolute path, from the desktop dialog or an agent) or a multipart `file` with `?bond_length=&limit=` (the browser; the upload lives in a temporary folder), needs the window key, and answers `{name, format, document, media, keep_style, structures, report, warnings}`. It refuses relative or missing paths, kinds outside the import list plus `.fchem` and the four picture kinds, and files over 50 MB. `read_for_insert` sends chemistry files to `import_file` with the target drawing's bond length and at most `limit` records (default 50, at most 1000), `.fchem` files to `package.read` (media come back as data URLs up to 16 MB, the same carrier the clipboard uses) and pictures to `embedded_source.open_picture`. Only the first page with content is inserted (`pages_left_out`), and pictures inside an embedded drawing cannot come along (`pictures_left_out`), both warn. Inserted structures are laid out by `grid()` as a table (column widths and row heights from what they hold, as many columns as fit the page width), while File > Open keeps the old row flow. `_left_out` replaces io's `truncated` item with `left_out` (warn, count = records left out): "Inserted 50 of 120 structures; 70 were left out. Use File > Open to open the whole file as a drawing of its own."; io's SD reader now gives that count. `keep_style` is false for chemistry files (they take the target's style, as pasted SMILES does) and true for drawings and pictures. A plain picture without a drawing is refused; Insert > Image places pictures.
 
 ## Not verified at 0.7.0
 

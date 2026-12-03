@@ -21,7 +21,7 @@ File > Open (or dropping a file on Home) reads:
 
 A file from another program opens as a new, unsaved drawing at your drawing's bond length. When anything was lost or changed on the way in, a short note appears ("opened with notes", or how many things changed) with **Details**: a panel that lists each item with its count, such as text whose fonts were approximated, a record that could not be read, or stereocentres of unknown configuration. Nothing in the file on disk changes; save the drawing to keep it as a `.fchem` file.
 
-**File > Import...** brings what one or more files hold into the drawing you have open, as one undo step, instead of opening each as a drawing of its own.
+**File > Import...** brings one or more files into the drawing you have open instead of opening each as a drawing of its own: chemistry files, `.fchem` drawings and pictures that carry a drawing. Each file lands in free space to the right of or below what is already there, at your drawing's bond length, selected, and is one undo step. An SD file brings at most 50 structures, laid out in a table, and the note ("imported with notes") says how many were left out; File > Open reads the whole file. Only the first page of a drawing with several pages comes in.
 
 ## Exporting pictures
 

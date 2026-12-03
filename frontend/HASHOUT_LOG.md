@@ -42,7 +42,8 @@ public/                     favicon.svg, manifest.webmanifest, splash.html
 index.html                  pre-paint script: theme, overlay title bar, native menus, dock reservation
 src/canvas/                 also dark-page.ts, grid.ts, grid-layer.ts, tools/scale.ts (0.7.0)
 src/app/                    also save-file.ts, embedded-source.ts, picture.ts, print.ts, export-commands.ts, grid-commands.ts,
-                            clip-data.ts, clip-formats.ts, clip-system.ts, clip-picture.ts, clipboard.ts, standardise-command.ts (0.7.0)
+                            clip-data.ts, clip-formats.ts, clip-system.ts, clip-picture.ts, clipboard.ts, standardise-command.ts,
+                            import-files.ts (0.7.0)
 src/engine/standardise-api.ts  the client of /api/analysis/standardise (0.7.0)
 src/ui/                     also scale-dialog.ts, grid-dialog.ts, export-dialog.ts, import-report.ts, paste-special-dialog.ts,
                             standardise-dialog.ts (0.7.0)
@@ -238,7 +239,7 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 182. Command state reaches the engine within 120 ms · app/catalogue.ts mirrorCatalogue
 183. Standardise: a client, a dialog with a preview and one command · engine/standardise-api.ts, ui/standardise-dialog.ts, app/standardise-command.ts
 184. Duplicate goes through the paste plan · app/canvas-commands.ts
-185. File > Import inserts files into the open drawing · app/commands-shell.ts import
+185. File > Import inserts files into the open drawing · app/import-files.ts mountImport, freeSpot; app/clipboard.ts insert; app/commands-shell.ts import
 186. Stylesheets, icons and strings of 0.7.0 · styles/clipboard.css, styles/standardise.css, styles/print.css, ui/icons.ts, index.html
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
@@ -977,9 +978,9 @@ Structure > Standardise... (after Check Structure) opens a checklist of the step
 
 Duplicate now runs `extractClip` and `pastePlan` with a 10 pt offset, so the copy keeps stereo groups, R-groups, expansions and reaction steps with remapped ids. The older `duplicateSelection` in canvas/tools/select.ts still serves Alt-drag and drops fragment-level data; it is worth moving onto the plan.
 
-## 185. File > Import inserts files into the open drawing · _v0.7.0 (app/commands-shell.ts import)
+## 185. File > Import inserts files into the open drawing · _v0.7.0 (app/import-files.ts mountImport, freeSpot; app/clipboard.ts insert, insertDrawing; app/documents.ts dialogOpenPaths; app/commands-shell.ts import; ui/import-report.ts)
 
-File > Import... brings what one or more files hold into the drawing that is open, as one undo step, instead of opening each file as a drawing of its own. It was built in parallel with this log; at a2c81f6 `import` was still a placeholder in commands-shell.ts, so the module, its symbols and its decisions are recorded by the agent that built it.
+File > Import... (`import {path?}`) picks one or more files (the Open list: `OPEN_EXTENSIONS` in the desktop dialog through `dialogOpenPaths(multiple, title)` in app/documents.ts, `STRUCTURE_ACCEPT` in the browser), asks the engine to read each one without opening it (`POST /api/documents/import`, backend log 132) and inserts it into the active drawing, a new one only when none is open, through the clipboard's paste plan: `ClipboardApi.insert(clip, {label, keepStyle, spot, alsoSelect})` gives fresh ids, carries expansions, media and reactions, and keeps earlier plans of the same run selected. Each file is one undo step ("Import [name]"), and everything a run brought in stays selected and is revealed. app/import-files.ts `freeSpot()` places a file to the right of the page content (top aligned) when it fits inside the page margins, else below it, else at the first free spot found in bond-length steps with a two-bond gap to every object box, else below the content past the page bottom (the drawing grows; nothing overlaps); auto-size pages always take the right. Chemistry files take the target drawing's style, as pasted SMILES does; `.fchem` files and pictures keep theirs per object, as a native paste does. The import report shows with "imported with notes". There is no shortcut, because Ctrl+Shift+I opens the browser and webview inspector. The `later()` placeholder and the last 0.7.0 LATER text are gone.
 
 ## 186. Stylesheets, icons and strings of 0.7.0 · _v0.7.0 (styles/clipboard.css, styles/standardise.css, styles/print.css, index.html, ui/icons.ts, i18n/keys)
 
@@ -999,4 +1000,4 @@ The macOS native menu with the new Structure, View and Analysis items and Export
 
 ## Not verified at 0.7.0
 
-No macOS build was made, so none of the macOS paths ran: the one-folder engine in `Contents/Resources/engine` and the launch time against the old 30 seconds, `tauri dev` finding `target/debug/engine`, the dark page in WKWebView (the design avoids WebKit's known gap, but nobody has looked), the native menu with Scale, Grid, Dark Page, Export, Copy As and Paste Special, the predefined Cut, Copy, Paste and Select All, the native save and folder dialogs with `/api/files/write`, `print_window`, PNG rasterising of a data-URI font SVG in WebKit, and the clipboard in WKWebView. Windows WebView2, Firefox and touch widths were not run, nor Ctrl+Alt+= where AltGr types a character. Scaling of images, TLC plates, tables, brackets and orbitals ran only through code shared with the 0.5.0 handles. `cargo check` passed on Linux with a placeholder sidecar. Everything else in entries 149 to 186 was exercised in the built window served by the engine in headless Chromium under 4x CPU throttling, with state read back from the engine and a MutationObserver showing no live container rebuilt.
+No macOS build was made, so none of the macOS paths ran: the one-folder engine in `Contents/Resources/engine` and the launch time against the old 30 seconds, `tauri dev` finding `target/debug/engine`, the dark page in WKWebView (the design avoids WebKit's known gap, but nobody has looked), the native menu with Scale, Grid, Dark Page, Export, Copy As and Paste Special, the predefined Cut, Copy, Paste and Select All, the native save and folder dialogs with `/api/files/write`, the multi-file open dialog of File > Import, `print_window`, PNG rasterising of a data-URI font SVG in WebKit, and the clipboard in WKWebView. Windows WebView2, Firefox and touch widths were not run, nor Ctrl+Alt+= where AltGr types a character. Scaling of images, TLC plates, tables, brackets and orbitals ran only through code shared with the 0.5.0 handles. `cargo check` passed on Linux with a placeholder sidecar. Everything else in entries 149 to 186 was exercised in the built window served by the engine in headless Chromium under 4x CPU throttling, with state read back from the engine and a MutationObserver showing no live container rebuilt.
