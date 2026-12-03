@@ -211,7 +211,7 @@ class Store:
             s = self.add(doc, dirty=True)
             _remember(p)
             await self._announce("opened", s)
-            return {**self.info(s), "imported": str(p), "warnings": warnings}
+            return {**self.info(s), "imported": str(p), "warnings": warnings, "report": doc["meta"]["imported"].get("report", [])}
         if embedded_source.can_open(p):
             try:
                 doc, warnings = await asyncio.to_thread(embedded_source.open_picture, p)

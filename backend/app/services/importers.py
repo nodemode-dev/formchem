@@ -12,6 +12,10 @@ FORMATS = {
     ".sdf": "SD file",
     ".sd": "SD file",
     ".rxn": "MDL reaction file",
+    ".rdf": "RD file",
+    ".rd": "RD file",
+    ".sma": "SMARTS",
+    ".smarts": "SMARTS",
     ".smi": "SMILES",
     ".smiles": "SMILES",
     ".cxsmi": "CXSMILES",
@@ -40,12 +44,6 @@ def _parser():
     except Exception as exc:
         raise ImportFailed(f"The chemistry service is not available, so FormChem cannot read this file yet ({exc}).") from exc
     return read_file
-
-
-def _warning_text(w: object) -> str:
-    if isinstance(w, dict):
-        return str(w.get("text") or w.get("code") or "")
-    return str(w)
 
 
 def _locale() -> str | None:
@@ -170,20 +168,57 @@ def place(frags: list[dict], page: dict, bond_length: float) -> None:
         top += height + gap
 
 
-def _reaction(doc: dict, page: dict, result: object, bond_length: float, ids: _Ids, warnings: list[str], source: Path) -> bool:
+def _reaction(doc: dict, page: dict, result: object, bond_length: float, ids: _Ids, warnings: list, source: Path) -> bool:
     margin = float(page.get("margins", 36))
+    reactions = getattr(result, "reactions", None) or [result.reaction]
     try:
-        from app.services.chem import scheme
-        comment = scheme.rxn_comment(source.read_text(encoding="utf-8", errors="replace")) if source.suffix.lower() == ".rxn" else ""
-        found = scheme.layout(result, bond_length, (margin, margin), ids.used, comment)
+        from app.services.chem import reactions as rx, scheme
+        if len(reactions) > 1:
+            found = scheme.layout_steps(result, bond_length, (margin, margin), ids.used)
+            steps = found["steps"]
+        else:
+            comment = str(reactions[0].get("conditions") or "")
+            if not comment and source.suffix.lower() == ".rxn":
+                comment = scheme.rxn_comment(source.read_text(encoding="utf-8", errors="replace"))
+            found = scheme.layout(result, bond_length, (margin, margin), ids.used, comment)
+            steps = found["reaction"]["steps"]
     except Exception as exc:
-        warnings.append(f"the reaction could not be laid out, so its structures are placed in rows ({exc})")
+        warnings.append({"code": "reaction_layout", "text": f"The reaction could not be laid out, so its structures are placed in rows ({exc})."})
         return False
     for obj in found["objects"]:
         doc["objects"][obj["id"]] = obj
         page["order"].append(obj["id"])
-    page["reactions"] = [found["reaction"]]
-    warnings[:] = [t for t in (_warning_text(w) for w in found["warnings"]) if t]
+    page["reactions"] = [{"id": rx.fresh_id(ids.used, "r"), "steps": steps}]
+    grouped, _ = rx.perceive_page(doc, page, ids.used)
+    if grouped:
+        page["reactions"] = grouped
+    warnings[:] = list(found["warnings"])
+    return True
+
+
+def _drawing(doc: dict, page: dict, result: object, ids: _Ids, warnings: list) -> bool:
+    texts: list[str] = []
+    frags = [f for f in (normalise_fragment(raw, ids, texts) for raw in result.fragments if isinstance(raw, dict)) if f is not None]
+    warnings.extend({"code": "bad_bond", "text": t} for t in texts)
+    for f in frags:
+        doc["objects"][f["id"]] = f
+        page["order"].append(f["id"])
+    for obj in getattr(result, "objects", None) or []:
+        if not isinstance(obj, dict):
+            continue
+        rec = copy.deepcopy(obj)
+        rec["id"] = ids.claim(obj.get("id"), "o")
+        doc["objects"][rec["id"]] = rec
+        page["order"].append(rec["id"])
+    if not page["order"]:
+        return False
+    try:
+        from app.services.chem import reactions as rx
+        found, _ = rx.perceive_page(doc, page, ids.used)
+    except Exception:
+        found = []
+    if found:
+        page["reactions"] = found
     return True
 
 
@@ -205,17 +240,24 @@ def import_file(path: str | Path) -> tuple[dict, list[str]]:
         raise ImportFailed(f"Could not read {p.name}: the chemistry service returned no structures.")
     page = doc["pages"][0]
     ids = _Ids({doc["id"], page["id"]})
-    warnings: list[str] = [t for t in (_warning_text(w) for w in getattr(result, "warnings", None) or []) if t]
-    if not (getattr(result, "reaction", None) and _reaction(doc, page, result, bond_length, ids, warnings, p)):
-        frags = [f for f in (normalise_fragment(raw, ids, warnings) for raw in parsed if isinstance(raw, dict)) if f is not None]
+    warnings: list = list(getattr(result, "warnings", None) or [])
+    if getattr(result, "objects", None):
+        if not _drawing(doc, page, result, ids, warnings):
+            raise ImportFailed(f"{p.name} holds nothing FormChem can draw.")
+    elif not (getattr(result, "reaction", None) and _reaction(doc, page, result, bond_length, ids, warnings, p)):
+        texts: list[str] = []
+        frags = [f for f in (normalise_fragment(raw, ids, texts) for raw in parsed if isinstance(raw, dict)) if f is not None]
+        warnings.extend({"code": "bad_bond", "text": t} for t in texts)
         if not frags:
             raise ImportFailed(f"{p.name} holds no structures FormChem can draw.")
         place(frags, page, bond_length)
         for f in frags:
             doc["objects"][f["id"]] = f
             page["order"].append(f["id"])
-    doc["meta"]["imported"] = {"name": p.name, "format": FORMATS[p.suffix.lower()]}
+    from app.services.chem import report
+    items = report.collect(w if isinstance(w, dict) else {"code": "note", "text": str(w)} for w in warnings)
+    doc["meta"]["imported"] = {"name": p.name, "format": FORMATS[p.suffix.lower()], "report": items}
     errors = model.validate(doc)
     if errors:
         raise ImportFailed(f"{p.name} could not be turned into a FormChem drawing: {errors[0]}.")
-    return doc, warnings
+    return doc, report.lines(items)
