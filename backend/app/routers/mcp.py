@@ -28,7 +28,7 @@ LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
 INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, running on this computer; the person watches it in the FormChem window. "
                 "get_context (or list_open_documents) lists the drawings open (id, title, path, unsaved changes, revision, fragments, formula). "
                 "Draw directly: draw_from_smiles {smiles} (reaction SMILES draws a scheme) and draw_from_molfile {molfile} lay a structure out and place it clear of the page content as one undo step, "
-                "and answer with the new ids, SMILES, InChIKey, formula, warnings and a picture. Check your work with render (a PNG or SVG of objects, the selection or the page, drawn by the window's own renderer when it is open), "
+                "and answer with the new ids, SMILES, InChIKey, formula, warnings and a picture; draw_from_name {name} does the same for a chemical name read offline, and name_structure names what is drawn. Check your work with render (a PNG or SVG of objects, the selection or the page, drawn by the window's own renderer when it is open), "
                 "get_structure (SMILES, CXSMILES, InChI, InChIKey, molfile, formula, masses) and validate (the structure check). new_document, open_document, save_document and close_document handle drawings; "
                 "convert and batch_convert convert files with the same code as ./formchem convert and batch. "
                 "The window's own commands stay reachable through list_commands and run_command; reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and analysis tools "
@@ -38,7 +38,7 @@ INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, r
                 "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
 WORKFLOW = [
     "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
-    "2. draw_from_smiles {smiles} or draw_from_molfile {molfile} -> new object ids, structure and a picture (one undo step); new_document, open_document {path}, save_document, close_document",
+    "2. draw_from_smiles {smiles}, draw_from_name {name} or draw_from_molfile {molfile} -> new object ids, structure and a picture (one undo step); new_document, open_document {path}, save_document, close_document",
     "3. edit by id: get_atoms -> atom and bond ids; add_atom, add_bond, set_charge, set_atom, set_stereo, replace_substructure, delete, move, scale, align, clean_layout, "
     "add_arrow, add_text, add_reaction (one undo step each)",
     "4. check: render {ids | scope} -> picture; get_structure {object} -> SMILES, InChIKey, molfile; validate -> issues by atom and bond id",
@@ -69,6 +69,8 @@ Every change an agent makes is one undo step, so the person undoes a whole call 
 - get_context: app, version, whether a window is open, whether agents are allowed, the documents open in the window (id, title, path, unsaved changes, revision, fragment count, formula), the size of the command catalogue and your last handoff. Call it first.
 - draw_from_smiles {{smiles, doc?, x?, y?, name?}}: draws SMILES, CXSMILES or reaction SMILES (a scheme with arrow and plus signs) with the scored 2D layout, as one undo step. x and y place the top-left corner in points; left out, FormChem finds free space. Returns ids, structure and a picture.
 - draw_from_molfile {{molfile, doc?, x?, y?}}: draws a V2000 or V3000 molfile (or SD records), keeping its coordinates, as one undo step. Returns ids, structure and a picture.
+- draw_from_name {{name, doc?, x?, y?, label?}}: draws the structure of a chemical name read offline (FormChem's dictionary of common names, then its systematic name parser), as one undo step. Returns ids, structure and a picture, plus the method, confidence, engine and version of the reading; a name it cannot read is refused with the character where reading stopped.
+- name_structure {{smiles? | doc?, object? | selection?}}: the common name and the round-trip-checked systematic name of each structure, each with its method, confidence, engine and version, or the reason there is none. Read only.
 - render {{doc?, scope?, ids?, format?, width?, height?, dpi?}}: a PNG (image) or SVG (text) of objects, the selection or the page, and which renderer drew it. Read only.
 - get_structure {{doc?, object? | selection?}}: SMILES, CXSMILES, InChI, InChIKey, molfile (V3000 only when needed), formula, average and monoisotopic mass, m/z and elemental analysis per fragment. Read only.
 - validate {{doc?, object?}}: the structure check (valence, charges, undefined stereo, overlaps, wedges, isotopes, query features, R-groups) with a valid verdict; check_structure is the same check under its older name. Read only.
@@ -152,6 +154,22 @@ TOOLS = [
           "(laid out when it has none), placed in free space right of or below what is on the page, as one undo step. With no drawing open it makes one. Returns ids, SMILES, InChIKey, formula, warnings and a picture.",
           {"molfile": {"type": "string", "description": "Molfile or SD text, with its line breaks"}, "doc": _DOC,
            "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"}}, ["molfile"]),
+    _tool("draw_from_name", "Draws the structure of a chemical name in a drawing, read offline by FormChem: a common name from its dictionary (aspirin, caffeine, THF, L-alanine, Taxol) "
+          "or a systematic IUPAC name for the common classes (2,2,4-trimethylpentane, (2R)-butan-2-ol, ethyl propanoate, N,N-dimethylpropan-1-amine, pyridine-3-carboxylic acid). "
+          "Laid out with the scored 2D layout and placed in free space right of or below what is on the page, as one undo step; with no drawing open it makes one. "
+          "Returns the new ids, SMILES, InChIKey, formula and a picture, plus how the name was read: method (dictionary or systematic parser), confidence (high, or medium when "
+          "a locant had to be assumed, with the assumption in the notes), engine and version. A name it cannot read is refused with the character where reading stopped; "
+          "inverted index names and D-/L- outside the dictionary are refused too. Prefer draw_from_smiles when you know the SMILES.",
+          {"name": {"type": "string", "description": "Chemical name, such as aspirin or 2-methylpropan-1-ol (up to 300 characters)"}, "doc": _DOC,
+           "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"},
+           "label": {"type": "string", "description": "Name given to the new structure; default the name read"}}, ["name"]),
+    _tool("name_structure", "Names structures without changing anything: for SMILES, one object (a fragment or group), the person's selection in the window, or every fragment of a drawing. "
+          "Each answer lists the common name from FormChem's dictionary when there is one and the systematic IUPAC name from FormChem's rule-based namer, which is only given "
+          "when it reads back to the same structure (same InChIKey); otherwise no name and the reason (for example salts, unlisted ring systems, stereo outside the parent chain). "
+          "Every name carries its method, confidence, engine and version.",
+          {"smiles": {"type": "string", "description": "SMILES to name instead of a drawing"}, "doc": _DOC,
+           "object": {"type": "string", "description": "A fragment or group id; left out: every fragment"},
+           "selection": {"type": "boolean", "description": "True: the fragments the person has selected in the FormChem window"}}, read=True),
     _tool("get_structure", "The structures of a drawing in machine form: SMILES, CXSMILES, InChI, InChIKey, a molfile (V2000, or V3000 when the structure needs it), formula, average and monoisotopic mass, m/z of "
           "charged structures and elemental analysis, per fragment. For one object (a fragment or a group), the person's selection in the window (selection true) or every fragment. Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; left out: every fragment"},
@@ -309,7 +327,7 @@ TOOLS = [
 ]
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
-            "draw_from_smiles", "draw_from_molfile", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
+            "draw_from_smiles", "draw_from_molfile", "draw_from_name", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
             "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction"}
 
 
@@ -742,6 +760,74 @@ async def t_draw_from_molfile(a: Agent, args: dict) -> dict:
     if "M  END" not in text and "M END" not in text:
         raise ToolError("Give molfile, the whole text of a V2000 or V3000 molfile (or SD record) ending in M  END, with its line breaks.")
     return await _draw(a, args, text, "sdf" if "$$$$" in text else "molfile", "Draw from Molfile", "molfile")
+
+
+async def t_draw_from_name(a: Agent, args: dict) -> dict:
+    from app.services import names as name_engines
+    text = str(args.get("name") or "").strip()
+    if not text:
+        raise ToolError("Give name, such as aspirin or 2-methylpropan-1-ol.")
+    if len(text) > 300:
+        raise ToolError("Names longer than 300 characters are not read; use draw_from_smiles.")
+    found = await asyncio.to_thread(name_engines.engine().to_structure, text)
+    if not found.ok:
+        why = found.error["text"] if found.error else "no structure"
+        raise ToolError(f"Could not read the name: {why} Check the spelling and locants, or use draw_from_smiles.")
+    out = await _draw(a, {**args, "name": str(args.get("label") or text)}, found.smiles, "smiles", "Draw from Name", "structure")
+    how = {k: v for k, v in found.as_dict().items() if k in ("smiles", "inchikey", "confidence", "method", "engine", "version", "warnings")}
+    head = (f"Read \"{text}\" by {found.method} ({found.confidence} confidence, {found.engine} names {found.version}) as {found.smiles}. "
+            + "".join(f"Note: {w['text']} " for w in found.warnings[:4]))
+    if not out.get("isError"):
+        out["content"][0]["text"] = head + out["content"][0]["text"]
+        out.setdefault("structuredContent", {})["read"] = how
+    return out
+
+
+async def t_name_structure(a: Agent, args: dict) -> dict:
+    from rdkit import Chem
+    from app.routers.names import name_mol
+    from app.services import agent_out
+    from app.services.store import STORE
+    smiles = str(args.get("smiles") or "").strip()
+    rows = []
+    doc_id = None
+    if smiles:
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            raise ToolError("smiles is not a valid SMILES.")
+        rows.append({"id": None, "smiles": smiles, **await asyncio.to_thread(name_mol, mol)})
+    else:
+        doc_id, _ = await _doc_id(args)
+        with STORE.get(doc_id).lock:
+            doc = copy.deepcopy(STORE.get(doc_id).doc)
+        objects = doc.get("objects") or {}
+        wanted = str(args.get("object") or "").strip()
+        if args.get("selection") is True:
+            try:
+                found = await agent_out.selection(doc_id)
+            except agent_out.RenderError as exc:
+                raise ToolError(str(exc)) from None
+            frags = agent_out.fragments_in(doc, list(found.get("ids") or [])) if found.get("doc") == doc_id else []
+        elif wanted:
+            if wanted not in objects:
+                raise ToolError(f"{wanted} is not an object of {doc_id}.")
+            frags = agent_out.fragments_in(doc, [wanted])
+        else:
+            frags = [k for k, o in objects.items() if isinstance(o, dict) and o.get("kind") == "fragment" and o.get("atoms")]
+        if not frags:
+            raise ToolError("There is no structure there. draw_from_smiles or draw_from_name draws one.")
+        for r in await asyncio.to_thread(agent_out.full_structures, doc_id, frags[:STRUCTURE_ROWS]):
+            mol = Chem.MolFromSmiles(r["smiles"]) if r.get("smiles") else None
+            named = await asyncio.to_thread(name_mol, mol) if mol is not None else {"names": [], "reason": "The fragment has no SMILES (labels or query features)."}
+            rows.append({"id": r["id"], "smiles": r.get("smiles"), **named})
+    lines = []
+    for r in rows:
+        head = f"{r['id']}: " if r["id"] else ""
+        if r.get("names"):
+            lines.append(head + "; ".join(f"{n['text']} ({n['kind']}, {n['method']}, {n['confidence']})" for n in r["names"]) + f" [{r.get('engine')} {r.get('version')}]")
+        else:
+            lines.append(head + f"no name: {r.get('reason') or 'unsupported'}")
+    return _ok("\n".join(lines), {"doc": doc_id, "structures": rows})
 
 
 def _param_line(c: dict) -> str:
