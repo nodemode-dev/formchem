@@ -12,7 +12,7 @@ import { request } from '../io/api';
 import { copyText, anyDialogOpen } from '../ui/dialogs';
 import { flashHint } from '../ui/status';
 import { toast } from '../ui/toast';
-import { clipFragments, clipMeta, extractClip, fragmentsDoc, pastePlan, readClip, CLIP_MIME, type MediaMap } from './clip-data';
+import { clipFragments, clipMeta, extractClip, fragmentsDoc, pastePlan, readClip, CLIP_MIME, type MediaMap, type PastePlan } from './clip-data';
 import { clipText, isReactionClip, looksLikeName, looksLikeSmarts, parseClipText, plainText, type TextFormat } from './clip-formats';
 import { clipPng, clipSvg, sourceOfPicture } from './clip-picture';
 import {
@@ -35,10 +35,20 @@ export interface ClipboardDeps {
   createOptions(): { preset?: string; style?: StyleOverride };
 }
 
+export interface InsertOptions {
+  label: string;
+  keepStyle: boolean;
+  spot?: (doc: FormChemDocument, page: Page, clip: FormChemDocument) => Point;
+  alsoSelect?: PastePlan[];
+}
+
+export interface Inserted { client: DocumentClient; plan: PastePlan }
+
 export interface ClipboardApi {
   copy(e?: ClipboardEvent): Promise<boolean>;
   cut(e?: ClipboardEvent): Promise<boolean>;
   paste(e?: ClipboardEvent): Promise<boolean>;
+  insert(clip: FormChemDocument, opts: InsertOptions): Promise<Inserted | null>;
   canCopy(): boolean;
   canCut(): boolean;
   canPaste(): boolean;
@@ -257,28 +267,33 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
     return out;
   };
 
-  const insertDrawing = async (clip: FormChemDocument, keepStyle: boolean, label: string): Promise<boolean> => {
+  const insertDrawing = async (clip: FormChemDocument, keepStyle: boolean, label: string, opts: Partial<InsertOptions> = {}): Promise<Inserted | null> => {
     const client = await target();
-    if (!client) return false;
+    if (!client) return null;
     const page = pageOf(client);
-    if (!page) { toast(t('The drawing has no page to insert into.'), 'error'); return false; }
-    let at = placement(client, page);
-    const key = `${clip.id}|${client.id}|${at[0].toFixed(1)},${at[1].toFixed(1)}`;
-    cascade = cascade.key === key ? { key, n: cascade.n + 1 } : { key, n: 0 };
-    if (cascade.n) at = [at[0] + CASCADE * cascade.n, at[1] + CASCADE * cascade.n];
+    if (!page) { toast(t('The drawing has no page to insert into.'), 'error'); return null; }
+    let at: Point;
+    if (opts.spot) at = opts.spot(client.doc, page, clip);
+    else {
+      at = placement(client, page);
+      const key = `${clip.id}|${client.id}|${at[0].toFixed(1)},${at[1].toFixed(1)}`;
+      cascade = cascade.key === key ? { key, n: cascade.n + 1 } : { key, n: 0 };
+      if (cascade.n) at = [at[0] + CASCADE * cascade.n, at[1] + CASCADE * cascade.n];
+    }
     const media = clip.media && Object.keys(clip.media).length ? await resolveMedia(clip, client) : {};
     const plan = pastePlan(client.doc, page.id, clip, { at, keepStyle, media });
-    if (!plan) { toast(t('There was nothing to paste.'), 'error'); return false; }
+    if (!plan) { toast(t('There was nothing to paste.'), 'error'); return null; }
     let errors: string[] = [];
     const off = client.on((e) => { if (e.type === 'rejected') errors = e.errors; });
     const tx = client.commit(label, plan.ops);
     off();
-    if (!tx) { toast(`${t('Could not paste')}: ${errors[0] ?? ''}`, 'error'); return false; }
+    if (!tx) { toast(`${opts.spot ? t('Could not insert') : t('Could not paste')}: ${errors[0] ?? ''}`, 'error'); return null; }
     if (view.client === client) {
-      view.setSelection(makeSelection(plan.atoms, plan.bonds, plan.objects));
+      const all = [...(opts.alsoSelect ?? []), plan];
+      view.setSelection(makeSelection(all.flatMap((p) => p.atoms), all.flatMap((p) => p.bonds), all.flatMap((p) => p.objects)));
       view.focus();
     }
-    return true;
+    return { client, plan };
   };
 
   const insertImage = async (blob: Blob): Promise<boolean> => {
@@ -299,8 +314,8 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
 
   const run = async (payload: Payload): Promise<boolean> => {
     if (payload.kind === 'image') return insertImage(payload.blob);
-    if (payload.kind === 'text') return insertDrawing(textDoc(payload.text), false, t('Paste Text'));
-    const ok = await insertDrawing(payload.doc, payload.keepStyle, t('Paste'));
+    if (payload.kind === 'text') return !!(await insertDrawing(textDoc(payload.text), false, t('Paste Text')));
+    const ok = !!(await insertDrawing(payload.doc, payload.keepStyle, t('Paste')));
     if (ok) {
       const note = payload.notes[0];
       flashHint(`${t('Pasted')}: ${describeDrawing(payload.doc)}${payload.format !== 'formchem' ? ` (${formatName(payload.format)})` : ''}`);
@@ -442,6 +457,7 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
     copy,
     cut,
     paste,
+    insert: (clip, opts) => insertDrawing(clip, opts.keepStyle, opts.label, opts),
     canCopy: open,
     canCut: () => open() && !isEmpty(view.selection()),
     canPaste: () => !deps.homeOpen(),
