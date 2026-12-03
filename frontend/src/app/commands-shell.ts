@@ -126,8 +126,8 @@ const LATER: Record<string, string> = {
   '0.13.0': 'Arrives in 0.13.0 with the demos',
 };
 
-function later(id: string, label: string, group: string, version: string, icon?: string): CommandDef {
-  const when = LATER[version] ?? `Arrives in ${version}`;
+function later(id: string, label: string, group: string, version: string, icon?: string, note?: string): CommandDef {
+  const when = note ?? LATER[version] ?? `Arrives in ${version}`;
   const def: CommandDef = { id, label: () => t(label), group, when, description: when, enabled: () => false, run: () => undefined };
   if (icon) def.icon = icon;
   return def;
@@ -171,10 +171,10 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('copy-svg', 'Copy as SVG', 'Edit', '0.7.0'),
     { id: 'paste', label: () => t('Paste'), group: 'Edit', icon: 'paste', when: 'A text field has focus', enabled: () => !!focusedField(), run: fieldOr('paste', deps.paste) },
     { id: 'select-all', label: () => t('Select All'), group: 'Edit', keys: ['Mod+A'], icon: 'selectAll', run: () => (fieldSelectAll() ? undefined : deps.selectAll()) },
-    later('find', 'Find...', 'Edit', '0.5.0', 'find'),
+    later('find', 'Find...', 'Edit', '0.11.0', 'find', 'Arrives in 0.11.0 with structure search'),
 
     { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', checked: () => deps.gridOn?.() ?? true, run: () => deps.showGrid() },
-    later('show-rulers', 'Show Rulers', 'View', '0.5.0', 'ruler'),
+    later('show-rulers', 'Show Rulers', 'View', '0.12.0', 'ruler', 'Arrives in 0.12.0 with page layout'),
     { id: 'toggle-analysis', label: () => t('Analysis Panel'), group: 'View', icon: 'panelProps', checked: () => deps.analysisOpen(), run: () => deps.toggleAnalysis() },
     { id: 'show-stoichiometry', label: () => t('Stoichiometry Panel'), group: 'View', icon: 'table', checked: () => deps.stoichOpen(), run: () => deps.toggleStoich() },
     { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', checked: () => deps.terminalOpen?.() ?? false, run: () => deps.terminal() },
