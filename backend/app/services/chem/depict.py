@@ -22,7 +22,7 @@ class Style:
     line_width: float = 0.6
     bond_spacing: float = 0.18
     font_size: float = 10.0
-    label_padding: float = 0.16
+    label_padding: float = 0.08
     padding: float = 0.06
 
 
