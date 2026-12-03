@@ -1,5 +1,6 @@
 import type { TlcObject, TlcSpot } from '../../engine/model';
 import { fmt, union, type Box } from './geom';
+import { measure } from './measure';
 import type { ObjectCtx, ObjectKindDef, ObjectView } from './objects';
 import { label } from './paint';
 import type { Attrs, NodeSpec } from './svg';
@@ -74,21 +75,31 @@ function tlcView(obj: TlcObject, ctx: ObjectCtx): ObjectView {
   const boxes: Box[] = [{ x: x - lw / 2, y: y - lw / 2, w: w + lw, h: h + lw }];
   const font = ctx.style.caption_font;
   const tick = Math.min(2, lay.laneW * 0.2);
+  const rfSize = font.size * 0.6;
+  const margin = new Set<string>();
+  const rfLabel = (text: string, at: readonly [number, number]): void => {
+    const lab = label(text, at, font, rfSize, c, 'start', { cls: 'fc-text fc-rf' });
+    specs.push(lab.spec);
+    boxes.push(lab);
+  };
   obj.lanes.forEach((lane, i) => {
     const lx = lay.laneX[i];
     specs.push(ln(lx, lay.originY - tick, lx, lay.originY + tick));
     for (const spot of lane.spots) {
       const s = spotGeom(spot, lx, lay);
       specs.push(...spotSpecs(obj, spot, s, ctx));
-      if (obj.show_rf) {
-        const size = font.size * 0.7;
-        const lab = label(spot.rf.toFixed(2), [s.cx + s.rx + 1.2, s.cy + size * 0.35], font, size, c);
-        specs.push(lab.spec);
-        boxes.push(lab);
+      if (!obj.show_rf) continue;
+      const text = spot.rf.toFixed(2);
+      const room = lay.laneW / 2 - s.rx - 1;
+      if (measure.width(text, rfSize, font.family) <= room) rfLabel(text, [s.cx + s.rx + 0.8, s.cy + rfSize * 0.35]);
+      else if (!margin.has(text)) {
+        margin.add(text);
+        specs.push(ln(x + w, s.cy, x + w + 1.5, s.cy));
+        rfLabel(text, [x + w + 2.2, s.cy + rfSize * 0.35]);
       }
     }
     if (lane.label) {
-      const size = font.size * 0.8;
+      const size = font.size * 0.7;
       const lab = label(lane.label, [lx, y + h + size * 1.1], font, size, c, 'middle');
       specs.push(lab.spec);
       boxes.push(lab);
