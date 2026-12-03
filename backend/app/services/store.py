@@ -13,6 +13,7 @@ from app.services import history, importers, library, model, package
 from app.services import ops as opsmod
 from app.services import embedded_source
 from app.services.hub import HUB
+from app.services.three_d import stale
 
 HISTORY_LIMIT = 500
 DRAWINGS = "Drawings"
@@ -390,7 +391,9 @@ class Store:
             raise opsmod.OpError(f"origin {origin} cannot send a transaction")
         s = self.get(doc_id)
         with s.lock:
-            done = opsmod.apply_transaction(s.doc, self._prepare(tx, origin))
+            prepared = self._prepare(tx, origin)
+            watched = stale.watch(s.doc, prepared["ops"])
+            done = stale.settle(s.doc, opsmod.apply_transaction(s.doc, prepared), watched)
             if not done["ops"]:
                 return {"tx": done, "rev": s.rev, "changed": False, "merged": None}
             s.rev += 1
