@@ -220,6 +220,9 @@ TOOLS = [
            "query_object": {"type": "string", "description": "A fragment of the drawing to use as the query instead of smarts"},
            "objects": {"type": "array", "items": {"type": "string"}, "description": "Fragment ids to search; absent: all"},
            "chirality": {"type": "boolean"}, "max_hits": {"type": "integer", "description": "Most hits to return (default 1000)"}}, read=True),
+    _tool("get_atoms", "The atoms and bonds of a drawing's fragments by id, so edit tools can address them: per fragment its formula, SMILES and InChIKey; per atom the element, x and y in points "
+          "(y down), charge, isotope, label, implicit hydrogens, CIP label and bond ids; per bond the two atom ids, order, wedge and E or Z. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; absent: every fragment of the drawing"}}, read=True),
 ]
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
@@ -965,6 +968,53 @@ async def t_substructure(a: Agent, args: dict) -> dict:
     lines = [f"{out['count']} hit{'' if out['count'] == 1 else 's'}" + (" (more were cut off)" if out["truncated"] else "") + f" for {out['smarts']}"]
     lines.extend(f"- {h['object']}: atoms {', '.join(h['atoms'][:12])}" for h in out["hits"][:50])
     return _ok("\n".join(lines), out)
+
+
+LISTED_ATOMS = 400
+
+
+def _atom_line(r: dict) -> str:
+    extra = [f"{'+' if r['charge'] > 0 else ''}{r['charge']}" if r.get("charge") else "", f"isotope {r['isotope']}" if r.get("isotope") else "",
+             f"label {r['label']}" if r.get("label") else "", f"H{r['h']}" if r.get("h") else "", f"CIP {r['cip']}" if r.get("cip") else ""]
+    return f"  {r['id']} {r['element']} ({r['x']:.1f}, {r['y']:.1f})" + "".join(f" {e}" for e in extra if e) + (f" · bonds {', '.join(r['bonds'])}" if r["bonds"] else "")
+
+
+def _bond_line(r: dict) -> str:
+    return f"  {r['id']} {r['a']}-{r['b']} order {r['order']}" + (f" {r['stereo']}" if r.get("stereo") else "") + (f" {r['cip']}" if r.get("cip") else "")
+
+
+async def t_get_atoms(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+    from app.services.store import STORE
+    doc_id, doc = await _edit_doc(args)
+    derived = await asyncio.to_thread(STORE.derive_now, doc_id)
+    try:
+        rows = agent_edits.listing(doc, derived, str(args.get("object") or "").strip() or None)
+    except agent_edits.EditError as exc:
+        raise ToolError(str(exc)) from None
+    if not rows:
+        return _ok(f"{doc_id} has no structures yet. add_atom, draw_from_smiles or add_reaction draws one.", {"doc": doc_id, "fragments": []})
+    lines, shown = [], 0
+    for f in rows:
+        lines.append(f"{f['id']} on page {f['page']}: {f['formula'] or 'formula still being worked out'} · {f['smiles'] or ''} · {f['inchikey'] or ''}".rstrip(" ·"))
+        lines.append(f" atoms ({len(f['atoms'])}):")
+        for r in f["atoms"]:
+            if shown < LISTED_ATOMS:
+                lines.append(_atom_line(r))
+            shown += 1
+        lines.append(f" bonds ({len(f['bonds'])}):")
+        lines.extend(_bond_line(r) for r in f["bonds"][:LISTED_ATOMS])
+    if shown > LISTED_ATOMS:
+        lines.append(f"{shown - LISTED_ATOMS} more atoms are in structuredContent; give object to list one fragment.")
+    return _ok("\n".join(lines), {"doc": doc_id, "rev": (derived or {}).get("rev"), "fragments": rows})
+
+
+async def _edit_doc(args: dict, create: bool = False) -> tuple[str, dict]:
+    from app.services.store import STORE
+    wanted = str(args.get("doc") or "").strip()
+    if not wanted and not STORE.sessions and create:
+        wanted = (await STORE.new())["id"]
+    return _drawing({**args, "doc": wanted} if wanted else args)
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:

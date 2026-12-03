@@ -1294,3 +1294,45 @@ def add_reaction(doc: dict, args: dict) -> tuple[list[dict], dict]:
     frags = [o for o in objects if (doc.get("objects") or {}).get(o) is None and any(op.get("value", {}).get("kind") == "fragment" for op in ops
                                                                                      if isinstance(op.get("value"), dict) and op["value"].get("id") == o)]
     return ops, {"objects": objects, "fragments": frags, "reaction": reaction, "notes": [n.get("text") for n in notes if isinstance(n, dict) and n.get("text")]}
+
+
+ATOM_KEYS = ("charge", "isotope", "label", "radical", "map", "hydrogens", "expansion", "generic", "rgroup")
+
+
+def listing(doc: dict, derived: dict | None, oid: str | None = None) -> list[dict]:
+    if oid:
+        if oid not in (doc.get("objects") or {}):
+            raise EditError(f"The drawing has no object {oid}; get_atoms without object lists every fragment.")
+        chosen = Target(doc, [oid]).fragment_ids()
+        if not chosen:
+            raise EditError(f"{oid} is a {(doc['objects'][oid] or {}).get('kind')} object and holds no atoms; get_atoms without object lists every fragment.")
+    else:
+        chosen = [fid for p in doc.get("pages") or [] if isinstance(p, dict) for top in p.get("order") or [] for fid in Target(doc, [top]).fragment_ids()]
+    found = (derived or {}).get("fragments") or {}
+    out = []
+    for fid in chosen:
+        frag = fragment(doc, fid)
+        d = found.get(fid) if isinstance(found.get(fid), dict) else {}
+        cip = d.get("cip") or {}
+        hs = d.get("implicit_h") or {}
+        atoms = []
+        for aid, a in (frag.get("atoms") or {}).items():
+            row = {"id": aid, "element": a.get("element"), "x": a.get("x"), "y": a.get("y"), "charge": a.get("charge", 0)}
+            row.update({k: a[k] for k in ATOM_KEYS[1:] if a.get(k) not in (None, "none")})
+            if aid in hs:
+                row["h"] = hs[aid]
+            if aid in cip:
+                row["cip"] = cip[aid]
+            row["bonds"] = [b["id"] for b in (frag.get("bonds") or {}).values() if aid in (b.get("a"), b.get("b"))]
+            atoms.append(row)
+        bonds = []
+        for bid, b in (frag.get("bonds") or {}).items():
+            row = {"id": bid, "a": b.get("a"), "b": b.get("b"), "order": b.get("order", 1)}
+            if (b.get("stereo") or "none") != "none":
+                row["stereo"] = b["stereo"]
+            if bid in cip:
+                row["cip"] = cip[bid]
+            bonds.append(row)
+        out.append({"id": fid, "page": page_of(doc, fid)["id"], "formula": d.get("formula"), "smiles": d.get("smiles"), "inchikey": d.get("inchikey"),
+                    "atoms": atoms, "bonds": bonds})
+    return out
