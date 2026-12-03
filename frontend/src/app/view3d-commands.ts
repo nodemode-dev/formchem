@@ -73,14 +73,14 @@ async function exportView(kind: ExportKind): Promise<void> {
       const { writeGlb } = await import('../io/glb');
       const data = writeGlb(scene, { generator: `FormChem ${VERSION}`, name: base });
       const r = await saveFile({ name: `${base}.glb`, mime: 'model/gltf-binary', data, kind: 'glTF' });
-      if (r.saved) toast(`${t('Exported')} ${r.name}`);
+      if (r.saved) toast(t(`Exported ${r.name}`));
       return;
     }
     const uri = p.png(kind === 'png-clear');
     if (!uri) { toast(t('Nothing to export: the 3D view is empty.')); return; }
     const bytes = new Uint8Array(await (await fetch(uri)).arrayBuffer());
     const r = await saveFile({ name: `${base}-3d.png`, mime: 'image/png', data: bytes, kind: 'PNG' });
-    if (r.saved) toast(`${t('Exported')} ${r.name}`);
+    if (r.saved) toast(t(`Exported ${r.name}`));
   } catch (e) {
     toast(`${t('Export failed')}: ${errText(e)}`, 'error');
   }
@@ -210,7 +210,7 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
       const f = a.fragment ? client.doc.objects[a.fragment] : null;
       if (f?.kind === 'fragment' && view.client === client) view.setSelection(fragmentSelection(f));
       const key = a.ligand?.key ?? ligand;
-      toast(`${t('Extracted')} ${key}: ${a.smiles}${a.bonds === 'perceived' ? ` (${t('bond orders inferred')})` : ''}`);
+      toast(a.bonds === 'perceived' ? t(`Extracted ${key}: ${a.smiles} (bond orders inferred)`) : t(`Extracted ${key}: ${a.smiles}`));
       return { fragment: a.fragment, ligand: key, smiles: a.smiles, bonds: a.bonds, warnings: a.warnings.map((w) => w.text) };
     } catch (e) {
       toast(`${t('Could not extract the ligand')}: ${errText(e)}`, 'error');
@@ -229,7 +229,7 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
         const name = client.doc.media?.[m.source.media]?.name || `${safeFileName(client.doc.title, 'Structure')}.${fmt}`;
         const text = await threeApi.mediaText(client.id, m.source.media);
         const r = await saveFile({ name, mime: fmt === 'pdb' ? 'chemical/x-pdb' : 'chemical/x-mmcif', data: text, kind: fmt === 'pdb' ? 'PDB' : 'mmCIF' });
-        if (r.saved) toast(`${t('Exported')} ${r.name}`);
+        if (r.saved) toast(t(`Exported ${r.name}`));
         return r.saved ? `Saved the original ${fmt} file to ${r.path ?? r.name}` : 'Cancelled';
       }
       const fid = selectedFragment();
@@ -243,7 +243,7 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
       const a = await threeApi.file(client.id, fid, ask.format, ask.all && ask.format !== 'mol' ? 'all' : undefined);
       const name = a.filename || `${safeFileName(client.doc.title, 'Structure')}.${ask.format}`;
       const r = await saveFile({ name, mime: FILE_MIME[ask.format], data: a.text, kind: FILE_KIND[ask.format] });
-      if (r.saved) toast(`${t('Exported')} ${r.name}`);
+      if (r.saved) toast(t(`Exported ${r.name}`));
       return r.saved ? `Saved ${a.count} conformer${a.count === 1 ? '' : 's'} as ${ask.format} to ${r.path ?? r.name}` : 'Cancelled';
     } catch (e) {
       toast(`${t('Export failed')}: ${errText(e)}`, 'error');
