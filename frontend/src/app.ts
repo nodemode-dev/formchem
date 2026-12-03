@@ -12,6 +12,7 @@ import { mountSpectrumLinks } from './canvas/spectrum-links';
 import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
+import { registerNameCommands } from './app/name-commands';
 import { answerWindowTools } from './app/window-tools';
 import { commands } from './commands/registry';
 import { Dock } from './dock/dock';
@@ -222,6 +223,7 @@ export function startApp(): ShellHosts {
   let exportClosedAt = 0;
   const rebuildNative = (): void => { if (native) void native.build().catch(() => undefined); };
   const leaveHome = (): void => { if (home?.isOpen()) home.close(); };
+  registerNameCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
 
   reserveDock();
   const dock: Dock<'antigravity'> = new Dock(formchemDock({

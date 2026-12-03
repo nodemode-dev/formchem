@@ -123,7 +123,6 @@ const LATER: Record<string, string> = {
   '0.3.0': 'Arrives in 0.3.0 with documents',
   '0.4.0': 'Arrives in 0.4.0 with the drawing canvas',
   '0.5.0': 'Arrives in 0.5.0 with reactions and annotations',
-  '0.9.0': 'Arrives in 0.9.0 with names and spectra',
   '0.10.0': 'Arrives in 0.10.0 with 3D',
   '0.13.0': 'Arrives in 0.13.0 with the demos',
 };
@@ -174,7 +173,6 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'menus-in-window', label: () => t('Menus in Window'), group: 'View', when: 'macOS desktop only', enabled: () => inTauri() && IS_MAC, checked: menusInWindowOn, run: () => deps.menusInWindow() },
 
     { id: 'insert-smiles', label: () => t('Structure from SMILES...'), group: 'Insert', mutates: true, description: 'Adds the structure of a SMILES string to the active drawing (a new one when none is open) at the middle of the visible page, selected, as one undo step. With smiles it inserts that string; without it asks the person for one.', params: { smiles: { type: 'string', description: 'SMILES to insert, such as c1ccccc1O; leave it out to ask the person', example: 'c1ccccc1O' } }, run: (params) => deps.insertSmiles(typeof params?.smiles === 'string' ? params.smiles : undefined) },
-    later('insert-name', 'Structure from Name...', 'Insert', '0.9.0'),
     { id: 'insert-template', label: () => t('Template...'), group: 'Insert', icon: 'template', mutates: true, description: 'Opens the template library; with id it inserts that template (fresh ids, scaled to the drawing bond length) centred in the view of the active drawing, or a new one, as one undo step. GET /api/templates lists the ids.', params: { id: { type: 'string', description: 'Template id from GET /api/templates, such as benzene or l-alanine; leave it out to open the library', example: 'benzene' } }, run: (params) => deps.insertTemplate(typeof params?.id === 'string' ? params.id : undefined) },
 
     { id: 'stoichiometry-grid', label: () => t('Insert Stoichiometry Table'), group: 'Reaction', icon: 'table', mutates: true, description: 'Inserts the stoichiometry grid of the selected reaction step as a table under the reaction, or refreshes the table already bound to that step, as one undo step.', when: 'Draw a reaction with an arrow first', enabled: () => deps.hasDocument(), run: () => deps.insertStoichTable() },
