@@ -219,6 +219,7 @@ def tools_text() -> str:
            "Names and arguments are case sensitive. A tool answers with text first, then `structuredContent` where it sends it; a tool that cannot act answers with `isError: true` and a sentence naming the next step.", "",
            "Read-only tools never ask the person. An approval-gated tool asks the person in the FormChem window the first time (Deny, Allow once, Always allow); "
            "agents started in FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are never asked.", "",
+           "## Contents", "", "- Tool kinds (the table below)"] + [f"- {t['name']}" for t in tools] + ["- Resource", "",
            "| Tool | Kind |", "| --- | --- |"]
     for t in tools:
         kind = "read-only" if t["read"] else "approval-gated" if t["name"] in data["always"] else "approval-gated when it changes something" if t["name"] in data["sometimes"] else "no approval"

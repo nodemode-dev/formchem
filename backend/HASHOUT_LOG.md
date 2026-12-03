@@ -109,6 +109,7 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 74. The derived cache carries each step's balance check · services/chem/derive.py reaction_checks
 75. Four reaction tools on the MCP server · routers/mcp.py
 76. Wiring the phase 5 routers and the frozen engine · app/main.py, setup/freeze_backend, setup/freeze_backend.bat
+77. The generated tools reference carries a contents list · setup/agents.py tools_text
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -413,3 +414,7 @@ The balance check costs about a millisecond for a two plus two step, so `derive_
 ## 76. Wiring the phase 5 routers and the frozen engine · _v0.5.0 (app/main.py, setup/freeze_backend, setup/freeze_backend.bat)
 
 The reactions and templates routers were written on their own branches and never included, so the window got 404 for every reaction and template route until main.py included both after `chem`, before the static mount at `/` (the routers carry full paths, so no prefix). `templates.builtin_dir()` reads `config.resource_dir() / "templates"` when frozen, so both freeze scripts add `backend/app/data/templates` as `templates` data; without it the desktop library would be empty. Not run: pyinstaller, so the frozen sidecar with the template data is unchecked.
+
+## 77. The generated tools reference carries a contents list · _v0.5.0 (setup/agents.py tools_text)
+
+With ten tools, `.claude/skills/formchem-harness/references/tools.md` grew past 100 lines and the god-tier-skill-creator validator warned D4 (a reference file of 100 lines or more needs a `## Contents` section). The file is generated, so a hand edit would be undone by the next sync and fail `sync --check`; `tools_text` now writes `## Contents` after the opening paragraphs, listing the kinds table, every tool section from the TOOLS list and the resource, so the list follows the server as tools are added. Both packs validate with zero FAIL and zero WARN afterwards.
