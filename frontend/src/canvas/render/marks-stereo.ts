@@ -103,8 +103,19 @@ export function block(at: V, d: V, gap: number, lines: Line[], style: Style): { 
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 export function clearOf(at: V, d: V, gap: number, lines: Line[], style: Style, avoid: readonly Box[], L: number): NodeSpec[] {
+  const clear = (p: { box: Box }): boolean => !avoid.some((b) => overlaps(p.box, b));
   let placed = block(at, d, gap, lines, style);
-  for (let i = 1; i <= 6 && avoid.some((b) => overlaps(placed.box, b)); i++) placed = block(at, d, gap + i * 0.15 * L, lines, style);
+  for (let i = 1; i <= 2 && !clear(placed); i++) placed = block(at, d, gap + i * 0.15 * L, lines, style);
+  if (clear(placed)) return placed.specs;
+  for (const turn of [0.44, -0.44, 0.87, -0.87]) {
+    const c = Math.cos(turn), s = Math.sin(turn);
+    const dd: V = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
+    for (let i = 0; i <= 3; i++) {
+      const p = block(at, dd, gap + i * 0.15 * L, lines, style);
+      if (clear(p)) return p.specs;
+    }
+  }
+  for (let i = 3; i <= 6 && !clear(placed); i++) placed = block(at, d, gap + i * 0.15 * L, lines, style);
   return placed.specs;
 }
 
