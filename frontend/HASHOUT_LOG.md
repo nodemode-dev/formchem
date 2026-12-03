@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.7.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.8.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -48,6 +48,11 @@ src/engine/standardise-api.ts  the client of /api/analysis/standardise (0.7.0)
 src/ui/                     also scale-dialog.ts, grid-dialog.ts, export-dialog.ts, import-report.ts, paste-special-dialog.ts,
                             standardise-dialog.ts (0.7.0)
 src/styles/                 also clipboard.css, standardise.css, print.css (0.7.0)
+src/app/                    also agent-window.ts (the render, selection and show window tools), agent-calls.ts (the call log
+                            mirror), agent-activity.ts (panel, chip and marks wiring, the agent-activity command) (0.8.0)
+src/ui/                     also agent-activity.ts (the Agent activity panel), agent-chip.ts (who is editing, with Stop) (0.8.0)
+src/canvas/agent-marks.ts   the keyed layer that flashes what an agent call changed (0.8.0)
+src/styles/                 also agent-activity.css (0.8.0)
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs, packaged.rs (0.7.0)
 src-tauri/                  tauri.conf.json, tauri.macos.conf.json (0.7.0), capabilities, Info.plist, entitlements.plist, flatpak/
 assets/                     formchem_mark.svg, icon_src/build.py, icon set
@@ -241,6 +246,20 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 184. Duplicate goes through the paste plan · app/canvas-commands.ts
 185. File > Import inserts files into the open drawing · app/import-files.ts mountImport, freeSpot; app/clipboard.ts insert; app/commands-shell.ts import
 186. Stylesheets, icons and strings of 0.7.0 · styles/clipboard.css, styles/standardise.css, styles/print.css, ui/icons.ts, index.html, i18n/keys/part07.json, part08.json
+187. The window draws agent pictures with the export renderer · app/agent-window.ts render, rasterise
+188. selection and show are window tools too · app/agent-window.ts selected, show
+189. Window modules add their own window tools · app/window-tools.ts addWindowTool
+190. The window mirrors the engine's call log · app/agent-calls.ts
+191. Agent activity is one panel built once and patched by row · ui/agent-activity.ts
+192. The editing chip shows who is changing this drawing, with Stop · ui/agent-chip.ts
+193. What an agent changed flashes in a keyed marks layer · canvas/agent-marks.ts
+194. Wiring Agent activity, and flashing what was drawn into a new drawing · app/agent-activity.ts
+195. The Agents dialog carries the token · ui/agents-dialog.ts
+196. The copied prompt explains the token without holding it · ui/chat-panel.ts PROMPT
+197. A lone hydride is written hydrogen first · canvas/render/label.ts labelSide, chem/valence.ts HYDRIDE_FIRST
+198. Engine messages after a translated prefix are translated too · app.ts errText and the module errText helpers
+199. Analysis warnings and Standardise details translate one by one · ui/analysis-properties.ts, ui/standardise-dialog.ts
+200. The agent activity stylesheet and the strings of 0.8.0 · styles/agent-activity.css, index.html
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -986,6 +1005,62 @@ File > Import... (`import {path?}`) picks one or more files (the Open list: `OPE
 
 Three stylesheets were added and linked in index.html (standardise.css and clipboard.css after chem-ui.css, print.css after terminal.css); every z-index still comes from tokens. The new icons are `scale`, `scaleUp` and `scaleDown`; the grid, dark page, export and clipboard commands reuse existing glyphs. The i18n scanner was taught template placeholders and the `h()` and `x()` wrappers (backend log 131), which found 282 more strings; `i18n/keys/part07.json` keys them (the 0.7.0 strings and older Home, Help, About, Agents, Chat, Preferences and stoichiometry texts the scan could not see), and `NOT_TEXT` with three narrow `NOT_TEXT_RE` rules keeps code, MIME types, font names and report lines out of the scan. No scan can see the texts the engine writes and the window shows (import and export report items, structure check, Standardise, balance, Markush, stereo and file errors), so `part08.json` keys them as the window renders them, with pattern keys for counts and names; it also holds whole-sentence keys for the toasts built from pieces (import, scale, copy, paste, export), which `KEYED_WHOLE` keeps out of the scan so translators can reorder name, count and format. `part09.json` keys File > Import and its engine messages. The parallel translators add the 25 languages. Command and parameter descriptions stay English agent text.
 
+## 187. The window draws agent pictures with the export renderer · _v0.8.0 (app/agent-window.ts render, rasterise, DEFAULT_DPI, DPI_RANGE, MARGIN, SECOND_PAINT_MS; app/picture.ts pictureSvg, pngSize; app/embedded-source.ts subsetDocument)
+
+The engine sends the whole document and its derived cache with the `render` window tool (backend entry 134), so the window never needs the drawing to be open or active. `subsetDocument(doc, page, ids)` cuts the objects asked for (or the page), and `pictureSvg` draws them off screen with the same code as File > Export, in the person's display preferences (`display()` from app/canvas.ts, now exported), so the agent sees exactly what the person would export: wedges, aromatic circles, arrows, plus signs, text and brackets. The background is white by default (black on white reads best for a model), fonts are subset through `/api/pictures/fonts` as in export because an SVG drawn as an image cannot use the page's fonts, and `embedSource` is off. Width and height fit by scale for SVG and by dpi for PNG (18 to 1200). PNG is rasterised here rather than with `picturePng`: that waits on requestAnimationFrame, which never fires in a hidden or background window, and the agent would hang. The image is painted twice 30 ms apart with setTimeout, because the embedded fonts of an SVG image can be ready only after its first paint.
+
+## 188. selection and show are window tools too · _v0.8.0 (app/agent-window.ts selected, show, registerAgentWindow)
+
+`selection` answers the active drawing's id, page, the fragment and object ids touched by the selection (`fragmentsTouched` plus whole objects) and the atom and bond keys, for `render {scope: "selection"}` and `get_structure {selection: true}`. `show` attaches a drawing the engine made or opened for an agent, leaves Home and activates it when the window did not have it yet or when asked to focus; it is idempotent, because the engine cannot know which drawings a window holds (backend entry 136). Their answers are agent-facing English, sent back to the engine, never shown in the window, so they need no i18n keys.
+
+## 189. Window modules add their own window tools · _v0.8.0 (app/window-tools.ts addWindowTool, windowTool, ADDED; app.ts)
+
+`windowTool` answered `run_command` and the extension tools from one switch in window-tools.ts. A small registry lets a module answer its own tool without window-tools.ts importing the canvas or the picture code: `addWindowTool(name, fn)` returns its remover, `windowTool` looks there after `run_command`. app.ts calls `registerAgentWindow` right after `answerWindowTools`.
+
+## 190. The window mirrors the engine's call log · _v0.8.0 (app/agent-calls.ts AgentCalls, agentCalls, CALLS_CAP, WINDOW_TOOLS, parse)
+
+One store per window, filled by `GET /api/agents/calls` whenever the live socket opens and kept current by `agentCall`, `agentUndoable`, `agentAccess` and `agentCallsCleared`, capped at the engine's 400. `undoable(call)` is true only for the call the engine named on top of that drawing's undo stack, so the panel never offers an undo the engine would refuse. Each `call` event carries `touched`: all objects for a new call, or only those added by a newly attributed transaction (else all again), so marks flash what changed now, not the whole history of the call. `ended` marks the moment a running call finishes.
+
+## 191. Agent activity is one panel built once and patched by row · _v0.8.0 (ui/agent-activity.ts AgentActivityPanel, SHOWN, ACTIVITY_OPEN_KEY, duration, clock)
+
+The panel sits absolutely in `.fc-stage` at the bottom right, at `--z-local-5`, so it floats over the canvas without moving it. Rows are keyed by call id through `patchList`; an update of an existing call patches only that row's text, status and buttons, so a running call that ends does not rebuild the list (checked with a MutationObserver: the first row stayed the same element across updates). At most 200 of the 400 kept calls are shown, with a line that says so. Each row shows tool, argument summary, duration, status, agent, drawing title and time, the first line of the result as its tooltip, Undo when the store says so, and "Undone" struck through after. The agent filter, Clear, and a strip of stopped agents with Allow again sit above the list. Whether it is open survives a reload (`formchem.agentActivityOpen`).
+
+## 192. The editing chip shows who is changing this drawing, with Stop · _v0.8.0 (ui/agent-chip.ts AgentChip, LINGER_MS, LOOK_BACK)
+
+The person must be able to see who is changing the drawing in front of them and stop it in one click. The chip lives in `.fc-doc-slot` beside the document title and shows for a writing call on the active drawing (its doc matches, or it is a window tool, which has no doc until its transaction arrives) while it runs, and for 3 s after it ended with a transaction; never for a stopped agent or an undone call. The newest 40 calls are looked at. It also sets `.fc-stage.is-agent-editing`, which lights the canvas edge with `.fc-stage::after` (no other rule used that pseudo-element). The chip's main button opens Agent activity, Stop calls `POST /api/agents/stop`. One timer re-checks when the next linger ends, so nothing polls.
+
+## 193. What an agent changed flashes in a keyed marks layer · _v0.8.0 (canvas/agent-marks.ts AgentMarks, FLASH_MS, FADE_MS, PAD_PT)
+
+A document layer `fc-agent-marks` (`view.docLayer`, `Keyed`, like the Find marks) holds one rounded rectangle per touched object around its bounds (`objectBounds` with the renderer's own box when it has one), padded 3 pt, for 2.2 s, then a 0.4 s fade. A mark whose box did not change is not re-patched. Under reduced motion the fade is skipped and the mark is simply removed, and the chip's pulse and the edge animation are off (computed `animation-name: none` checked).
+
+## 194. Wiring Agent activity, and flashing what was drawn into a new drawing · _v0.8.0 (app/agent-activity.ts mountAgentActivity, reveal, PENDING_MS, PANEL_GAP; app.ts; app/menus.ts)
+
+`mountAgentActivity` builds the panel, the chip and the marks, registers the `agent-activity` command (Window menu after Agents and MCP, icon `history`, checked while open) and starts the store. A row click activates the call's drawing, selects what it changed (fragments whole, other objects by id), reveals the box clear of the panel and flashes it; when the drawing is not in this window or the objects are gone, a toast says so. A call that creates a drawing sends its transaction before `show` activates that drawing, so its touched ids used to be dropped as "another drawing"; they now wait per drawing and flash when it becomes active within 10 s (integration fix 6b9dc2e).
+
+## 195. The Agents dialog carries the token · _v0.8.0 (ui/agents-dialog.ts SETUP, TOKEN_HOLDER, token)
+
+The setup lines for Claude Code (`--header "Authorization: Bearer ..."`), Codex (`http_headers`) and Cursor (`headers`) are filled with the token from `GET /api/agents/token` (window key), or `<token>` when the call fails; the install and Claude Desktop notes say the token is written or sent for you. Two notes say HTTP needs the token and what Agent Activity does, and a button opens it. The dialog is the one place the window shows the token, because it is where the person copies setup lines.
+
+## 196. The copied prompt explains the token without holding it · _v0.8.0 (ui/chat-panel.ts PROMPT)
+
+The chat panel's prompt for an outside agent named only the MCP URL, so such an agent hit the 401 and had to read the error to recover. It now says the endpoint needs the agent token, from `./formchem agents token` in the FormChem folder, or to connect with `./formchem mcp`. The token itself stays out of the prompt: it would sit in the clipboard and in agent transcripts.
+
+## 197. A lone hydride is written hydrogen first · _v0.8.0 (canvas/render/label.ts labelSide; chem/valence.ts HYDRIDE_FIRST)
+
+`labelSide` put the hydrogens of any unbonded atom on the right, so reaction SMILES drew water as OH2. It now uses the rule chem/valence.ts already had for formula text: O, S, Se, Te, F, Cl, Br and I write their hydrogens first; N, P and C after (NH3, CH4, NH4+). Only an atom with no neighbour and no typed label is affected. `HYDRIDE_FIRST` is exported for it, and the engine measures the box the same way (backend entry 162). Checked in the window and in the render tool: H2O, H2S, HCl, HF, HBr, HO-, NH3, CH4, NH4+.
+
+## 198. Engine messages after a translated prefix are translated too · _v0.8.0 (app.ts errText; app/clipboard.ts, canvas-commands.ts, chem-commands.ts, standardise-command.ts, documents.ts, export-commands.ts, reaction-commands.ts; ui/agent-chip.ts, agent-activity.ts; ui/prefs/index.ts, agents-dialog.ts, updates.ts; canvas/tools/image.ts, ui/home.ts, ui/stoich-panel.ts)
+
+A toast read "Could not ...:" in the person's language and then the engine's sentence in English. Each module's local `errText` now returns `t(message)`, so an engine sentence with a key translates and any other passes through unchanged. The shared `errText` in ui/prefs/store.ts stays raw, because updates.ts matches it against a regular expression, and is wrapped `t(errText(e))` at its seven display sites; the three inline `e.message` toasts get `t()` too. Not changed: extensions/host.ts (extension errors also go back to agents) and app/agent-window.ts (its answers go to the engine for the agent).
+
+## 199. Analysis warnings and Standardise details translate one by one · _v0.8.0 (ui/analysis-properties.ts; ui/standardise-dialog.ts; styles/chem-ui.css .fc-apx-note-item; styles/standardise.css .fc-std-part)
+
+A joined sentence of several warnings has no key, so it never translated. The Analysis note now patches each warning as a keyed `.fc-apx-note-item` span (`patchList`), and the Standardise dialog splits a step's `detail` on "; " into `.fc-std-part` spans keyed by index; CSS draws the separators (`+ ::before` with a space or "; "), so the look did not change and the engine's API did not either.
+
+## 200. The agent activity stylesheet and the strings of 0.8.0 · _v0.8.0 (styles/agent-activity.css; index.html; i18n/keys)
+
+agent-activity.css (linked in index.html after standardise.css) styles the panel, the chip, the stage edge and the marks from tokens only (`--z-local-5` for the panel, accent mixes for the chip and the edge) with one `prefers-reduced-motion` block. No icon was missing: `agent`, `close`, `undo`, `stop` and `history` existed. The chip and panel strings use the named placeholders `{agent}`, `{tool}`, `{n}` and `{total}`, replaced after `t()`, so their keys keep the names as written; `./formchem i18n scan` does not see them and they are listed in the integration notes for the keys. The undo labels of agent calls (Draw from SMILES, Add atom and the rest) come from the engine and show in Edit > Undo.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
@@ -1001,3 +1076,7 @@ The macOS native menu with the new Structure, View and Analysis items and Export
 ## Not verified at 0.7.0
 
 No macOS build was made, so none of the macOS paths ran: the one-folder engine in `Contents/Resources/engine` and the launch time against the old 30 seconds, `tauri dev` finding `target/debug/engine`, the dark page in WKWebView (the design avoids WebKit's known gap, but nobody has looked), the native menu with Scale, Grid, Dark Page, Export, Copy As and Paste Special, the predefined Cut, Copy, Paste and Select All, the native save and folder dialogs with `/api/files/write`, the multi-file open dialog of File > Import, `print_window`, PNG rasterising of a data-URI font SVG in WebKit, and the clipboard in WKWebView. Windows WebView2, Firefox and touch widths were not run, nor Ctrl+Alt+= where AltGr types a character. Scaling of images, TLC plates, tables, brackets and orbitals ran only through code shared with the 0.5.0 handles. `cargo check` passed on Linux with a placeholder sidecar. Everything else in entries 149 to 186 was exercised in the built window served by the engine in headless Chromium under 4x CPU throttling, with state read back from the engine and a MutationObserver showing no live container rebuilt.
+
+## Not verified at 0.8.0
+
+The desktop window was not run: the chip in the macOS overlay title bar, a `render` answered by a minimised or hidden WKWebView (the setTimeout path was chosen for it, untried), and WebKitGTK beyond `cargo check`. The agent UI strings were checked in English only; the errText path was checked in German with the 0.7.0 keys. Windows WebView2 was not run. Entries 187 to 200 were exercised in the built window in headless Chromium under 4x CPU throttling (the aspirin and acetic acid runs, Stop and Allow again, undo from the panel, the flashes into a new drawing), with no console errors and no live container rebuilt.
