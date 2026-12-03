@@ -107,3 +107,21 @@
 .fc-apx.is-shown .fc-apx-val { opacity: 0.5; }
 .fc-apx-note { margin-top: 4px; }
 .fc-apx-note[hidden] { display: none; }
+
+.fc-iso { display: grid; gap: 4px; padding-top: var(--space-2); }
+.fc-iso-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); min-height: 22px; }
+.fc-iso-title { color: var(--text-secondary); font-size: var(--fc-12); }
+.fc-iso-mono { color: var(--text-muted); font: var(--fc-11)/1.3 var(--font-mono); font-variant-numeric: tabular-nums; }
+.fc-iso-frame { height: 92px; border-radius: var(--radius-sm, 4px); background: var(--accent-tint); }
+.fc-iso-plot { display: block; width: 100%; height: 92px; overflow: visible; }
+.fc-iso-axis { stroke: var(--line-1); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.fc-iso-stick line { stroke: var(--text-secondary); stroke-width: 2; stroke-linecap: butt; vector-effect: non-scaling-stroke; transition: opacity var(--transition-fast); }
+.fc-iso-stick.is-base line { stroke: var(--accent-color); }
+.fc-iso-stick text { fill: var(--text-muted); font: 9px var(--font-mono); }
+.fc-iso.is-empty .fc-iso-frame { opacity: 0.5; }
+.fc-iso-ions { display: grid; margin: 0; }
+.fc-iso-ion { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); min-height: 24px; padding: 3px 0; }
+.fc-iso-ion dt { color: var(--text-secondary); font: var(--fc-12)/1.35 var(--font-mono); }
+.fc-iso-ion dd { min-width: 10ch; margin: 0; color: var(--text-primary); font: var(--fc-12)/1.35 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; user-select: text; -webkit-user-select: text; }
+.fc-iso-ion.is-empty dd { color: var(--text-muted); }
+.fc-apx.is-shown .fc-iso-plot, .fc-apx.is-shown .fc-iso-ion dd { opacity: 0.5; }

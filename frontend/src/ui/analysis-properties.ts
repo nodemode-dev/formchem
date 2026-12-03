@@ -1,9 +1,11 @@
 import { formatAnalysisText, lipinskiRules, PROPERTY_ROWS, rowMethod, rowValue, type PropertyRowDef } from '../app/analysis-text';
 import { analysisApi, type Properties, type Source } from '../engine/analysis-api';
+import type { IsotopePattern } from '../engine/client-api';
 import type { FormChemDocument, Fragment } from '../engine/model';
 import { t } from '../i18n';
 import { copyButtonHtml, copyText, flashCopied } from './dialogs';
 import { el, pendingClass, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from './dom';
+import { mountIsotopePlot } from './isotope-plot';
 import { toast } from './toast';
 
 const DASH = '–';
@@ -45,9 +47,12 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
     setStyleVar(dd, '--fc-apx-w', `${def.width}ch`);
     cells.set(def.key, { row, dt, dd, def });
   }
+  const iso = mountIsotopePlot(root);
+  root.insertBefore(iso.root, note);
   host.appendChild(root);
 
   let props: Properties | null = null;
+  let pattern: IsotopePattern | null = null;
   let inputs: unknown[] = [];
   let timer = 0;
   let ctrl: AbortController | null = null;
@@ -68,6 +73,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
         setClass(row, 'is-fail', !!l && l.violations > 0);
       }
     }
+    iso.update(pattern);
     setDisabled(copyBtn, !props);
     const warn = [...new Set(props?.warnings.map((w) => w.text) ?? [])].join(' ');
     setText(note, warn);
@@ -88,9 +94,10 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
     const mine = ++ticket;
     pending ??= pendingClass(root, 200, 250);
     root.setAttribute('aria-busy', 'true');
-    analysisApi.properties(src, c.signal).then((p) => {
+    Promise.all([analysisApi.properties(src, c.signal), analysisApi.isotopePattern(src, c.signal).catch(() => null)]).then(([p, ip]) => {
       if (mine !== ticket) return;
       props = p;
+      pattern = ip;
       paint();
       settle();
     }, (e: unknown) => {
@@ -105,7 +112,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
   paint();
   copyBtn.addEventListener('click', () => {
     if (!props) return;
-    void copyText(formatAnalysisText(props, { methods: false })).then((ok) => flashCopied(copyBtn, ok, () => toast(t('Could not copy to the clipboard'), 'error')));
+    void copyText(formatAnalysisText(props, { methods: false, isotopes: pattern })).then((ok) => flashCopied(copyBtn, ok, () => toast(t('Could not copy to the clipboard'), 'error')));
   });
 
   return {
@@ -121,6 +128,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
         ctrl?.abort();
         settle();
         props = null;
+        pattern = null;
         paint();
         return;
       }
@@ -128,7 +136,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
       timer = window.setTimeout(() => fetchNow(src), DEBOUNCE_MS);
     },
     current: () => props,
-    copyText: (methods = false) => (props ? formatAnalysisText(props, { methods }) : ''),
+    copyText: (methods = false) => (props ? formatAnalysisText(props, { methods, isotopes: pattern }) : ''),
     destroy() {
       window.clearTimeout(timer);
       ctrl?.abort();
