@@ -1,16 +1,18 @@
 # Architecture
 
 ```
-frontend/  vanilla TypeScript and Vite: engine/ (model, ops, document client, session, reactions-api, names-api, nmr-api, spectra-api),
-           chem/ (valence, rings, formula, stoich, spectrum-ops), canvas/ (view, hit testing, tools, spectrum-links, render/ with one module
-           per object kind, spectrum and its data cache included), app/ (menus, shell, canvas, object and reaction commands, documents, window
-           tools, agent-window, agent-calls, agent-activity, name, nmr and spectrum commands), ui/ (shell, menus, Home, Preferences, tool rail,
-           Analysis and Stoichiometry panels, template library, Agent activity panel, agent chip, name dialog, Spectrum editor), dock/,
-           extensions/, styles/
+frontend/  vanilla TypeScript and Vite: engine/ (model, ops, document client, session, reactions-api, names-api, nmr-api, spectra-api,
+           three-api, stale), chem/ (valence, rings, formula, stoich, spectrum-ops, elements3d, geom3d, conformer-mol), canvas/ (view, hit
+           testing, tools, spectrum-links, render/ with one module per object kind, spectrum and its data cache and model3d included),
+           app/ (menus, shell, canvas, object and reaction commands, documents, window tools, agent-window, agent-calls, agent-activity,
+           name, nmr, spectrum and 3D commands), ui/ (shell, menus, Home, Preferences, tool rail, Analysis and Stoichiometry panels,
+           template library, Agent activity panel, agent chip, name dialog, Spectrum editor, 3D View panel with its viewer, lazy 3Dmol.js
+           loader and dialogs), io/ (glb), dock/, extensions/, styles/
 backend/   FastAPI engine: core/ (config, guard, window key, seal, agent token), routers/ (system, live, library, commands, documents, chem, reactions,
-           templates, terminal, chat, extensions, mcp, agent_activity, names, nmr, spectra), services/ (model, ops, store, history, package,
-           importers, templates, agent_out, agent_draw, agent_edits, agent_convert, agent_log, chem/ on RDKit and Indigo, names/ (the name
-           engines), nmr/ (the increment predictor), spectra/ (the JCAMP-DX reader and spectrum service)), data/templates/, data/names/
+           templates, terminal, chat, extensions, mcp, agent_activity, names, nmr, spectra, three_d), services/ (model, ops, store, history,
+           package, importers, templates, agent_out, agent_draw, agent_edits, agent_convert, agent_log, chem/ on RDKit and Indigo, names/ (the
+           name engines), nmr/ (the increment predictor), spectra/ (the JCAMP-DX reader and spectrum service), three_d/ (3D building,
+           conformers, force fields, scans, PDB and mmCIF readers, ligands, the stale-conformer rule)), data/templates/, data/names/
 src-tauri/ the desktop shell; the frozen engine runs from a folder inside the app on macOS and as a sidecar elsewhere
 ```
 
@@ -52,6 +54,15 @@ From 0.9.0 three engine services sit beside the chemistry core, each behind a re
 - **Spectra** (`services/spectra/`, routes under `/api/documents/{doc}/spectra`): the JCAMP-DX reader, decimation, peaks, integrals and export. A measured spectrum's file lives in the drawing as media; a predicted one is answered by the predictor registered for its method (`spectra.source.PREDICTORS`), so the data, peaks, integrals and export routes serve both the same way.
 
 The window never holds spectrum points in the document: its spectrum kind asks the data route for about as many points as the plot has pixels at the current zoom, keeps them in a cache keyed by range and zoom bucket, and patches only the trace path when finer data arrives. Peak picking and integration run in the engine and come back as transactions; links, the view range and the y mode are ordinary window transactions. Atom and peak highlights live in their own overlay layer, so they never reach an export.
+
+## 3D
+
+From 0.10.0 the engine's `services/three_d/` (routes under `/api/documents/{id}/3d` and `/api/3d/parse`) builds and keeps 3D structures, with RDKit's ETKDGv3, MMFF94, MMFF94s, UFF and Gasteiger code. ([`docs/3D.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/3D.md))
+
+- **Conformers live in the fragment.** A structure's `conformers` hold 3D coordinates for every atom (hydrogens under `h`, the extra atoms of an abbreviation under `expanded`), each with its energy and method; `conformer` names the shown one. A build, a conformer search, a minimisation or a stored scan computes in a worker thread on a snapshot of the drawing, checks that the structure has not changed meanwhile, and applies one transaction, which travels the document flow like any other.
+- **Stale conformers drop in the same transaction.** Inside `Store.apply_now`, `three_d/stale.py` compares each touched fragment's graph before and after; when the atoms or bonds changed (not just positions or display), it appends unsets of `conformers` and `conformer` to the transaction, so undo brings them back with the old graph. The window's client runs the same rule (`engine/stale.ts`) on its own transactions before sending them, and on the engine's echo it applies a trailing conformer drop it did not send, so both sides agree at once.
+- **Structure files stay as files.** A PDB or mmCIF file read by FormChem's own readers becomes a `model3d` object over the bytes kept as media, so saving, exporting and pasting carry the original file. 3D SD and MOL records become structures whose file coordinates are their conformer.
+- **The window shows, the engine computes.** The 3D View panel loads 3Dmol.js on first use (its own chunk, so startup is unaffected), reads a structure as a molfile with an atom map from the engine (or writes one locally from the stored conformer), and measures in the window with the engine's formulas. A `model3d` on the page is drawn as a PNG snapshot of the view; the panel writes a new snapshot, the camera and the style in one coalesced transaction after the person changes the view, and the renderer keeps the old picture until the new one has loaded, so the page never flashes. Exports and print use the snapshot and need no 3D renderer.
 
 ## Guarding the engine
 
