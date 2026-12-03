@@ -124,7 +124,8 @@ class OfflineEngine:
         try:
             text = namer.name(mol)
         except namer.Unsupported as exc:
-            text, reason = None, str(exc)
+            detail = str(exc).rstrip(".")
+            text, reason = None, f"No systematic name: {detail}."
             with self.stats.lock:
                 self.stats.unsupported += 1
         if text is not None:
