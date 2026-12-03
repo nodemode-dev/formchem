@@ -81,7 +81,7 @@ export class AgentActivityPanel {
     this.stoppedList.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-allow]');
       const agent = b?.dataset.allow ?? '';
-      if (agent) void this.store.allow(agent).then(() => toast(t('{agent} may use FormChem again. Its next change asks you first.').replace('{agent}', agent))).catch((err) => toast(`${t('Could not allow the agent again:')} ${errText(err)}`, 'error'));
+      if (agent) void this.store.allow(agent).then(() => toast(t(`${agent} may use FormChem again. Its next change asks you first.`))).catch((err) => toast(`${t('Could not allow the agent again:')} ${errText(err)}`, 'error'));
     });
     this.root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.toggle(false); } });
     this.store.on((e) => this.changed(e));
@@ -120,7 +120,7 @@ export class AgentActivityPanel {
     const call = row ? this.store.get(row.dataset.key ?? '') : undefined;
     if (!call) return;
     if ((e.target as HTMLElement).closest('.fc-aa-undo')) {
-      void this.store.undo(call.id).then(() => toast(t('Undid {tool} by {agent}.').replace('{tool}', call.tool).replace('{agent}', call.agent)))
+      void this.store.undo(call.id).then(() => toast(t(`Undid ${call.tool} by ${call.agent}.`)))
         .catch((err) => toast(`${t('Could not undo that call:')} ${errText(err)}`, 'error'));
       return;
     }
@@ -145,7 +145,7 @@ export class AgentActivityPanel {
       create: (a) => {
         const li = el(`<li class="fc-aa-stop-row"><span class="fc-aa-stop-text"></span><button type="button" class="fc-btn fc-btn-sm">${h('Allow again')}</button></li>`);
         q(li, 'button').dataset.allow = a;
-        setText(q(li, '.fc-aa-stop-text'), t('{agent} is stopped: its calls are refused.').replace('{agent}', a));
+        setText(q(li, '.fc-aa-stop-text'), t(`${a} is stopped: its calls are refused.`));
         return li;
       },
       update: () => undefined,
@@ -164,8 +164,8 @@ export class AgentActivityPanel {
     setHidden(this.empty, rows.length > 0);
     setHidden(this.list, rows.length === 0);
     this.clearBtn.disabled = all.length === 0;
-    setText(this.count, mine.length > rows.length ? t('Showing the newest {n} of {total} calls').replace('{n}', String(rows.length)).replace('{total}', String(mine.length))
-      : mine.length === 1 ? t('1 call') : t('{n} calls').replace('{n}', String(mine.length)));
+    setText(this.count, mine.length > rows.length ? t(`Showing the newest ${rows.length} of ${mine.length} calls`)
+      : mine.length === 1 ? t('1 call') : t(`${mine.length} calls`));
   }
 
   private make(c: AgentCall): HTMLElement {
