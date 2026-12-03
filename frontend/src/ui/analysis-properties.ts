@@ -30,6 +30,15 @@ function merged(doc: FormChemDocument, frags: readonly Fragment[]): Source {
 const NBSP = String.fromCharCode(0xa0);
 const glued = (v: string): string => v.replace(/([A-Z][a-z]?) (?=\d)/g, `$1${NBSP}`).replace(/(\d) (?=[^\s\d(][^\s,]*$)/, `$1${NBSP}`);
 
+const PROTON = 1.007276467;
+
+function neutralMz(p: Properties, pattern: IsotopePattern | null): string {
+  const a = pattern?.adducts.find((x) => x.ion === '[M+H]+');
+  if (a) return `${a.ion} ${a.mz.toFixed(4)}`;
+  const m = p.values.exact_mass?.value;
+  return typeof m === 'number' && !pattern?.charge ? `[M+H]+ ${(m + PROTON).toFixed(4)}` : '';
+}
+
 const sameRefs = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
@@ -64,7 +73,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
 
   const paint = (): void => {
     for (const { row, dt, dd, def } of cells.values()) {
-      const v = props ? rowValue(def, props) : '';
+      const v = props ? rowValue(def, props) || (def.key === 'mz' ? neutralMz(props, pattern) : '') : '';
       setText(dd, v ? glued(v) : DASH);
       const method = `${t('Method')}: ${rowMethod(def, props)}`;
       setTitle(dt, method);
