@@ -8,6 +8,7 @@ import { CurvedArrowTool } from './curved';
 import { EraserTool } from './eraser';
 import { ElementTool, LabelTool, TextTool } from './label';
 import { LineTool } from './line';
+import { OrbitalTool, type OrbitalType } from './orbital';
 import { PlusTool } from './plus';
 import { RingTool } from './ring';
 import { SelectTool } from './select';
@@ -40,6 +41,14 @@ const arrow = (kind: ArrowKind, label: string, icon: string): ToolDef => ({
   icon,
   group: 'arrow',
   create: () => new ArrowTool(`arrow-${kind}`, kind),
+});
+
+const orbital = (type: OrbitalType, label: string, icon: string): ToolDef => ({
+  id: `orbital-${type}`,
+  label,
+  icon,
+  group: 'orbital',
+  create: () => new OrbitalTool(`orbital-${type}`, type),
 });
 
 export const TOOLS: ToolDef[] = [
@@ -88,6 +97,13 @@ export const TOOLS: ToolDef[] = [
   { id: 'line', label: 'Line and polyline', icon: 'line', group: 'shape', create: () => new LineTool('line') },
   { id: 'table', label: 'Table', icon: 'table', group: 'table', create: () => new TableTool('table') },
   { id: 'tlc', label: 'TLC plate', icon: 'tlcPlate', group: 'tlc', create: () => new TlcTool('tlc') },
+  orbital('p', 'p orbital', 'orbitalP'),
+  orbital('s', 's orbital', 'orbitalS'),
+  orbital('d', 'd orbital', 'orbitalD'),
+  orbital('dz2', 'dz2 orbital', 'orbitalDz2'),
+  orbital('sp', 'sp hybrid orbital', 'orbitalSp'),
+  orbital('sigma', 'Sigma bond orbital', 'orbitalSigma'),
+  orbital('pi', 'Pi bond orbital', 'orbitalPi'),
   { id: 'hand', label: 'Hand', icon: 'hand', group: 'hand', keys: ['H'], create: () => new HandTool() },
   { id: 'zoom', label: 'Zoom', icon: 'zoomIn', group: 'zoom', keys: ['Z'], create: () => new ZoomTool() },
 ];
@@ -104,6 +120,7 @@ export { CurvedArrowTool, arcMid, bendThrough, anchorPoint } from './curved';
 export { EraserTool } from './eraser';
 export { ElementTool, LabelTool, TextTool } from './label';
 export { LineTool } from './line';
+export { OrbitalTool, orbitalObject, type OrbitalType } from './orbital';
 export { PlusTool } from './plus';
 export { RingTool } from './ring';
 export { SelectTool } from './select';
