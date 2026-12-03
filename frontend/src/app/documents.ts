@@ -26,7 +26,7 @@ export interface DocumentHooks {
 
 interface ParseAnswer { fragments?: Fragment[]; warnings?: { text?: string }[] }
 
-const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'inchi', 'cml', 'cdxml', 'cdx'];
+const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'inchi', 'cml', 'cdxml', 'cdx', 'svg', 'png', 'pdf', 'eps'];
 const UPLOAD_URL = '/api/documents/upload';
 const PARSE_URL = '/api/chem/parse';
 
