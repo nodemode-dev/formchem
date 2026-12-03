@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core import agent_token, config
 from app.core.local_guard import LocalGuard
 from app.core.window_key import WindowKeyGuard
-from app.routers import analysis, chat, chem, commands, documents, extensions, library, live, mcp, nmr, reactions, spectra, system, templates, terminal
+from app.routers import analysis, chat, chem, commands, documents, extensions, library, live, mcp, nmr, reactions, spectra, system, templates, terminal, three_d
 from app.services import claude_code, consent, history
 from app.services import terminal as terminals
 from app.services.chat import engine as chat_engine
@@ -82,6 +82,7 @@ app.include_router(agent_activity.router)
 app.include_router(file_writes.router)
 app.include_router(pictures.router)
 app.include_router(names.router)
+app.include_router(three_d.router)
 
 _dist = config.dist_dir()
 if _dist is not None:
