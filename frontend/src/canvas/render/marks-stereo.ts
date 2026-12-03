@@ -100,6 +100,14 @@ export function block(at: V, d: V, gap: number, lines: Line[], style: Style): { 
   return { specs, box: { x: cx - w / 2, y: cy - h / 2, w, h } };
 }
 
+const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+export function clearOf(at: V, d: V, gap: number, lines: Line[], style: Style, avoid: readonly Box[], L: number): NodeSpec[] {
+  let placed = block(at, d, gap, lines, style);
+  for (let i = 1; i <= 6 && avoid.some((b) => overlaps(placed.box, b)); i++) placed = block(at, d, gap + i * 0.15 * L, lines, style);
+  return placed.specs;
+}
+
 function bondSide(frag: Fragment, bond: Bond, m: V, nrm: V, L: number): V {
   let plus = 0, minus = 0;
   for (const a of Object.values(frag.atoms)) {
@@ -158,7 +166,8 @@ export function stereoMarkSpecs(
     const d = dirOf(markAngle(atom, nbrs, !!box));
     const at: V = [atom.x, atom.y];
     const gap = box ? edgeReach(box, at, d, 0) + 0.12 * L : 0.3 * L;
-    out.push({ key: `${fid}/${id}`, specs: block(at, d, gap, lines, style).specs });
+    const near = nbrs.map((n) => labelBox(n.atom.id)).filter((b): b is Box => !!b);
+    out.push({ key: `${fid}/${id}`, specs: clearOf(at, d, gap, lines, style, near, L) });
   }
 
   if (opts.cip && cip) {

@@ -1,7 +1,7 @@
 import type { Atom, AtomQuery, Bond, BondQuery, DocObject, Fragment, Id, RGroupDef, Style } from '../../engine/model';
 import { dirOf, fmt, type Box, type V } from './geom';
 import { freeAngles } from './label';
-import { adjacency, block, edgeReach, fragmentBox, markAngle, type Line, type MarkSpec } from './marks-stereo';
+import { adjacency, block, clearOf, edgeReach, fragmentBox, markAngle, type Line, type MarkSpec } from './marks-stereo';
 import { cssFamily, measure } from './measure';
 import type { NodeSpec } from './svg';
 
@@ -98,13 +98,15 @@ function textAt(x: number, y: number, text: string, style: Style, fill: string, 
   };
 }
 
-function atomTag(fid: Id, atom: Atom, text: string, adj: ReturnType<typeof adjacency>, style: Style, box: Box | null, fill: string): MarkSpec {
+function atomTag(fid: Id, atom: Atom, text: string, adj: ReturnType<typeof adjacency>, style: Style, boxOf: (atom: Id) => Box | null, fill: string): MarkSpec {
   const nbrs = adj.get(atom.id) ?? [];
+  const box = boxOf(atom.id);
+  const near = nbrs.map((n) => boxOf(n.atom.id)).filter((b): b is Box => !!b);
   const angle = freeAngles(atom, nbrs, [markAngle(atom, nbrs, !!box)])[0];
   const d = dirOf(angle);
   const at: V = [atom.x, atom.y];
   const gap = box ? edgeReach(box, at, d, 0) + 0.12 * style.bond_length : 0.3 * style.bond_length;
-  return { key: `${fid}/${atom.id}`, specs: halo(block(at, d, gap, tagLines(text, fill, 'fc-mk-query'), style).specs, style.background) };
+  return { key: `${fid}/${atom.id}`, specs: halo(clearOf(at, d, gap, tagLines(text, fill, 'fc-mk-query'), style, near, style.bond_length), style.background) };
 }
 
 export function queryMarkSpecs(
@@ -124,7 +126,7 @@ export function queryMarkSpecs(
       const text = atomQueryText(atom.query);
       if (!text) continue;
       adj ??= adjacency(frag);
-      out.push(atomTag(fid, atom, text, adj, style, labelBox(fid, atom.id), fill));
+      out.push(atomTag(fid, atom, text, adj, style, (a) => labelBox(fid, a), fill));
     }
   }
   if (opts.bonds) {
@@ -163,7 +165,9 @@ export function queryMarkSpecs(
           if (!a || !nb) return;
           const l = Math.hypot(a.x - nb.x, a.y - nb.y) || 1;
           const u: V = [(a.x - nb.x) / l, (a.y - nb.y) / l];
-          specs.push(wavy([a.x, a.y], u, L, style.foreground, style.line_width));
+          const box = labelBox(mid, aid);
+          const back = Math.min(l * 0.45, box ? edgeReach(box, [a.x, a.y], [-u[0], -u[1]], 0) + 0.18 * L : 0.3 * L);
+          specs.push(wavy([a.x - u[0] * back, a.y - u[1] * back], u, L, style.foreground, style.line_width));
           if (attach.length > 1) specs.push(textAt(a.x + u[0] * 0.35 * L, a.y + u[1] * 0.35 * L - 0.3 * L, String(i + 1), style, fill, 'middle', 'fc-mk-attach-n'));
         });
         out.push({ key: `${mid}/~rg${n}`, specs });
