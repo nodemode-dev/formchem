@@ -7,7 +7,7 @@ check whether the problem is still there.
 
 | Version | Supported |
 | --- | --- |
-| 0.9.x (in development, not yet released) | Yes |
+| 0.10.x (in development, not yet released) | Yes |
 | Anything older | No |
 
 ## Reporting a vulnerability
