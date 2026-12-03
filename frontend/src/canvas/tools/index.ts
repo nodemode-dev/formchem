@@ -1,6 +1,7 @@
 import type { Tool, ToolDef } from '../types';
 import { ArrowTool, type ArrowKind } from './arrow';
 import { BondTool } from './bond';
+import { BracketTool } from './bracket';
 import type { BondKindId } from './build';
 import { ChainTool } from './chain';
 import { CurvedArrowTool } from './curved';
@@ -74,6 +75,9 @@ export const TOOLS: ToolDef[] = [
   { id: 'plus', label: 'Plus sign', icon: 'plus', group: 'symbol', create: () => new PlusTool('plus', 'plus') },
   { id: 'plus-equals', label: 'Equals sign', icon: 'equals', group: 'symbol', create: () => new PlusTool('plus-equals', 'equals') },
   { id: 'plus-dot', label: 'Adduct dot', icon: 'adductDot', group: 'symbol', create: () => new PlusTool('plus-dot', 'dot') },
+  { id: 'bracket-round', label: 'Round brackets', icon: 'bracketRound', group: 'bracket', create: () => new BracketTool('bracket-round', 'round') },
+  { id: 'bracket-square', label: 'Square brackets', icon: 'bracketSquare', group: 'bracket', create: () => new BracketTool('bracket-square', 'square') },
+  { id: 'bracket-curly', label: 'Curly braces', icon: 'bracketCurly', group: 'bracket', create: () => new BracketTool('bracket-curly', 'curly') },
   { id: 'shape-rect', label: 'Rectangle', icon: 'shapes', group: 'shape', create: () => new ShapeTool('shape-rect', 'rect') },
   { id: 'shape-round-rect', label: 'Rounded rectangle', icon: 'shapeRoundRect', group: 'shape', create: () => new ShapeTool('shape-round-rect', 'round_rect') },
   { id: 'shape-ellipse', label: 'Ellipse', icon: 'shapeEllipse', group: 'shape', create: () => new ShapeTool('shape-ellipse', 'ellipse') },
@@ -88,6 +92,7 @@ export const elementTool = (symbol: string): Tool => new ElementTool(symbol);
 
 export { ArrowTool, arrowObject, ARROW_KINDS, type ArrowKind } from './arrow';
 export { BondTool } from './bond';
+export { BracketTool, editBracketLabel } from './bracket';
 export { ChainTool } from './chain';
 export { CurvedArrowTool, arcMid, bendThrough, anchorPoint } from './curved';
 export { EraserTool } from './eraser';
