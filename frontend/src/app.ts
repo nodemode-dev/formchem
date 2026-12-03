@@ -13,6 +13,7 @@ import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
 import { registerNameCommands } from './app/name-commands';
+import { registerNmrCommands } from './app/nmr-commands';
 import { answerWindowTools } from './app/window-tools';
 import { commands } from './commands/registry';
 import { Dock } from './dock/dock';
@@ -217,6 +218,7 @@ export function startApp(): ShellHosts {
   const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {}, pasteName: (text) => offerName(text, tplHooks) });
   const imports = mountImport({ clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
   registerSpectrumCommands({ view: canvas.view, homeOpen: () => !!home?.isOpen(), clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
+  registerNmrCommands({ view: canvas.view, homeOpen: () => !!home?.isOpen() });
   mountSpectrumLinks(canvas.view);
   let native: NativeMenus | null = null;
   let recentIds: string[] = [];
