@@ -52,6 +52,7 @@ class Sub:
     acyl: bool = False
     indicated: str | None = None
     prefixes: list["Prefix"] = field(default_factory=list)
+    bare: bool = False
 
 
 @dataclass
@@ -365,7 +366,7 @@ class Parser:
         if depth < 3:
             for sub, j in self.sub_full(i, depth + 1):
                 if sub.prefixes:
-                    yield sub, j
+                    yield replace(sub, bare=True), j
 
     def sub_full(self, i: int, depth: int):
         return self._cached(("full", i, depth), lambda: self._sub_full(i, depth))
@@ -381,7 +382,7 @@ class Parser:
                 for core, j in self.sub_core(i2):
                     if lead is not None:
                         open_ring = core.kind == "ring" and core.attach is None
-                        plain_chain = core.kind == "chain" and not core.unsat and core.attach == "1" and not core.oxy and not core.acyl and not core.cyclo
+                        plain_chain = not items and core.kind == "chain" and not core.unsat and core.attach == "1" and not core.oxy and not core.acyl and not core.cyclo
                         if not (open_ring or plain_chain):
                             continue
                         core = replace(core, attach=lead)
