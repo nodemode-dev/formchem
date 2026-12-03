@@ -243,10 +243,20 @@ TOOLS = [
           {"doc": _DOC, "atom": {"type": "string", "description": "Atom id"}, "element": {"type": "string", "description": "New element symbol"},
            "isotope": {"type": "integer", "description": "Mass number; 0 for natural abundance"}, "label": {"type": "string", "description": "Text shown for the atom such as OH or D; empty shows the element"},
            "radical": {"type": "string", "enum": ["none", "doublet", "singlet", "triplet"]}}, ["atom"]),
+    _tool("set_stereo", "Sets a CIP label as one undo step: atom with R or S rewrites that centre's wedges so it reads as asked; bond with E or Z mirrors the smaller side of a chain double bond "
+          "across the bond's line. Fails with the reason when the atom is not a stereocentre or the bond cannot be E or Z.",
+          {"doc": _DOC, "atom": {"type": "string", "description": "Stereocentre atom id (label R or S)"}, "bond": {"type": "string", "description": "Double bond id (label E or Z)"},
+           "label": {"type": "string", "enum": ["R", "S", "E", "Z"]}}, ["label"]),
+    _tool("replace_substructure", "Replaces what a SMARTS pattern matches with a SMILES group as one undo step, the way RDKit ReplaceSubstructs does: the matched atoms go and the replacement's first atom "
+          "(or the atom bonded to its *) takes their bonds to the rest. Untouched atoms keep their ids and places; only the new part is laid out.",
+          {"doc": _DOC, "smarts": {"type": "string", "description": "What to find, such as Cl, [OH] or C(=O)[OH]"},
+           "replacement": {"type": "string", "description": "SMILES of what to put in, such as O, OC or *N(C)C"},
+           "object": {"type": "string", "description": "Fragment or group to change; absent: every structure"},
+           "all": {"type": "boolean", "description": "Replace every match (default: the first only)"}}, ["smarts", "replacement"]),
 ]
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
-            "draw_from_smiles", "draw_from_molfile", "add_atom", "add_bond", "set_charge", "set_atom"}
+            "draw_from_smiles", "draw_from_molfile", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -1124,6 +1134,29 @@ async def t_set_atom(a: Agent, args: dict) -> dict:
     from app.services import agent_edits
     return await _edit(a, args, agent_edits.set_atom, "Set atom",
                        lambda i: f"Changed {', '.join(i['changed'])} of {i['atom']}." if i["changed"] else f"{i['atom']} already reads so.")
+
+
+async def t_set_stereo(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+
+    def say(i: dict) -> str:
+        if i.get("atom"):
+            return f"{i['atom']} reads {i['label']}" + (f" (wedges set on {', '.join(i['wedges'])})." if i["wedges"] else " already.")
+        moved = len(i.get("moved") or [])
+        return f"Bond {i['bond']} reads {i['label']}" + (f" (was {i['was']}; {moved} atom{'' if moved == 1 else 's'} mirrored across it)." if moved else f" (was {i['was'] or 'undefined'}).")
+    return await _edit(a, args, agent_edits.set_stereo, "Set stereo", say)
+
+
+async def t_replace_substructure(a: Agent, args: dict) -> dict:
+    from app.services import agent_edits
+
+    def say(i: dict) -> str:
+        parts = [f"Replaced {i['replaced']} match{'' if i['replaced'] == 1 else 'es'} of {i['smarts']} with {i['replacement']}:"]
+        for fid, d in i["detail"].items():
+            parts.append(f"{fid} lost {', '.join(d['removed'])} and gained {', '.join(d['added'])}, now {d['smiles'] or '?'}"
+                         + (f" (RDKit ReplaceSubstructs reads {d['rdkit']})" if d.get("rdkit") else "") + ";")
+        return " ".join(parts).rstrip(";") + "."
+    return await _edit(a, args, agent_edits.replace_substructure, "Replace substructure", say)
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:
