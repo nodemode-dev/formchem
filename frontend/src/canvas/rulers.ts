@@ -18,7 +18,7 @@ export const RULER_PX = 20;
 const MIN_MAJOR_PX = 56;
 const MIN_MINOR_PX = 5;
 const PT_PER: Record<Units, number> = { pt: 1, mm: 72 / 25.4, cm: 72 / 2.54, in: 72 };
-const UNIT_CYCLE: Array<Units | 'doc'> = ['doc', 'pt', 'mm', 'cm', 'in'];
+const UNITS: Units[] = ['pt', 'mm', 'cm', 'in'];
 
 const HTML = `<div class="fc-rulers" aria-hidden="true" hidden>
   <div class="fc-ruler is-h"><div class="fc-ruler-ticks"></div><div class="fc-ruler-marker"></div></div>
@@ -86,7 +86,7 @@ export class Rulers {
       a.ruler.addEventListener('pointercancel', (e) => this.up(e));
     }
     const saved = local(RULER_UNITS_KEY);
-    if (saved && (UNIT_CYCLE as string[]).includes(saved)) this.override = saved as Units | 'doc';
+    if (saved && (UNITS as string[]).includes(saved)) this.override = saved as Units;
     setStyleVar(host, '--fc-ruler-size', `${RULER_PX}px`);
     host.appendChild(this.root);
 
@@ -220,8 +220,9 @@ export class Rulers {
     this.emit();
   }
 
-  units(): Units {
-    if (this.override !== 'doc') return this.override;
+  units(): Units { return this.override === 'doc' ? this.docUnits() : this.override; }
+
+  private docUnits(): Units {
     const u = this.view.client ? this.view.style().units : 'pt';
     return u in PT_PER ? u : 'pt';
   }
@@ -242,8 +243,8 @@ export class Rulers {
   }
 
   private cycleUnits(): void {
-    const at = UNIT_CYCLE.indexOf(this.override);
-    this.override = UNIT_CYCLE[(at + 1) % UNIT_CYCLE.length];
+    const next = UNITS[(UNITS.indexOf(this.units()) + 1) % UNITS.length];
+    this.override = next === this.docUnits() ? 'doc' : next;
     setLocal(RULER_UNITS_KEY, this.override === 'doc' ? null : this.override);
     this.layout();
     this.view.focus();
