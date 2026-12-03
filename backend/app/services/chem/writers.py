@@ -192,7 +192,7 @@ class _Writer:
 
     def note_annotations(self) -> None:
         written_arrows = {s.get("arrow") for s in self.steps_written}
-        conditions = {c for s in self.steps_written for c in s.get("conditions") or []} if self.conditions_written else set()
+        conditions = {c for s in self.steps_written for c in s.get("conditions") or []}
         roles = {i for s in self.steps_written for k in ("reactants", "products", "agents") for i in s.get(k) or []}
         text, other = [], []
         for obj in self.sc.annotations:
@@ -353,7 +353,7 @@ def _write_rdf(w: _Writer) -> str:
         frags_all.extend(sf)
         in_steps.update(f["id"] for f in sf)
         records.append({"kind": "rxn", "block": text, "conditions": _conditions(w.sc.doc, step)})
-    for f in w.structures(False):
+    for f in w.structures(w.version != "v2000"):
         if f["id"] in in_steps:
             continue
         version = "v3000" if w.version == "v3000" or (w.version == "auto" and needs_v3000(f)) else "v2000"
