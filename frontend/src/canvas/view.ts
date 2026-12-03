@@ -9,6 +9,7 @@ import { openCanvasMenu } from './context';
 import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, visibleOrder, type Box } from './hit';
 import { EMPTY_SELECTION, isEmpty, prune, sameSelection, selectAllOnPage } from './selection';
 import { TextEditor, type TextEditOptions } from './text-editor';
+import { objectHandles } from './tools/handles';
 import type { Band, Hit, RenderDisplay, Renderer, Selection, Tool, ToolContext, ToolDef, ToolPointer, Viewport } from './types';
 
 export const PT_PX = 96 / 72;
@@ -22,6 +23,8 @@ const WHEEL_ZOOM = 0.006;
 const CLICK_MS = 420;
 const CLICK_PX = 5;
 const HANDLE_STEM = 24;
+const OBJECT_HANDLE_PX = 7;
+const OBJECT_HANDLE_TOOLS = new Set(['select', 'lasso']);
 
 export type { Band };
 
@@ -608,6 +611,15 @@ export class CanvasView {
       const [x, y] = this.toScreen(at);
       const r = 4.5;
       d = `M${x.toFixed(1)} ${(y + r).toFixed(1)}V${(y + HANDLE_STEM).toFixed(1)}M${(x + r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x - r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x + r).toFixed(1)} ${y.toFixed(1)}Z`;
+    }
+    if (this.doc_ && this.activated && OBJECT_HANDLE_TOOLS.has(this.toolId)) {
+      for (const h of objectHandles(this.doc, this.sel)) {
+        const [x, y] = this.toScreen(h.at);
+        const s = OBJECT_HANDLE_PX / 2;
+        d += h.kind === 'bend'
+          ? `M${(x + s).toFixed(1)} ${y.toFixed(1)}A${s} ${s} 0 1 0 ${(x - s).toFixed(1)} ${y.toFixed(1)}A${s} ${s} 0 1 0 ${(x + s).toFixed(1)} ${y.toFixed(1)}Z`
+          : `M${(x - s).toFixed(1)} ${(y - s).toFixed(1)}h${2 * s}v${2 * s}h${-2 * s}Z`;
+      }
     }
     if (this.handlePath.getAttribute('d') !== d) this.handlePath.setAttribute('d', d);
   }
