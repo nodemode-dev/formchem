@@ -146,7 +146,7 @@ def infer_step(doc: dict, page: dict, arrow_id: str, used: set[str] | None = Non
     for i in items:
         if i.role is None or not 0 <= i.s <= frame.length or i.gap() > BAND_BONDS * bl:
             continue
-        (conditions if i.role == "text" else agents).append(i)
+        (agents if i.role == "structure" else conditions).append(i)
     taken = {i.oid for i in agents + conditions}
     row = [i for i in items if i.oid not in taken and i.t1 >= -ROW_BONDS * bl and i.t0 <= ROW_BONDS * bl]
     tol = END_BONDS * bl
