@@ -52,7 +52,8 @@ function cssHex(colour: string): string {
   const m = colour.match(/\d+(\.\d+)?/g);
   if (colour.startsWith('#')) return colour.length === 4 ? `#${[...colour.slice(1)].map((c) => c + c).join('')}` : colour.slice(0, 7);
   if (!m || m.length < 3) return '#111111';
-  return `#${m.slice(0, 3).map((n) => Math.round(Number(n)).toString(16).padStart(2, '0')).join('')}`;
+  const k = colour.startsWith('color(') ? 255 : 1;
+  return `#${m.slice(0, 3).map((n) => Math.max(0, Math.min(255, Math.round(Number(n) * k))).toString(16).padStart(2, '0')).join('')}`;
 }
 
 function quatToMat(qx: number, qy: number, qz: number, qw: number): number[] {
