@@ -28,7 +28,7 @@ const MODES: { id: Mode; label: string }[] = [
   { id: 'ollama', label: 'Local model (Ollama)' },
 ];
 const PROVIDER_NAME: Record<Mode, string> = { connected: 'Connected agent', claudecode: 'Claude Code', anthropic: 'Anthropic API', openai: 'OpenAI-compatible API', ollama: 'Local model (Ollama)' };
-const PROMPT = 'FormChem is open on this computer and has an MCP server at {url}. It needs the agent token: send the header Authorization: Bearer followed by the token that ./formchem agents token prints in the FormChem folder (or connect with ./formchem mcp, which sends it itself). Connect to it, call get_context, then check the FormChem chat with chat_inbox and answer the person there with chat_reply. Keep listening until they say they are done.';
+const PROMPT = 'FormChem is open on this computer and has an MCP server at {0}. It needs the agent token: send the header Authorization: Bearer followed by the token that ./formchem agents token prints in the FormChem folder (or connect with ./formchem mcp, which sends it itself). Connect to it, call get_context, then check the FormChem chat with chat_inbox and answer the person there with chat_reply. Keep listening until they say they are done.';
 
 async function call<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body === undefined ? undefined : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -378,7 +378,7 @@ export class ChatPanel {
     if (this.hooks.copyPrompt) { this.hooks.copyPrompt(); return; }
     try {
       const url = await this.engineUrl();
-      await navigator.clipboard.writeText(t(PROMPT).replace('{url}', url));
+      await navigator.clipboard.writeText(t(PROMPT).replace('{0}', url));
       toast(t('Copied a prompt for your agent.'));
     } catch { toast(t('Could not copy.'), 'error'); }
   }
