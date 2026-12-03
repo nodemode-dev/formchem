@@ -11,7 +11,7 @@ Open it with Analysis > Show Analysis. It follows the selection, or the whole pa
 | Formula | Hill order with charge, abbreviations expanded |
 | Molecular weight | standard atomic weights (CIAAW conventional values) |
 | Exact mass | monoisotopic mass from the most abundant isotope of each element |
-| m/z | exact mass over the charge, electron mass corrected (charged species only) |
+| m/z | from 0.7.0: [M+H]+ for a neutral molecule, the ion's own m/z for a charged one, from the isotope pattern (electron mass corrected) |
 | Elemental analysis | mass percent of each element |
 | cLogP | Wildman and Crippen 1999 atom contributions (typical error 0.5 to 0.7 log units) |
 | tPSA | topological polar surface area from N and O (Ertl 2000), in Å² |

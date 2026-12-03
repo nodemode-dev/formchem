@@ -24,7 +24,7 @@ Aspirin, with the mouse and a few keys:
 5. Open the Analysis panel (title bar or View > Analysis Panel): formula C9H8O4, molecular weight 180.16, exact mass 180.0423 and the elemental analysis. The formula also sits in the status bar.
 6. Structure > Clean Up Structure tidies bond lengths and angles in one undo step. `Ctrl+S` (`Cmd+S` on macOS) saves; a new drawing asks for a name.
 
-Faster: Insert > Structure from SMILES and paste `CC(=O)Oc1ccccc1C(=O)O`. Molfile, SDF, SMILES, CML and CDXML files open from File > Open or by dropping them on Home. [Drawing](Drawing) lists every tool and hover key, and how to draw with the keyboard alone.
+Faster: copy `CC(=O)Oc1ccccc1C(=O)O` and press `Ctrl+V` on the canvas, or use Insert > Structure from SMILES. Molfile, SDF, RXN, SMILES, InChI, CML, CDXML and CDX files open from File > Open or by dropping them on Home, and File > Export saves PNG, SVG, PDF and EPS pictures that open again as the drawing ([Formats and Export](Formats-and-Export)). The page is dark by default; View > Dark Page turns it off ([Grid and Page](Grid-and-Page)). [Drawing](Drawing) lists every tool and hover key, and how to draw with the keyboard alone.
 
 ## Commands
 
@@ -34,7 +34,8 @@ Faster: Insert > Structure from SMILES and paste `CC(=O)Oc1ccccc1C(=O)O`. Molfil
 | `./formchem backend`, `./formchem frontend` | one half only |
 | `./formchem build`, `./formchem serve` | build the frontend, serve it from the engine (preview on 5221) |
 | `./formchem install-desktop`, `./formchem desktop dev`, `./formchem desktop build` | the Tauri desktop app |
-| `./formchem freeze` | freeze the engine into the desktop sidecar |
+| `./formchem freeze` | freeze the engine for the desktop app (a folder in `src-tauri/engine` on macOS, a one-file sidecar elsewhere) |
+| `./formchem convert`, `batch`, `descriptors`, `render` | convert structure files and folders, write properties to CSV, draw every record ([Command Line](Command-Line)) |
 | `./formchem i18n check`, `scan`, `export`, `import` | the interface languages: gaps, new strings, CSV out and in |
 | `./formchem counts` | lines of code per language |
 | `./formchem doctor`, `./formchem clean` | checks, cleanup |

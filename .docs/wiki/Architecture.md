@@ -6,7 +6,7 @@ frontend/  vanilla TypeScript and Vite: engine/ (model, ops, document client, se
            documents, window tools), ui/ (shell, menus, Home, Preferences, tool rail, Analysis and Stoichiometry panels, template library), dock/, extensions/, styles/
 backend/   FastAPI engine: core/ (config, guard, window key, seal), routers/ (system, live, library, commands, documents, chem, reactions, templates,
            terminal, chat, extensions, mcp), services/ (model, ops, store, history, package, importers, templates, chem/ on RDKit and Indigo), data/templates/
-src-tauri/ the desktop shell; the engine runs as a frozen sidecar
+src-tauri/ the desktop shell; the frozen engine runs from a folder inside the app on macOS and as a sidecar elsewhere
 ```
 
 ## The engine owns the document
