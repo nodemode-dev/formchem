@@ -93,7 +93,7 @@ def _new_atom(a: dict, conv: Conversion) -> Chem.Atom:
         if label:
             atom.SetProp("dummyLabel", label)
             atom.SetProp("atomLabel", label)
-        if a.get("generic") or asked or label in ("R", "R'", "R''", "X", "Ar", "Alk", "Het", "Hal", "M", "G"):
+        if a.get("generic") or asked or label in ("R", "R'", "R''", "X", "Ar", "Alk", "Het", "Hal", "M", "G") or (el == "*" and label in (None, "", "*")):
             conv.generic.append(aid)
         else:
             conv.unknown.append(aid)
