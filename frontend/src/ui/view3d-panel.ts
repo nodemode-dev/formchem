@@ -364,7 +364,7 @@ export class View3dPanel {
     const frag = this.frag();
     const conf = frag ? activeConformer(frag) : null;
     const key = media ? `m:${media.media}` : frag ? `f:${frag.id}:${this.confKey(conf)}` : '';
-    setText(this.source, media ? client.doc.media?.[media.media]?.name ?? media.format.toUpperCase() : frag ? frag.name ?? '' : '');
+    setText(this.source, media ? client.doc.media?.[media.media]?.name ?? media.format.toUpperCase() : frag ? frag.name ?? client.derived?.fragments[frag.id]?.formula ?? '' : '');
     if (!key || (frag && !conf)) {
       this.loadedKey = '';
       this.setEmpty(frag ? t('No 3D coordinates yet: Build 3D makes a conformer from the drawing.') : t('Select a structure on the page to see it in 3D.'));
@@ -785,7 +785,8 @@ export class View3dPanel {
   }
 
   title(): string {
-    return this.source.textContent || this.frag()?.name || this.client?.doc.title || 'Molecule';
+    const name = this.source.textContent ?? '';
+    return name.replace(/\.(pdb|ent|cif|mmcif|sdf|mol)$/i, '') || this.client?.doc.title || 'Molecule';
   }
 
   exporter: ((kind: ExportKind) => Promise<void>) | null = null;
