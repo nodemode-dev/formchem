@@ -23,6 +23,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 URL = (os.environ.get("FORMCHEM_URL") or f"http://127.0.0.1:{os.environ.get('FORMCHEM_PORT', '8220')}").rstrip("/")
 DOWN = f"The FormChem engine is not answering at {URL}. Start it with ./formchem boot, then retry."
@@ -44,11 +45,22 @@ def call(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
         sys.exit(3)
 
 
+def agent_token() -> str:
+    raw = os.environ.get("FORMCHEM_DATA_DIR")
+    folder = Path(raw).expanduser() if raw else Path.home() / "formchem"
+    try:
+        return (folder / "agent-token").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
 def tool(name: str, arguments: dict) -> tuple[bool, str]:
     def rpc(rid: int, method: str, params: dict, session: str = "") -> tuple[dict, str]:
         headers = {"Content-Type": "application/json", "Accept": "application/json", "MCP-Protocol-Version": "2025-11-25"}
         if session:
             headers["Mcp-Session-Id"] = session
+        if agent_token():
+            headers["Authorization"] = "Bearer " + agent_token()
         data = json.dumps({"jsonrpc": "2.0", "id": rid, "method": method, "params": params}).encode()
         req = urllib.request.Request(URL + "/mcp", data=data, method="POST", headers=headers)
         try:
