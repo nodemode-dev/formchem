@@ -205,7 +205,7 @@ function refresh(): void {
 }
 
 function spectrumName(o: SpectrumObject): string {
-  const n = o.technique === 'nmr' ? `${o.nucleus ?? '1H'} NMR` : o.technique === 'uvvis' ? 'UV-Vis' : o.technique.toUpperCase();
+  const n = t(o.technique === 'nmr' ? `${o.nucleus ?? '1H'} NMR` : o.technique === 'uvvis' ? 'UV-Vis' : o.technique.toUpperCase());
   if ('predicted' in o.source) {
     const p = o.source.predicted;
     return `${n} · ${t('Predicted')} · ${[p.method, p.version].filter(Boolean).join(' ')}${p.frequency ? ` · ${p.frequency} MHz` : ''}`;
@@ -300,11 +300,11 @@ function syncRow(node: HTMLElement, r: Row, o: SpectrumObject): void {
   setHidden(input, r.kind !== 'integral');
   if (r.kind === 'integral') setValue(input, 'value' in r.mark && r.mark.value !== undefined ? String(r.mark.value) : '');
   const n = r.mark.atoms?.atoms.length ?? 0;
-  setText(q(node, '.fc-spv-atoms'), n ? `${n} ${t(n === 1 ? 'atom' : 'atoms')}` : DASH);
+  setText(q(node, '.fc-spv-atoms'), n === 1 ? t('1 atom') : n ? t(`${n} atoms`) : DASH);
   setHidden(q(node, '[data-row="unlink"]'), !n);
   setClass(node, 'is-selected', r.id === selected);
   setClass(node, 'is-linking', linking?.mark === r.id);
-  setTitle(node, r.mark.atoms ? `${t('Linked to')} ${r.mark.atoms.atoms.join(', ')}` : '');
+  setTitle(node, r.mark.atoms ? t(`Linked to ${r.mark.atoms.atoms.join(', ')}`) : '');
 }
 
 function syncList(o: SpectrumObject | null): void {
@@ -402,7 +402,7 @@ async function runBand(o: SpectrumObject, r: Range): Promise<void> {
   try {
     if (mode === 'pick') {
       const done = await spectraApi.pickPeaks(c, o, r);
-      toast(done.changed ? `${t('Peaks picked')}: ${done.count}` : t('No new peaks in that range.'));
+      toast(done.changed ? t(`Peaks picked: ${done.count}`) : t('No new peaks in that range.'));
     } else if (mode === 'integrate') {
       const done = await spectraApi.integrate(c, o, r);
       if (!done.changed) toast(t('Nothing to integrate in that range.'));
@@ -529,7 +529,7 @@ function startLinking(id: Id): void {
   if (groups.length === 1) {
     const [frag, atoms] = groups[0];
     client.commit(t('Link Peak to Atoms'), linkOps(o, id, { object: frag, atoms: [...atoms] }));
-    toast(`${t('Linked to')} ${atoms.size} ${t(atoms.size === 1 ? 'atom' : 'atoms')}`);
+    toast(atoms.size === 1 ? t('Linked to 1 atom') : t(`Linked to ${atoms.size} atoms`));
     return;
   }
   const have = findMark(o, id)?.mark.atoms;
