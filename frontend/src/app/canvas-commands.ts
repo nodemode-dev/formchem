@@ -1,12 +1,10 @@
 import { darkPageOn, initDarkPage, onDarkPage, setDarkPage, toggleDarkPage } from '../canvas/dark-page';
-import { fragmentsTouched, isEmpty } from '../canvas/selection';
+import { fragmentsTouched, isEmpty, makeSelection } from '../canvas/selection';
 import { align, distribute, flipHorizontal, flipVertical, rotate90, type AlignHow } from '../canvas/tools';
 import { atomsOfSelection, commitDraft, draftFor } from '../canvas/tools/common';
 import { deleteSelection } from '../canvas/tools/edit';
 import type { Rulers } from '../canvas/rulers';
 import { placeImage } from '../canvas/tools/image';
-import { duplicateSelection } from '../canvas/tools/select';
-import { translateSelection } from '../canvas/tools/transform';
 import { scaleBy, scaleTargets, targetsBondLength, SCALE_STEP } from '../canvas/tools/scale';
 import type { CanvasView } from '../canvas/view';
 import { commands, type CommandDef } from '../commands/registry';
@@ -20,6 +18,7 @@ import { pref, setPref } from '../ui/prefs/store';
 import { askScale, PERCENT_MAX, PERCENT_MIN } from '../ui/scale-dialog';
 import { flashHint } from '../ui/status';
 import { toast } from '../ui/toast';
+import { extractClip, pastePlan } from './clip-data';
 import { commandStateChanged } from './commands-shell';
 
 export interface CanvasCommandDeps {
@@ -191,13 +190,13 @@ function visibleCentre(view: CanvasView): Point {
 }
 
 function duplicate(view: CanvasView): void {
-  const ctx = view.context;
+  const client = view.client;
+  const page = view.page();
   const sel = view.selection();
-  if (isEmpty(sel)) return;
-  const d = draftFor(ctx);
-  const next = duplicateSelection(d, sel);
-  translateSelection(d, next, DUPLICATE_OFFSET, DUPLICATE_OFFSET);
-  if (commitDraft(ctx, t('Duplicate'), d)) view.setSelection(next);
+  if (!client || !page || isEmpty(sel)) return;
+  const clip = extractClip(client.doc, page, sel);
+  const plan = clip ? pastePlan(client.doc, page.id, clip, { at: null, offset: [DUPLICATE_OFFSET, DUPLICATE_OFFSET] }) : null;
+  if (plan && client.commit(t('Duplicate'), plan.ops)) view.setSelection(makeSelection(plan.atoms, plan.bonds, plan.objects));
 }
 
 function remove(view: CanvasView): void {
