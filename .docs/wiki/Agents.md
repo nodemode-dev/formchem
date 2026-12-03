@@ -6,10 +6,13 @@ FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at 
 
 | Client | How |
 | --- | --- |
-| All at once | `./formchem agents install` writes `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json`, adds FormChem to Antigravity's `~/.gemini/config/mcp_config.json` and installs the skills |
-| Claude Code | `claude mcp add --transport http formchem http://127.0.0.1:8220/mcp` |
-| Codex | `[mcp_servers.formchem]` with `url = "http://127.0.0.1:8220/mcp"` in `~/.codex/config.toml` |
-| Cursor | `{"mcpServers": {"formchem": {"url": "http://127.0.0.1:8220/mcp"}}}` in `~/.cursor/mcp.json` |
+| All at once | `./formchem agents install` writes `.mcp.json` (its HTTP entry carries the agent token), `.codex/config.toml` and `.cursor/mcp.json`, adds FormChem to Antigravity's `~/.gemini/config/mcp_config.json` and installs the skills |
+| Claude Code | `claude mcp add --transport http formchem http://127.0.0.1:8220/mcp --header "Authorization: Bearer <token>"` |
+| Codex | `[mcp_servers.formchem]` with `url = "http://127.0.0.1:8220/mcp"` and `http_headers = { "Authorization" = "Bearer <token>" }` in `~/.codex/config.toml` |
+| Cursor | `{"mcpServers": {"formchem": {"url": "http://127.0.0.1:8220/mcp", "headers": {"Authorization": "Bearer <token>"}}}}` in `~/.cursor/mcp.json` |
+| Any stdio client | `./formchem mcp`: no token to set, the transport reads it |
+
+`<token>` is the agent token (next section); the Agents dialog (Window, Agents and MCP) shows these lines with the token filled in.
 
 `./formchem agents sync` mirrors `.claude/skills` into `.agents/skills` and writes `agents/manifest.json`; `sync --check` fails on drift.
 
@@ -72,6 +75,36 @@ Form extensions with the document permission read a drawing (with its derived SM
 ## Consent
 
 Agents can always read. When an outside agent asks to change something, the window asks: Deny, Allow once, or Always allow for that agent name. The app's own command line counts as an outside agent. Only the FormChem window can change the choice, and the engine seals the saved value with a key in the system keychain, so a change made outside the window reads as asking again.
+
+## The agent token
+
+From 0.8.0 the HTTP endpoint (`POST /mcp`, also `DELETE /mcp`) answers only a request that carries one of: `Authorization: Bearer <agent token>`, the token of one of FormChem's own agent tabs (`x-formchem-inapp`), or the window key. Anything else gets `401` with `WWW-Authenticate: Bearer realm="FormChem"` and a JSON-RPC error (code `-32001`) saying where the token is. The engine still listens on loopback only, and the origin check is unchanged.
+
+The token is one line in `agent-token` in the data folder (`~/formchem`, or `FORMCHEM_DATA_DIR`), created by the engine at start or by `./formchem agents install`, whichever runs first, readable by the owner only. `./formchem agents token` prints it. To change it, delete the file and restart the engine, then run `./formchem agents install` again. The stdio transport (`./formchem mcp`) and `./formchem cli` read the file themselves, so stdio clients need no change. The `.mcp.json` files that install writes hold the token: keep them out of version control (FormChem's own `.gitignore` does).
+
+```
+$ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8220/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+401
+$ curl -s -X POST http://127.0.0.1:8220/mcp -H "Authorization: Bearer $(./formchem agents token)" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+{"jsonrpc": "2.0", "id": 1, "result": {}}
+```
+
+## Agent activity
+
+Every tool call, from any transport or from the window's own chat, goes through one place in the engine (`call_tool` in `mcp.py`) and lands in the agent call log (`backend/app/services/agent_log.py`): agent name, tool, an argument summary (secrets hidden, long SMILES clipped, molfiles shown as a line count), start time, duration, status (`ok`, `error` or `refused`), the drawing and the id of the transaction the call produced. The engine keeps the newest 400 calls in memory and appends each finished call as a JSON line to `Agent log/<start>-<pid>.jsonl` in the data folder; a file rotates at 1 MB (three older parts kept) and the newest 20 engine sessions are kept. A call that runs a window command gets the transaction the window sends for it during the call or within 1.5 seconds after.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/agents/calls?limit=&agent=` | the log, newest first, with `undoable` (drawing id to the call whose transaction is on top of that drawing's undo stack), the agent names and the stopped agents |
+| `POST /api/agents/calls/clear` | empties the in-memory log (the files stay) |
+| `POST /api/agents/calls/{id}/undo` | undoes that call when it is still the latest step of its drawing, else `409` |
+| `POST /api/agents/stop {agent}` | stops an agent: its next calls are refused and the standing Always allow is withdrawn |
+| `POST /api/agents/allow {agent}` | lets a stopped agent in again (its next change asks first) |
+| `GET /api/agents/token` | the agent token, for the Agents dialog |
+
+The POST routes and the token route need the window key. The live socket sends `agentCall` when a call starts, when it ends and when its transaction arrives, `agentUndoable` when the undoable call of a drawing changes, `agentAccess` when an agent is stopped or allowed and `agentCallsCleared`.
+
+In the window, Window, Agent Activity opens the panel: calls newest first with tool, arguments, duration, status, agent, drawing and time; a filter by agent; Clear; Undo on the call that is still the latest step of its drawing; and a click on a row opens the drawing, selects what the call changed and flashes it. While a call that changes the active drawing runs, and for three seconds after, the title bar shows a chip with the agent's name, the canvas edge lights up and the objects the call changed are outlined for a moment (no pulsing or fading under reduced motion). The chip's Stop stops that agent.
 
 ## Skills
 
