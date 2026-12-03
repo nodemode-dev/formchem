@@ -11,6 +11,7 @@ REACTION_CHECKS = 64
 CHECK_FIELDS = ("balanced", "elements", "charge", "mass", "warnings")
 ATOM_FIELDS = ("element", "charge", "isotope", "radical", "hydrogens", "label", "expansion", "generic", "rgroup", "map", "query", "ignore_warnings")
 BOND_FIELDS = ("a", "b", "order", "stereo", "query", "topology")
+FRAGMENT_FIELDS = ("chiral", "stereo_groups")
 
 _cache: "OrderedDict[str, dict]" = OrderedDict()
 _lock = threading.Lock()
@@ -26,6 +27,7 @@ def content_key(frag: dict, expansions: dict | None = None) -> str:
         [[k, *(atoms[k].get(f) for f in ATOM_FIELDS), round(atoms[k].get("x", 0.0) - x0, 3), round(atoms[k].get("y", 0.0) - y0, 3)] for k in sorted(atoms)],
         [[k, *(bonds[k].get(f) for f in BOND_FIELDS)] for k in sorted(bonds)],
         [(expansions or {}).get(e) for e in used],
+        [frag.get(f) for f in FRAGMENT_FIELDS],
     ]
     return hashlib.sha1(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()
 
