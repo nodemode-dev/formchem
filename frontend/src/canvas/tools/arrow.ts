@@ -1,5 +1,6 @@
 import type { ArrowHead, ArrowObject, ArrowType, Id, Point } from '../../engine/model';
 import { dist } from '../geom';
+import { snapPoint } from '../grid';
 import type { Tool, ToolContext, ToolPointer } from '../types';
 import { commitDraft, draftFor, moved, previewDraft } from './common';
 import type { Draft } from './draft';
@@ -91,10 +92,10 @@ export class ArrowTool implements Tool {
   }
 
   private draft(ctx: ToolContext, s: ToolPointer, p: ToolPointer, dragged: boolean): Draft | null {
-    const tail = s.doc;
+    const tail = snapPoint(ctx, s.doc, p.alt);
     let head: Point;
     if (dragged) {
-      head = p.shift ? snapEnd(tail, p.doc) : p.doc;
+      head = p.shift ? snapEnd(tail, p.doc) : snapPoint(ctx, p.doc, p.alt);
       if (dist(tail, head) < 1) return null;
     } else head = [tail[0] + ctx.style().bond_length * ARROW_CLICK_BONDS, tail[1]];
     const d = draftFor(ctx);
