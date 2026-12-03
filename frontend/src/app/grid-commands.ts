@@ -21,8 +21,6 @@ export const GRID_TYPE_LABELS: Readonly<Record<GridType, string>> = {
   'hex-dots': 'Hexagonal Dot Grid',
 };
 
-export const GRID_TYPE_COMMANDS: readonly string[] = GRID_TYPES.map((k) => `grid-${k}`);
-
 const NEED_DRAWING = 'Open or create a drawing first';
 
 export function currentGrid(view: CanvasView): FullGridSpec {
