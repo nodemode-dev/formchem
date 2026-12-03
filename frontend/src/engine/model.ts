@@ -61,6 +61,24 @@ export interface ReactionStep {
   conditions?: Id[];
   explicit?: boolean;
   coefficients?: Record<Id, number>;
+  stoich?: Stoich;
+}
+export interface StoichComponent {
+  equiv?: number;
+  mass_mg?: number;
+  volume_ml?: number;
+  density_g_ml?: number;
+  conc_m?: number;
+  purity_pct?: number;
+  mw?: number;
+  label?: string;
+}
+export interface Stoich {
+  scale_mmol?: number;
+  limiting?: Id;
+  product?: Id;
+  components: Record<Id, StoichComponent>;
+  isolated_mg?: number;
 }
 
 export type Radical = 'none' | 'doublet' | 'singlet' | 'triplet';
@@ -257,6 +275,7 @@ export interface TableObject extends ObjectBase {
   header?: boolean;
   borders?: 'all' | 'outer' | 'none';
   auto_grow?: boolean;
+  stoich?: { reaction: Id; step: Id };
 }
 
 export interface ImageObject extends ObjectBase {

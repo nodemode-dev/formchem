@@ -296,7 +296,7 @@ A text object (same fields) attached to a structure: `target` (a fragment or gro
 
 ### table (built from 0.5.0)
 
-`x`, `y`, `cols` (column widths), `rows` (`[ { "id": "l...", "h": 18, "cells": [ { "runs": [...] }, { "object": "f..." } ] } ]`; a cell holds runs or names a fragment object that it owns), `padding` (default 3), `header` (true styles the first row), `borders` (`"all"`, `"outer"`, `"none"`), `auto_grow`.
+`x`, `y`, `cols` (column widths), `rows` (`[ { "id": "l...", "h": 18, "cells": [ { "runs": [...] }, { "object": "f..." } ] } ]`; a cell holds runs or names a fragment object that it owns), `padding` (default 3), `header` (true styles the first row), `borders` (`"all"`, `"outer"`, `"none"`), `auto_grow`. Optional `stoich` (`{ "reaction": "r...", "step": "r..." }`, built from 0.5.0) makes the table a stoichiometry grid for that reaction step: its rows are written from the step's `stoich` data and the derived masses whenever either changes, and editing a cell edits the step's data, not the runs.
 
 ### image (built from 0.5.0)
 
@@ -324,6 +324,15 @@ Built from 0.5.0. `page.reactions` lists reactions; each is `{ "id": "r...", "st
 ```
 
 `arrow` is the arrow object the step is bound to. Roles are object ids on the same page. With `explicit` false the roles were inferred from geometry (left of the tail: reactants; right of the head: products; in the arrow's band above or below: agents, and text there: conditions) and are recomputed when objects move; with `explicit` true the person or an agent set them and they are kept. Plus signs carry no role. Products of one step may be reactants of the next.
+
+A step may carry `stoich` (built from 0.5.0), the person's amounts for a stoichiometry grid:
+
+```json
+{ "scale_mmol": 5.0, "limiting": "f1...", "product": "f2...", "isolated_mg": 812.4,
+  "components": { "f1...": { "equiv": 1, "mass_mg": 690.6 }, "f3...": { "equiv": 1.2, "volume_ml": 0.57, "density_g_ml": 1.08 } } }
+```
+
+Keys of `components` are reactant, agent or product object ids of the step. Each component may give `equiv`, `mass_mg`, `volume_ml`, `density_g_ml`, `conc_m` (mol per litre, for solutions), `purity_pct` (default 100), `mw` (overrides the derived molecular weight, for example for a salt or hydrate) and `label`. Only what the person typed is stored; moles, the amounts implied by `equiv` and `scale_mmol`, the limiting reagent when `limiting` is absent (the reactant with the fewest moles divided by its coefficient), the theoretical yield of `product` and the percent yield from `isolated_mg` are computed from these values and the derived molecular weights, and are never stored.
 
 ## The derived cache
 
