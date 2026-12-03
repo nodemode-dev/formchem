@@ -50,6 +50,7 @@
         "handoff",
         "reactions",
         "session-and-connection",
+        "structure-analysis",
         "visual-qa",
         "window-commands"
       ]

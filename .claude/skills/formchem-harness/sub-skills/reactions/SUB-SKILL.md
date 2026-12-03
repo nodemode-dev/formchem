@@ -1,6 +1,6 @@
 ---
 name: reactions
-description: "Works with reactions in an open FormChem drawing through the four MCP reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and the Reaction menu commands: reading the steps of a drawn scheme, mapping atoms, exporting reaction SMILES or RXN, reading moles, equivalents, the limiting reagent and yields, checking balance, inserting a template or a pasted reaction, and saying plainly what only the person can do (typing amounts, Set Reaction Roles before 0.6.0). Use when the person asks an agent about the reaction, the scheme, atom mapping, the stoichiometry or yield, or for a reaction as SMILES or RXN in FormChem."
+description: "Works with reactions in an open FormChem drawing through the four MCP reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and the Reaction menu commands: reading the steps of a drawn scheme, mapping atoms, exporting reaction SMILES or RXN, reading moles, equivalents, the limiting reagent and yields, checking balance, inserting a template or a pasted reaction, setting roles by hand with set-reaction-roles, and saying plainly what only the person can do (typing amounts). Use when the person asks an agent about the reaction, the scheme, atom mapping, the stoichiometry or yield, or for a reaction as SMILES or RXN in FormChem."
 ---
 
 # Reactions
@@ -39,7 +39,7 @@ Answer reaction questions from what FormChem computes, not from the agent's own 
 
 ## Rules
 
-- Roles come from geometry: there is no command to set them by hand before 0.6.0 (Set Reaction Roles is off with that reason). A step read from an RXN file or set by hand keeps its roles.
+- Roles come from geometry unless set by hand. `run_command {id: "set-reaction-roles", params: {role, objects}}` gives the listed object ids (fragments, text, captions, groups, images, shapes or tables; never the arrow) the role `reactant`, `product`, `agent`, `condition` or `none` in the step touching the selection, as one undo step, and marks the step as set by hand so `perceive_reactions` keeps it. Without `role` it opens a dialog for the person. Read the result back with `perceive_reactions` (it lists the step as set by hand). A step read from an RXN file keeps its roles too.
 - Reagents drawn above the arrow are not counted in the balance; a step whose atoms come from such a reagent reads as unbalanced. Say that instead of "the reaction is wrong".
 - Mapping the second of two chained steps replaces the map numbers of the structure they share. Warn before mapping a second step when the first is already mapped.
 - Coefficients are dropped from reaction SMILES and RXN (`coefficient_dropped`); text conditions are dropped from reaction SMILES (`conditions_dropped`). Pass the warnings on.
@@ -56,4 +56,4 @@ Reaction and step ids, the quoted answers, and a ready or question handoff.
 
 ## Owned resources
 
-None of its own. `references/tools.md` at the pack root holds the generated arguments of all ten tools; `window-commands` and its `references/command-catalogue.md` hold the Reaction, Insert and Arrange commands.
+None of its own. `references/tools.md` at the pack root holds the generated arguments of all fourteen tools; `window-commands` and its `references/command-catalogue.md` hold the Reaction, Insert and Arrange commands.
