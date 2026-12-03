@@ -328,11 +328,13 @@ export function checkStructure(host: ChemHost): void {
   const sel = selectedAtoms(host);
   const fids = sel.size ? [...sel.keys()] : pageFragmentIds(host);
   const fixes = new Map<string, EngineTx>();
+  const named = new Map<string, 'wedges' | 'expand'>();
   const scope = sel.size ? t('The selected structures') : t('Every structure on this page');
   showStructureCheck({
     scopeLabel: () => scope,
     run: async () => {
       fixes.clear();
+      named.clear();
       const client = host.client;
       if (!client) return [];
       const rows: CheckRow[] = [];
@@ -348,7 +350,8 @@ export function checkStructure(host: ChemHost): void {
             seen.set(base, k + 1);
             const key = k ? `${base}#${k}` : base;
             if (issue.fix?.ops.length) fixes.set(key, issue.fix);
-            rows.push({ key, frag: fid, severity: issue.severity, code: issue.code, text: issue.text, atoms: issue.atoms, bonds: issue.bonds, fixable: !!issue.fix?.ops.length });
+            else if (issue.fixCommand) named.set(key, issue.fixCommand);
+            rows.push({ key, frag: fid, severity: issue.severity, code: issue.code, text: issue.text, atoms: issue.atoms, bonds: issue.bonds, fixable: fixes.has(key) || named.has(key) });
           }
         }
       } catch (e) {
@@ -360,9 +363,21 @@ export function checkStructure(host: ChemHost): void {
     select: (row) => {
       host.setSelection(makeSelection(row.atoms.map((a) => selectionKey(row.frag, a)), row.bonds.map((b) => selectionKey(row.frag, b))));
     },
-    fix: (row) => {
+    fix: async (row) => {
+      const client = host.client;
       const tx = fixes.get(row.key);
-      if (tx && host.client) host.client.commit(tx.label || t('Fix Structure'), tx.ops);
+      if (tx && client) { client.commit(tx.label || t('Fix Structure'), tx.ops); return; }
+      const cmd = named.get(row.key);
+      const src = client && cmd ? sourceFor(client.doc, row.frag) : null;
+      if (!client || !cmd || !src) return;
+      const atoms = row.atoms.length ? row.atoms : undefined;
+      try {
+        const res = cmd === 'wedges' ? await analysisApi.wedges(src, atoms) : await analysisApi.expand(src, atoms);
+        if (host.client !== client || client.doc.objects[row.frag] !== src.fragment) { toast(t('The drawing changed while the engine worked; try again.')); return; }
+        if (res.tx?.ops.length) client.commit(t('Fix Structure'), res.tx.ops);
+      } catch (e) {
+        toast(`${t('Fix')}: ${errText(e)}`, 'error');
+      }
     },
   });
 }
