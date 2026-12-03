@@ -12,7 +12,7 @@ export interface ParsedClip { doc: FormChemDocument; format: string; notes: stri
 
 interface ExportAnswer { format?: string; text?: string | null; report?: Array<{ text?: string; severity?: string }> }
 interface ParseAnswer { format?: string; fragments?: Fragment[]; warnings?: Array<{ text?: string } | string>; report?: Array<{ text?: string; severity?: string }> }
-interface ReactionParse { format?: string; objects?: DocObject[]; reaction?: Reaction | null; warnings?: Array<{ text?: string } | string> }
+interface ReactionParse { format?: string; objects?: DocObject[]; reaction?: Reaction | null; warnings?: Array<{ text?: string } | string>; report?: Array<{ text?: string; severity?: string }> }
 
 const EXPORT_URL = '/api/chem/export';
 const PARSE_URL = '/api/chem/parse';
@@ -24,6 +24,10 @@ let fioExport: boolean | null = null;
 
 const noteOf = (w: { text?: string } | string | undefined): string => (typeof w === 'string' ? w : w?.text ?? '');
 const notesOf = (list: Array<{ text?: string } | string> | undefined): string[] => (list ?? []).map(noteOf).filter(Boolean);
+type Report = Array<{ text?: string; severity?: string }> | undefined;
+const reportNotes = (report: Report, warnings?: Array<{ text?: string } | string>): string[] =>
+  report ? [...new Set(report.filter((i) => i.severity !== 'info').map((i) => i.text ?? '').filter(Boolean))] : notesOf(warnings);
+const ONE_LINE = new Set(['smiles', 'cxsmiles', 'rsmiles', 'inchi', 'inchikey', 'smarts']);
 
 export function clipReactions(doc: FormChemDocument): Reaction[] {
   return (clipPage(doc)?.reactions ?? []).filter((r) => r.steps.some((s) => s.reactants.length || s.products.length));
@@ -57,7 +61,8 @@ async function viaFio(doc: FormChemDocument, format: TextFormat): Promise<TextOu
   try {
     const r = await post<ExportAnswer>(EXPORT_URL, body);
     fioExport = true;
-    return { text: r.text ?? '', format: r.format ?? format, notes: (r.report ?? []).filter((i) => i.severity !== 'info').map((i) => i.text ?? '').filter(Boolean) };
+    const text = r.text ?? '';
+    return { text: ONE_LINE.has(format) ? text.trim() : text, format: r.format ?? format, notes: reportNotes(r.report ?? []) };
   } catch (e) {
     if (e instanceof ApiError && (e.status === 404 || e.status === 405)) { fioExport = false; return null; }
     throw e;
@@ -146,7 +151,7 @@ async function parseReaction(text: string, opts: ParseOptions): Promise<ParsedCl
   if (!objects.some((o) => isFragment(o) && Object.keys(o.atoms).length)) return null;
   const frags = objects.filter(isFragment);
   const rest = objects.filter((o) => !isFragment(o));
-  return { doc: fragmentsDoc(frags, 'Reaction', { objects: rest, reactions: r.reaction ? [r.reaction] : [] }), format: r.format ?? 'rsmiles', notes: notesOf(r.warnings), reaction: true };
+  return { doc: fragmentsDoc(frags, 'Reaction', { objects: rest, reactions: r.reaction ? [r.reaction] : [] }), format: r.format ?? 'rsmiles', notes: reportNotes(r.report, r.warnings), reaction: true };
 }
 
 async function parseSmarts(text: string, opts: ParseOptions): Promise<ParsedClip | null> {
@@ -158,7 +163,7 @@ async function parseSmarts(text: string, opts: ParseOptions): Promise<ParsedClip
     r = await post<ParseAnswer>(SMARTS_IMPORT_URL, { text: text.trim(), ...(opts.bondLength ? { bond_length: opts.bondLength } : {}) });
   }
   const frags = (r.fragments ?? []).filter((f) => isFragment(f) && Object.keys(f.atoms).length);
-  return frags.length ? { doc: fragmentsDoc(frags), format: 'smarts', notes: notesOf(r.warnings), reaction: false } : null;
+  return frags.length ? { doc: fragmentsDoc(frags), format: 'smarts', notes: reportNotes(r.report, r.warnings), reaction: false } : null;
 }
 
 export async function parseClipText(text: string, opts: ParseOptions = {}): Promise<ParsedClip | null> {
@@ -187,8 +192,7 @@ export async function parseClipText(text: string, opts: ParseOptions = {}): Prom
   }
   const frags = (r?.fragments ?? []).filter((f) => isFragment(f) && Object.keys(f.atoms).length);
   if (frags.length) {
-    const notes = [...notesOf(r?.warnings), ...(r?.report ?? []).filter((i) => i.severity !== 'info').map((i) => i.text ?? '')].filter(Boolean);
-    return { doc: fragmentsDoc(frags), format: r?.format ?? 'smiles', notes: [...new Set(notes)], reaction: false };
+    return { doc: fragmentsDoc(frags), format: r?.format ?? 'smiles', notes: reportNotes(r?.report, r?.warnings), reaction: false };
   }
   if (!fmt && looksLikeSmarts(trimmed)) return parseSmarts(trimmed, opts).catch(() => null);
   return null;
