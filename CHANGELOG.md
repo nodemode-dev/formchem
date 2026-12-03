@@ -2,6 +2,33 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.4.0 · 2026-12-02
+
+You can draw. FormChem now has its drawing canvas, so structures can be built with the mouse and the keyboard and look ready for a journal.
+
+### New
+
+- A tool rail at the left with selection and lasso, bonds (single, double, triple, wedge, hash, wavy, bold, dashed, dative, aromatic), chains, rings from three to eight atoms and benzene, atom labels, text, the eraser, the hand and zoom.
+- Click to add a bond, drag to set its angle (it snaps to 15 degrees; hold Alt for any angle), click a bond to change its order, drop on an atom to join, and click a ring onto a bond to fuse it.
+- Hover keys: point at an atom and type an element (C, N, O, S, Cl and so on), + or - for a charge, a digit for a chain of that length, or Shift and a digit for a ring; point at a bond and press 1, 2 or 3 for its order, or w and h for wedge and hash.
+- Keyboard-only drawing: Tab moves between structures, the arrow keys move between atoms, and Enter then an arrow grows a bond.
+- Drawings are drawn in the 1996 journal style by default, with the label fonts bundled so they look the same everywhere. Other styles can be chosen in Preferences > Drawing, with your own bond length, line widths and label size.
+- Select, move, rotate with the handle, flip, rotate by 90 degrees, align, distribute, duplicate and delete, each one undo step.
+- Structure > Clean Up straightens bonds and angles; Lay Out redraws the selected structures; Check Structure lists valence problems and warnings with links that select the atoms.
+- R and S, E and Z labels can be shown on the drawing, atoms can be coloured by element, and valence problems are marked in red.
+- Right-click menus for atoms, bonds, the selection and the page.
+- The Analysis panel follows the selection.
+- Agents can insert a structure from SMILES directly, and `get_context` lists the open drawings.
+
+### Changed
+
+- The title bar keeps room for the drawing's title at 1280 px and narrower windows; the brand name and button labels fold to icons first.
+
+### Under the hood
+
+- The canvas only changes the parts of the drawing that moved, so editing stays smooth on large drawings.
+- The label fonts, Arimo and Tinos, are bundled under the SIL Open Font License 1.1.
+
 ## 0.3.0 · 2026-12-02
 
 Drawings are real documents now, with a chemistry engine behind them. The drawing canvas itself arrives in 0.4.0.
