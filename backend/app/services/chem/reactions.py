@@ -166,3 +166,191 @@ def infer_step(doc: dict, page: dict, arrow_id: str, used: set[str] | None = Non
         "conditions": [i.oid for i in sorted(conditions, key=order)],
         "explicit": False,
     }
+
+
+def role_ids(step: dict) -> set[str]:
+    return {i for key in ("reactants", "products", "agents") for i in step.get(key) or [] if isinstance(i, str)}
+
+
+def _keep_extras(step: dict, old: dict) -> dict:
+    roles = role_ids(step)
+    out = dict(step, id=old["id"])
+    for key, value in old.items():
+        if key in ("id", "arrow", "explicit") or key in ROLE_KEYS:
+            continue
+        if key == "coefficients" and isinstance(value, dict):
+            kept = {k: v for k, v in value.items() if k in roles}
+            if kept:
+                out[key] = kept
+        elif key == "stoich" and isinstance(value, dict):
+            st = copy.deepcopy(value)
+            comps = st.get("components") if isinstance(st.get("components"), dict) else {}
+            st["components"] = {k: v for k, v in comps.items() if k in roles}
+            for ref in ("limiting", "product"):
+                if ref in st and st[ref] not in roles:
+                    st.pop(ref)
+            out[key] = st
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
+def _arrow_key(doc: dict, step: dict) -> tuple[float, float]:
+    arrow = (doc.get("objects") or {}).get(step.get("arrow"))
+    ends = geometry.arrow_points(arrow) if isinstance(arrow, dict) else None
+    if ends is None:
+        return (float("inf"), float("inf"))
+    (x1, y1), (x2, y2) = ends
+    return (round(min(y1, y2), 1), min(x1, x2))
+
+
+def _chains(doc: dict, steps: list[dict]) -> list[list[dict]]:
+    n = len(steps)
+    parent = list(range(n))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    feeds = [[j for j in range(n) if j != i and set(steps[i].get("products") or []) & set(steps[j].get("reactants") or [])] for i in range(n)]
+    for i in range(n):
+        for j in feeds[i]:
+            parent[find(i)] = find(j)
+    depth = [0] * n
+    for _ in range(n):
+        moved = False
+        for i in range(n):
+            for j in feeds[i]:
+                if depth[j] < depth[i] + 1 and depth[i] < n:
+                    depth[j] = depth[i] + 1
+                    moved = True
+        if not moved:
+            break
+    groups: dict[int, list[int]] = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(i)
+    ordered = [sorted(g, key=lambda i: (depth[i], _arrow_key(doc, steps[i]))) for g in groups.values()]
+    ordered.sort(key=lambda g: _arrow_key(doc, steps[g[0]]))
+    return [[steps[i] for i in g] for g in ordered]
+
+
+def perceive_page(doc: dict, page: dict, used: set[str] | None = None) -> tuple[list[dict], dict]:
+    used = used if used is not None else used_ids(doc)
+    objects = doc.get("objects") or {}
+    old = [r for r in page.get("reactions") or [] if isinstance(r, dict) and isinstance(r.get("id"), str)]
+    owner: dict[str, dict] = {}
+    previous: dict[str, dict] = {}
+    explicit: list[dict] = []
+    for r in old:
+        for s in r.get("steps") or []:
+            if not isinstance(s, dict) or not isinstance(s.get("id"), str):
+                continue
+            owner[s["id"]] = r
+            if s.get("explicit"):
+                explicit.append(copy.deepcopy(s))
+            elif isinstance(s.get("arrow"), str):
+                previous.setdefault(s["arrow"], s)
+    covered = {s.get("arrow") for s in explicit}
+    steps = list(explicit)
+    for oid in page.get("order") or []:
+        if oid in covered:
+            continue
+        step = infer_step(doc, page, oid, used)
+        if step is not None:
+            steps.append(_keep_extras(step, previous[oid]) if oid in previous else step)
+    found: list[dict] = []
+    claimed: set[str] = set()
+    for group in _chains(doc, steps):
+        rec = None
+        for s in group:
+            r = owner.get(s["id"])
+            if r is not None and r["id"] not in claimed:
+                rec = {k: copy.deepcopy(v) for k, v in r.items() if k != "steps"}
+                break
+        if rec is None:
+            rec = {"id": fresh_id(used, "r")}
+        claimed.add(rec["id"])
+        rec["steps"] = group
+        found.append(rec)
+    summary = {
+        "page": page.get("id"),
+        "reactions": len(found),
+        "steps": sum(len(r["steps"]) for r in found),
+        "explicit": len(explicit),
+        "stale": [s["id"] for s in explicit if s.get("arrow") not in objects],
+        "changed": found != (page.get("reactions") or []),
+    }
+    return found, summary
+
+
+def _pages(doc: dict, page_ids: list[str] | None) -> list[dict]:
+    if page_ids:
+        return [page_of(doc, p) for p in page_ids]
+    return [p for p in doc.get("pages") or [] if isinstance(p, dict)]
+
+
+def preview(doc: dict, page_ids: list[str] | None = None) -> list[dict]:
+    used = used_ids(doc)
+    out = []
+    for page in _pages(doc, page_ids):
+        found, summary = perceive_page(doc, page, used)
+        out.append({**summary, "list": found})
+    return out
+
+
+def perceive_ops(doc: dict, page_ids: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    used = used_ids(doc)
+    ops: list[dict] = []
+    summaries: list[dict] = []
+    for page in _pages(doc, page_ids):
+        found, summary = perceive_page(doc, page, used)
+        summaries.append(summary)
+        if not summary["changed"]:
+            continue
+        op: dict = {"op": "set", "path": ["pages", {"id": page["id"]}, "reactions"]}
+        if found:
+            op["value"] = found
+        elif "reactions" not in page:
+            continue
+        ops.append(op)
+    return ops, summaries
+
+
+def step_path(page_id: str, reaction_id: str, step_id: str) -> list:
+    return ["pages", {"id": page_id}, "reactions", {"id": reaction_id}, "steps", {"id": step_id}]
+
+
+def find_step(doc: dict, reaction_id: str | None = None, step_id: str | None = None, page_id: str | None = None) -> tuple[dict, dict, dict]:
+    pages = [page_of(doc, page_id)] if page_id else [p for p in doc.get("pages") or [] if isinstance(p, dict)]
+    any_steps = False
+    for page in pages:
+        for r in page.get("reactions") or []:
+            if not isinstance(r, dict):
+                continue
+            for s in r.get("steps") or []:
+                if not isinstance(s, dict):
+                    continue
+                any_steps = True
+                if (reaction_id is None or r.get("id") == reaction_id) and (step_id is None or s.get("id") == step_id):
+                    return page, r, s
+    if not any_steps:
+        raise NotFound("The drawing has no reaction steps yet: draw an arrow between structures and perceive reactions first.")
+    if step_id is not None:
+        raise NotFound(f"No reaction step {step_id}" + (f" in reaction {reaction_id}." if reaction_id else "."))
+    raise NotFound(f"No reaction {reaction_id}.")
+
+
+def roles_of(step: dict) -> list[tuple[str, str]]:
+    out = []
+    for key, role in (("reactants", "reactant"), ("agents", "agent"), ("products", "product")):
+        for oid in step.get(key) or []:
+            if isinstance(oid, str):
+                out.append((oid, role))
+    return out
+
+
+def coefficient(step: dict, oid: str) -> float:
+    found = (step.get("coefficients") or {}).get(oid)
+    return float(found) if isinstance(found, (int, float)) and not isinstance(found, bool) and found > 0 else 1.0
