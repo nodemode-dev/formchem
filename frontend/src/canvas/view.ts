@@ -290,7 +290,7 @@ export class CanvasView {
       this.activate();
     }
     this.fitIfReady();
-    this.viewDirty = true;
+    this.viewDirty = this.renderDirty = true;
     this.invalidate();
     this.emit('client');
     this.emit('selection');
