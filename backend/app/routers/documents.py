@@ -1,6 +1,7 @@
 import asyncio
 import copy
 import json
+import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -107,6 +108,68 @@ async def upload_document(request: Request) -> dict:
         files.remove_quietly(target)
         raise HTTPException(400, str(exc))
     return {**info, "uploaded": str(target)}
+
+
+def _insert_number(value: object, low: float, high: float, what: str) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise HTTPException(422, f"{what} must be a number from {low:g} to {high:g}.")
+    if not low <= number <= high:
+        raise HTTPException(422, f"{what} must be a number from {low:g} to {high:g}.")
+    return number
+
+
+async def _read_for_insert(path: Path, bond_length: float | None, limit: float | None) -> dict:
+    try:
+        return await asyncio.to_thread(importers.read_for_insert, path, bond_length, int(limit or importers.INSERT_LIMIT))
+    except (importers.ImportFailed, ValueError, OSError) as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/api/documents/import", dependencies=GUARD)
+async def import_for_insert(request: Request) -> dict:
+    query = request.query_params
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        bond_length = _insert_number(query.get("bond_length"), 1, 500, "bond_length")
+        limit = _insert_number(query.get("limit"), 1, importers.INSERT_MAX, "limit")
+        form = await request.form()
+        found = [v for key in ("file", "files") for v in form.getlist(key) if isinstance(v, StarletteUpload)]
+        if not found:
+            raise HTTPException(400, "Send the file as a multipart field named file, or its path as JSON.")
+        name = files.safe_name(Path(found[0].filename or "").name, "Imported")
+        if not importers.can_insert(name):
+            raise HTTPException(400, f"FormChem cannot import {Path(name).suffix or 'this kind of'} files.")
+        data = await found[0].read(UPLOAD_LIMIT + 1)
+        if len(data) > UPLOAD_LIMIT:
+            raise HTTPException(413, f"{name} is larger than {UPLOAD_LIMIT // (1024 * 1024)} MB.")
+        with tempfile.TemporaryDirectory(prefix="formchem-import-") as folder:
+            target = Path(folder) / name
+            await asyncio.to_thread(target.write_bytes, data)
+            return await _read_for_insert(target, bond_length, limit)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "Send the file as a multipart field named file, or its path as JSON.")
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Send the path of the file as JSON: {\"path\": \"...\"}.")
+    bond_length = _insert_number(body.get("bond_length", query.get("bond_length")), 1, 500, "bond_length")
+    limit = _insert_number(body.get("limit", query.get("limit")), 1, importers.INSERT_MAX, "limit")
+    raw = body.get("path")
+    if not isinstance(raw, str) or not raw.strip():
+        raise HTTPException(400, "Give the absolute path of the file to import.")
+    p = Path(raw.strip()).expanduser()
+    if not p.is_absolute():
+        raise HTTPException(400, "Give the absolute path of the file to import.")
+    if not importers.can_insert(p):
+        raise HTTPException(400, f"FormChem cannot import {p.suffix or 'this kind of'} files.")
+    if not p.is_file():
+        raise HTTPException(400, f"{p} does not exist.")
+    if p.stat().st_size > UPLOAD_LIMIT:
+        raise HTTPException(413, f"{p.name} is larger than {UPLOAD_LIMIT // (1024 * 1024)} MB.")
+    return await _read_for_insert(p.resolve(), bond_length, limit)
 
 
 @router.get("/api/documents/{doc_id}")
