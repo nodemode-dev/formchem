@@ -1,3 +1,5 @@
+import asyncio
+import copy
 import json
 import time
 import uuid
@@ -50,6 +52,10 @@ Dedicated drawing tools for agents (adding atoms and bonds by id, reading the do
 - extensions_list: the Form extensions FormChem found (installed by FormPortal or run from a folder by form.ext), their state and their commands.
 - extension_command {{id, command, args?}}: runs a command an extension contributes, in the open window. The window asks the person to allow the extension the first time.
 - handoff {{state?, note?}}: tells the person where your work stands: working, ready (done, for them to look at), question (you need their input; say what in note) or clear. It shows in the window. With no state it lists the current handoffs.
+- perceive_reactions {{doc?, page?}}: works out the reaction steps from the arrows and the structures around them and writes them to the drawing (one undo step); steps set by hand are kept. Returns reaction and step ids.
+- map_reaction {{doc?, reaction?, step?, mode?}}: maps reactant atoms to product atoms and marks broken, formed and changed bonds (one undo step); mode clear removes the mapping.
+- export_reaction {{doc?, reaction?, step?, format?}}: a step as reaction SMILES or RXN (V2000 or V3000). Read only.
+- reaction_stoichiometry {{doc?, reaction?, step?}}: moles, equivalents, masses, volumes, limiting reagent and yields from the amounts in the step's grid, with the balance check. Read only.
 
 ## Asking the person
 run_command, extension_command and handoff with a state change what the person sees, so the first such call from an agent asks the person in the FormChem window: Deny, Allow once or Always allow. With no window open there is nobody to ask, and the call is refused with a sentence saying so. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
@@ -99,9 +105,21 @@ TOOLS = [
     _tool("handoff", "Tells the person where your work stands: working (still on it), ready (done, for them to look at) or question (you need their input, say what in note); clear removes your handoff. "
           "It shows in the FormChem window. With no state, lists the current handoffs.",
           {"state": {"type": "string", "enum": list(HANDOFF_STATES)}, "note": {"type": "string", "description": "One short line for the person"}}),
+    _tool("perceive_reactions", "Works out the reaction steps of a drawing from where its structures sit around the reaction arrows (before the tail: reactants, after the head: products, beside the arrow: agents and conditions text; "
+          "plus signs join) and writes them to the drawing as one undo step. Steps someone set by hand are kept. Returns every reaction with its step ids.",
+          {"doc": {"type": "string", "description": "Drawing id from get_context; may be left out when one drawing is open"}, "page": {"type": "string", "description": "Page id; all pages when left out"}}),
+    _tool("map_reaction", "Maps the atoms of one reaction step (reactant atom to product atom numbers) and marks the bonds broken, formed or changed in order, as one undo step. "
+          "mode discard (default) maps from scratch, keep keeps the numbers already drawn, alter may change them, clear removes the mapping.",
+          {"doc": {"type": "string"}, "reaction": {"type": "string", "description": "Reaction id from perceive_reactions; the first reaction when left out"},
+           "step": {"type": "string", "description": "Step id; the first step when left out"}, "mode": {"type": "string", "enum": ["discard", "keep", "alter", "clear"]}}),
+    _tool("export_reaction", "One reaction step as reaction SMILES (format smiles) or an RXN file (rxn for V2000, rxnv3000), with its map numbers. Does not change the drawing.",
+          {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}, "format": {"type": "string", "enum": ["smiles", "rxn", "rxnv3000"]}}, read=True),
+    _tool("reaction_stoichiometry", "The stoichiometry of one reaction step worked out from the amounts the person typed in its grid and the molecular weights: moles, equivalents, masses, volumes, "
+          "the limiting reagent, theoretical yields and the percent yield, plus the balance check. Does not change the drawing.",
+          {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}}, read=True),
 ]
 NAMES = {t["name"] for t in TOOLS}
-MUTATING = {"run_command", "extension_command"}
+MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -337,6 +355,121 @@ async def t_handoff(a: Agent, args: dict) -> dict:
         return _ok(f"Handoff {state}{(': ' + _clip(note, 120)) if note else ''}. {shown}", {"handoff": entry, "shown": bridge.window_connected()})
     items = _handoff_list()
     return _ok("\n".join(_handoff_line(h) for h in items) if items else "No handoff from any agent.", {"handoffs": items})
+
+
+def _drawing(args: dict) -> tuple[str, dict]:
+    from app.services.store import STORE
+    wanted = str(args.get("doc") or "").strip()
+    if not wanted:
+        open_ids = list(STORE.sessions)
+        if len(open_ids) != 1:
+            raise ToolError("Give doc, a drawing id from get_context." if open_ids else "No drawing is open. Open or create one first (run_command new-document or open-recent).")
+        wanted = open_ids[0]
+    try:
+        s = STORE.get(wanted)
+    except KeyError:
+        raise ToolError(f"No open drawing has the id {wanted}. get_context lists the open drawings.") from None
+    with s.lock:
+        return wanted, copy.deepcopy(s.doc)
+
+
+def _reaction_step(doc: dict, args: dict) -> tuple[dict, dict, dict]:
+    from app.services.chem import reactions
+    try:
+        return reactions.find_step(doc, str(args.get("reaction") or "") or None, str(args.get("step") or "") or None)
+    except reactions.ReactionError as exc:
+        raise ToolError(f"{exc} perceive_reactions lists the reactions and their step ids.") from None
+
+
+async def _apply(a: Agent, doc_id: str, label: str, ops: list[dict]) -> dict | None:
+    from app.services import ops as opsmod
+    from app.services.store import STORE
+    if not ops:
+        return None
+    try:
+        return await STORE.apply(doc_id, {"label": label, "ops": ops}, "agent", agent=a.name)
+    except opsmod.OpError as exc:
+        raise ToolError(f"The drawing refused the change: {exc}. Call get_context and try again.") from None
+
+
+async def t_perceive_reactions(a: Agent, args: dict) -> dict:
+    from app.services.chem import reactions
+    doc_id, doc = _drawing(args)
+    page = str(args.get("page") or "").strip()
+    try:
+        ops, summaries = await asyncio.to_thread(reactions.perceive_ops, doc, [page] if page else None)
+    except reactions.ReactionError as exc:
+        raise ToolError(str(exc)) from None
+    done = await _apply(a, doc_id, "Perceive reactions", ops)
+    _, after = _drawing({"doc": doc_id})
+    lines = [f"{'Wrote' if done else 'No change to'} the reactions of {doc_id}" + (f" (rev {done['rev']}, one undo step)." if done else ".")]
+    listing = []
+    for p in after.get("pages") or []:
+        for r in p.get("reactions") or []:
+            for n, st in enumerate(r.get("steps") or []):
+                lines.append(f"- reaction {r['id']} step {n + 1} {st['id']}{' (set by hand)' if st.get('explicit') else ''}: "
+                             f"{' + '.join(st.get('reactants') or []) or 'nothing'} -> {' + '.join(st.get('products') or []) or 'nothing'}"
+                             + (f" · agents {', '.join(st['agents'])}" if st.get("agents") else "") + (f" · conditions {', '.join(st['conditions'])}" if st.get("conditions") else ""))
+            listing.append({"page": p.get("id"), **r})
+    if not listing:
+        lines.append("No reaction arrow has structures before or after it.")
+    return _ok("\n".join(lines), {"doc": doc_id, "changed": bool(done), "rev": done["rev"] if done else None, "summary": summaries, "reactions": listing})
+
+
+async def t_map_reaction(a: Agent, args: dict) -> dict:
+    from app.services.chem import mapping, reactions
+    doc_id, doc = _drawing(args)
+    _, reaction, step = _reaction_step(doc, args)
+    mode = str(args.get("mode") or "discard")
+    try:
+        ops, info = await asyncio.to_thread(mapping.map_ops, doc, step, mode)
+    except reactions.ReactionError as exc:
+        raise ToolError(str(exc)) from None
+    done = await _apply(a, doc_id, "Clear mapping" if mode == "clear" else "Map atoms", ops)
+    if mode == "clear":
+        text = f"Cleared {info['cleared']} map numbers in step {step['id']}." if done else f"Step {step['id']} had no map numbers."
+    else:
+        c = info.get("centres") or {}
+        text = (f"Mapped step {step['id']} of reaction {reaction['id']}: {info['quality']}, {info['mapped']} map numbers; "
+                f"{c.get('broken', 0)} bonds broken, {c.get('formed', 0)} formed, {c.get('order', 0)} changed in order." + ("" if done else " The drawing already showed this mapping."))
+    return _ok(text, {"doc": doc_id, "reaction": reaction["id"], "step": step["id"], "changed": bool(done), "rev": done["rev"] if done else None, "mapping": info})
+
+
+async def t_export_reaction(a: Agent, args: dict) -> dict:
+    from app.services.chem import reactions, rxnio
+    doc_id, doc = _drawing(args)
+    _, reaction, step = _reaction_step(doc, args)
+    fmt = str(args.get("format") or "smiles")
+    try:
+        text, warnings = rxnio.export_step(doc, step, fmt, str(doc.get("title") or ""))
+    except reactions.ReactionError as exc:
+        raise ToolError(str(exc)) from None
+    notes = "".join(f"\nNote: {w['text']}" for w in warnings)
+    return _ok(text + notes, {"doc": doc_id, "reaction": reaction["id"], "step": step["id"], "format": fmt, "text": text, "warnings": warnings})
+
+
+async def t_reaction_stoichiometry(a: Agent, args: dict) -> dict:
+    from app.services.chem import balance, stoich
+    from app.services.store import STORE
+    doc_id, doc = _drawing(args)
+    _, reaction, step = _reaction_step(doc, args)
+    derived = await asyncio.to_thread(STORE.derive_now, doc_id)
+    view = stoich.compute(doc, reaction, step, derived)
+    checked = balance.check(doc, step)
+    lines = [f"Step {step['id']} of reaction {reaction['id']}" + (f", limiting reagent {view['limiting']}" if view["limiting"] else "") + ":"]
+    for r in view["rows"]:
+        parts = [r["role"], r["label"], f"MW {r['mw']:.2f}" if r["mw"] else "MW unknown"]
+        if r.get("equiv"):
+            parts.append(f"{stoich.sig3(r['equiv'])} equiv")
+        for value in (stoich.amount_text(r["mmol"]), stoich.mass_text(r["mass_mg"]), stoich.volume_text(r.get("volume_ml"))):
+            if value:
+                parts.append(value)
+        if r.get("yield_pct") is not None:
+            parts.append(f"yield {r['yield_pct']:.1f}%")
+        lines.append("- " + " · ".join(parts))
+    lines.append("Balanced." if checked["balanced"] else "Not balanced.")
+    lines.extend(f"Note: {w['text']}" for w in view["warnings"] + checked["warnings"])
+    return _ok("\n".join(lines), {"doc": doc_id, "stoich": view, "check": checked})
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:
