@@ -7,6 +7,7 @@ from app.services.nmr import METHOD, VERSION, predict, simulate
 WIDTH_BONDS = 25.0
 HEIGHT_BONDS = 13.0
 GAP_BONDS = 2.0
+LABEL_ROOM_BONDS = (0.5, 1.5, 0.5, 3.0)
 
 
 class DocumentError(ValueError):
@@ -30,14 +31,33 @@ def fragment(doc: dict, fid: str) -> dict:
     return frag
 
 
+def _labelled(box: geometry.Box, bond: float) -> geometry.Box:
+    left, top, right, bottom = LABEL_ROOM_BONDS
+    return (box[0] - left * bond, box[1] - top * bond, box[2] + right * bond, box[3] + bottom * bond)
+
+
 def _clear(doc: dict, page: dict, box: geometry.Box, style: dict, skip: set[str]) -> bool:
+    bond = _bond(doc)
+    want = _labelled(box, bond)
+    objects = doc.get("objects") or {}
     for oid in page.get("order") or []:
         if not isinstance(oid, str) or oid in skip:
             continue
         b = geometry.object_box(doc, oid, style)
-        if b and b[0] < box[2] and box[0] < b[2] and b[1] < box[3] and box[1] < b[3]:
+        if b and (objects.get(oid) or {}).get("kind") == "spectrum":
+            b = _labelled(b, bond)
+        if b and b[0] < want[2] and want[0] < b[2] and b[1] < want[3] and want[1] < b[3]:
             return False
     return True
+
+
+def _page_width(page: dict) -> float:
+    size = page.get("size")
+    return float(size["w"]) if isinstance(size, dict) and isinstance(size.get("w"), (int, float)) else float("inf")
+
+
+def _on_page(page: dict, x: float, w: float, margin: float) -> bool:
+    return x + w <= _page_width(page) - margin
 
 
 def place(doc: dict, page: dict, fid: str, w: float, h: float) -> tuple[float, float]:
@@ -48,10 +68,19 @@ def place(doc: dict, page: dict, fid: str, w: float, h: float) -> tuple[float, f
         return free_spot(doc, page.get("id"), w, h)
     margin = float(page.get("margins", 36) or 0)
     middle = (box[1] + box[3]) / 2
-    for x, y in ((box[2] + gap, max(margin, middle - h / 2)), (box[0], box[3] + gap)):
-        if _clear(doc, page, (x, y, x + w, y + h), style, {fid}):
+    left = max(margin, min(box[0], _page_width(page) - margin - w))
+    below = [(left, box[3] + gap)]
+    below += [(left, b[3] + LABEL_ROOM_BONDS[3] * _bond(doc) + gap) for b in _spectra_below(doc, page, box, style)]
+    for x, y in [(box[2] + gap, max(margin, middle - h / 2))] + below:
+        if _on_page(page, x, w, margin) and _clear(doc, page, (x, y, x + w, y + h), style, {fid}):
             return round(x, 3), round(y, 3)
     return free_spot(doc, page.get("id"), w, h)
+
+
+def _spectra_below(doc: dict, page: dict, box: geometry.Box, style: dict) -> list[geometry.Box]:
+    objects = doc.get("objects") or {}
+    found = [geometry.object_box(doc, oid, style) for oid in page.get("order") or [] if isinstance(oid, str) and (objects.get(oid) or {}).get("kind") == "spectrum"]
+    return sorted((b for b in found if b and b[3] >= box[1]), key=lambda b: b[3])
 
 
 def annotations(result: dict, fid: str, used: set[str], old: dict | None = None) -> dict:
