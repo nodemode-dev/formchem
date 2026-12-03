@@ -208,14 +208,15 @@ def npm_production(lock_path: str) -> List[Tuple[str, dict]]:
         return []
     with open(lock_path, encoding="utf-8") as handle:
         packages = json.load(handle)["packages"]
-    return sorted((path.split("node_modules/")[-1], meta) for path, meta in packages.items()
-                  if path.startswith("node_modules/") and not meta.get("dev") and not meta.get("devOptional"))
+    found = [(path.split("node_modules/")[-1], {**meta, "path": path}) for path, meta in packages.items()
+             if path.startswith("node_modules/") and not meta.get("dev") and not meta.get("devOptional")]
+    return sorted(found, key=lambda item: (item[0], item[1]["path"]))
 
 
 def npm_sections() -> List[Section]:
     sections = []
     for name, meta in npm_production(LOCK):
-        folder = os.path.join(REPO, "frontend", "node_modules", name)
+        folder = os.path.join(REPO, "frontend", meta["path"])
         files = []
         if os.path.isdir(folder):
             for base in sorted(os.listdir(folder)):
