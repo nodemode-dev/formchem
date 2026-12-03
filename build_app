@@ -242,7 +242,7 @@ freeze() {
       --add-data "$ROOT/THIRD-PARTY-NOTICES.txt${SEP}." \
       --add-data "$ROOT/backend/app/data/templates${SEP}templates" \
       --collect-submodules app --collect-submodules uvicorn \
-      --collect-all rdkit --collect-all indigo \
+      --collect-all rdkit --collect-all indigo --collect-submodules fontTools \
       ${EXTRA[@]+"${EXTRA[@]}"} \
       "$ROOT/backend/formchem_engine.py"
   )
