@@ -2,12 +2,13 @@ import { makeSelection, fragmentsTouched, isEmpty } from '../canvas/selection';
 import { align, distribute, flipHorizontal, flipVertical, rotate90, type AlignHow } from '../canvas/tools';
 import { atomsOfSelection, commitDraft, draftFor } from '../canvas/tools/common';
 import { deleteSelection } from '../canvas/tools/edit';
+import { placeImage } from '../canvas/tools/image';
 import { duplicateSelection } from '../canvas/tools/select';
 import { translateSelection } from '../canvas/tools/transform';
 import { selectionKey } from '../canvas/types';
 import type { CanvasView } from '../canvas/view';
 import { commands, type CommandDef } from '../commands/registry';
-import type { DerivedFragment, Fragment, Id } from '../engine/model';
+import type { DerivedFragment, Fragment, Id, Point } from '../engine/model';
 import { atomPath, bondPath, type Op } from '../engine/ops';
 import { t } from '../i18n';
 import { post } from '../io/api';
@@ -152,6 +153,11 @@ function checkStructure(view: CanvasView): void {
   dlg.open();
 }
 
+function visibleCentre(view: CanvasView): Point {
+  const r = view.root.getBoundingClientRect();
+  return view.toDoc(r.left + r.width / 2, r.top + r.height / 2);
+}
+
 function duplicate(view: CanvasView): void {
   const ctx = view.context;
   const sel = view.selection();
@@ -181,6 +187,9 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
   const alignCmd = (id: string, label: string, icon: string, how: AlignHow): CommandDef => ({
     id, label: () => t(label), group: 'Arrange', icon, mutates: true, when: NEED_SELECTION, enabled: selected, run: () => { align(ctx(), how); },
   });
+  const tool = (id: string, label: string, icon: string, toolId: string, group: string): CommandDef => ({
+    id, label: () => t(label), group, icon, when: NEED_DRAWING, enabled: open, run: () => { view.setTool(toolId); view.focus(); },
+  });
 
   const defs: CommandDef[] = [
     { id: 'zoom-in', label: () => t('Zoom In'), group: 'View', keys: ['Mod+='], icon: 'zoomIn', when: NEED_DRAWING, enabled: open, run: () => view.zoomIn() },
@@ -205,6 +214,11 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
     { id: 'check-structure', label: () => t('Check Structure'), group: 'Structure', icon: 'approve', description: 'Lists valence errors and chemistry warnings for the selection, with links that select the atoms.', when: NEED_DRAWING, enabled: open, run: () => checkStructure(view) },
     { id: 'show-analysis', label: () => t('Show Analysis'), group: 'Analysis', icon: 'panelProps', run: () => setAnalysisOpen(true) },
     { id: 'insert-text', label: () => t('Text'), group: 'Insert', icon: 'textBox', when: NEED_DRAWING, enabled: open, run: () => { view.setTool('text'); view.focus(); } },
+    tool('insert-arrow', 'Arrow', 'arrow', 'arrow-forward', 'Insert'),
+    tool('insert-shape', 'Shape', 'shapes', 'shape-rect', 'Insert'),
+    tool('insert-table', 'Table', 'table', 'table', 'Insert'),
+    { id: 'insert-image', label: () => t('Image...'), group: 'Insert', icon: 'image', mutates: true, description: 'Asks the person for a PNG, JPEG, GIF, WebP or SVG picture and places it in the middle of the visible page as one undo step.', when: NEED_DRAWING, enabled: open, run: () => { void placeImage(view.context, visibleCentre(view), null); } },
+    tool('add-reaction-arrow', 'Add Reaction Arrow', 'arrow', 'arrow-forward', 'Reaction'),
   ];
   return commands.register(...defs);
 }

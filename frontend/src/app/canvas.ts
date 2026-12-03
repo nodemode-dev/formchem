@@ -13,6 +13,7 @@ import { setStoichScope } from '../ui/stoich-panel';
 import { mountToolRail, type ToolRail } from '../ui/tool-rail';
 import { registerCanvasCommands } from './canvas-commands';
 import { commandStateChanged } from './commands-shell';
+import { objectCommandDefs } from './object-commands';
 
 export interface CanvasHosts { stage: HTMLElement; stageCol: HTMLElement }
 
@@ -42,6 +43,7 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   const open = (): boolean => !!view.client && !homeOpen();
   commands.register(...rail.commands().map((c) => ({ ...c, enabled: open })));
   registerCanvasCommands({ view, homeOpen });
+  commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
 
   view.setDisplay(display());
   document.addEventListener(PREFS_EVENT, () => view.setDisplay(display()));
