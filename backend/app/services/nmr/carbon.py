@@ -131,6 +131,18 @@ def _fluorinated(env: Environment, i: int) -> Shift | None:
     return Shift(116.0, 6.0, "low", "CHF2 or CF2 carbon", "sp3")
 
 
+def _across_carbonyl(env: Environment, i: int, head: int, dist: dict, s: Shift) -> None:
+    for m in env.heavy(head):
+        if m == i or env.element(m) != "C" or m in dist or env.same_ring(i, m):
+            continue
+        if env.aromatic(m):
+            s.add("aryl across the carbonyl", -4.0)
+        elif env.sp3_carbon(m):
+            far = [x for x in env.heavy(m) if x != head and env.element(x) == "C" and x not in dist]
+            if far:
+                s.add("gamma carbons across the carbonyl", -2.0 * len(far))
+
+
 def _sp3(env: Environment, i: int) -> Shift:
     special = _fluorinated(env, i)
     if special:
@@ -169,6 +181,8 @@ def _sp3(env: Environment, i: int) -> Shift:
                 alphas.append((key if not simple else env.element(n), table[0][deg - 1], env.element(n)))
                 if simple:
                     s.add("branching", BRANCH.get((deg, _degree(env, n)), 0.0))
+                if key in ("COR", "CHO"):
+                    _across_carbonyl(env, i, n, dist, s)
             elif pos == 2 and key in RING_ACYL and env.same_ring(i, n):
                 s.add(f"{key} beta in the same ring", ALKYL[1])
             elif pos == 2:
@@ -395,6 +409,9 @@ def _carbonyl(env: Environment, i: int) -> Shift:
                 hetero = sum(1 for m in env.heavy(c) if m != i and env.element(m) in ("O", "N", "Cl", "Br", "F", "S"))
                 if hetero:
                     s.add("heteroatom on the alpha carbon", -4.0 * hetero)
+                acyl = sum(1 for m in env.heavy(c) if m != i and (is_acyl(env, m) or any(o == 3 for _, o in env.multiple(m))))
+                if acyl:
+                    s.add("1,3-dicarbonyl", -4.5 * acyl)
 
     if len(o_single) >= 2:
         s.rule = "carbonate"

@@ -27,6 +27,7 @@ SP3_BETA = {
     "CF3": 0.25,
 }
 RING_SP3 = {3: -1.10, 4: 0.65, 5: 0.20, 6: 0.13}
+ALPHA_DAMP = (1.0, 0.8, 0.45)
 
 ALKENE = {
     "alkyl": (0.45, -0.22, -0.28), "CH2X": (0.65, 0.00, -0.05), "CF3": (0.65, 0.40, 0.55), "CX3": (0.70, 0.20, 0.10),
@@ -114,10 +115,14 @@ def _sp3(env: Environment, i: int) -> Shift:
             acyl = [m for m in env.heavy(n) if m != i and is_acyl(env, m)]
             if acyl and _carbonyl_aryl(env, acyl[0], n):
                 value += 0.25
+        if key == "COOR":
+            ester_o = [m for m in env.heavy(n) if m != i and env.element(m) == "O" and env.order(n, m) == 1]
+            if ester_o and any(env.aromatic(x) for x in env.heavy(ester_o[0]) if x != n):
+                value += 0.25
         alphas.append((key, value))
     alphas.sort(key=lambda t: -t[1])
     for k, (key, value) in enumerate(alphas):
-        s.add(f"{key} alpha", value * (1.0 if k == 0 else 0.8))
+        s.add(f"{key} alpha", value * ALPHA_DAMP[min(k, len(ALPHA_DAMP) - 1)])
     for k, (key, value) in enumerate(sorted(betas, key=lambda t: -t[1])):
         s.add(f"{key} beta", value * (1.0 if k == 0 else 0.8))
     if alphas:
