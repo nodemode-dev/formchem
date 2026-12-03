@@ -150,13 +150,6 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'save-as', label: () => t('Save As...'), group: 'File', keys: ['Shift+Mod+S'], when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveAs() },
     { id: 'save-copy', label: () => t('Save a Copy...'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.saveCopy() },
     later('import', 'Import...', 'File', '0.7.0', 'upload'),
-    later('export-png', 'Export as PNG...', 'File', '0.7.0', 'fileImage'),
-    later('export-svg', 'Export as SVG...', 'File', '0.7.0'),
-    later('export-pdf', 'Export as PDF...', 'File', '0.7.0', 'filePdf'),
-    later('export-cdxml', 'Export as CDXML...', 'File', '0.7.0'),
-    later('export-mol', 'Export as Molfile...', 'File', '0.7.0'),
-    later('export-smiles', 'Export as SMILES...', 'File', '0.7.0'),
-    later('print', 'Print...', 'File', '0.7.0'),
     { id: 'preferences', label: preferencesLabel, group: 'File', keys: ['Mod+,'], icon: 'settings', run: () => deps.preferences() },
     { id: 'close-document', label: () => t('Close Drawing'), group: 'File', when: NO_DRAWING, enabled: () => deps.hasDocument(), run: () => deps.closeDocument() },
 

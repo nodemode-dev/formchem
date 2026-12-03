@@ -17,6 +17,7 @@ import { mountToolRail, type ToolRail } from '../ui/tool-rail';
 import { registerCanvasCommands } from './canvas-commands';
 import { registerChemCommands } from './chem-commands';
 import { commandStateChanged } from './commands-shell';
+import { registerExportCommands } from './export-commands';
 import { objectCommandDefs } from './object-commands';
 import { registerReactionCommands } from './reaction-commands';
 
@@ -58,6 +59,7 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
   registerReactionCommands({ view, homeOpen });
   registerChemCommands({ host: view, homeOpen });
+  registerExportCommands({ view, homeOpen, display });
   onMarksView(() => view.setDisplay(display()));
 
   view.setDisplay(display());

@@ -91,7 +91,7 @@ function isTyping(t: EventTarget | null): boolean {
 
 const GRID_KEY = 'formchem.showGrid';
 const RECENT_IN_MENU = 10;
-const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
+const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', 'export-eps', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
