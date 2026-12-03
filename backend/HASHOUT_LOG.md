@@ -1,6 +1,6 @@
 # backend HASHOUT_LOG
 
-Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.8.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, and from 0.6.0 the analysis services (stereo and enhanced stereo, wedges, abbreviations, hydrogens, queries and SMARTS, V3000 query molfiles, Markush, properties, the structure check, the isotope pattern), the analysis router and tools, and the desktop build fixes, and from 0.7.0 the one-folder macOS engine, the scored 2D layout, the formats table with its readers, writers and report items, the stream reader, picture export with its own PDF and EPS writer, the embedded source, the file write route, standardisation, the batch command line and the quick command state mirror, and from 0.8.0 the agent tools (drawing, checking, documents, conversion and edits by id), the shared write result and the render bridge, the agent call log with its undo and Stop, and the agent token, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.9.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, and from 0.6.0 the analysis services (stereo and enhanced stereo, wedges, abbreviations, hydrogens, queries and SMARTS, V3000 query molfiles, Markush, properties, the structure check, the isotope pattern), the analysis router and tools, and the desktop build fixes, and from 0.7.0 the one-folder macOS engine, the scored 2D layout, the formats table with its readers, writers and report items, the stream reader, picture export with its own PDF and EPS writer, the embedded source, the file write route, standardisation, the batch command line and the quick command state mirror, and from 0.8.0 the agent tools (drawing, checking, documents, conversion and edits by id), the shared write result and the render bridge, the agent call log with its undo and Stop, and the agent token, and from 0.9.0 the offline name engine (dictionary, systematic parser, round-trip-checked namer), FormChem's own NMR increment predictor, the JCAMP-DX reader and the spectra service, and the ten agent tools over them, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -34,7 +34,16 @@ backend/app/services/        agent_out.py (write result, render bridge, free spa
                              agent_log.py (the agent call log), 0.8.0
 backend/app/core/agent_token.py  the agent token for HTTP MCP (0.8.0)
 backend/app/routers/agent_activity.py  /api/agents: calls, undo, stop, allow, token (0.8.0)
+backend/app/services/names/  base (the NameEngine protocol), registry, offline engine, dictionary, lexicon, rings, parser, build,
+                             stereo, namer (0.9.0); data/names/ holds the 629-entry dictionary in seven files
+backend/app/services/nmr/    base (Shift, Predictor, Registry), environment, groups, carbon, proton, coupling, predict, simulate,
+                             document (the predicted spectrum object), source (the data hook), reference and accuracy (0.9.0)
+backend/app/services/spectra/  ldr, asdf, tables, ntuples, jcamp (the JCAMP-DX reader), technique, issues, display, measure, export,
+                             document (opening and inserting), source (parse cache and predictor registry) (0.9.0)
+backend/app/routers/         also names (/api/names and names/insert), nmr (/api/nmr and nmr/predict-spectrum, nmr/refresh),
+                             spectra (data, peaks, integrals, export, /api/spectra/parse) (0.9.0)
 docs/AGENTS.md               every agent tool with arguments and results, consent, Stop, the token and the call log (0.8.0)
+docs/NAMES.md, docs/SPECTRA.md  how names are read and written; JCAMP-DX, the spectrum object and NMR prediction (0.9.0)
 docs/FORMATS.md              every format, what it loses, the report codes and the exchange routes (0.7.0)
 docs/CLI.md                  the conversion command line with examples and timings (0.7.0)
 backend/app/data/templates/  206 original templates in nine category files (0.5.0)
@@ -215,6 +224,40 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 162. A lone atom's box covers its hydrogens on the side they are written · services/chem/geometry.py fragment_box
 163. Formula text in an arrow's band is conditions · services/chem/reactions.py infer_step, docs/FORMAT.md
 164. Settings are written under one lock · core/config.py write_settings
+165. Names go through a pluggable engine · services/names/base.py NameEngine, services/names/__init__.py register, engine
+166. The offline engine: dictionary, then refusals, then the parser · services/names/offline.py OfflineEngine
+167. The dictionary is FormChem's own, with stored InChIKeys · services/names/dictionary.py, data/names/
+168. What an unprefixed biochemical name means · data/names/amino-acids.json, biochemistry.json, drugs.json
+169. The parser backtracks with a memo and a step budget · services/names/parser.py Parser, TooHard
+170. Readings are ranked, and an assumption costs confidence · services/names/offline.py, services/names/build.py _ambiguous
+171. The builder works on kekulized fragments and checks valence · services/names/build.py build, apply_prefixes
+172. Ring parents are SMILES in IUPAC numbering · services/names/rings.py Ring, template
+173. Stereo descriptors are set, then checked with the CIP labeller · services/names/stereo.py apply, labels
+174. The namer refuses rather than guesses, and only round trips are shown · services/names/namer.py Namer, Unsupported
+175. The names routes · routers/names.py to_structure, to_name, insert_name, name_mol, engines
+176. NMR prediction is a chain of predictors; the first answer per site wins · services/nmr/base.py Registry, services/nmr/predict.py
+177. The environment is built once per fragment · services/nmr/environment.py build, Environment
+178. 13C by increments · services/nmr/carbon.py, services/nmr/groups.py classify
+179. 1H by increments, alkene sides from the drawing · services/nmr/proton.py IncrementProton, _side
+180. First-order couplings and their labels · services/nmr/coupling.py partners, multiplicity
+181. Confidence and uncertainty per atom, and the warnings · services/nmr/predict.py _worst, _notes
+182. Simulated spectra are area-normalised Lorentzians on a dense grid · services/nmr/simulate.py
+183. Accuracy is measured on a holdout set · services/nmr/accuracy.py, services/nmr/reference.py
+184. A predicted spectrum stores links, never points · services/nmr/document.py spectrum_ops, annotations
+185. Placement keeps label room and stays on the page · services/nmr/document.py place, LABEL_ROOM_BONDS
+186. Refresh rewrites the links; nothing refreshes by itself · services/nmr/document.py refresh_ops, routers/nmr.py
+187. The predicted source hook · services/nmr/source.py hook, register; services/spectra/source.py
+188. The NMR routes · routers/nmr.py predict_route, predict_spectrum, refresh_spectrum, predictors
+189. One tokenizer for every JCAMP-DX compression form · services/spectra/asdf.py, ldr.py, tables.py
+190. The reader checks, repairs and reports · services/spectra/tables.py, issues.py, jcamp.py finish
+191. NTUPLES, LINK and what is not drawn · services/spectra/ntuples.py, jcamp.py _walk
+192. Techniques, units and directions · services/spectra/technique.py
+193. A spectrum file opens as a drawing and stays byte for byte · services/spectra/document.py, importers.py, store.py, package.py
+194. The data route decimates and the parse is cached · services/spectra/display.py, source.py, routers/spectra.py _data
+195. Peaks, integrals and baselines · services/spectra/measure.py, routers/spectra.py peak_ops, integral_ops
+196. Exports re-read clean · services/spectra/export.py
+197. The ten agent tools of 0.9.0 · routers/mcp.py
+198. numpy is pinned, and FormChem's own data is described · requirements.txt, requirements_macos.txt, NOTICE.md
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -872,6 +915,142 @@ FORMAT.md (the contract) says that in the arrow's band above or below, structure
 
 Always allow in the consent box (consent.py writes settings) and a window preference save ran in two threadpool workers; both wrote `settings.tmp`, the second `replace` failed with FileNotFoundError and a 500, and one change was lost. `write_settings` now holds a `threading.Lock` across read, merge, seal, write and replace. One engine process writes the settings, so a process lock is enough.
 
+## 165. Names go through a pluggable engine · _v0.9.0 (services/names/base.py NameEngine, StructureResult, NameResult, NameItem, note; services/names/__init__.py register, engine, engines, listing, _defaults)
+
+Plan question Q7 (how name to structure ships: OPSIN as a separate process, an online lookup, or FormChem's own) was open, so the engine was built so that the answer does not reach the routes, the window or MCP. `NameEngine` is a runtime-checkable Protocol: `id`, `label`, `version`, `available()`, `to_structure(name) -> StructureResult`, `to_name(mol) -> NameResult`. Results carry the SMILES and InChIKey, a confidence (`high`, `medium`, `low`, `none`), the method, the engine id and version, warnings and an error, so every caller shows how a name was read. The registry registers the offline engine lazily; `register(engine, first=True)` puts another one in front, and `engine(id=None)` answers the first available. OPSIN would be `services/names/opsin.py` with a class meeting the protocol, run as a separate process so its Java runtime and its licence stay apart (the brief's rules hold: LGPL only as a separate module or process, never GPL), and one `names.register(OpsinEngine(), first=True)` at startup. An engine may be good in one direction only: its `to_name` answers `NameResult([], ..., reason=...)`.
+
+## 166. The offline engine: dictionary, then refusals, then the parser · _v0.9.0 (services/names/offline.py OfflineEngine, Stats, _cas_inverted, _bare, DL_PREFIX, MAX_NAME)
+
+`OfflineEngine` (id `formchem`, version 0.9.0) looks a name up in the dictionary first, so "acetyl salicylic acid", "L-DOPA" and "(-)-nicotine" resolve before any rule could refuse them. Then it refuses what it must not guess: CAS inverted index names ("Benzene, 1,2-dichloro-") with the code `cas_inverted`, and D- or L- outside the dictionary (`dl_configuration`), because a systematic reading of those would silently drop meaning. Then the systematic parser. A refusal names the 0-based character where reading stopped (`position`) or the build problem (`not_valid` for 2,2,2-trimethylpropane or propan-4-ol). `to_name` is the dictionary's reverse lookup by InChIKey for the trivial name plus the namer (entry 174). `Stats` counts named, round-trip passes and failures and unsupported structures per engine run; `/api/names/engines` reports them, so a regression in the namer shows as a falling round-trip rate rather than as wrong names.
+
+## 167. The dictionary is FormChem's own, with stored InChIKeys · _v0.9.0 (services/names/dictionary.py Index, Entry, lookup, by_inchikey, loose, verify, LOOSE; data/names/*.json)
+
+629 entries in seven files (solvents 73, reagents 153, amino acids 46, biochemistry 67, drugs 126, organics 114, natural products 50), every SMILES written for FormChem (source "FormChem", Apache-2.0), no third-party list or database copied. Each entry stores its InChIKey computed with RDKit 2025.09.3, and `verify()` recomputes them all (0 problems at 0.9.0), so an RDKit upgrade that changes a key is caught before a name silently points at a different structure. Stereo-rich entries (paclitaxel, morphine, cholesterol, the steroids, quinine, artemisinin, the sugars and nucleosides and others) were checked against keys known independently, and every chiral entry's CIP labels were reviewed. Loose matching (`LOOSE` drops spaces, hyphens, commas, apostrophes and brackets) applies to dictionary names only, never to the systematic parser, where a hyphen or a bracket carries meaning.
+
+## 168. What an unprefixed biochemical name means · _v0.9.0 (data/names/amino-acids.json, biochemistry.json, drugs.json)
+
+"alanine" means L-alanine and "glucose" D-glucose, because that is what a chemist means by the bare word; the sugars are drawn as the pyranose with the anomeric centre left open (fructose and the pentoses open chain). Racemic drugs (ibuprofen) carry no stereo, because drawing one enantiomer would claim something the name does not.
+
+## 169. The parser backtracks with a memo and a step budget · _v0.9.0 (services/names/parser.py Parser, parse, normalise, TooHard, Tree, Word; services/names/lexicon.py)
+
+IUPAC names are ambiguous at the token level ("pent" in "pentyl" and "pentane", "di" in "diethyl" and "dimethylamino"), so the grammar backtracks over the lexicon (stems to C20, multipliers to deca, bis to hexakis, 90 prefix groups, 22 suffixes, retained parents, class words, cations) and memoises each node. The memo is capped at 200 readings per node and the whole parse at 20000 steps (`TooHard`), so the worst name tried still answers in about 140 ms and a pasted paragraph cannot stall the live preview. Old-style locants ("2-butanol", "1,3-butadiene", "3-buten-2-one"), bracketed and bare compound prefixes nested with (), [] and {}, and functional class names (benzyl alcohol, diethyl ether, ethyl methyl ketone, methyl iodide) are read.
+
+## 170. Readings are ranked, and an assumption costs confidence · _v0.9.0 (services/names/offline.py; services/names/build.py _ambiguous, _positions)
+
+Readings are ranked by the number of assumptions, then by unbracketed compound prefixes. When the best readings tie and give different structures, the answer carries an `ambiguous` warning and medium confidence, which is how "chloromethylbenzene" reads as benzyl chloride with a note and "4-dimethylaminopyridine" as DMAP. A locant the name leaves out and the structure needs ("propanol" drawn as propan-1-ol) is recorded as an `assumed` warning and lowers the confidence to medium, unless every position is equivalent or fully substituted. A name with no stereo descriptors for a structure with stereocentres keeps high confidence with a note: it is a correct name for the unspecified structure.
+
+## 171. The builder works on kekulized fragments and checks valence · _v0.9.0 (services/names/build.py build, build_parent, build_sub, apply_suffix, apply_prefixes, apply_unsat, graft, valence, free, BuildError)
+
+The parse tree becomes a structure by grafting kekulized fragments onto the parent, with a valence check at every graft, so a name that asks for a fifth bond on carbon is refused (`not_valid`) rather than sanitised into something else. Locantless prefixes go to the lowest free positions. The result is laid out by the same path as pasted SMILES (`io.read_text`, `convert.from_mol`, `layout.depict`, the scored layout of 0.7.0), so a structure drawn from a name looks like one drawn from its SMILES.
+
+## 172. Ring parents are SMILES in IUPAC numbering · _v0.9.0 (services/names/rings.py Ring, Template, template, lookup, names_for)
+
+The 49 ring parents (benzene to azepane, the azoles, the benzo-fused bicycles, purine, the saturated heterocycles) are written as SMILES whose atom order is the ring's IUPAC numbering, with aliases ("2-pyridyl") and indicated hydrogen. A locant is then an atom index, and the namer numbers rings with the same table, so parser and namer cannot disagree about where position 3 is. A ring system outside the table is refused by both, never approximated.
+
+## 173. Stereo descriptors are set, then checked with the CIP labeller · _v0.9.0 (services/names/stereo.py apply, labels, potential, StereoError)
+
+R, S, E, Z, cis and trans are set on the atoms and bonds the locants name, then the structure is labelled with RDKit's `rdCIPLabeler` (the new rules, as the Analysis panel uses) and any centre whose label disagrees is flipped until all agree; a descriptor on an atom that is not a stereocentre is refused. (+), (-), rac and (RS) draw without stereo, with a note, since optical rotation does not fix a configuration.
+
+## 174. The namer refuses rather than guesses, and only round trips are shown · _v0.9.0 (services/names/namer.py Namer, name, Unsupported, assemble, RANK, MAX_ATOMS)
+
+Structure to name follows the IUPAC 2013 order: principal characteristic group by seniority (acid, ester, amide, nitrile, aldehyde, ketone, alcohol, thiol, amine), parent by most principal groups then ring over chain, ring seniority, chain length then unsaturation, lowest locants in the rule order, prefixes alphabetised. Wherever its rules stop it raises `Unsupported` with a reason: ring systems outside the table, salts and mixtures, S and N oxides, phosphorus and metals, imines and azo, stereocentres outside the parent, pseudo-asymmetric centres, more than 80 heavy atoms. Every systematic name is then parsed back by the parser and shown only when the standard InChIKey is identical at high confidence (spec 8.2). The guard earned its place during development: it caught "1,1-dioxothiolane" for sulfolane, after which the namer refuses S=O. Coverage at 0.9.0: 352 of the 629 dictionary structures named, all 352 round-trip; the 50 corpus structures all named and round-tripped.
+
+## 175. The names routes · _v0.9.0 (routers/names.py to_structure, to_name, insert_name, engines, resolve, name_mol, MAX_NAME, MAX_SMILES, MAX_ATOMS)
+
+`POST /api/names/to-structure` answers 200 even for a refused name, with `error` set and `fragment` null, because the dialog's live preview calls it on every pause in typing and must not need an exception path; 422 is kept for a missing name or bad coordinates, 404 for an unknown engine. `POST /api/names/to-name` takes SMILES or a fragment (wedges become stereo through `perceive.prepare`); fragments with labels, R-groups or any-atoms answer `names: []` with the reason. `POST /api/documents/{id}/names/insert` is a write: it needs the window key, resolves the name, then uses the 0.8.0 placement (`agent_draw.structure_ops`, free space unless x and y are given) and applies one transaction labelled "Insert [name]"; an unread name is 422 there. `name_mol` is shared with the `name_structure` MCP tool so both answer the same.
+
+## 176. NMR prediction is a chain of predictors; the first answer per site wins · _v0.9.0 (services/nmr/base.py Shift, Predictor, Registry; services/nmr/__init__.py METHOD, VERSION, DESCRIPTION, REGISTRY; services/nmr/predict.py predict, predict_both, _sites, _groups)
+
+Plan question Q8 (NMRShiftDB2 data, share-alike) is open and its data must not be used, so 0.9.0 ships FormChem's own additive increments, and the registry is built so a data-backed predictor (a HOSE lookup or a model) can sit in front later. A predictor is any object with `name`, `version`, `method`, `nuclei` and `predict(env, nucleus) -> {site: Shift}`; `Registry.register` puts it first, and `predict` asks each predictor in order, filling only the sites still empty. So a database that knows half the molecule leaves the rest to the increments, and every signal and atom names the method and version that produced it. Entries are keyed by name and nucleus, which lets the 1H and 13C increment predictors share the name "increments". `predictor` in the route body picks one by name.
+
+## 177. The environment is built once per fragment · _v0.9.0 (services/nmr/environment.py build, Environment, redraw, ring_distance, ring_heteroatom)
+
+A fragment becomes a heavy-atom RDKit molecule through `perceive.prepare` (abbreviations expanded; an abbreviation's hidden atoms answer under its label atom's id), with the fragment atom id of every atom, the drawn H atom ids, implicit H counts after `RemoveHs`, rings, page coordinates and stereocentres. Symmetry comes from `CanonicalRankAtoms(breakTies=False, includeChirality=True)`, so symmetry-equivalent atoms always share one signal. A drawn D atom stays a graph atom and is not counted as a proton.
+
+## 178. 13C by increments · _v0.9.0 (services/nmr/carbon.py; services/nmr/groups.py classify, acyl_kind, is_alkyl)
+
+`groups.classify` names the substituent seen from a carbon (about 50 classes, shared by both nuclei). sp3 carbons start from methane and walk outwards through sp3 carbons and simple heteroatoms with alpha, beta, gamma and delta terms; any other group adds its terms and stops the walk; branching, ring size, damping of several heteroatom alphas and gamma terms across a carbonyl follow. Aromatic carbons start from the six-ring or five-ring base with ring heteroatom terms by position, then ipso, ortho, meta and para terms per substituent; alkenes from ethylene with same-side and far-side terms; carbonyls by class (ketone, aldehyde, acid, carboxylate, ester, anhydride, amide, acyl halide, carbonate, carbamate, urea) with their own corrections. All values are FormChem's own rounded numbers; one tuning round added only general rules (gamma across a carbonyl, aryl ketone alpha carbon, 1,3-dicarbonyl, a damped third proton substituent, aryl acetate methyl), never a molecule-specific one.
+
+## 179. 1H by increments, alkene sides from the drawing · _v0.9.0 (services/nmr/proton.py IncrementProton, shifts, _side, _alkene, _aromatic, _exchangeable, EXCHANGE)
+
+sp3 protons start from a base by H count with an alpha term per non-alkyl neighbour, beta terms and damping for a second and third group; aromatic protons from benzene 7.30 with ortho, meta and para terms (six-ring N and five-ring heteroatom bases apart); aldehyde, alkyne and imine protons by class. An alkene proton's cis and trans terms come from the drawn 2D geometry, because a drawn double bond already fixes which side each substituent is on, undrawn stereo included; a degenerate drawing falls back to a fresh RDKit depiction (medium confidence), then to the average (medium, with a note). Each half of a terminal =CH2 is its own site, and the side is stored relative to the lower-index carbon so both carbons agree. Exchangeable OH, NH and SH protons get a typical value and a range by kind, always low confidence.
+
+## 180. First-order couplings and their labels · _v0.9.0 (services/nmr/coupling.py partners, multiplicity, Coupling, Multiplicity, J_ALKYL, J_CIS, J_TRANS, J_ORTHO, J_META)
+
+Couplings are computed for one representative of each symmetry group, excluding its own group: vicinal 7.0 Hz (allylic 6.5, to an aldehyde 2.5, diene 10), alkene cis 10.5 and trans 16.5 from the sides, aromatic ortho 8.0 (5.0 next to ring N), meta 2.0, propargylic 2.5. Partners within 0.75 Hz merge by the n+1 rule; labels go to three letters (dd, td, ddt, qd) and then m; exchangeable protons are br s. Diastereotopic CH2 is treated as equivalent, amide rotamers are merged, AA'BB' systems show as d, and only first-order patterns are drawn; each simplification is reported as a warning rather than hidden.
+
+## 181. Confidence and uncertainty per atom, and the warnings · _v0.9.0 (services/nmr/predict.py _worst, _notes, _label, CONFIDENCE_ORDER; services/nmr/carbon.py UNCERTAINTY; services/nmr/proton.py UNCERTAINTY)
+
+`high` where the rules cover the environment well; `medium` for several heteroatoms on one carbon, small rings, heteroaromatic and fused rings, four or more ring substituents, undrawn alkene geometry and diastereotopic CH2; `low` for unknown labels, R-groups, metals, B, P, Si, charged or radical atoms and all exchangeable protons. The uncertainty in ppm follows (1H 0.15, 0.3, 0.6; 13C 2, 4, 8; an exchangeable proton half its range), and a signal takes the worst of its atoms. The warnings (`nmr_exchangeable`, `nmr_diastereotopic`, `nmr_second_order` when coupled signals sit closer than three times J at the chosen frequency, `nmr_rotamer` and the rest) name their atoms, so the window can point at them.
+
+## 182. Simulated spectra are area-normalised Lorentzians on a dense grid · _v0.9.0 (services/nmr/simulate.py lines, split, spectrum, multiplets, evaluate, _grid, DEFAULT_LINEWIDTH, EXCHANGE_LINEWIDTH, INTEGRAL_PAD)
+
+Lines come from Pascal patterns per coupling (J in Hz divided by the frequency), drawn as Lorentzians normalised by area, 1 Hz wide (12 Hz for exchangeable protons). Area, not height, because a broad OH must integrate to one proton through the same integrals route a person uses. 13C is proton-decoupled with intensity by carbon count (NOE and relaxation not modelled). The grid is uniform plus a dense sinh-spaced cluster around each line, so a 1 Hz line keeps its shape at any zoom without millions of points. Stored integrals span about ten line widths and hold about 97 percent of the area, so they agree with an integral the person drags over the same multiplet.
+
+## 183. Accuracy is measured on a holdout set · _v0.9.0 (services/nmr/accuracy.py evaluate, report, main, SETS; services/nmr/reference.py REFERENCE, HOLDOUT, NOTE, HOLDOUT_NOTE)
+
+`python -m app.services.nmr.accuracy [--calibration|--holdout] [--molecules] [--json]` from backend/. The calibration set (40 molecules) shares parent compounds with the increments, so its error (1H 0.055 ppm over 119 protons, 13C 0.63 ppm over 152 carbons) is optimistic; the holdout set (17 molecules: p-xylene to methyl methacrylate) was never tuned on and gives the fair figure: 1H 0.092 ppm (58 protons, worst 0.51), 13C 1.12 ppm (80 carbons, worst 4.4), exchangeable protons reported apart. The reference shifts are approximate typical values written from general knowledge, not taken from a cited data set, and the module says so; a measured set with an acceptable licence would give a firmer number. Largest remaining errors: caffeine's fused lactam ring, ring CH2 protons of cyclic ketones, THF C3, cyclohexene's allylic carbons.
+
+## 184. A predicted spectrum stores links, never points · _v0.9.0 (services/nmr/document.py spectrum_ops, annotations, fragment, DocumentError, WIDTH_BONDS, HEIGHT_BONDS)
+
+FORMAT.md keeps parsed and computed points out of the document, so `spectrum_ops` adds one `spectrum` object whose `source.predicted` holds the fragment, method, version and frequency, plus multiplets and integrals (1H) or peaks (13C) linked to the atoms, in one transaction ("Predict 1H NMR Spectrum"). The curve is recomputed from the structure every time the data route is asked. The box is 25 by 13 bond lengths (360 by 187 pt at 14.4).
+
+## 185. Placement keeps label room and stays on the page · _v0.9.0 (services/nmr/document.py place, _clear, _labelled, _page_width, _on_page, _spectra_below, LABEL_ROOM_BONDS, GAP_BONDS)
+
+The first version compared bare plot boxes, so a 13C spectrum covered the 1H spectrum's axis title and a spectrum right of a centred structure ran off an A4 page. Candidates now keep label room around the new box and around existing spectra (left 0.5, top 1.5, right 0.5, bottom 3 bond lengths), stay inside the page width, and stack below spectra already there: right of the structure, vertically centred, else below it, else the page's free spot. The page height is not checked yet (CHANGELOG known issue).
+
+## 186. Refresh rewrites the links; nothing refreshes by itself · _v0.9.0 (services/nmr/document.py refresh_ops; routers/nmr.py refresh_spectrum)
+
+`POST /api/documents/{id}/nmr/refresh` recomputes multiplets, integrals or peaks after the structure changed, keeps ids where the same atoms are linked, moves `source.predicted.version` to the running version, and answers `changed: false` when nothing moved. It is a command (Refresh Predicted Spectrum), not automatic: a window that sent a refresh transaction on every remote edit would race other windows and agents for the same change and fill the undo stack with steps nobody made.
+
+## 187. The predicted source hook · _v0.9.0 (services/nmr/source.py hook, register, settings, series, metadata, HOOK_POINTS; services/spectra/source.py PREDICTORS, synthetic, resolve; routers/spectra.py _method)
+
+The spectra data, peaks, integrals and export routes serve measured and predicted spectra alike by asking `spectra.source.resolve`, which hands a `predicted` source to the predictor registered under its method name (`PREDICTORS["FormChem increments"]`). Importing `app.routers.nmr` registers the hook, and does nothing while the spectra package is absent, so neither package imports the other at load time. The hook answers a 16000-point simulated curve with `metadata.METHOD` "FormChem increments 0.9.0", the observe nucleus and frequency and each prediction warning as an info report item. At integration the data route still answered the JCAMP-DX reader as `method` for predicted spectra; `_method` now answers the predictor's method and `predicted: true`, which is what the window's title shows.
+
+## 188. The NMR routes · _v0.9.0 (routers/nmr.py predictors, predict_route, predict_spectrum, refresh_spectrum, _structure, _with_spectrum, NUCLEUS_CHOICES)
+
+`GET /api/nmr/predictors` lists the method, version, description and registered predictors. `POST /api/nmr/predict` reads only: a fragment, a drawing object or SMILES, `nucleus` 1H, 13C or both, `frequency` (10 to 1500 MHz, default 400 for 1H and 100 for 13C; with both, 13C uses 0.2515 of the 1H frequency), optionally `spectrum: true` for simulated points; it answers signals, per-atom shifts keyed by fragment atom id, the journal line, the `terms` that built each shift (the explainable view of spec B 12) and the warnings. The two document routes are writes and need the window key, as every other changing route does.
+
+## 189. One tokenizer for every JCAMP-DX compression form · _v0.9.0 (services/spectra/asdf.py tokens, expand, line, rebase, values, SQZ, DIF, DUP; services/spectra/ldr.py records, tree, decode, norm, strip_comment; services/spectra/tables.py equidistant, var_list, grouped)
+
+Written from the published JCAMP-DX rules (4.24, 5.0, 5.01, 6.0 for the 2D markers) under the clean-room rule, without reading any existing parser. AFFN, PAC, SQZ, DIF and DUP go through one tokenizer, because real files mix them on one line. An E inside a number is an exponent only when a sign follows (`1.5E+03`): a bare E is a valid SQZ character, and the published examples always write exponents with a sign. Labels match ignoring spaces, dashes, slashes, underscores and case; `$$` comments are stripped anywhere and kept; text is read as ASCII, then UTF-8, then Latin-1 (reported). Parsed files are cached by SHA-256 (12 files), so every pan and zoom reuses one parse.
+
+## 190. The reader checks, repairs and reports · _v0.9.0 (services/spectra/tables.py, issues.py Issues, jcamp.py finish, _shift_reference, _ordered, JcampError)
+
+Every DIF Y check value is verified and dropped; a wrong one restarts its line from the trusted value (`y_check`), and a writer that skips the check stays readable (`y_check_missing`). FIRSTX and LASTX are trusted over line X values; NPOINTS is checked against the decoded count and replaced when the line X values fit the real count. Transmittance with a maximum at or below 1.5 is a fraction and is shown in percent, so the label is always "Transmittance (%)". `##.SHIFT REFERENCE` moves the ppm axis so the named point reads its value. Every item goes into the import report in the 0.7.0 shape with its line number (at most eight lines kept per code). 300 random 20-byte corruptions of a DIFDUP file raised only `JcampError` or parsed with a report.
+
+## 191. NTUPLES, LINK and what is not drawn · _v0.9.0 (services/spectra/ntuples.py build, Page, MAX_PAGES; services/spectra/jcamp.py _walk, build, _structure, parse, describe)
+
+NTUPLES pages are read with per-symbol FIRST, LAST, FACTOR and VAR_DIM; NMR real and imaginary pages become one spectrum with `imag` beside it; an FID stays in seconds as `kind: fid`, drawn as acquired, because a Fourier transform with phasing is a processing step FormChem does not claim to do. Every data block of a LINK file becomes its own spectrum; JCAMP-CS structure blocks, 2D NTUPLES and the pages after the first of a GC-MS file are listed as left out with a reason (`2d_unsupported`, `pages_left_out`) rather than dropped silently.
+
+## 192. Techniques, units and directions · _v0.9.0 (services/spectra/technique.py of, direction, x_axis, y_axis, y_modes, nucleus)
+
+DATA TYPE maps to `ir`, `raman`, `uvvis`, `ms` or `nmr` (with a fallback from the units), XUNITS and YUNITS to axis labels per technique, and `.OBSERVE NUCLEUS` "^1H" to "1H". `direction` is `decreasing` when the largest x belongs at the left (IR and Raman wavenumber, NMR in ppm or Hz) and `increasing` otherwise (UV-Vis wavelength, m/z, FID time, IR in micrometres), and the data route's `view.x_from` already honours it, so the window draws `x_from` at the left without a flag of its own.
+
+## 193. A spectrum file opens as a drawing and stays byte for byte · _v0.9.0 (services/spectra/document.py open_file, drawing, for_insert, spectrum_object, media_entry, boxes, sniff; services/importers.py SPECTRA, is_spectrum, import_spectrum, import_with_media; services/store.py open, add_media; services/package.py EXT_BY_MIME)
+
+File > Open of `.jdx`, `.dx` or `.jcamp` makes a drawing with one spectrum object per block, stacked down the page, and keeps the file once as a media entry (`chemical/x-jcamp-dx`), so the package holds the original bytes as `media/[id].jdx` and export with `original=1` answers them untouched. Import into an open drawing answers the media as a data URL, the carrier `.fchem` imports already use, so the window uploads it and the paste plan remaps the ids. The media route accepts JCAMP-DX text after sniffing it and still refuses other text. Spectrum objects take the prefix `o`, peaks and integrals `k`, media `m`, each checked against every id in the document. `import_file` refuses spectra, because a spectrum without its media would have nothing to draw.
+
+## 194. The data route decimates and the parse is cached · _v0.9.0 (routers/spectra.py _data, _load, _resolve, _y_mode, _with_baseline; services/spectra/display.py minmax, tallest, points, convert, auto_view, merged_view; services/spectra/source.py parsed, CACHE_SIZE)
+
+`GET /api/documents/{doc}/spectra/{obj}/data?from=&to=&n=&y_mode=&imag=` reduces continuous data with min-max buckets (each bucket keeps its lowest and highest point in x order, both ends always kept), so no peak vanishes at any zoom; sticks keep the tallest `n`. A 32761-point NMR file decimates to 1323 points in about 13 ms. Absorbance is `-log10(T/100)` with T floored at 1e-6. The answer carries the axis labels, direction, view, y modes, the NMR observe frequency as a top-level `frequency` in MHz, the method and the report, so the window needs no JCAMP-DX knowledge.
+
+## 195. Peaks, integrals and baselines · _v0.9.0 (services/spectra/measure.py peaks, prominences, maxima, noise, integrals, area, baseline, MAX_PEAKS, STICK_FLOOR, NMR_SIGMA; routers/spectra.py peak_ops, integral_ops, pick_peaks, integrate)
+
+Peaks by prominence (5 percent of the y span by default), minima in transmittance and reflectance because those bands point down; NMR above the median plus six times a noise estimate from the median absolute deviation of first differences; MS sticks above 1 percent of the base peak; x refined with a parabola. A peak's `y` is stored in the y mode shown when it was picked. Integrals are trapezoid areas after a straight baseline between the range ends; a typed value rescales every integral of the spectrum in the same transaction. A polynomial baseline (degree 3, points above the fit clipped) is offered as `baseline=auto` on the data route. At integration the op building was split out of the routes into `peak_ops` and `integral_ops`, so the MCP tools apply the same ops with the agent's attribution; the route answers did not change.
+
+## 196. Exports re-read clean · _v0.9.0 (services/spectra/export.py jdx, csv, _header, _xydata, _pairs, _block)
+
+JCAMP-DX 5.01 out: AFFN `##XYDATA=(X++(Y..Y))` when x is evenly spaced, XYPOINTS otherwise, PEAK TABLE for sticks; a spectrum with peaks becomes a LINK file with a second PEAK TABLE block and `##$FORMCHEM PEAK LABELS`. AFFN because every reader reads it and size is not the point of an export. Every written file re-reads with an empty report. CSV is every point in display order with a header row naming the axes. The imaginary channel is not written, and the export report says so.
+
+## 197. The ten agent tools of 0.9.0 · _v0.9.0 (routers/mcp.py t_draw_from_name, t_name_structure, t_predict_nmr, t_predict_spectrum, t_open_spectrum, t_spectrum_data, t_spectrum_peaks, t_spectrum_pick_peaks, t_spectrum_integrate, t_spectrum_export, _snapshot, _spectrum, _number_arg, _mark_line, _refused; MUTATING; INSTRUCTIONS, WORKFLOW, GUIDE)
+
+42 tools became 52. `draw_from_name` reads the name with the registered engine and draws through `_draw`, the 0.8.0 path, so placement, the write result and the one undo step are the same as `draw_from_smiles`; its answer adds `read` (method, confidence, engine, version, warnings) and refuses an unread name before any drawing is made. `name_structure` calls the route's `name_mol`. `predict_nmr` reads; `predict_spectrum` applies `spectrum_ops` with `_apply`. `predict_nmr` and the spectrum tools resolve the drawing with `_doc_id` (the window's active drawing), like the 0.8.0 tools, rather than the older `_drawing`. `open_spectrum` writes text or base64 into the Imports folder, as the upload route does, and opens it with `STORE.open`; it opens a new drawing because inserting needs the window's media upload. `spectrum_parse` was proposed and left out: `open_spectrum` covers what an agent needs. `spectrum_data` caps points at 2000 (default 200), enough to read a spectrum without flooding the context. The writing tools (`draw_from_name`, `predict_spectrum`, `open_spectrum`, `spectrum_pick_peaks`, `spectrum_integrate`) joined `MUTATING`, so they pass the consent gate. `./formchem agents sync` regenerated the harness tools reference and the manifest.
+
+## 198. numpy is pinned, and FormChem's own data is described · _v0.9.0 (backend/requirements.txt, requirements_macos.txt; NOTICE.md)
+
+numpy was already installed as RDKit's dependency (2.5.5 in the venv) and used by the layout scorer, but the spectra and NMR packages import it directly, so a future RDKit that drops it must not silently break them: `numpy==2.5.5` follows the rdkit pin in both requirement files. NOTICE.md lists it (`BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`, for the OpenBLAS, LAPACK and GCC runtime libraries its wheels carry), and a short section says the names dictionary, the NMR increments and the reference shifts are FormChem's own, with NMRShiftDB2 not used. THIRD-PARTY-NOTICES.txt already held numpy and did not change; `setup/notices.py --check` passes.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).
@@ -879,3 +1058,7 @@ No macOS build was made: the one-folder freeze with Python 3.14 (in particular t
 ## Not verified at 0.8.0
 
 No real Claude Code, Codex, Cursor or Antigravity client was connected: the tools ran through `setup/mcp_stdio.py`, raw HTTP and curl, with the window in headless Chromium. Clients that cannot show image content were not tried; they still get the text and `structuredContent`. The desktop window (Tauri, WKWebView on macOS) never answered a `render` call; the PNG path avoids requestAnimationFrame, so a minimised window should still answer, untried. `formchem.bat agents token` was not run. `batch_convert` on 10,000 records was not timed through MCP (it runs the CLI's code in a worker thread). E and Z on bonds with large or crossing substituent trees were tried only on small chains. The 1.5 s attribution window can credit an agent with a person's edit made in that moment; it was reasoned about, not provoked.
+
+## Not verified at 0.9.0
+
+No macOS build: the frozen engine carrying `data/names/` and the spectra and NMR packages (numpy is already frozen with RDKit, but nobody ran it). The MCP tools ran in process through a TestClient portal as an in-app agent, not through a real client over HTTP or stdio, so the consent prompt for the five writing tools was reasoned about, not clicked. The JCAMP-DX corpus is synthetic by design (clean room); no vendor file was read, so quirks beyond the published rules (for example a Bruker `$OFFSET`-only shift reference) are untested. The NMR reference shifts are from general knowledge, about 0.05 ppm for 1H and 0.5 ppm for 13C, not a cited data set. The increment method has not had the freedom-to-operate review the plan asks for on NMR prediction methods (spec C 9 item 3); additive increments are textbook methods, but counsel should confirm. Names were checked against a corpus of 50 systematic and 20 trivial names plus 5 refusals (all passed) and the 629 dictionary structures; peptide and sugar systematic names, hydro prefixes, spiro and bridged parents were not attempted. The JCAMP-DX reader label reads `app.__version__`, so it says 0.8.0 until the release commit moves the version sites.
