@@ -3,6 +3,7 @@
 - [Home](Home)
 - [Getting Started](Getting-Started)
 - [Drawing](Drawing)
+- [Grid and Page](Grid-and-Page)
 - [Annotations](Annotations)
 - [Reactions](Reactions)
 - [Stereo and Queries](Stereo-and-Queries)

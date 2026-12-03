@@ -8,6 +8,7 @@ FormChem is in development. 0.1.0 is the family skeleton (dispatcher, engine, wi
 | --- | --- |
 | [Getting Started](Getting-Started) | Install, boot, your first structure, the dispatcher commands, ports and the data folder |
 | [Drawing](Drawing) | The tools, the hover keys, drawing with the keyboard alone, and styles |
+| [Grid and Page](Grid-and-Page) | The dark page, grid types and snapping, rulers, and making structures larger or smaller on the sheet |
 | [Annotations](Annotations) | Arrows, symbols, brackets, shapes, tables, TLC plates, orbitals, pictures, captions, arranging and grouping, templates, Find and rulers |
 | [Reactions](Reactions) | Reaction schemes, roles, atom mapping, balance, stoichiometry, RXN and reaction SMILES |
 | [Stereo and Queries](Stereo-and-Queries) | CIP labels, enhanced stereo groups, wedges, abbreviations, query atoms and bonds, substructure search, SMARTS, R-groups and Markush structures |
