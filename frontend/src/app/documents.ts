@@ -9,6 +9,7 @@ import { askSaveChanges, promptName } from '../ui/dialogs';
 import { inTauri } from '../ui/dom';
 import { chooseStructureFiles } from '../ui/home';
 import { setStoichSource } from '../ui/stoich-panel';
+import { showImportReportOf, type ImportedMeta } from '../ui/import-report';
 import { setDocTitle } from '../ui/titlebar';
 import { toast } from '../ui/toast';
 import { commandStateChanged } from './commands-shell';
@@ -26,7 +27,7 @@ export interface DocumentHooks {
 
 interface ParseAnswer { fragments?: Fragment[]; warnings?: { text?: string }[] }
 
-const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'inchi', 'cml', 'cdxml', 'cdx', 'svg', 'png', 'pdf', 'eps'];
+const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'rdf', 'rd', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'sma', 'smarts', 'inchi', 'cml', 'cdxml', 'cdx', 'svg', 'png', 'pdf', 'eps'];
 const UPLOAD_URL = '/api/documents/upload';
 const PARSE_URL = '/api/chem/parse';
 
@@ -78,7 +79,9 @@ export class DocumentActions {
 
   async openPath(path: string): Promise<EngineDocumentClient | null> {
     try {
-      return await session.open(path);
+      const client = await session.open(path);
+      showImportReportOf(path.split(/[\\/]/).pop() ?? path, client.doc.meta.imported as ImportedMeta | undefined);
+      return client;
     } catch (e) {
       toast(`${t('Could not open')} ${stem(path)}: ${errText(e)}`, 'error');
       return null;
@@ -91,7 +94,7 @@ export class DocumentActions {
         const info = await upload<{ id: string; warnings?: unknown[] }>(UPLOAD_URL, [file], 'file');
         const client = await session.attach(info.id);
         session.activate(client.id);
-        if (Array.isArray(info.warnings) && info.warnings.length) toast(`${file.name}: ${String(info.warnings[0])}`);
+        showImportReportOf(file.name, client.doc.meta.imported as ImportedMeta | undefined);
       } catch (e) {
         toast(`${t('Could not open')} ${file.name}: ${errText(e)}`, 'error');
       }
