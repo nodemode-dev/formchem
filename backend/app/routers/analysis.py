@@ -35,11 +35,7 @@ def _ids_of(doc: dict) -> set[str]:
         if isinstance(obj, dict) and obj.get("kind") == "fragment":
             out.update(obj.get("atoms") or {})
             out.update(obj.get("bonds") or {})
-    for key, exp in (doc.get("expansions") or {}).items():
-        out.add(key)
-        if isinstance(exp, dict):
-            out.update(exp.get("atoms") or {})
-            out.update(exp.get("bonds") or {})
+    out.update(doc.get("expansions") or {})
     return out
 
 
