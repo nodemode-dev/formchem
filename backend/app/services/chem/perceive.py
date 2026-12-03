@@ -147,13 +147,21 @@ def _cip(p: Perception) -> None:
         if bid and b.HasProp("_CIPCode"):
             p.cip[bid] = b.GetProp("_CIPCode")
     try:
-        undefined = [conv.owner[si.centeredOn] for si in Chem.FindPotentialStereo(mol)
-                     if si.type == Chem.StereoType.Atom_Tetrahedral and si.specified == Chem.StereoSpecified.Unspecified
-                     and conv.drawn[si.centeredOn]]
+        found = list(Chem.FindPotentialStereo(mol))
     except Exception:
-        undefined = []
+        found = []
+    centres = [si for si in found if si.type == Chem.StereoType.Atom_Tetrahedral and conv.drawn[si.centeredOn]]
+    undefined = [conv.owner[si.centeredOn] for si in centres if si.specified == Chem.StereoSpecified.Unspecified]
+    unknown = [conv.owner[si.centeredOn] for si in centres if si.specified == Chem.StereoSpecified.Unknown]
+    marked = {b for w in conv.warnings if w.get("code") == "unknown_ez" for b in w.get("bonds", [])}
+    loose = [conv.bond_id(si.centeredOn) for si in found if si.type == Chem.StereoType.Bond_Double
+             and si.specified != Chem.StereoSpecified.Specified and conv.bond_id(si.centeredOn) and conv.bond_id(si.centeredOn) not in marked]
     if undefined:
         p.warnings.append(warning("undefined_stereocentre", f"{len(undefined)} stereocentre(s) without a configuration.", undefined))
+    if unknown:
+        p.warnings.append(warning("stereo_unknown", f"{len(unknown)} stereocentre(s) marked unknown with a wavy bond.", unknown))
+    if loose:
+        p.warnings.append(warning("undefined_double_bond", "Stereogenic double bond drawn without a clear E or Z geometry (a substituent lies on the bond's line).", bonds=loose))
 
 
 def _geometry(p: Perception, frag: dict) -> None:
