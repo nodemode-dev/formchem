@@ -28,6 +28,7 @@ class Line:
     forms: set[str]
     bad: int
     dif_start: bool = False
+    toks: tuple = ()
 
 
 def _lead(table: dict[str, int], token: str) -> float:
@@ -104,7 +105,14 @@ def line(text: str, before: float | None = None) -> Line:
     if head_kind != ABS:
         return Line(None, [], False, forms, bad + 1)
     ys, ended, dif_start, lost = expand(toks[1:], before)
-    return Line(head, ys, ended, forms, bad + lost, dif_start)
+    return Line(head, ys, ended, forms, bad + lost, dif_start, tuple(toks[1:]))
+
+
+def rebase(ln: Line, start: float) -> list[float]:
+    if not ln.toks or ln.toks[0][0] != ABS:
+        return ln.ys
+    found, _, _, _ = expand([(ABS, start), *ln.toks[1:]])
+    return found
 
 
 def values(text: str) -> tuple[list[float], set[str], int]:

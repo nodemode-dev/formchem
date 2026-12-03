@@ -68,12 +68,16 @@ def equidistant(lines: list[tuple[int, str]], p: Equidistant, issues: Issues, wh
         step = p.deltax
         issues.warn("header_missing", f"{what} has no complete FIRSTX, LASTX and NPOINTS; the spacing comes from ##DELTAX.")
     ys: list[float] = []
-    marks: list[tuple[int, float]] = []
+    marks: list[tuple[int, float, int]] = []
     forms: set[str] = set()
     prev_dif = False
-    bad = y_bad = x_bad = missing = 0
+    bad = missing = 0
     x0 = p.first
     tol = max(0.5 * abs(step), 0.5 * abs(xf)) if step else 0.0
+
+    def near(xv: float, i: int) -> bool:
+        return step is not None and x0 is not None and abs(xv - (x0 + i * step)) <= tol
+
     for n, text in lines:
         ln = asdf.line(text, ys[-1] if ys else None)
         forms |= ln.forms
@@ -88,22 +92,20 @@ def equidistant(lines: list[tuple[int, str]], p: Equidistant, issues: Issues, wh
         vals = ln.ys
         overlap = False
         if ys and vals and not ln.dif_start:
-            if step:
-                overlap = abs(xv - (x0 + (len(ys) - 1) * step)) < abs(xv - (x0 + len(ys) * step))
-                if prev_dif and not overlap:
+            same = _close(vals[0], ys[-1])
+            if prev_dif:
+                overlap = same or not (near(xv, len(ys)) and not near(xv, len(ys) - 1))
+                if not overlap:
                     missing += 1
             else:
-                overlap = prev_dif
+                overlap = same and near(xv, len(ys) - 1) and not near(xv, len(ys))
+            if overlap and not same:
+                issues.warn("y_check", "A Y check value did not match the last value of the line before; the line was continued from the earlier value.", n)
+                vals = asdf.rebase(ln, ys[-1])
         at = len(ys) - 1 if overlap else len(ys)
         if overlap:
-            if not _close(vals[0], ys[-1]):
-                y_bad += 1
-                issues.warn("y_check", "A Y check value did not match the last value of the line before; the earlier value was kept.", n)
             vals = vals[1:]
-        if step and abs(xv - (x0 + at * step)) > tol:
-            x_bad += 1
-            issues.warn("x_check", "A line's X value does not match its position from FIRSTX and the spacing; the position was used.", n)
-        marks.append((at, xv))
+        marks.append((at, xv, n))
         ys.extend(vals)
         prev_dif = ln.ended_dif
     if bad:
@@ -115,7 +117,21 @@ def equidistant(lines: list[tuple[int, str]], p: Equidistant, issues: Issues, wh
         issues.error("no_points", f"{what} holds no data points.")
         return np.zeros(0), np.zeros(0), forms
     if p.npoints and count != p.npoints:
-        issues.warn("npoints", f"{what} holds {count} points but ##NPOINTS={p.npoints}; the points read were kept.")
+        refit = (p.last - p.first) / (count - 1) if p.first is not None and p.last is not None and count > 1 else None
+
+        def misses(s: float | None) -> int:
+            return sum(1 for i, xv, _ in marks if s is not None and abs(xv - (x0 + i * s)) > max(0.5 * abs(s), 0.5 * abs(xf)))
+
+        if refit is not None and misses(refit) < misses(step):
+            step = refit
+            issues.warn("npoints", f"{what} holds {count} points but ##NPOINTS={p.npoints}; the line X values fit {count} points from FIRSTX to LASTX, so that spacing was used.")
+        else:
+            issues.warn("npoints", f"{what} holds {count} points but ##NPOINTS={p.npoints}; the points read were kept.")
+    if step is not None and x0 is not None:
+        tol = max(0.5 * abs(step), 0.5 * abs(xf))
+        for i, xv, n in marks:
+            if abs(xv - (x0 + i * step)) > tol:
+                issues.warn("x_check", "A line's X value does not match its position from FIRSTX and the spacing; the position was used.", n)
     if step is None:
         if len(marks) > 1 and marks[1][0] > marks[0][0]:
             step = (marks[1][1] - marks[0][1]) / (marks[1][0] - marks[0][0])
