@@ -169,6 +169,18 @@ export function mapSelection(d: Draft, sel: Selection, f: Mapper, o: MapOpts = {
     else mapObject(d, obj, f, { ...o, base: doc });
   }
   for (const obj of later) mapObject(d, obj, f, { ...o, base: doc });
+  for (const c of Object.values(doc.objects)) {
+    if (c.kind !== 'caption' || !c.target || !c.offset || d.doc.objects[c.id] !== c) continue;
+    const was = doc.objects[c.target];
+    const now = d.doc.objects[c.target];
+    const before = was ? objectBounds(doc, was) : null;
+    const after = now ? objectBounds(d.doc, now) : null;
+    const own = objectBounds(doc, c);
+    if (!before || !after || !own || (before.x === after.x && before.y === after.y && before.w === after.w && before.h === after.h)) continue;
+    const cx = after.x + after.w / 2 + c.offset[0];
+    d.push({ op: 'set', path: objectPath(c.id, 'x'), value: cx - own.w / 2 });
+    d.push({ op: 'set', path: objectPath(c.id, 'y'), value: after.y + after.h + c.offset[1] });
+  }
 }
 
 export function translateSelection(d: Draft, sel: Selection, dx: number, dy: number): void {

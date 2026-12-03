@@ -272,7 +272,7 @@ Built from 0.6.0. An abbreviation atom (`label` `"OTs"`, `expansion` `"e5k2..."`
 
 ### caption (built from 0.5.0)
 
-A text object (same fields) attached to a structure: `target` (a fragment or group id it moves with), `offset` (`[dx, dy]` from the target's bounds' bottom centre to the caption's top centre), and `number` for compound numbering: `{ "auto": true, "value": "1a" }`. Renumber compounds rewrites `value` in document order. When `target` and `offset` are both present the caption is placed from them and `x`, `y` are a cache that writers keep in step; moving the caption alone rewrites `offset`, and moving its target moves it with no write.
+A text object (same fields) attached to a structure: `target` (a fragment or group id it moves with), `offset` (`[dx, dy]` from the target's bounds' bottom centre to the caption's top centre), and `number` for compound numbering: `{ "auto": true, "value": "1a" }`. Renumber compounds rewrites `value` in document order. When `target` and `offset` are both present the caption is placed from them and `x`, `y` are a cache that writers keep in step; moving the caption alone rewrites `offset`, and moving its target moves it with the target while the same transaction refreshes `x`, `y`.
 
 ### arrow (built from 0.5.0)
 
