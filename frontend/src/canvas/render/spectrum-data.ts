@@ -30,12 +30,17 @@ export class SpectrumCache {
   epoch = 0;
   private entries = new Map<string, Entry>();
   private latest = new Map<string, Entry>();
+  private shown = new Map<string, Entry>();
   private listeners = new Set<() => void>();
   private clock = 0;
   private queued = false;
 
   baseKey(doc: FormChemDocument, obj: SpectrumObject, yMode: YMode | null | undefined): string {
     return `${doc.id}|${obj.id}|${obj.technique}|${obj.nucleus ?? ''}|${yMode ?? ''}|${sourceSig(doc, obj)}`;
+  }
+
+  private ownerKey(doc: FormChemDocument, obj: SpectrumObject, yMode: YMode | null | undefined): string {
+    return `${doc.id}|${obj.id}|${yMode ?? ''}`;
   }
 
   have(doc: FormChemDocument, obj: SpectrumObject, want: SpectrumWant, request = true): SpectrumHave {
@@ -53,7 +58,7 @@ export class SpectrumCache {
       this.load(doc, obj, base, span, want);
       loading = true;
     }
-    const pick = best ?? this.latest.get(base) ?? null;
+    const pick = best ?? this.latest.get(base) ?? this.shown.get(this.ownerKey(doc, obj, want.yMode)) ?? null;
     if (pick) pick.used = ++this.clock;
     return { data: pick?.data ?? null, loading, error, exact };
   }
@@ -77,10 +82,30 @@ export class SpectrumCache {
   clear(): void {
     this.entries.clear();
     this.latest.clear();
+    this.shown.clear();
     this.bump();
   }
 
-  private load(doc: FormChemDocument, obj: SpectrumObject, base: string, span: string, want: SpectrumWant): void {
+  private holds(base: string, span: string, points: number): boolean {
+    for (const e of this.entries.values()) if (e.base === base && e.span === span && e.points >= points && e.state !== 'error') return true;
+    return false;
+  }
+
+  private otherModes(doc: FormChemDocument, obj: SpectrumObject, span: string, want: SpectrumWant, entry: Entry, data: SpectrumData): void {
+    for (const mode of data.yModes) {
+      const base = this.baseKey(doc, obj, mode);
+      if (this.holds(base, span, want.points)) continue;
+      if (mode === data.yMode) {
+        const same: Entry = { ...entry, base };
+        this.entries.set(`${base}#${span}#${want.points}`, same);
+        if (want.from === undefined && want.to === undefined) { this.latest.set(base, same); this.shown.set(this.ownerKey(doc, obj, mode), same); }
+      } else if (mode !== want.yMode) {
+        this.load(doc, obj, base, span, { ...want, yMode: mode }, true);
+      }
+    }
+  }
+
+  private load(doc: FormChemDocument, obj: SpectrumObject, base: string, span: string, want: SpectrumWant, ahead = false): void {
     const key = `${base}#${span}#${want.points}`;
     const entry: Entry = { base, span, points: want.points, state: 'loading', data: null, error: null, used: ++this.clock };
     this.entries.set(key, entry);
@@ -89,8 +114,12 @@ export class SpectrumCache {
       (data) => {
         entry.state = 'ok';
         entry.data = data;
-        if (want.from === undefined && want.to === undefined) this.latest.set(base, entry);
+        const whole = want.from === undefined && want.to === undefined;
+        if (whole) this.latest.set(base, entry);
         else if (!this.latest.has(base)) this.latest.set(base, entry);
+        const owner = this.ownerKey(doc, obj, want.yMode);
+        if (whole || !this.shown.has(owner)) this.shown.set(owner, entry);
+        if (!ahead) this.otherModes(doc, obj, span, want, entry, data);
         this.bump();
       },
       (e: unknown) => {
@@ -103,7 +132,7 @@ export class SpectrumCache {
 
   private trim(): void {
     if (this.entries.size <= MAX_ENTRIES) return;
-    const keep = new Set(this.latest.values());
+    const keep = new Set([...this.latest.values(), ...this.shown.values()]);
     const old = [...this.entries.entries()].filter(([, e]) => e.state !== 'loading' && !keep.has(e)).sort((a, b) => a[1].used - b[1].used);
     for (const [k] of old.slice(0, this.entries.size - MAX_ENTRIES)) this.entries.delete(k);
   }
