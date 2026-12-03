@@ -9,6 +9,7 @@ import { tableKind } from './table';
 import { imageKind } from './image';
 import { tlcKind } from './tlc';
 import { orbitalKind } from './orbital';
+import { groupKind } from './group';
 import type { Box, V } from './geom';
 import type { NodeSpec } from './svg';
 
@@ -52,6 +53,7 @@ export const OBJECT_KINDS: Registry = {
   image: imageKind,
   tlc: tlcKind,
   orbital: orbitalKind,
+  group: groupKind,
 };
 
 export function kindDef(kind: string): ObjectKindDef<ObjectKind> | undefined {
