@@ -52,7 +52,8 @@ export async function sourceOfPicture(data: Blob | string): Promise<FormChemDocu
   const kit = await load<SourceModule>('./embedded-source.ts');
   if (kit) {
     const found = await kit.extractSource(data).catch(() => null);
-    if (found?.doc) return readClip(JSON.stringify(found.doc)) ?? found.doc;
+    const doc = found?.doc ? readClip(JSON.stringify(found.doc)) : null;
+    if (doc && doc.pages.some((p) => p.order.length)) return doc;
   }
   return null;
 }
