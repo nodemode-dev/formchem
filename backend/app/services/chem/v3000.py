@@ -58,7 +58,11 @@ def atom_keywords(a: dict, frag: dict, ring_bonds: set[str], notes: list[dict]) 
     if isinstance(h, int) and not isinstance(h, bool) and h > 0:
         out.append(f"HCOUNT={h}")
     if "aromatic" in q or q.get("smarts"):
-        notes.append(warning("v3000_query_lossy", "Aromaticity and SMARTS atom queries have no V3000 field; they are left out.", [a["id"]]))
+        lossy = next((w for w in notes if w["code"] == "v3000_query_lossy"), None)
+        if lossy is None:
+            notes.append(warning("v3000_query_lossy", "Aromaticity and SMARTS atom queries have no V3000 field; they are left out.", [a["id"]]))
+        else:
+            lossy["atoms"] = sorted({*lossy.get("atoms", []), a["id"]})
     return out
 
 
@@ -101,7 +105,8 @@ def _decorate(block: str, frag: dict, conv, notes: list[dict], attach: dict[str,
 
 def _ctab(frag: dict, expansions: dict | None, notes: list[dict], attach: dict[str, int] | None = None) -> list[str]:
     mol, extra = io._writable(frag, expansions)
-    notes.extend(w for w in extra if w["code"] not in ("query_ignored",))
+    asked = {k for k, a in (frag.get("atoms") or {}).items() if query.is_query_atom(a)}
+    notes.extend(w for w in extra if w["code"] != "query_ignored" and not (w["code"] == "unknown_label" and set(w.get("atoms", [])) <= asked))
     conv = perceive.prepare(frag, expansions)
     try:
         block = Chem.MolToV3KMolBlock(mol, includeStereo=True, kekulize=True)
