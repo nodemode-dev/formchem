@@ -23,12 +23,12 @@
 .fc-ext-ver { color: var(--text-muted); font-size: var(--fc-11); font-variant-numeric: tabular-nums; }
 .fc-ext-src, .fc-ext-state { height: 18px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: var(--radius-pill); color: var(--text-secondary); font-size: var(--fc-11); line-height: 16px; white-space: nowrap; }
 .fc-ext-state[data-state="ready"] { border-color: var(--accent-line); color: var(--text-primary); }
-.fc-ext-state[data-state="needs-permission"] { border-color: var(--warn); color: var(--warn); }
-.fc-ext-state[data-state="refused"] { border-color: var(--danger-text); color: var(--danger-text); }
+.fc-ext-state[data-state="needs-permission"] { border-color: var(--warn); color: var(--warn-ink); }
+.fc-ext-state[data-state="refused"] { border-color: var(--danger-text); color: var(--danger-ink); }
 .fc-ext-desc { margin: 0; color: var(--text-secondary); font-size: var(--fc-12); line-height: 17px; }
 .fc-ext-perms { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .fc-ext-perms li { height: 20px; padding: 0 var(--space-2); border: 1px solid var(--line-2); border-radius: var(--radius-pill); color: var(--text-secondary); font-size: var(--fc-11); line-height: 18px; white-space: nowrap; }
-.fc-ext-reason { margin: 0; color: var(--danger-text); font-size: var(--fc-12); line-height: 17px; }
+.fc-ext-reason { margin: 0; color: var(--danger-ink); font-size: var(--fc-12); line-height: 17px; }
 .fc-ext-path { display: block; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fc-11); text-overflow: ellipsis; white-space: nowrap; }
 .fc-ext-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .fc-ext-empty { display: grid; justify-items: center; gap: var(--space-3); align-self: start; padding: var(--space-6) var(--space-4); text-align: center; }
