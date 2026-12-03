@@ -4,8 +4,9 @@ from dataclasses import dataclass, field
 
 from fastapi import APIRouter, HTTPException
 
-from app.routers.chem import _expansions, _fragment
-from app.services.chem import ENGINE, abbrev, check, props, stereo
+from app.routers.chem import _bond_length, _expansions, _fragment, _num
+from app.services import ops as opsmod
+from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, props, stereo, superatom
 from app.services.store import STORE
 
 router = APIRouter()
@@ -132,3 +133,100 @@ async def check_structure(body: dict) -> dict:
     src = source(body)
     is_query = body.get("query") is True
     return await run(_each, src, lambda f: check.check(f, src.expansions, src.members, is_query))
+
+
+def _atoms(body: dict, key: str = "atoms") -> list[str] | None:
+    value = body.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, list) or not all(isinstance(i, str) for i in value):
+        raise HTTPException(422, f"{key} must be a list of atom ids")
+    return value
+
+
+async def finish(body: dict, src: Source, result: dict) -> dict:
+    tx = result.get("tx")
+    if body.get("apply") is not True or not tx:
+        return result
+    if src.doc is None:
+        raise HTTPException(422, "apply needs doc: send the document id instead of a fragment")
+    if not tx["ops"]:
+        return {**result, "applied": None}
+    try:
+        done = await STORE.apply(src.doc, {"label": tx["label"], "ops": tx["ops"]}, "user")
+    except opsmod.OpError as exc:
+        raise HTTPException(409, {"message": str(exc), "errors": exc.errors})
+    except KeyError:
+        raise HTTPException(404, f"The drawing {src.doc} was closed.")
+    return {**result, "applied": {"tx": done["tx"], "rev": done["rev"]}}
+
+
+@router.post("/api/analysis/stereo-groups")
+async def stereo_groups(body: dict) -> dict:
+    src = source(body, single=True)
+    frag = src.one
+    change = body.get("set")
+    groups = None
+    if change is not None:
+        if not isinstance(change, dict) or change.get("kind") not in stereo.KINDS:
+            raise HTTPException(422, "set needs kind abs, and or or, and atoms")
+        n = change.get("n")
+        if n is not None and (not isinstance(n, int) or isinstance(n, bool) or n < 1):
+            raise HTTPException(422, "n must be a group number from 1")
+        groups = stereo.regroup(frag, change["kind"], _atoms(change) or [], n)
+    set_chiral = "chiral" in body
+    flag = body.get("chiral")
+    if set_chiral and flag not in (None, *convert.CHIRAL_FLAGS):
+        raise HTTPException(422, "chiral must be absolute, relative, racemic or null")
+    out = await run(stereo.preview, frag, groups, flag, set_chiral, src.expansions)
+    if groups is not None or set_chiral:
+        out["tx"] = stereo.groups_tx(frag, groups, flag, set_chiral)
+    return await finish(body, src, out)
+
+
+@router.post("/api/analysis/wedges")
+async def wedges(body: dict) -> dict:
+    src = source(body, single=True)
+    wanted = body.get("cip")
+    if wanted is not None and (not isinstance(wanted, dict) or any(v not in ("R", "S") for v in wanted.values())):
+        raise HTTPException(422, "cip must map atom ids to R or S")
+    coords = body.get("coords3d")
+    if coords is not None and (not isinstance(coords, dict) or any(not isinstance(v, list) or len(v) != 3 or not all(_num(x) for x in v) for v in coords.values())):
+        raise HTTPException(422, "coords3d must map atom ids to [x, y, z]")
+    out = await run(stereo.rewedge, src.one, src.expansions, _atoms(body), wanted, coords)
+    return await finish(body, src, out)
+
+
+@router.post("/api/analysis/expand")
+async def expand(body: dict) -> dict:
+    src = source(body, single=True)
+    length = _bond_length(body) if body.get("bond_length") is not None else None
+    out = await run(superatom.expand, src.one, _atoms(body), src.expansions, length, src.used, src.elsewhere, src.doc is not None)
+    return await finish(body, src, out)
+
+
+@router.post("/api/analysis/contract")
+async def contract(body: dict) -> dict:
+    src = source(body, single=True)
+    atoms = _atoms(body)
+    if not atoms:
+        raise HTTPException(422, "atoms (the selected substituent) is required")
+    label = body.get("label")
+    if label is not None and (not isinstance(label, str) or not label.strip() or len(label) > 40):
+        raise HTTPException(422, "label must be a short text")
+    out = await run(superatom.contract, src.one, atoms, label.strip() if label else None, src.expansions, src.has_map, src.used)
+    return await finish(body, src, out)
+
+
+@router.post("/api/analysis/add-h")
+async def add_h(body: dict) -> dict:
+    src = source(body, single=True)
+    out = await run(hydrogens.add_hydrogens, src.one, src.expansions, _atoms(body), src.used)
+    return await finish(body, src, out)
+
+
+@router.post("/api/analysis/remove-h")
+async def remove_h(body: dict) -> dict:
+    src = source(body, single=True)
+    out = await run(hydrogens.remove_hydrogens, src.one, src.expansions, _atoms(body))
+    return await finish(body, src, out)
