@@ -4,7 +4,7 @@ import { atomPath, bondPath, objectPath, pagePath, type Op } from '../engine/ops
 import { t } from '../i18n';
 import { contextMenuOpen } from '../ui/context-menu';
 import { el, isMac, overlayRoot, q, setClass, setHidden, setStyleVar, setText } from '../ui/dom';
-import { modalOpen } from '../ui/menu';
+import { menuBarOpen, modalOpen } from '../ui/menu';
 import { openCanvasMenu } from './context';
 import { fmt } from './render/geom';
 import { hitExists, hitTest, NO_HIT, objectBounds, sameHit, styleFor, visibleOrder, type Box } from './hit';
@@ -928,7 +928,7 @@ export class CanvasView {
 
   private ours(): boolean {
     if (!this.root.isConnected || !this.root.getClientRects().length) return false;
-    if (modalOpen() || contextMenuOpen() || document.body.classList.contains('fc-home-open')) return false;
+    if (modalOpen() || menuBarOpen() || contextMenuOpen() || document.body.classList.contains('fc-home-open')) return false;
     const a = document.activeElement;
     return this.inside || this.root.contains(a) || a === document.body || a === null;
   }

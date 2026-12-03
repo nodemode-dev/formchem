@@ -295,6 +295,9 @@ export class PopupMenu {
 
 const itemsOf = (def: MenuDef): MenuItem[] => (typeof def.items === 'function' ? def.items() : def.items);
 
+const BARS: MenuBar[] = [];
+export const menuBarOpen = (): boolean => BARS.some((b) => b.isOpen);
+
 export class MenuBar {
   private readonly bars: Array<{ btn: HTMLButtonElement; menu: PopupMenu; def: MenuDef }> = [];
   private openIndex = -1;
@@ -308,6 +311,7 @@ export class MenuBar {
 
   constructor(private readonly host: HTMLElement, commands: CommandRegistry, defs: MenuDef[]) {
     this.moreAt = this.keep = defs.length;
+    BARS.push(this);
     const overflow: MenuDef = { label: 'More menus', items: () => this.bars.slice(this.keep, this.moreAt).map((b) => ({ label: b.def.label, items: itemsOf(b.def) })) };
     [...defs, overflow].forEach((def, i) => {
       const more = def === overflow;
