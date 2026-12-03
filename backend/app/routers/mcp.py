@@ -56,6 +56,10 @@ Dedicated drawing tools for agents (adding atoms and bonds by id, reading the do
 - map_reaction {{doc?, reaction?, step?, mode?}}: maps reactant atoms to product atoms and marks broken, formed and changed bonds (one undo step); mode clear removes the mapping.
 - export_reaction {{doc?, reaction?, step?, format?}}: a step as reaction SMILES or RXN (V2000 or V3000). Read only.
 - reaction_stoichiometry {{doc?, reaction?, step?}}: moles, equivalents, masses, volumes, limiting reagent and yields from the amounts in the step's grid, with the balance check. Read only.
+- properties {{doc?, object?}}: drug-like properties per fragment (cLogP, TPSA, donors, acceptors, rotatable bonds, rings, Lipinski, Veber), each with the RDKit method behind it. Read only.
+- check_structure {{doc?, object?, query?}}: the structure check: issues with a code, a severity and the atom and bond ids. Read only.
+- stereo {{doc?, object?}}: stereocentres, double bonds and axes with CIP labels, defined or not, and their enhanced stereo groups. Read only.
+- substructure {{doc?, smarts | query_object, objects?, chirality?, max_hits?}}: substructure hits across the drawing's fragments by atom and bond id. Read only.
 
 ## Asking the person
 run_command, extension_command and handoff with a state change what the person sees, so the first such call from an agent asks the person in the FormChem window: Deny, Allow once or Always allow. With no window open there is nobody to ask, and the call is refused with a sentence saying so. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
@@ -117,6 +121,23 @@ TOOLS = [
     _tool("reaction_stoichiometry", "The stoichiometry of one reaction step worked out from the amounts the person typed in its grid and the molecular weights: moles, equivalents, masses, volumes, "
           "the limiting reagent, theoretical yields and the percent yield, plus the balance check. Does not change the drawing.",
           {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}}, read=True),
+    _tool("properties", "Drug-like properties of the structures in an open drawing, per fragment: formula, MW, exact mass, cLogP and molar refractivity (Crippen), TPSA, H-bond donors and acceptors, "
+          "rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis; every value names the RDKit method behind it.",
+          {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"}},
+          read=True),
+    _tool("check_structure", "Checks the structures of an open drawing: valence errors, unusual charges, wedge problems, overlapping or crossing atoms and bonds, uncommon isotopes, query features in a plain drawing "
+          "and R-group gaps; each issue has a code, a severity (error, warning, info) and the atom and bond ids it concerns.",
+          {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"},
+           "query": {"type": "boolean", "description": "True when the drawing is a search query, so query features are not reported"}}, read=True),
+    _tool("stereo", "Stereochemistry of an open drawing per fragment: each stereocentre, stereogenic double bond and axis with its CIP label (R, S, r, s, E, Z, M, P), whether it is defined, undefined or unknown, "
+          "its enhanced stereo group (abs, and1, or1) and the CXSMILES that carries the groups.",
+          {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"}},
+          read=True),
+    _tool("substructure", "Searches the fragments of an open drawing for a substructure given as SMARTS or as a query fragment drawn in the same drawing; returns every hit with its fragment id and the matched atom and bond ids.",
+          {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "smarts": {"type": "string", "description": "SMARTS pattern, such as C(=O)[OH]"},
+           "query_object": {"type": "string", "description": "A fragment of the drawing to use as the query instead of smarts"},
+           "objects": {"type": "array", "items": {"type": "string"}, "description": "Fragment ids to search; absent: all"},
+           "chirality": {"type": "boolean"}, "max_hits": {"type": "integer", "description": "Most hits to return (default 1000)"}}, read=True),
 ]
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction"}
@@ -470,6 +491,98 @@ async def t_reaction_stoichiometry(a: Agent, args: dict) -> dict:
     lines.append("Balanced." if checked["balanced"] else "Not balanced.")
     lines.extend(f"Note: {w['text']}" for w in view["warnings"] + checked["warnings"])
     return _ok("\n".join(lines), {"doc": doc_id, "stoich": view, "check": checked})
+
+
+def _analysis_source(args: dict, single: bool = False, keep: tuple = ()):
+    from fastapi import HTTPException
+    from app.routers import analysis
+    doc = str(args.get("doc") or "").strip()
+    if not doc:
+        docs = _documents()
+        if len(docs) != 1:
+            raise ToolError("Give doc, a document id from get_context." if docs else "No drawing is open. Open one in the FormChem window, then retry.")
+        doc = docs[0]["id"]
+    body = {"doc": doc, **{k: args[k] for k in ("object", *keep) if args.get(k) is not None}}
+    try:
+        return analysis.source(body, single), body
+    except HTTPException as exc:
+        raise ToolError(str(exc.detail)) from None
+
+
+async def _per_fragment(args: dict, fn) -> dict:
+    from app.routers import analysis
+    src, _ = _analysis_source(args)
+    if not src.fragments:
+        raise ToolError("This drawing has no structures yet.")
+    return await asyncio.to_thread(analysis._each, src, lambda f: fn(f, src))
+
+
+async def t_properties(a: Agent, args: dict) -> dict:
+    from app.services.chem import props
+    out = await _per_fragment(args, lambda f, src: props.compute(f, src.expansions))
+    lines = []
+    for fid, r in out["fragments"].items():
+        if "error" in r:
+            lines.append(f"{fid}: {r['error']}")
+            continue
+        v = r["values"]
+        lines.append(f"{fid}: {v['formula']} · MW {v['mw']} · exact {v['exact_mass']} · cLogP {v['clogp']} (Crippen.MolLogP) · MR {v['mr']} · TPSA {v['tpsa']} · HBD {v['hbd']} · HBA {v['hba']} · "
+                     f"rotatable {v['rotatable_bonds']} · rings {v['rings']} ({v['aromatic_rings']} aromatic) · Fsp3 {v['fraction_csp3']} · Lipinski {'pass' if r['lipinski']['pass'] else 'fail'} "
+                     f"({r['lipinski']['violations']} violation{'' if r['lipinski']['violations'] == 1 else 's'}) · Veber {'pass' if r['veber']['pass'] else 'fail'}")
+    return _ok("\n".join(lines), out)
+
+
+async def t_check_structure(a: Agent, args: dict) -> dict:
+    from app.services.chem import check
+    is_query = args.get("query") is True
+    out = await _per_fragment(args, lambda f, src: check.check(f, src.expansions, src.members, is_query))
+    lines = []
+    for fid, r in out["fragments"].items():
+        if "error" in r:
+            lines.append(f"{fid}: {r['error']}")
+            continue
+        c = r["counts"]
+        lines.append(f"{fid}: {c['error']} error(s), {c['warning']} warning(s), {c['info']} note(s)")
+        lines.extend(f"  {i['severity']} {i['code']}: {_clip(i['text'], 160)}" + (f" atoms {', '.join(i['atoms'][:8])}" if i.get("atoms") else "")
+                     + (f" bonds {', '.join(i['bonds'][:8])}" if i.get("bonds") else "") for i in r["issues"])
+    return _ok("\n".join(lines), out)
+
+
+async def t_stereo(a: Agent, args: dict) -> dict:
+    from app.services.chem import stereo
+    out = await _per_fragment(args, lambda f, src: stereo.report(f, src.expansions))
+    lines = []
+    for fid, r in out["fragments"].items():
+        if "error" in r:
+            lines.append(f"{fid}: {r['error']}")
+            continue
+        parts = [f"{c['atom']} {c['label'] or '?'} ({c['state']}{', ' + c['group'] if c.get('group') else ''})" for c in r["centres"]]
+        parts += [f"{b['bond']} {b['label'] or '?'} ({b['state']})" for b in r["double_bonds"] + r["axes"]]
+        lines.append(f"{fid}: " + ("; ".join(parts) if parts else "no stereogenic units") + f" · {r['cxsmiles']}")
+    return _ok("\n".join(lines), out)
+
+
+async def t_substructure(a: Agent, args: dict) -> dict:
+    from app.services.chem import search
+    smarts = args.get("smarts")
+    named = args.get("query_object")
+    if not smarts and not named:
+        raise ToolError("Give smarts, or query_object (a fragment of the drawing drawn as the query).")
+    src, _ = _analysis_source(args, keep=("objects",))
+    pattern = None
+    if not smarts:
+        pattern = src.members.get(str(named))
+        if pattern is None:
+            raise ToolError(f"{named} is not a fragment of this drawing.")
+    targets = {k: f for k, f in src.fragments.items() if not pattern or k != pattern.get("id")}
+    limit = max(1, min(100_000, int(args.get("max_hits") or search.MAX_HITS)))
+    try:
+        out = await asyncio.to_thread(search.substructure, targets, pattern, str(smarts) if smarts else None, src.expansions, limit, args.get("chirality") is True)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    lines = [f"{out['count']} hit{'' if out['count'] == 1 else 's'}" + (" (more were cut off)" if out["truncated"] else "") + f" for {out['smarts']}"]
+    lines.extend(f"- {h['object']}: atoms {', '.join(h['atoms'][:12])}" for h in out["hits"][:50])
+    return _ok("\n".join(lines), out)
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:
