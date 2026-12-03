@@ -1,7 +1,7 @@
 {
   "name": "formchem",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.10.0",
   "description": "FormChem · chemical structure drawing in the FormAI family",
   "license": "Apache-2.0",
   "type": "module",
@@ -17,7 +17,8 @@
   "dependencies": {
     "@tauri-apps/api": "2.12.1",
     "@xterm/addon-fit": "0.11.0",
-    "@xterm/xterm": "6.0.0"
+    "@xterm/xterm": "6.0.0",
+    "3dmol": "3.0.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.6",

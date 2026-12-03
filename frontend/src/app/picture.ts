@@ -1,9 +1,10 @@
 import { mediaCache } from '../canvas/render/image';
+import { preloadSpectrum } from '../canvas/render/spectrum';
 import { createRenderer } from '../canvas/render';
 import { union, type Box } from '../canvas/render/geom';
 import { EMPTY_SELECTION } from '../canvas/selection';
 import type { RenderDisplay } from '../canvas/types';
-import type { Derived, FormChemDocument, Id } from '../engine/model';
+import type { Derived, FormChemDocument, Id, SpectrumObject } from '../engine/model';
 import { post } from '../io/api';
 import { embedInPng, embedInSvg } from './embedded-source';
 import { toBase64 } from './save-file';
@@ -73,7 +74,7 @@ async function fontsReady(): Promise<void> {
 }
 
 async function mediaReady(doc: FormChemDocument): Promise<void> {
-  const media = Object.values(doc.objects).filter((o) => o.kind === 'image').map((o) => (o as { media: Id }).media);
+  const media = Object.values(doc.objects).flatMap((o) => (o.kind === 'image' ? [o.media] : o.kind === 'model3d' && o.snapshot ? [o.snapshot] : []));
   const pending = (): boolean => media.some((m) => { const r = mediaCache.ref(doc, m); return !r.href && !r.failed; });
   if (!pending()) return;
   await new Promise<void>((resolve) => {
@@ -81,6 +82,13 @@ async function mediaReady(doc: FormChemDocument): Promise<void> {
     const off = mediaCache.subscribe(() => { if (!pending()) done(); });
     function done(): void { window.clearTimeout(timer); off(); resolve(); }
   });
+}
+
+async function spectraReady(doc: FormChemDocument, scale: number): Promise<void> {
+  const list = Object.values(doc.objects).filter((o): o is SpectrumObject => o.kind === 'spectrum' && !o.hidden);
+  if (!list.length) return;
+  const wait = new Promise<void>((resolve) => window.setTimeout(resolve, MEDIA_WAIT));
+  await Promise.race([wait, Promise.all(list.map((o) => preloadSpectrum(doc, o, scale).catch(() => undefined)))]);
 }
 
 function hiddenHost(): HTMLDivElement {
@@ -225,6 +233,8 @@ export async function pictureSvg(doc: FormChemDocument, derived: Derived | null,
   const warnings: string[] = [];
   await fontsReady();
   await mediaReady(doc);
+  const spectrumScale = 2 ** Math.ceil(Math.log2(Math.max(2, (opts.scale > 0 ? opts.scale : 1) * 2)));
+  await spectraReady(doc, spectrumScale);
   const page = doc.pages[0];
   const host = hiddenHost();
   const stage = document.createElementNS(SVG_NS, 'svg');
@@ -232,6 +242,7 @@ export async function pictureSvg(doc: FormChemDocument, derived: Derived | null,
   const renderer = createRenderer();
   try {
     renderer.mount(stage);
+    renderer.setViewport({ x: 0, y: 0, zoom: spectrumScale / (window.devicePixelRatio || 1) });
     renderer.update({ doc, rev: derived?.rev ?? 0, display: opts.display ? { ...opts.display, ...NO_WARNINGS } : undefined, derived, selection: EMPTY_SELECTION, hover: { kind: 'none' }, preview: null });
     const root = stage.querySelector('.fc-root') as SVGGElement | null;
     if (!root || !page) throw new Error('nothing to draw');

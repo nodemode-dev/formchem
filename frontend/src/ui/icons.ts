@@ -316,6 +316,10 @@ export const ICONS: Record<string, string> = {
   assignWedges: L(`<path d="M4 19l11-11 2 2z" ${F}/><path d="M18.5 3.5v4M16.5 5.5h4"/>`),
   substructure: L('<polygon points="12 4 18 7.5 18 14 12 17.5 6 14 6 7.5"/><circle cx="16.5" cy="16.5" r="3.2"/><path d="M18.8 18.8l2 2"/>'),
   periodicTable: L('<rect x="3.5" y="5" width="4" height="4" rx=".6"/><rect x="16.5" y="5" width="4" height="4" rx=".6"/><rect x="3.5" y="10" width="4" height="4" rx=".6"/><rect x="8" y="10" width="4" height="4" rx=".6"/><rect x="12.5" y="10" width="4" height="4" rx=".6"/><rect x="16.5" y="10" width="4" height="4" rx=".6"/><path d="M5.5 18h13"/>'),
+  spectrum: L('<path d="M3.5 20h17"/><path d="M3.5 17.5h2.5l1.5-1 1 1.5 1.5-12 1.5 11 1.2-5 1.3 5.5 1.5-1.5h5"/>'),
+  peakPick: L('<path d="M3.5 19.5h17"/><path d="M4 17.5h4l2-11 2 11h8"/><path d="M10 3.5v1.5M7.5 4.5l.8 1.2M12.5 4.5l-.8 1.2"/>'),
+  integral: L('<path d="M3.5 19.5h17"/><path d="M4 18.5h3l1.5-4 1.5 4h10"/><path d="M5 12.5c3 0 3.5-1.5 4.5-4S13 5 15.5 5H20" stroke-dasharray="2 1.6"/>'),
+  boxZoom: L('<rect x="3.5" y="5.5" width="11" height="8" rx="1" stroke-dasharray="2 1.6"/><circle cx="15" cy="15" r="3.5"/><path d="M17.5 17.5l3 3"/>'),
 };
 
 export function icon(name: string, size = 16): string {

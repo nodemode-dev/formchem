@@ -28,30 +28,34 @@ LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
 INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, running on this computer; the person watches it in the FormChem window. "
                 "get_context (or list_open_documents) lists the drawings open (id, title, path, unsaved changes, revision, fragments, formula). "
                 "Draw directly: draw_from_smiles {smiles} (reaction SMILES draws a scheme) and draw_from_molfile {molfile} lay a structure out and place it clear of the page content as one undo step, "
-                "and answer with the new ids, SMILES, InChIKey, formula, warnings and a picture. Check your work with render (a PNG or SVG of objects, the selection or the page, drawn by the window's own renderer when it is open), "
+                "and answer with the new ids, SMILES, InChIKey, formula, warnings and a picture; draw_from_name {name} does the same for a chemical name read offline, and name_structure names what is drawn. Check your work with render (a PNG or SVG of objects, the selection or the page, drawn by the window's own renderer when it is open), "
                 "get_structure (SMILES, CXSMILES, InChI, InChIKey, molfile, formula, masses) and validate (the structure check). new_document, open_document, save_document and close_document handle drawings; "
                 "convert and batch_convert convert files with the same code as ./formchem convert and batch. "
                 "The window's own commands stay reachable through list_commands and run_command; reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and analysis tools "
-                "(compute_properties, stereo, substructure) work on a drawing directly; extensions_list and extension_command reach Form extensions; handoff {state: ready or question, note} tells the person where your work stands. "
+                "(compute_properties, stereo, substructure) work on a drawing directly; predict_nmr gives predicted 1H and 13C shifts and predict_spectrum places a predicted spectrum beside its structure; open_spectrum opens a JCAMP-DX file and spectrum_data, spectrum_peaks, spectrum_pick_peaks, spectrum_integrate and spectrum_export work on spectrum objects; extensions_list and extension_command reach Form extensions; handoff {state: ready or question, note} tells the person where your work stands. "
                 "Edit tools change a drawing by id, one undo step per call, and answer with the structure and a picture: get_atoms lists the atom and bond ids; add_atom, add_bond, set_charge, set_atom, "
                 "set_stereo, replace_substructure, delete, move, scale, align, clean_layout, add_arrow, add_text and add_reaction. "
+                "3D tools work on a structure's stored conformers: build_3d, conformers_3d, minimise_3d, scan_dihedral and measure_3d; open_3d_structure opens PDB, mmCIF, SDF and MOL files, "
+                "extract_ligand turns a bound ligand into a structure, export_3d writes MOL, SDF, PDB or XYZ. "
                 "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
 WORKFLOW = [
     "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
-    "2. draw_from_smiles {smiles} or draw_from_molfile {molfile} -> new object ids, structure and a picture (one undo step); new_document, open_document {path}, save_document, close_document",
+    "2. draw_from_smiles {smiles}, draw_from_name {name} or draw_from_molfile {molfile} -> new object ids, structure and a picture (one undo step); new_document, open_document {path}, save_document, close_document",
     "3. edit by id: get_atoms -> atom and bond ids; add_atom, add_bond, set_charge, set_atom, set_stereo, replace_substructure, delete, move, scale, align, clean_layout, "
     "add_arrow, add_text, add_reaction (one undo step each)",
     "4. check: render {ids | scope} -> picture; get_structure {object} -> SMILES, InChIKey, molfile; validate -> issues by atom and bond id",
-    "5. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: compute_properties, stereo, substructure; files: convert, batch_convert",
-    "6. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
-    "7. handoff {state: ready, note} when you are done; state question when you need the person's input",
+    "5. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: compute_properties, stereo, substructure, name_structure, predict_nmr; files: convert, batch_convert",
+    "6. spectra: predict_spectrum, open_spectrum, spectrum_data, spectrum_peaks, spectrum_pick_peaks, spectrum_integrate, spectrum_export",
+    "7. 3D: build_3d {object} -> a conformer with energy and the stereo check; conformers_3d, minimise_3d, scan_dihedral, measure_3d; open_3d_structure {path}, extract_ligand, export_3d",
+    "8. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
+    "9. handoff {state: ready, note} when you are done; state question when you need the person's input",
 ]
 GUIDE = f"""# FormChem agent guide
 
 FormChem is a chemical structure drawing suite and a member of the FormAI family. The engine on this computer serves this MCP server; the person works in the FormChem window and sees every change there.
 
 ## What exists in this version
-FormChem {config.VERSION} draws. Drawings are documents the engine owns (docs/FORMAT.md): the person opens them in the window, draws on the canvas with the tool rail and hover keys, and the engine's chemistry (RDKit) works out SMILES, InChIKey, formula, masses, elemental analysis and CIP labels after every change, shown in the Analysis panel with the calculated properties and the isotope pattern. Drawings hold reaction schemes with perceived or hand-set roles, stereo groups, query atoms and bonds, abbreviations and R-group definitions. Files in molfile, SDF, RXN, SMILES, CML and CDXML open as new drawings.
+FormChem {config.VERSION} draws. Drawings are documents the engine owns (docs/FORMAT.md): the person opens them in the window, draws on the canvas with the tool rail and hover keys, and the engine's chemistry (RDKit) works out SMILES, InChIKey, formula, masses, elemental analysis and CIP labels after every change, shown in the Analysis panel with the calculated properties and the isotope pattern. Drawings hold reaction schemes with perceived or hand-set roles, stereo groups, query atoms and bonds, abbreviations and R-group definitions. Files in molfile, SDF, RXN, SMILES, CML and CDXML open as new drawings. Names are read and written offline (a dictionary of common names, a systematic parser and a round-trip-checked namer), JCAMP-DX spectra open as spectrum objects, and 1H and 13C NMR spectra are predicted by FormChem's own increment rules; every computed name and number carries its method and version. Structures carry 3D conformers built by the engine (RDKit ETKDGv3 with MMFF94, MMFF94s or UFF), shown in the 3D View and on the page as 3D objects; PDB and mmCIF files open as 3D objects with their ligands.
 
 How an agent works on drawings:
 - Drawing tools (since {DRAWING_FROM}): draw_from_smiles and draw_from_molfile put a structure or a reaction scheme on a drawing as one undo step, in free space right of or below what is there, and answer with the new object ids, the structure in machine form and a picture. With no drawing open they make one and show it in the window.
@@ -69,10 +73,19 @@ Every change an agent makes is one undo step, so the person undoes a whole call 
 - get_context: app, version, whether a window is open, whether agents are allowed, the documents open in the window (id, title, path, unsaved changes, revision, fragment count, formula), the size of the command catalogue and your last handoff. Call it first.
 - draw_from_smiles {{smiles, doc?, x?, y?, name?}}: draws SMILES, CXSMILES or reaction SMILES (a scheme with arrow and plus signs) with the scored 2D layout, as one undo step. x and y place the top-left corner in points; left out, FormChem finds free space. Returns ids, structure and a picture.
 - draw_from_molfile {{molfile, doc?, x?, y?}}: draws a V2000 or V3000 molfile (or SD records), keeping its coordinates, as one undo step. Returns ids, structure and a picture.
+- draw_from_name {{name, doc?, x?, y?, label?}}: draws the structure of a chemical name read offline (FormChem's dictionary of common names, then its systematic name parser), as one undo step. Returns ids, structure and a picture, plus the method, confidence, engine and version of the reading; a name it cannot read is refused with the character where reading stopped.
+- name_structure {{smiles? | doc?, object? | selection?}}: the common name and the round-trip-checked systematic name of each structure, each with its method, confidence, engine and version, or the reason there is none. Read only.
 - render {{doc?, scope?, ids?, format?, width?, height?, dpi?}}: a PNG (image) or SVG (text) of objects, the selection or the page, and which renderer drew it. Read only.
 - get_structure {{doc?, object? | selection?}}: SMILES, CXSMILES, InChI, InChIKey, molfile (V3000 only when needed), formula, average and monoisotopic mass, m/z and elemental analysis per fragment. Read only.
 - validate {{doc?, object?}}: the structure check (valence, charges, undefined stereo, overlaps, wedges, isotopes, query features, R-groups) with a valid verdict; check_structure is the same check under its older name. Read only.
 - compute_properties {{doc?, object?}}: the calculated properties with their methods; properties is the same list under its older name. Read only.
+- predict_nmr {{doc?, object? | smiles, nucleus?, frequency?}}: predicted 1H or 13C shifts with confidence, uncertainty, multiplicity and a journal line (FormChem increments, its own rules and no shift database), each value with its method and version. Read only.
+- predict_spectrum {{doc?, object, nucleus?, frequency?, x?, y?}}: adds a predicted 1H or 13C spectrum beside the structure (one undo step), its multiplets, integrals or peaks linked to the atoms; the points come from the spectra data route, recomputed from the structure.
+- open_spectrum {{text | base64 | path, name?}}: opens a JCAMP-DX file as a new drawing with one spectrum object per block (the file kept byte for byte) and shows it in the window.
+- spectrum_data {{doc?, object?, from?, to?, points?, y_mode?}}: the decimated points, axes, direction, view, frequency and method of a measured or predicted spectrum. Read only.
+- spectrum_peaks {{doc?, object?, detect?, from?, to?}}: the stored peaks, integrals and multiplets with their atom links; detect lists what the peak picker finds without adding it. Read only.
+- spectrum_pick_peaks {{doc?, object?, from?, to?, max?, threshold?, prominence?, replace?}} and spectrum_integrate {{doc?, object?, from, to | ranges | id, value?}}: add peaks or NMR integrals as one undo step each.
+- spectrum_export {{doc?, object?, format?, original?}}: the spectrum as JCAMP-DX or CSV text, or the original file. Read only.
 - list_open_documents: the open drawings and which one the window shows. Read only.
 - new_document {{title?}}, open_document {{path}}, save_document {{doc?, path?}}, close_document {{doc?}}: make, open, save and close drawings; new and opened drawings show in the window.
 - convert {{input, from?, to, output?, v3000?, standardise?}}: converts structure text or a file; the result comes back as text or goes to output. batch_convert {{input_dir, to, output_dir?, standardise?, recursive?, v3000?}}: converts a folder with a failure report, as ./formchem batch does.
@@ -98,6 +111,10 @@ Every change an agent makes is one undo step, so the person undoes a whole call 
 - delete {{ids}}, move {{ids, dx, dy}}, scale {{ids?, percent | bond_length, labels?}}, align {{ids, mode}}: arrange atoms and objects; scale changes the drawing, not the zoom.
 - clean_layout {{objects?, mode clean|layout}}: Clean Up or Lay Out through the scored layout, with the score before and after.
 - add_arrow {{kind?, from, to?, bend?, head?, tail?}}: from and to are [x, y] or an object, atom or bond id. add_text {{text, x?, y?, style?, size?, align?, below?}}: free text, or a caption under a structure. add_reaction {{reaction_smiles, x?, y?}}: a whole scheme from reaction SMILES with its step recorded.
+- build_3d {{object?, minimise?, method?}}: 3D coordinates from the 2D drawing (ETKDGv3, then MMFF94 unless asked otherwise) stored as the fragment's conformer, one undo step; answers with energy, method, engine version and whether every stereocentre was kept. A later edit to the structure's atoms or bonds drops its conformers.
+- conformers_3d {{object?, n?, window?, keep?, method?}}: a conformer ensemble kept within an energy window, with relative energies and populations. minimise_3d {{object?, conformer?, method?}}: minimises the shown conformer.
+- scan_dihedral {{object?, atoms, start?, end?, step?, store?}}: a relaxed dihedral scan, angle against relative energy; read only unless store. measure_3d {{object?, atoms}}: distance, angle or dihedral of a conformer. Read only.
+- open_3d_structure {{path, as?, x?, y?}}: a PDB or mmCIF file as a 3D object (the file kept byte for byte), or SDF and MOL records as structures with their file coordinates. extract_ligand {{object?, ligand?}}: a ligand of that 3D object as a 2D structure with its coordinates. export_3d {{object?, format?, conformer?, output?}}: MOL, SDF, PDB or XYZ text with every hydrogen, or a new file.
 
 ## Asking the person
 Tools that change a drawing or what the person sees (the drawing, document and edit tools, run_command, extension_command, the reaction writers and handoff with a state), and convert or batch_convert writing outside the temporary folder, ask the person in the FormChem window the first time: Deny, Allow once or Always allow. Read-only tools never ask. With no window open there is nobody to ask, and the call is refused with a sentence saying so, unless the person chose Always allow earlier. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
@@ -131,6 +148,8 @@ def _tool(name: str, description: str, props: dict, required: list[str] | None =
 _S = {"type": "string"}
 _DOC = {"type": "string", "description": "Drawing id from list_open_documents; may be left out when one drawing is open or the window shows one"}
 _IDS = {"type": "array", "items": {"type": "string"}, "description": "Object ids: fragments, arrows, plus signs, text or groups"}
+_FRAG = {"type": "string", "description": "Fragment id (or a 3D object bound to one); may be left out when the drawing has one structure"}
+_FF = {"type": "string", "enum": ["MMFF94", "MMFF94s", "UFF"], "description": "Force field (default MMFF94; UFF when MMFF94 has no parameters)"}
 TOOLS = [
     _tool("get_context", "FormChem's version, whether a window is open, whether agents are allowed, the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula), "
           "the command catalogue size and your last handoff. Draw with draw_from_smiles and draw_from_molfile and check with render, get_structure and validate; "
@@ -152,6 +171,22 @@ TOOLS = [
           "(laid out when it has none), placed in free space right of or below what is on the page, as one undo step. With no drawing open it makes one. Returns ids, SMILES, InChIKey, formula, warnings and a picture.",
           {"molfile": {"type": "string", "description": "Molfile or SD text, with its line breaks"}, "doc": _DOC,
            "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"}}, ["molfile"]),
+    _tool("draw_from_name", "Draws the structure of a chemical name in a drawing, read offline by FormChem: a common name from its dictionary (aspirin, caffeine, THF, L-alanine, Taxol) "
+          "or a systematic IUPAC name for the common classes (2,2,4-trimethylpentane, (2R)-butan-2-ol, ethyl propanoate, N,N-dimethylpropan-1-amine, pyridine-3-carboxylic acid). "
+          "Laid out with the scored 2D layout and placed in free space right of or below what is on the page, as one undo step; with no drawing open it makes one. "
+          "Returns the new ids, SMILES, InChIKey, formula and a picture, plus how the name was read: method (dictionary or systematic parser), confidence (high, or medium when "
+          "a locant had to be assumed, with the assumption in the notes), engine and version. A name it cannot read is refused with the character where reading stopped; "
+          "inverted index names and D-/L- outside the dictionary are refused too. Prefer draw_from_smiles when you know the SMILES.",
+          {"name": {"type": "string", "description": "Chemical name, such as aspirin or 2-methylpropan-1-ol (up to 300 characters)"}, "doc": _DOC,
+           "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"},
+           "label": {"type": "string", "description": "Name given to the new structure; default the name read"}}, ["name"]),
+    _tool("name_structure", "Names structures without changing anything: for SMILES, one object (a fragment or group), the person's selection in the window, or every fragment of a drawing. "
+          "Each answer lists the common name from FormChem's dictionary when there is one and the systematic IUPAC name from FormChem's rule-based namer, which is only given "
+          "when it reads back to the same structure (same InChIKey); otherwise no name and the reason (for example salts, unlisted ring systems, stereo outside the parent chain). "
+          "Every name carries its method, confidence, engine and version.",
+          {"smiles": {"type": "string", "description": "SMILES to name instead of a drawing"}, "doc": _DOC,
+           "object": {"type": "string", "description": "A fragment or group id; left out: every fragment"},
+           "selection": {"type": "boolean", "description": "True: the fragments the person has selected in the FormChem window"}}, read=True),
     _tool("get_structure", "The structures of a drawing in machine form: SMILES, CXSMILES, InChI, InChIKey, a molfile (V2000, or V3000 when the structure needs it), formula, average and monoisotopic mass, m/z of "
           "charged structures and elemental analysis, per fragment. For one object (a fragment or a group), the person's selection in the window (selection true) or every fragment. Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; left out: every fragment"},
@@ -164,6 +199,59 @@ TOOLS = [
           "cLogP and molar refractivity (Crippen), TPSA, H-bond donors and acceptors, rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis. "
           "Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}}, read=True),
+    _tool("predict_nmr", "Predicted 1H or 13C NMR of a structure with FormChem's own increment rules (method FormChem increments, no shift database): per-atom shifts with a confidence "
+          "(high, medium, low) and an uncertainty in ppm, signals grouped by symmetry with multiplicity, J values and proton counts, a journal-style line, and warnings "
+          "(exchangeable, diastereotopic, second order, rotamers). For a fragment of a drawing (doc, object) or SMILES. Does not change the drawing. Predicted values, never measured data.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Fragment id; may be left out when the drawing has one fragment"},
+           "smiles": {"type": "string", "description": "SMILES instead of a drawing object, such as CCOC(C)=O"},
+           "nucleus": {"type": "string", "enum": ["1H", "13C", "both"], "description": "Default 1H"},
+           "frequency": {"type": "number", "description": "Spectrometer frequency in MHz for this nucleus (default 400 for 1H, 100 for 13C)"}}, read=True),
+    _tool("predict_spectrum", "Adds a predicted 1H or 13C NMR spectrum of a structure to the drawing beside it, as one undo step: a spectrum object whose source names the fragment, "
+          "method, version and frequency, with multiplets and integrals (1H) or peaks (13C) linked to the structure's atoms; the curve is recomputed from the structure, never stored. "
+          "Returns the spectrum id, the journal line and the warnings.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Fragment id from get_atoms or get_structure"},
+           "nucleus": {"type": "string", "enum": ["1H", "13C"], "description": "Default 1H"},
+           "frequency": {"type": "number", "description": "MHz; default 400 for 1H, 100 for 13C"},
+           "x": {"type": "number", "description": "Left edge in points; left out: right of the structure"}, "y": {"type": "number", "description": "Top edge in points"}},
+          ["object"]),
+    _tool("open_spectrum", "Opens a JCAMP-DX spectrum (IR, Raman, UV-Vis, MS or 1D NMR, every compression form, LINK files with several blocks) as a new drawing with one spectrum object "
+          "per data block, the file kept byte for byte, and shows it in the window. Give the file as text, as base64 or as the absolute path of a .jdx, .dx or .jcamp file. "
+          "Returns the drawing id and each spectrum's id, technique, nucleus and title, plus the reader's report.",
+          {"text": {"type": "string", "description": "The JCAMP-DX file as text, starting with ##TITLE="},
+           "base64": {"type": "string", "description": "The file's bytes as base64, instead of text"},
+           "path": {"type": "string", "description": "Absolute path of a .jdx, .dx or .jcamp file, instead of text"},
+           "name": {"type": "string", "description": "File name for the drawing's title, such as ir-ethyl-acetate.jdx"}}),
+    _tool("spectrum_data", "The points of a spectrum object (measured or predicted) as the window draws them: x and y decimated to at most points values with min-max buckets so no peak is lost, "
+          "the axis labels and units, the direction (decreasing: the largest x at the left, as for IR wavenumbers and NMR ppm), the view, the y mode (transmittance or absorbance), "
+          "the observe frequency for NMR, the method (the JCAMP-DX reader, or the predictor and its version) and the reader's report. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "from": {"type": "number", "description": "Range start in the x unit (cm-1, nm, m/z, ppm)"}, "to": {"type": "number", "description": "Range end in the x unit"},
+           "points": {"type": "integer", "description": "Most points to return (16 to 2000, default 200)"},
+           "y_mode": {"type": "string", "enum": ["transmittance", "absorbance"], "description": "IR, Raman and UV-Vis only; default the spectrum's own"}}, read=True),
+    _tool("spectrum_peaks", "The peaks, integrals and multiplets stored on a spectrum object, each with its id, position, label and the structure atoms it is linked to; "
+          "with detect true it also runs FormChem's peak picker over the range and lists what it finds without adding anything. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "detect": {"type": "boolean", "description": "Also list the peaks the picker finds"},
+           "from": {"type": "number", "description": "Detection range start in the x unit"}, "to": {"type": "number", "description": "Detection range end in the x unit"}}, read=True),
+    _tool("spectrum_pick_peaks", "Finds the peaks of a spectrum in a range (default all of it) and adds them to its peak list as one undo step, skipping peaks already there: "
+          "minima for transmittance, maxima otherwise, sticks above 1 percent of the base peak for MS, NMR lines above six times the noise.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "from": {"type": "number", "description": "Range start in the x unit"}, "to": {"type": "number", "description": "Range end in the x unit"},
+           "max": {"type": "integer", "description": "Most peaks to add (default 50)"}, "threshold": {"type": "number", "description": "NMR detection floor in y units"},
+           "prominence": {"type": "number", "description": "Smallest prominence in y units of the displayed mode"},
+           "replace": {"type": "boolean", "description": "Replace the peak list instead of adding to it"}}),
+    _tool("spectrum_integrate", "Adds NMR integrals over ranges as one undo step (trapezoid area after a straight baseline between the range ends), scaled like the existing integrals; "
+          "with value the first new region reads value and the rest are rescaled. With id and value it renormalises an existing integral, for example to a proton count.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "from": {"type": "number", "description": "Range start in ppm"}, "to": {"type": "number", "description": "Range end in ppm"},
+           "ranges": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}, "description": "Several [from, to] pairs at once, instead of from and to"},
+           "value": {"type": "number", "description": "What the (first new, or the id) integral should read"},
+           "id": {"type": "string", "description": "An existing integral id to renormalise to value"}}),
+    _tool("spectrum_export", "A spectrum as a fresh JCAMP-DX 5.01 file (with its peak table when it has peaks), as CSV of every point in display order, or with original true the "
+          "imported file untouched. The file comes back as text. Does not change the drawing.",
+          {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
+           "format": {"type": "string", "enum": ["jdx", "csv"], "description": "Default jdx"},
+           "original": {"type": "boolean", "description": "With jdx: the original imported file"}}, read=True),
     _tool("convert", "Converts structures between file formats with the same code as ./formchem convert: input is structure text or the absolute path of a file; the result comes back as text, "
           "or is written to output (an absolute path; writing outside the temporary folder asks the person the first time, and an existing file is never written over). "
           "Reads SD, SMILES, CXSMILES, InChI, molfile, RXN, reaction SMILES, RD, CML, CDXML, CDX and .fchem; writes smiles, cxsmiles, sdf, molfile, inchi, inchikey, cml, rxn, rsmiles and fchem. "
@@ -306,11 +394,46 @@ TOOLS = [
           {"doc": _DOC, "reaction_smiles": {"type": "string", "description": "Such as CCO.CC(=O)O>[H+]>CC(=O)OCC.O"},
            "x": {"type": "number", "description": "Left in points"}, "y": {"type": "number", "description": "Top in points"}, "page": {"type": "string", "description": "Page id; default the first page"}},
           ["reaction_smiles"]),
+    _tool("build_3d", "Builds 3D coordinates for a structure from its 2D drawing as one undo step: ETKDGv3 embedding with a fixed seed (wedges, double-bond geometry and charges kept), then a force-field "
+          "minimisation, stored as the fragment's one conformer. Answers with the energy, method and engine version, whether every drawn stereocentre was kept, clashes and warnings.",
+          {"doc": _DOC, "object": _FRAG, "minimise": {"type": "boolean", "description": "Minimise after embedding (default true)"}, "method": _FF}),
+    _tool("conformers_3d", "Searches conformers of a structure as one undo step: an ETKDGv3 ensemble of n, near duplicates pruned by heavy-atom RMSD, each minimised, then those within window kcal/mol "
+          "of the lowest, at most keep, replace the fragment's conformers; the lowest becomes the shown one. Answers with relative energies and Boltzmann populations at 298.15 K.",
+          {"doc": _DOC, "object": _FRAG, "n": {"type": "integer", "description": "Conformers to embed, 1 to 1000 (default 50)"},
+           "window": {"type": "number", "description": "Energy window in kcal/mol (default 10)"}, "keep": {"type": "integer", "description": "Most conformers kept, 1 to 200 (default 10)"}, "method": _FF}),
+    _tool("minimise_3d", "Minimises a stored conformer (the shown one by default) with a force field as one undo step and reports the energy before and after, the RMS gradient and whether it converged. "
+          "A structure without 3D coordinates is built first.",
+          {"doc": _DOC, "object": _FRAG, "conformer": {"type": "string", "description": "Conformer id (c...); default the shown one"}, "method": _FF}),
+    _tool("scan_dihedral", "Relaxed scan of one dihedral: at each angle from start to end the four atoms' dihedral is held and everything else minimised; answers with angle against relative energy, "
+          "the minimum and the barrier. Read-only unless store is true, which keeps one conformer per angle as one undo step.",
+          {"doc": _DOC, "object": _FRAG, "atoms": {"type": "array", "items": {"type": "string"}, "description": "Four bonded atom ids in a row; a hydrogen at either end as a1:h0"},
+           "start": {"type": "number", "description": "First angle in degrees (default -180)"}, "end": {"type": "number", "description": "Last angle in degrees (default 180)"},
+           "step": {"type": "number", "description": "Step in degrees (default 10)"}, "method": _FF, "store": {"type": "boolean", "description": "Keep each point as a conformer (default false)"}},
+          ["atoms"]),
+    _tool("measure_3d", "Measures a stored conformer: two atoms give a distance in ångström, three an angle and four a signed dihedral in degrees. Atoms are fragment atom ids, hydrogens as a1:h0.",
+          {"doc": _DOC, "object": _FRAG, "atoms": {"type": "array", "items": {"type": "string"}, "description": "Two to four atom ids"},
+           "conformer": {"type": "string", "description": "Conformer id (c...); default the shown one"}}, ["atoms"], read=True),
+    _tool("open_3d_structure", "Opens a PDB, mmCIF, SDF or MOL file into a drawing as one undo step: PDB and mmCIF become a 3D object over the file kept byte for byte (cartoon for a protein, "
+          "ligands as ball and stick, waters hidden, the main ligand focused); SDF and MOL records become structures whose file coordinates are kept as their conformer. Answers with the chains, ligands and waters found.",
+          {"doc": _DOC, "path": {"type": "string", "description": "Absolute path of the .pdb, .ent, .cif, .mmcif, .sdf or .mol file"},
+           "as": {"type": "string", "enum": ["model", "fragment"], "description": "model (default for PDB and mmCIF) or fragment (default for SDF and MOL)"},
+           "x": {"type": "number", "description": "Left in points; default free space"}, "y": {"type": "number", "description": "Top in points; default free space"}}, ["path"]),
+    _tool("extract_ligand", "Turns a ligand of a 3D object opened from a PDB or mmCIF file into a 2D structure beside it as one undo step: bond orders from a built-in template for common ligands, "
+          "otherwise inferred from the geometry and reported; the file coordinates become its conformer. Answers with the new fragment id and its SMILES.",
+          {"doc": _DOC, "object": {"type": "string", "description": "The 3D object (o...); may be left out when the drawing has one"},
+           "ligand": {"type": "string", "description": "Ligand key chain:het:number such as A:ATP:301, or a het code; default the main ligand"}}),
+    _tool("export_3d", "Writes the 3D coordinates of a structure with every hydrogen as MOL (the shown conformer), SDF (every conformer, with energy and method data fields), PDB or XYZ; "
+          "answers with the text, or writes it to output (never over an existing file).",
+          {"doc": _DOC, "object": _FRAG, "format": {"type": "string", "enum": ["mol", "sdf", "pdb", "xyz"], "description": "Default sdf"},
+           "conformer": {"type": "string", "description": "Conformer id, or all; default all for sdf, else the shown one"},
+           "output": {"type": "string", "description": "Absolute path of a new file to write; left out, the text comes back"}}),
 ]
 NAMES = {t["name"] for t in TOOLS}
 MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_reaction", "new_document", "open_document", "save_document", "close_document",
-            "draw_from_smiles", "draw_from_molfile", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
-            "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction"}
+            "draw_from_smiles", "draw_from_molfile", "draw_from_name", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
+            "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction", "predict_spectrum",
+            "open_spectrum", "spectrum_pick_peaks", "spectrum_integrate",
+            "build_3d", "conformers_3d", "minimise_3d", "open_3d_structure", "extract_ligand"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -338,6 +461,10 @@ def _mutating(name: str, args: dict) -> bool:
         return bool(args.get("output")) and not _temporary(args.get("output"))
     if name == "batch_convert":
         return not _temporary(args.get("output_dir") or f"{args.get('input_dir') or ''}/converted")
+    if name == "scan_dihedral":
+        return args.get("store") is True
+    if name == "export_3d":
+        return bool(args.get("output")) and not _temporary(args.get("output"))
     return False
 
 
@@ -702,6 +829,244 @@ async def t_compute_properties(a: Agent, args: dict) -> dict:
     return await _same_as(a, args, t_properties)
 
 
+async def _snapshot(args: dict) -> tuple[str, dict]:
+    from app.services.store import STORE
+    doc_id, _ = await _doc_id(args)
+    s = STORE.get(doc_id)
+    with s.lock:
+        return doc_id, copy.deepcopy(s.doc)
+
+
+def _number_arg(args: dict, key: str) -> float | None:
+    v = args.get(key)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+async def t_predict_nmr(a: Agent, args: dict) -> dict:
+    from app.services.nmr import predict as nmr_predict
+    nucleus = str(args.get("nucleus") or "1H")
+    if nucleus not in ("1H", "13C", "both"):
+        raise ToolError("nucleus is 1H, 13C or both.")
+    freq = _number_arg(args, "frequency")
+    if str(args.get("smiles") or "").strip():
+        from app.services.chem import DEFAULT_BOND_LENGTH, io
+        try:
+            parsed = io.read_text(str(args["smiles"]).strip(), "smiles", DEFAULT_BOND_LENGTH, (0.0, 0.0))
+        except ValueError as exc:
+            raise ToolError(f"smiles: {exc}") from None
+        frag, exp = next((f for f in parsed.fragments if f.get("atoms")), None), None
+        if frag is None:
+            raise ToolError("The SMILES holds no structure.")
+    else:
+        doc_id, doc = await _snapshot(args)
+        frags = [k for k, o in (doc.get("objects") or {}).items() if isinstance(o, dict) and o.get("kind") == "fragment" and o.get("atoms")]
+        fid = str(args.get("object") or "").strip() or (frags[0] if len(frags) == 1 else "")
+        if fid not in frags:
+            raise ToolError("Give object, a fragment id from get_structure." if not fid else f"{fid} is not a fragment of {doc_id}.")
+        frag, exp = doc["objects"][fid], doc.get("expansions")
+    try:
+        if nucleus == "both":
+            out = await asyncio.to_thread(nmr_predict.predict_both, frag, freq, exp)
+            lines = [out["1H"]["journal"], out["13C"]["journal"]]
+        else:
+            out = await asyncio.to_thread(nmr_predict.predict, frag, nucleus, freq, exp)
+            lines = [out["journal"]] + [f"- {w['code']}: {w['text']}" for w in out["warnings"]]
+    except nmr_predict.PredictError as exc:
+        raise ToolError(str(exc)) from None
+    return _ok("\n".join(lines), out)
+
+
+async def t_predict_spectrum(a: Agent, args: dict) -> dict:
+    from app.services.nmr import document as nmr_document
+    doc_id, doc = await _snapshot(args)
+    nucleus = str(args.get("nucleus") or "1H")
+    if nucleus not in ("1H", "13C"):
+        raise ToolError("nucleus is 1H or 13C.")
+    try:
+        ops, obj, result = await asyncio.to_thread(nmr_document.spectrum_ops, doc, str(args.get("object") or ""), nucleus,
+                                                   _number_arg(args, "frequency"), _number_arg(args, "x"), _number_arg(args, "y"))
+    except nmr_document.DocumentError as exc:
+        raise ToolError(f"{exc} get_structure lists the fragment ids.") from None
+    done = await _apply(a, doc_id, f"Predict {obj['nucleus']} NMR Spectrum", ops)
+    rev = done["rev"] if done else None
+    src = obj["source"]["predicted"]
+    return _ok(f"Added predicted {obj['nucleus']} NMR spectrum {obj['id']} to {doc_id} (rev {rev}, one undo step; {src['method']} {src['version']}, {src['frequency']:g} MHz). "
+               f"spectrum_data reads its points, spectrum_peaks its linked marks.\n{result['journal']}"
+               + "".join(f"\n- {w['code']}: {w['text']}" for w in result["warnings"]),
+               {"doc": doc_id, "id": obj["id"], "rev": rev, "object": obj, "journal": result["journal"], "warnings": result["warnings"]})
+
+
+def _refused(exc: Exception) -> ToolError:
+    detail = getattr(exc, "detail", None) or str(exc)
+    if isinstance(detail, dict):
+        detail = detail.get("message") or json.dumps(detail)
+    return ToolError(str(detail))
+
+
+async def _spectrum(args: dict):
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, doc = await _snapshot(args)
+    found = [k for k, o in (doc.get("objects") or {}).items() if isinstance(o, dict) and o.get("kind") == "spectrum"]
+    oid = str(args.get("object") or "").strip() or (found[0] if len(found) == 1 else "")
+    if oid not in found:
+        raise ToolError(f"{oid} is not a spectrum of {doc_id}." if oid else f"Give object, a spectrum id of {doc_id} ({', '.join(found[:8]) or 'it has none; open_spectrum or predict_spectrum adds one'}).")
+    try:
+        return doc_id, oid, await spectra._load(doc_id, oid)
+    except HTTPException as exc:
+        raise _refused(exc) from None
+
+
+def _spectrum_body(args: dict, keys: tuple) -> dict:
+    return {k: args[k] for k in keys if args.get(k) is not None}
+
+
+def _mark_line(kind: str, m: dict) -> str:
+    at = m.get("shift", m.get("x"))
+    where = f"{m['from']:g} to {m['to']:g}" if "from" in m and "to" in m else f"{at:g}" if isinstance(at, (int, float)) else str(at)
+    if "shift" in m and isinstance(m["shift"], (int, float)):
+        where += f" (centre {m['shift']:g})"
+    extra = f" = {m['value']:g}" if isinstance(m.get("value"), (int, float)) else f" {m['kind']}" if m.get("kind") else ""
+    link = m.get("atoms") or {}
+    linked = f" -> {link.get('object')} atoms {', '.join(link.get('atoms') or [])}" if link else ""
+    return f"- {kind} {m.get('id')}: {where}{extra}{linked}"
+
+
+async def t_open_spectrum(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.core import files
+    from app.routers import documents, spectra
+    from app.services.spectra import SUFFIXES
+    from app.services.store import STORE, StoreError
+    raw = str(args.get("path") or "").strip()
+    target = None
+    if raw:
+        p = Path(raw).expanduser()
+        if not p.is_absolute() or p.suffix.lower() not in SUFFIXES:
+            raise ToolError("Give path as the absolute path of a .jdx, .dx or .jcamp file.")
+        target = p
+    else:
+        try:
+            data = spectra._decode(args)
+        except HTTPException as exc:
+            raise _refused(exc) from None
+        name = files.safe_name(Path(str(args.get("name") or "Spectrum.jdx")).name, "Spectrum.jdx")
+        if Path(name).suffix.lower() not in SUFFIXES:
+            name = f"{name}.jdx"
+        target = files.free_name(config.data_dir() / documents.IMPORTS, name)
+        await asyncio.to_thread(files.write_atomic, target, data)
+    try:
+        info = await STORE.open(str(target))
+    except StoreError as exc:
+        if not raw:
+            files.remove_quietly(target)
+        raise ToolError(f"{exc} Check that it is a JCAMP-DX file.") from None
+    doc_id = info["id"]
+    shown = await _show(doc_id, True)
+    s = STORE.get(doc_id)
+    with s.lock:
+        objects = s.doc.get("objects") or {}
+        rows = [{"id": k, "technique": o.get("technique"), "nucleus": o.get("nucleus"), "name": o.get("name")}
+                for k, o in objects.items() if isinstance(o, dict) and o.get("kind") == "spectrum"]
+    report = [r.get("text") for r in info.get("report") or [] if isinstance(r, dict) and r.get("text")]
+    lines = [f"Opened {raw or name} as {doc_id} \"{info['title']}\" with {len(rows)} spectrum object{'' if len(rows) == 1 else 's'}. {_shown_text(shown)}"]
+    lines += [f"- {r['id']}: {r['technique']}" + (f" {r['nucleus']}" if r["nucleus"] else "") + (f" \"{r['name']}\"" if r["name"] else "") for r in rows]
+    lines += [f"Report: {t}" for t in report[:6]]
+    return _ok("\n".join(lines), {"doc": doc_id, "title": info["title"], "spectra": rows, "shown": shown, "report": info.get("report") or []})
+
+
+async def t_spectrum_data(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, _ = await _spectrum(args)
+    points = args.get("points", 200)
+    if isinstance(points, bool) or not isinstance(points, int) or not 16 <= points <= 2000:
+        raise ToolError("points is a whole number from 16 to 2000.")
+    mode = args.get("y_mode") if args.get("y_mode") in ("transmittance", "absorbance") else None
+    try:
+        d = await asyncio.to_thread(spectra._data, doc_id, oid, _number_arg(args, "from"), _number_arg(args, "to"), points, mode, False, None)
+    except HTTPException as exc:
+        raise _refused(exc) from None
+    ax = d.get("axis") or {}
+    xs = d.get("x") or []
+    text = (f"{oid} ({d['technique']}{' ' + d['nucleus'] if d.get('nucleus') else ''}, {d['kind']}) \"{d.get('title') or ''}\": {len(xs)} of {d.get('total')} points, "
+            f"x {ax.get('x', {}).get('label')} {d['direction']} left to right, y {ax.get('y', {}).get('label')}"
+            + (f", {d['frequency']:g} MHz" if d.get("frequency") else "") + f". Method: {d['method']}.")
+    keep = ("technique", "nucleus", "kind", "title", "frequency", "x", "y", "n", "total", "decimated", "range", "full", "direction", "view", "axis", "y_mode", "y_modes", "report", "method", "predicted")
+    return _ok(text, {"doc": doc_id, "object": oid, **{k: d.get(k) for k in keep}})
+
+
+async def t_spectrum_peaks(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, got = await _spectrum(args)
+    obj = got.obj
+    lines = [f"{oid} ({obj.get('technique')}{' ' + obj['nucleus'] if obj.get('nucleus') else ''})"
+             + (f", predicted by {obj['source']['predicted'].get('method')} {obj['source']['predicted'].get('version')}" if "predicted" in (obj.get("source") or {}) else "") + ":"]
+    marks = {}
+    for key, kind in (("peaks", "peak"), ("integrals", "integral"), ("multiplets", "multiplet")):
+        marks[key] = [m for m in obj.get(key) or [] if isinstance(m, dict)]
+        lines += [_mark_line(kind, m) for m in marks[key]]
+    if not any(marks.values()):
+        lines.append("- no peaks, integrals or multiplets stored")
+    data = {"doc": doc_id, "object": oid, **marks}
+    if args.get("detect") is True:
+        try:
+            _, found, skipped, mode = await spectra.peak_ops(got, oid, _spectrum_body(args, ("from", "to")))
+        except HTTPException as exc:
+            raise _refused(exc) from None
+        lines.append(f"Detected (not added): {', '.join(p.get('label') or str(p.get('x')) for p in found) or 'none new'}" + (f"; {skipped} already stored" if skipped else ""))
+        data.update({"detected": found, "already": skipped, "y_mode": mode})
+    return _ok("\n".join(lines), data)
+
+
+async def t_spectrum_pick_peaks(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, got = await _spectrum(args)
+    try:
+        ops, added, skipped, mode = await spectra.peak_ops(got, oid, _spectrum_body(args, ("from", "to", "max", "threshold", "prominence", "replace")))
+    except HTTPException as exc:
+        raise _refused(exc) from None
+    done = await _apply(a, doc_id, "Pick Peaks", ops)
+    head = (f"Added {len(added)} peak{'' if len(added) == 1 else 's'} to {oid} (rev {done['rev']}, one undo step): {', '.join(p.get('label') or str(p.get('x')) for p in added)}."
+            if done else f"No new peaks in that range of {oid}.") + (f" {skipped} were already there." if skipped else "")
+    return _ok(head, {"doc": doc_id, "object": oid, "rev": done["rev"] if done else None, "peaks": added, "skipped": skipped, "y_mode": mode})
+
+
+async def t_spectrum_integrate(a: Agent, args: dict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, got = await _spectrum(args)
+    try:
+        ops, rows, scale = await spectra.integral_ops(got, oid, _spectrum_body(args, ("from", "to", "ranges", "value", "id")))
+    except HTTPException as exc:
+        raise _refused(exc) from None
+    done = await _apply(a, doc_id, "Integrate", ops)
+    shown = "; ".join(f"{r['from']:g} to {r['to']:g} = {r['value']:g}" for r in rows if isinstance(r.get("value"), (int, float)))
+    head = f"Integrals of {oid}" + (f" (rev {done['rev']}, one undo step)" if done else " (unchanged)") + f": {shown}."
+    return _ok(head, {"doc": doc_id, "object": oid, "rev": done["rev"] if done else None, "integrals": rows, "scale": scale})
+
+
+async def t_spectrum_export(a: Agent, args: dict) -> dict:
+    from urllib.parse import unquote
+    from fastapi import HTTPException
+    from app.routers import spectra
+    doc_id, oid, _ = await _spectrum(args)
+    fmt = str(args.get("format") or "jdx")
+    if fmt not in ("jdx", "csv"):
+        raise ToolError("format is jdx or csv.")
+    try:
+        res = await asyncio.to_thread(spectra._export, doc_id, oid, fmt, args.get("original") is True, None, None, None)
+    except HTTPException as exc:
+        raise _refused(exc) from None
+    body = bytes(res.body)
+    name = unquote(res.headers.get("x-formchem-filename") or f"spectrum.{fmt}")
+    text = body.decode("utf-8", "replace")
+    return {"content": [{"type": "text", "text": f"{name} ({len(body):,} bytes, {fmt}) of {oid}:"}, {"type": "text", "text": text}],
+            "structuredContent": {"doc": doc_id, "object": oid, "name": name, "format": fmt, "text": text}}
+
+
 def _failures(rows: list[dict]) -> list[str]:
     return [f"  {r['file']} " + (f"record {r['record']}" if r.get("record") != "" else "file") + (f" ({r['name']})" if r.get("name") else "") + f": {r['message']}"
             for r in rows if r.get("status") == "failed"][:12]
@@ -742,6 +1107,74 @@ async def t_draw_from_molfile(a: Agent, args: dict) -> dict:
     if "M  END" not in text and "M END" not in text:
         raise ToolError("Give molfile, the whole text of a V2000 or V3000 molfile (or SD record) ending in M  END, with its line breaks.")
     return await _draw(a, args, text, "sdf" if "$$$$" in text else "molfile", "Draw from Molfile", "molfile")
+
+
+async def t_draw_from_name(a: Agent, args: dict) -> dict:
+    from app.services import names as name_engines
+    text = str(args.get("name") or "").strip()
+    if not text:
+        raise ToolError("Give name, such as aspirin or 2-methylpropan-1-ol.")
+    if len(text) > 300:
+        raise ToolError("Names longer than 300 characters are not read; use draw_from_smiles.")
+    found = await asyncio.to_thread(name_engines.engine().to_structure, text)
+    if not found.ok:
+        why = found.error["text"] if found.error else "no structure"
+        raise ToolError(f"Could not read the name: {why} Check the spelling and locants, or use draw_from_smiles.")
+    out = await _draw(a, {**args, "name": str(args.get("label") or text)}, found.smiles, "smiles", "Draw from Name", "structure")
+    how = {k: v for k, v in found.as_dict().items() if k in ("smiles", "inchikey", "confidence", "method", "engine", "version", "warnings")}
+    head = (f"Read \"{text}\" by {found.method} ({found.confidence} confidence, {found.engine} names {found.version}) as {found.smiles}. "
+            + "".join(f"Note: {w['text']} " for w in found.warnings[:4]))
+    if not out.get("isError"):
+        out["content"][0]["text"] = head + out["content"][0]["text"]
+        out.setdefault("structuredContent", {})["read"] = how
+    return out
+
+
+async def t_name_structure(a: Agent, args: dict) -> dict:
+    from rdkit import Chem
+    from app.routers.names import name_mol
+    from app.services import agent_out
+    from app.services.store import STORE
+    smiles = str(args.get("smiles") or "").strip()
+    rows = []
+    doc_id = None
+    if smiles:
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            raise ToolError("smiles is not a valid SMILES.")
+        rows.append({"id": None, "smiles": smiles, **await asyncio.to_thread(name_mol, mol)})
+    else:
+        doc_id, _ = await _doc_id(args)
+        with STORE.get(doc_id).lock:
+            doc = copy.deepcopy(STORE.get(doc_id).doc)
+        objects = doc.get("objects") or {}
+        wanted = str(args.get("object") or "").strip()
+        if args.get("selection") is True:
+            try:
+                found = await agent_out.selection(doc_id)
+            except agent_out.RenderError as exc:
+                raise ToolError(str(exc)) from None
+            frags = agent_out.fragments_in(doc, list(found.get("ids") or [])) if found.get("doc") == doc_id else []
+        elif wanted:
+            if wanted not in objects:
+                raise ToolError(f"{wanted} is not an object of {doc_id}.")
+            frags = agent_out.fragments_in(doc, [wanted])
+        else:
+            frags = [k for k, o in objects.items() if isinstance(o, dict) and o.get("kind") == "fragment" and o.get("atoms")]
+        if not frags:
+            raise ToolError("There is no structure there. draw_from_smiles or draw_from_name draws one.")
+        for r in await asyncio.to_thread(agent_out.full_structures, doc_id, frags[:STRUCTURE_ROWS]):
+            mol = Chem.MolFromSmiles(r["smiles"]) if r.get("smiles") else None
+            named = await asyncio.to_thread(name_mol, mol) if mol is not None else {"names": [], "reason": "The fragment has no SMILES (labels or query features)."}
+            rows.append({"id": r["id"], "smiles": r.get("smiles"), **named})
+    lines = []
+    for r in rows:
+        head = f"{r['id']}: " if r["id"] else ""
+        if r.get("names"):
+            lines.append(head + "; ".join(f"{n['text']} ({n['kind']}, {n['method']}, {n['confidence']})" for n in r["names"]) + f" [{r.get('engine')} {r.get('version')}]")
+        else:
+            lines.append(head + f"no name: {r.get('reason') or 'unsupported'}")
+    return _ok("\n".join(lines), {"doc": doc_id, "structures": rows})
 
 
 def _param_line(c: dict) -> str:
@@ -1244,6 +1677,206 @@ async def t_add_reaction(a: Agent, args: dict) -> dict:
         roles = "; ".join(f"{k} {', '.join(step[k])}" for k in ("reactants", "agents", "products") if step.get(k))
         return (f"Drew reaction {r.get('id')} (step {step.get('id')}, arrow {step.get('arrow')}): {roles}." + "".join(f" Note: {n}" for n in i["notes"][:3]))
     return await _edit(a, args, agent_edits.add_reaction, "Add reaction", say, create=True)
+
+
+async def _three_d(a: Agent | None, fn, doc_id: str, *args):
+    from fastapi import HTTPException
+    from app.routers import three_d
+    if a is not None:
+        args = (*args[:-1], {**args[-1], "_agent": three_d.AgentCall(a.name)})
+    try:
+        out = fn(doc_id, *args)
+        return await out if asyncio.iscoroutine(out) else out
+    except HTTPException as exc:
+        detail = exc.detail.get("message") if isinstance(exc.detail, dict) else exc.detail
+        raise ToolError(str(detail)) from None
+
+
+def _fragment_of(doc: dict, args: dict) -> str:
+    objects = doc.get("objects") or {}
+    wanted = str(args.get("object") or "").strip()
+    if wanted:
+        o = objects.get(wanted)
+        source = o.get("source") if isinstance(o, dict) and o.get("kind") == "model3d" and isinstance(o.get("source"), dict) else {}
+        return source["fragment"] if isinstance(source.get("fragment"), str) else wanted
+    frags = [k for k, o in objects.items() if isinstance(o, dict) and o.get("kind") == "fragment" and o.get("atoms")]
+    if len(frags) == 1:
+        return frags[0]
+    raise ToolError("Give object, the fragment id of the structure (get_structure or get_atoms lists them)." if frags else "This drawing has no structure yet; draw_from_smiles draws one.")
+
+
+def _three_d_body(args: dict, keys: tuple) -> dict:
+    return {k: args[k] for k in keys if args.get(k) is not None}
+
+
+def _stereo_text(report: dict) -> str:
+    st = report.get("stereo") or {}
+    found = st.get("found") or {}
+    if not found:
+        return "no stereocentres or stereo double bonds"
+    labels = ", ".join(f"{k} {v}" for k, v in sorted(found.items()))
+    return (f"all {len(found)} stereo labels kept ({labels})" if st.get("kept") else f"stereo changed: lost {', '.join(str(x) for x in st.get('lost') or [])}")
+
+
+def _warn_text(items: list) -> str:
+    return "".join(f" Note: {w.get('text')}" for w in (items or [])[:5] if isinstance(w, dict) and w.get("text"))
+
+
+async def t_build_3d(a: Agent, args: dict) -> dict:
+    from app.routers import three_d
+    doc_id, _ = await _doc_id(args)
+    _, doc = _drawing({"doc": doc_id})
+    fid = _fragment_of(doc, args)
+    out = await _three_d(a, three_d.build_3d, doc_id, {"object": fid, **_three_d_body(args, ("minimise", "method"))})
+    rep, c = out.get("report") or {}, out.get("conformer") or {}
+    energy = f"{c['energy']:.2f} kcal/mol" if isinstance(c.get("energy"), (int, float)) else "no force-field energy (embedded only)"
+    text = (f"Built 3D for {fid}: conformer {c.get('id')}, {energy}, {rep.get('method')} ({rep.get('engine')}), {rep.get('atoms')} atoms with hydrogens; "
+            f"{_stereo_text(rep)}; {len(rep.get('clashes') or [])} clashes. One undo step (rev {out.get('rev')}).{_warn_text(rep.get('warnings'))}")
+    return _ok(text, {"doc": doc_id, "object": fid, "changed": out.get("changed"), "rev": out.get("rev"), "conformer": c, "report": rep})
+
+
+async def t_conformers_3d(a: Agent, args: dict) -> dict:
+    from app.routers import three_d
+    doc_id, _ = await _doc_id(args)
+    _, doc = _drawing({"doc": doc_id})
+    fid = _fragment_of(doc, args)
+    out = await _three_d(a, three_d.conformers_3d, doc_id, {"object": fid, **_three_d_body(args, ("n", "window", "keep", "method"))})
+    rep, rows = out.get("report") or {}, out.get("conformers") or []
+    lines = [f"Kept {len(rows)} conformer{'' if len(rows) == 1 else 's'} of {fid} ({rep.get('embedded')} embedded, {rep.get('within_window')} within {rep.get('window')} kcal/mol), "
+             f"{rep.get('method')} ({rep.get('engine')}); shown: {out.get('active')}. One undo step (rev {out.get('rev')}).{_warn_text(rep.get('warnings'))}"]
+    lines += [f"- {r.get('id')}: +{r.get('relative', 0):.2f} kcal/mol, population {100 * (r.get('population') or 0):.1f}%" for r in rows[:20]]
+    return _ok("\n".join(lines), {"doc": doc_id, "object": fid, "changed": out.get("changed"), "rev": out.get("rev"), "conformers": rows, "active": out.get("active"), "report": rep})
+
+
+async def t_minimise_3d(a: Agent, args: dict) -> dict:
+    from app.routers import three_d
+    doc_id, _ = await _doc_id(args)
+    _, doc = _drawing({"doc": doc_id})
+    fid = _fragment_of(doc, args)
+    out = await _three_d(a, three_d.minimise_3d, doc_id, {"object": fid, **_three_d_body(args, ("conformer", "method"))})
+    rep, c = out.get("report") or {}, out.get("conformer") or {}
+    before, after = rep.get("energy_before"), rep.get("energy_after")
+    span = f"{before:.2f} to {after:.2f} kcal/mol" if isinstance(before, (int, float)) and isinstance(after, (int, float)) else f"{after} kcal/mol"
+    text = (f"Minimised conformer {c.get('id')} of {fid} with {rep.get('method')} ({rep.get('engine')}): {span}, RMS gradient {rep.get('rms_gradient')}, "
+            f"{'converged' if rep.get('converged') else 'not converged'}{' (built first)' if rep.get('built') else ''}. One undo step (rev {out.get('rev')}).{_warn_text(rep.get('warnings'))}")
+    return _ok(text, {"doc": doc_id, "object": fid, "changed": out.get("changed"), "rev": out.get("rev"), "conformer": c, "report": rep})
+
+
+async def t_scan_dihedral(a: Agent, args: dict) -> dict:
+    from app.routers import three_d
+    doc_id, _ = await _doc_id(args)
+    _, doc = _drawing({"doc": doc_id})
+    fid = _fragment_of(doc, args)
+    atoms = _id_list(args.get("atoms"))
+    if len(atoms) != 4:
+        raise ToolError("Give atoms, four bonded atom ids in a row (get_atoms lists them).")
+    store = args.get("store") is True
+    out = await _three_d(a if store else None, three_d.scan_3d, doc_id, {"object": fid, "atoms": atoms, "store": store, **_three_d_body(args, ("start", "end", "step", "method"))})
+    lo, hi = out.get("minimum") or {}, out.get("maximum") or {}
+    barrier = f", barrier {hi['energy'] - lo['energy']:.2f} kcal/mol at {hi['angle']:.0f} degrees" if "energy" in hi and "energy" in lo else ""
+    lines = [f"Scanned {'-'.join(atoms)} of {fid}: {len(out.get('points') or [])} points, minimum at {lo.get('angle')} degrees{barrier}, {out.get('method')} ({out.get('engine')})"
+             + (f"; kept as conformers, one undo step (rev {out.get('rev')})." if store and out.get("changed") else "; nothing stored.") + _warn_text(out.get("warnings"))]
+    lines += [f"- {p.get('angle'):.0f}: +{p.get('relative', 0):.2f} kcal/mol" for p in (out.get("points") or [])[:73]]
+    return _ok("\n".join(lines), {"doc": doc_id, "object": fid, **{k: out.get(k) for k in ("points", "minimum", "maximum", "method", "engine", "warnings", "changed", "rev")}})
+
+
+async def t_measure_3d(a: Agent, args: dict) -> dict:
+    from app.routers import three_d
+    doc_id, _ = await _doc_id(args)
+    _, doc = _drawing({"doc": doc_id})
+    fid = _fragment_of(doc, args)
+    atoms = _id_list(args.get("atoms"))
+    if not 2 <= len(atoms) <= 4:
+        raise ToolError("Give atoms, two to four atom ids (hydrogens as a1:h0).")
+    out = await _three_d(None, three_d.measure_3d, doc_id, fid, ",".join(atoms), str(args.get("conformer") or "") or None)
+    text = f"{str(out.get('kind', '')).capitalize()} {'-'.join(atoms)} of {fid}: {out.get('value')} {out.get('unit')} (conformer {out.get('conformer')}, {out.get('method')})."
+    return _ok(text, {"doc": doc_id, "object": fid, **out})
+
+
+async def t_open_3d_structure(a: Agent, args: dict) -> dict:
+    from app.routers import three_d
+    from app.services import agent_out
+    from app.services.store import STORE
+    raw = str(args.get("path") or "").strip()
+    p = Path(raw).expanduser()
+    if not raw or not p.is_absolute():
+        raise ToolError("Give path, the absolute path of a .pdb, .cif, .sdf or .mol file.")
+    if not p.is_file():
+        raise ToolError(f"{p} does not exist.")
+    if p.stat().st_size > three_d.UPLOAD_LIMIT:
+        raise ToolError(f"{p.name} is larger than {three_d.UPLOAD_LIMIT // (1024 * 1024)} MB.")
+    data = await asyncio.to_thread(p.read_bytes)
+    doc_id, created = await _doc_id(args, create=True)
+    _, doc = _drawing({"doc": doc_id})
+    page = (doc.get("pages") or [{}])[0].get("id")
+    x, y = _coord(args, "x"), _coord(args, "y")
+    if x is None or y is None:
+        fx, fy = agent_out.free_spot(doc, page, 240.0, 180.0)
+        x, y = (fx if x is None else x), (fy if y is None else y)
+    fields = {"place": True, "x": x, "y": y, **_three_d_body(args, ("as",))}
+    try:
+        out = await _three_d(a, three_d.open_bytes, doc_id, data, p.name, fields)
+    except ToolError:
+        if created:
+            await STORE.close(doc_id)
+        raise
+    shown = await _show(doc_id, created)
+    s = out.get("summary") or {}
+    if out.get("fragments") is not None:
+        text = f"Opened {p.name} into {doc_id}: {len(out['fragments'])} structure(s) {', '.join(out['fragments'][:10])} with the file coordinates as their conformer. One undo step (rev {out.get('rev')})."
+    else:
+        chains = "; ".join(f"chain {c.get('id')} {c.get('polymer')} {c.get('residues')} residues" for c in s.get("chains") or []) or "no polymer chains"
+        ligs = ", ".join(g.get("key", "") for g in s.get("ligands") or []) or "none"
+        text = (f"Opened {p.name} ({out.get('format')}) into {doc_id} as 3D object {(out.get('object') or {}).get('id')}: {s.get('atoms')} atoms, {chains}; ligands {ligs}; "
+                f"{s.get('waters', 0)} waters (hidden). One undo step (rev {out.get('rev')}). {_shown_text(shown)}")
+    data_out = {k: v for k, v in out.items() if k not in ("tx",)}
+    return _ok(text + _warn_text(s.get("warnings")), {"doc": doc_id, "created": created, "shown": shown, **data_out})
+
+
+async def t_extract_ligand(a: Agent, args: dict) -> dict:
+    from app.routers import three_d
+    doc_id, _ = await _doc_id(args)
+    _, doc = _drawing({"doc": doc_id})
+    objects = doc.get("objects") or {}
+    wanted = str(args.get("object") or "").strip()
+    models = [k for k, o in objects.items() if isinstance(o, dict) and o.get("kind") == "model3d" and isinstance((o.get("source") or {}).get("media"), str)]
+    if not wanted:
+        if len(models) != 1:
+            raise ToolError("Give object, the 3D object opened from a PDB or mmCIF file." if models else "This drawing has no 3D object from a PDB or mmCIF file; open_3d_structure opens one.")
+        wanted = models[0]
+    o = objects.get(wanted) or {}
+    body = {"object": wanted, "x": float(o.get("x", 72)) + float(o.get("w", 0)) + 24, "y": float(o.get("y", 72)), **_three_d_body(args, ("ligand",))}
+    out = await _three_d(a, three_d.extract_ligand, doc_id, body)
+    lig = out.get("ligand") or {}
+    text = (f"Extracted ligand {lig.get('key') or args.get('ligand') or ''} of {wanted} as fragment {out.get('fragment')}: {out.get('smiles')} "
+            f"(bond orders {'from the template table' if out.get('bonds') == 'template' else 'inferred from the geometry'}). One undo step (rev {out.get('rev')}).{_warn_text(out.get('warnings'))}")
+    return _ok(text, {"doc": doc_id, **{k: v for k, v in out.items() if k != "tx"}})
+
+
+async def t_export_3d(a: Agent, args: dict) -> dict:
+    from app.core import files
+    from app.services.three_d import ThreeDError, export, molecule
+    doc_id, _ = await _doc_id(args)
+    _, doc = _drawing({"doc": doc_id})
+    fid = _fragment_of(doc, args)
+    fmt = str(args.get("format") or "sdf")
+    conformer = str(args.get("conformer") or "") or ("all" if fmt == "sdf" else None)
+    try:
+        frag = molecule.find_fragment(doc, fid)
+        out = await asyncio.to_thread(export.write, frag, molecule.expansions_of(doc), fmt, conformer)
+    except ThreeDError as exc:
+        raise ToolError(str(exc)) from None
+    raw = str(args.get("output") or "").strip()
+    info = {"doc": doc_id, "object": fid, "format": out.get("format"), "count": out.get("count"), "conformer": out.get("conformer"), "filename": out.get("filename")}
+    if not raw:
+        return _ok(f"{fmt.upper()} of {fid} ({out.get('count')} conformer(s)):\n{out['text']}", {**info, "text": out["text"]})
+    target = Path(raw).expanduser()
+    if not target.is_absolute():
+        raise ToolError("Give output as an absolute path.")
+    if target.exists():
+        raise ToolError(f"{target} already exists. FormChem does not write over another file for an agent: choose a new path.")
+    written = await asyncio.to_thread(files.write_atomic, target, out["text"].encode("utf-8"))
+    return _ok(f"Wrote {out.get('count')} conformer(s) of {fid} as {fmt.upper()} to {written}.", {**info, "written": str(written)})
 
 
 async def _send_handoffs(client: Client, msg: dict) -> None:

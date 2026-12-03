@@ -13,6 +13,7 @@ from app.services import history, importers, library, model, package
 from app.services import ops as opsmod
 from app.services import embedded_source
 from app.services.hub import HUB
+from app.services.three_d import stale
 
 HISTORY_LIMIT = 500
 DRAWINGS = "Drawings"
@@ -107,6 +108,25 @@ def _locale() -> str | None:
     return found if isinstance(found, str) and found else None
 
 
+def _spectrum_bytes(data: bytes) -> bool:
+    try:
+        from app.services.spectra.document import sniff
+    except Exception:
+        return False
+    return sniff(data)
+
+
+def _structure_file(data: bytes, name: str) -> dict | None:
+    try:
+        from app.services.three_d import ThreeDError, structure
+    except Exception:
+        return None
+    try:
+        return {"mime": structure.MIMES[structure.detect(data, name)]}
+    except (ThreeDError, KeyError):
+        return None
+
+
 class Store:
     def __init__(self) -> None:
         self.sessions: dict[str, Session] = {}
@@ -147,10 +167,25 @@ class Store:
     def add_media(self, doc_id: str, data: bytes, name: str) -> dict:
         s = self.get(doc_id)
         found = package.sniff_image(data)
+        if found is None and _spectrum_bytes(data):
+            found = {"mime": "chemical/x-jcamp-dx"}
         if found is None:
-            raise StoreError("FormChem places PNG, JPEG, GIF, WebP and SVG pictures.")
+            found = _structure_file(data, name)
+        if found is None:
+            raise StoreError("FormChem places PNG, JPEG, GIF, WebP and SVG pictures, JCAMP-DX spectra and PDB, mmCIF, SDF and MOL structure files.")
         media = {"name": files.safe_name(name, "Image"), "mime": found["mime"], "bytes": len(data),
                  **({"w": found["w"], "h": found["h"]} if "w" in found else {}), "sha256": hashlib.sha256(data).hexdigest()}
+        with s.lock:
+            listed = s.doc.get("media") if isinstance(s.doc.get("media"), dict) else {}
+            mid = model.new_id("m")
+            while mid in s.media or mid in listed:
+                mid = model.new_id("m")
+            s.media[mid] = data
+        return {"id": mid, "media": media}
+
+    def add_file_media(self, doc_id: str, data: bytes, name: str, mime: str) -> dict:
+        s = self.get(doc_id)
+        media = {"name": files.safe_name(name, "Structure"), "mime": mime, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
         with s.lock:
             listed = s.doc.get("media") if isinstance(s.doc.get("media"), dict) else {}
             mid = model.new_id("m")
@@ -206,10 +241,10 @@ class Store:
             return await self.recover(recovered)
         if importers.can_import(p):
             try:
-                doc, warnings = await asyncio.to_thread(importers.import_file, p)
+                doc, media, warnings = await asyncio.to_thread(importers.import_with_media, p)
             except importers.ImportFailed as exc:
                 raise StoreError(str(exc)) from exc
-            s = self.add(doc, dirty=True)
+            s = self.add(doc, media, dirty=True)
             _remember(p)
             await self._announce("opened", s)
             return {**self.info(s), "imported": str(p), "warnings": warnings, "report": doc["meta"]["imported"].get("report", [])}
@@ -380,7 +415,9 @@ class Store:
             raise opsmod.OpError(f"origin {origin} cannot send a transaction")
         s = self.get(doc_id)
         with s.lock:
-            done = opsmod.apply_transaction(s.doc, self._prepare(tx, origin))
+            prepared = self._prepare(tx, origin)
+            watched = stale.watch(s.doc, prepared["ops"])
+            done = stale.settle(s.doc, opsmod.apply_transaction(s.doc, prepared), watched)
             if not done["ops"]:
                 return {"tx": done, "rev": s.rev, "changed": False, "merged": None}
             s.rev += 1

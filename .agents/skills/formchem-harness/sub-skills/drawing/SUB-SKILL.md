@@ -34,6 +34,7 @@ A reaction SMILES (`reactants>agents>products`, such as `CCO.CC(=O)O>[H+]>CC(=O)
 | Which drawings are open | `list_open_documents` | id, title, path, unsaved changes, revision, fragments, formula, and `active` (what the window shows) |
 | A new empty drawing | `new_document {title?}` | shown in the window; pass its id as `doc` from then on |
 | Open a file | `open_document {path}` (absolute) | `.fchem`, molfile, SD, RXN, RD, SMILES, CXSMILES, CML, CDXML, CDX, InChI, or a picture FormChem exported with its drawing; the answer lists the objects and import notes; a file already open is not opened twice |
+| Open a PDB, mmCIF or 3D SD file | `open_3d_structure {path}` (absolute) | a 3D object over the file, or structures with their file coordinates, with the chains, ligands and waters listed (`three-d`) |
 | Save | `save_document {doc?, path?}` | to its own file, to `path` (`.fchem` added), or to a free name in the Drawings folder; never over another existing file |
 | Close | `close_document {doc?}` | refused while the drawing has unsaved changes: save first, or ask the person |
 | Convert text or a file | `convert {input, to, output?, standardise?}` | the result comes back as text, or is written to a new `output`; failed records are listed |
@@ -47,7 +48,7 @@ A reaction SMILES (`reactants>agents>products`, such as `CCO.CC(=O)O>[H+]>CC(=O)
 - **x and y are for layouts the person asked for.** Coordinates are points, x right, y down, the top-left of the new drawing. A note warns when that spot overlaps something; move it with `move` rather than drawing again.
 - **One call, one step.** A wrong structure is removed with the person's Undo, Agent Activity's Undo, or `delete {ids}`; never by undoing the person's work.
 - **Failed input leaves nothing.** When the text cannot be read, a drawing the call made is closed again and nothing is added. Fix the text once, or ask.
-- **Names are not read yet.** For "draw caffeine", write the SMILES yourself and say you did; if you are not sure of it, ask the person for one.
+- **Names go through `draw_from_name`.** For "draw caffeine" or a systematic name, use `draw_from_name` (`names-and-spectra`): it places and answers like `draw_from_smiles` and says how the name was read. Only when FormChem refuses the name, write the SMILES yourself, use `draw_from_smiles`, and say you did.
 
 ## Gate
 

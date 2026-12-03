@@ -1,6 +1,6 @@
 # Agents
 
-FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at `http://127.0.0.1:8220/mcp` and over stdio with `./formchem mcp` (`setup/mcp_stdio.py`, which starts the engine when needed). An agent works in the same window you see. From 0.8.0 it draws there directly: it makes and opens drawings, draws structures and reaction schemes from SMILES or molfiles, edits them atom by atom by id, reads them back in machine form and checks its work with a picture drawn by the window's own renderer. Every change is one undo step, every call is listed in [Agent Activity](Agent-Activity), and you can stop an agent from the title bar.
+FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at `http://127.0.0.1:8220/mcp` and over stdio with `./formchem mcp` (`setup/mcp_stdio.py`, which starts the engine when needed). An agent works in the same window you see. From 0.8.0 it draws there directly: it makes and opens drawings, draws structures and reaction schemes from SMILES or molfiles, edits them atom by atom by id, reads them back in machine form and checks its work with a picture drawn by the window's own renderer. From 0.9.0 it also draws from chemical names and names what is drawn, predicts 1H and 13C NMR spectra, and opens JCAMP-DX spectra, picks their peaks and integrates them. From 0.10.0 it builds structures in 3D, searches conformers, minimises, scans dihedrals and measures, opens PDB, mmCIF and 3D SD files, extracts ligands and writes 3D files. Every change is one undo step, every call is listed in [Agent Activity](Agent-Activity), and you can stop an agent from the title bar.
 
 The full reference, with every tool's arguments and result shape and the recorded examples, is [`docs/AGENTS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/AGENTS.md).
 
@@ -20,7 +20,7 @@ The full reference, with every tool's arguments and result shape and the recorde
 
 ## Tools
 
-42 tools. Reading never asks you; a tool that changes something asks you in the window the first time (Consent, below).
+60 tools. Reading never asks you; a tool that changes something asks you in the window the first time (Consent, below).
 
 | Group | Tools | Kind |
 | --- | --- | --- |
@@ -30,6 +30,10 @@ The full reference, with every tool's arguments and result shape and the recorde
 | Checking (0.8.0) | `render`, `get_structure`, `validate`, `compute_properties` | read |
 | Editing by id (0.8.0) | `get_atoms` (read); `add_atom`, `add_bond`, `set_charge`, `set_atom`, `set_stereo`, `replace_substructure`, `delete`, `move`, `scale`, `align`, `clean_layout`, `add_arrow`, `add_text` | change |
 | Converting (0.8.0) | `convert`, `batch_convert` | change only when they write outside the temporary folder |
+| Names (0.9.0) | `draw_from_name` (change); `name_structure` (read) | |
+| NMR prediction (0.9.0) | `predict_nmr` (read); `predict_spectrum` (change) | |
+| Spectra (0.9.0) | `open_spectrum`, `spectrum_pick_peaks`, `spectrum_integrate` (change); `spectrum_data`, `spectrum_peaks`, `spectrum_export` (read) | |
+| 3D (0.10.0) | `build_3d`, `conformers_3d`, `minimise_3d`, `open_3d_structure`, `extract_ligand` (change); `measure_3d` (read); `scan_dihedral` (change only with `store`); `export_3d` (change only when it writes outside the temporary folder) | |
 | Window and extensions | `list_commands`, `extensions_list` (read); `run_command`, `extension_command` (change) | |
 | Handoff | `handoff` | change with a state |
 | Reactions (0.5.0) | `perceive_reactions`, `map_reaction` (change); `export_reaction`, `reaction_stoichiometry` (read) | |
@@ -57,6 +61,23 @@ The full reference, with every tool's arguments and result shape and the recorde
 | `delete`, `move`, `scale`, `align`, `clean_layout` | arrange and tidy by id, without a window |
 | `add_arrow`, `add_text` | arrows (anchored to atoms and bonds for electron pushing) and text or captions |
 | `convert`, `batch_convert` | files and folders, with the same code and output as `./formchem convert` and `batch` |
+| `draw_from_name {name, doc?, x?, y?, label?}` | reads a common or systematic name offline and draws it like `draw_from_smiles`, saying how it was read (method, confidence, engine, version); an unread name is refused with where reading stopped ([Names](Names)) |
+| `name_structure {smiles? or doc?, object?, selection?}` | the common name and the round-trip-checked systematic name of each structure, or the reason there is none |
+| `predict_nmr {doc?, object? or smiles, nucleus?, frequency?}` | predicted 1H, 13C or both: signals with shift, multiplicity, J, count, confidence and uncertainty, a journal line and warnings ([Spectra and NMR](Spectra-and-NMR)) |
+| `predict_spectrum {object, doc?, nucleus?, frequency?, x?, y?}` | adds a predicted spectrum beside the structure, linked to its atoms, as one undo step |
+| `open_spectrum {text, base64 or path, name?}` | opens a JCAMP-DX file as a new drawing with one spectrum per block, shown in the window |
+| `spectrum_data {doc?, object?, from?, to?, points?, y_mode?}` | a spectrum's points (at most 2000), axes, direction, frequency and method |
+| `spectrum_peaks {doc?, object?, detect?, from?, to?}` | the stored peaks, integrals and multiplets with their atom links; `detect` lists what the picker finds without adding it |
+| `spectrum_pick_peaks`, `spectrum_integrate` | add peaks, or add and renormalise NMR integrals, as one undo step each |
+| `spectrum_export {doc?, object?, format?, original?}` | the spectrum as JCAMP-DX or CSV text, or the original file |
+| `build_3d {doc?, object?, minimise?, method?}` | a 3D conformer from the drawing (ETKDGv3, then MMFF94, MMFF94s or UFF) as one undo step, with the energy, method and version and whether every stereo label was kept ([3D](3D)) |
+| `conformers_3d {doc?, object?, n?, window?, keep?, method?}` | a conformer ensemble kept within an energy window, with relative energies and populations |
+| `minimise_3d {doc?, object?, conformer?, method?}` | minimises a conformer and reports the energy before and after and whether it converged |
+| `scan_dihedral {atoms, doc?, object?, start?, end?, step?, method?, store?}` | a relaxed dihedral scan: angle against relative energy, minimum and barrier; `store` keeps the points as conformers |
+| `measure_3d {atoms, doc?, object?, conformer?}` | a distance, angle or dihedral of a conformer |
+| `open_3d_structure {path, doc?, as?, x?, y?}` | a PDB or mmCIF file as a 3D object (cartoon, ligand in focus, the file kept as it is), or SD and MOL records as structures with their file coordinates |
+| `extract_ligand {doc?, object?, ligand?}` | a ligand of a PDB or mmCIF model as a structure beside it, with its SMILES and whether its bond orders were inferred |
+| `export_3d {doc?, object?, format?, conformer?, output?}` | MOL, SD, PDB or XYZ text with every hydrogen, or a new file |
 | `list_commands`, `run_command` | the window's command catalogue, the same commands as the menus |
 | `extensions_list`, `extension_command` | Form extensions and their commands |
 | `handoff {state?, note?}` | working, ready or question, with a note the person sees |
@@ -72,6 +93,10 @@ Every change an agent makes is one transaction and one undo step, labelled with 
 Every change answers with the structure it now holds and a picture: a text line per touched object (id, formula, SMILES, InChIKey, atom count, warnings), a PNG drawn by the window, and the same as `structuredContent` (`doc`, `rev`, `changed`, `undo: "one step"`, `objects`, `image`). An agent checks further with `render` (what you see, arrows and text included), `get_structure` (the machine form, with a V2000 molfile, or V3000 when the structure needs it) and `validate`.
 
 To build or change a structure by id: `get_atoms` lists the ids, `add_atom {element, bond_to}` adds an atom at the bond length in the freest direction (a zigzag for chains), `add_bond {atom1, atom2, order}` bonds two atoms or changes an existing bond, `set_charge`, `set_atom` and `set_stereo` change one atom or bond, and `replace_substructure` swaps a group. `move`, `scale`, `align` and `clean_layout` arrange; `add_arrow`, `add_text` and `add_reaction` build schemes. They all work without a window.
+
+From 0.9.0: `draw_from_name {name: "ethyl ethanoate"}` draws a name exactly as `draw_from_smiles` would, and its answer starts with how the name was read ("by dictionary" or "by systematic parser", the confidence, "formchem names 0.9.0"); a name it cannot read is refused before any drawing is made. `name_structure` names what is drawn. `predict_nmr {object, nucleus: "both"}` gives predicted shifts and a journal line without changing anything, and `predict_spectrum {object}` puts the predicted spectrum beside the structure as one undo step. `open_spectrum` opens a JCAMP-DX file, and the spectrum tools read its points, pick peaks and integrate. Every name and predicted value carries its method and version, so an agent quotes them rather than presenting them as measured.
+
+From 0.10.0: `build_3d {object}` builds a conformer and says whether every drawn stereocentre was kept ("all 11 stereo labels kept" for Taxol), so an agent checks that line before using the geometry; `measure_3d {atoms: [C, O]}` then reads ethanol's C-O as 1.42 Å with the method. `conformers_3d`, `minimise_3d` and `scan_dihedral` give energies with their force field and engine version; a scan stores nothing unless `store` is true. `open_3d_structure {path}` opens a PDB or mmCIF file as a 3D object and lists its chains, ligands and waters, `extract_ligand` turns one ligand into a structure (saying when its bond orders were inferred), and `export_3d` returns MOL, SD, PDB or XYZ text. An edit to a structure's atoms or bonds removes its conformers, so build again after editing. Styles, surfaces and the PNG and glTF exports of the 3D View are window commands (`style-ballstick`, `surface-vdw`, `export-gltf` and the rest) for `run_command`.
 
 Which drawing: `doc` when given; else the only open drawing; else the drawing the window shows; else the tool asks for `doc`. Coordinates are points, x right and y down; the default bond length is 14.4 points.
 
@@ -128,4 +153,4 @@ Every tool call, from any transport or from the window's own chat, is logged by 
 
 ## Skills
 
-`formchem-harness` (using FormChem: drawing with the tools, checking with render and get_structure, commands, reactions, analysis, handoff) and `formchem-skillset` (developing FormChem), in `.claude/skills` and mirrored to `.agents/skills`. The harness's `references/tools.md` is generated from the server and lists every argument.
+`formchem-harness` (using FormChem: drawing with the tools, checking with render and get_structure, names, NMR prediction and spectra, 3D, commands, reactions, analysis, handoff) and `formchem-skillset` (developing FormChem), in `.claude/skills` and mirrored to `.agents/skills`. The harness's `references/tools.md` is generated from the server and lists every argument.

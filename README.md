@@ -8,7 +8,7 @@
   with an MCP server so an agent works in the same window you see. Local-first, no account.</p>
 
 <p align="center">
-  <img alt="version 0.8.0" src="https://img.shields.io/badge/version-0.8.0-eef0f4?style=flat-square">
+  <img alt="version 0.10.0" src="https://img.shields.io/badge/version-0.10.0-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-009688?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
@@ -28,7 +28,7 @@
 
 ## Features
 
-FormChem draws structures and reactions: draw on the canvas with the mouse or the keyboard, annotate with arrows, brackets, shapes, tables and TLC plates, and the chemistry engine checks every change, reads reaction schemes, maps their atoms, works out the amounts, labels stereochemistry and computes properties with the method behind each number. Drawings go out as chemistry files and as pictures that open again as the drawing, through the clipboard to other programs, and whole files convert on the command line. Agents draw in the same window: they draw and edit structures and reactions through 42 MCP tools, check their work with a picture of what you see, and every call is one undo step you can review, undo or stop.
+FormChem draws structures and reactions: draw on the canvas with the mouse or the keyboard, annotate with arrows, brackets, shapes, tables and TLC plates, and the chemistry engine checks every change, reads reaction schemes, maps their atoms, works out the amounts, labels stereochemistry and computes properties with the method behind each number. Drawings go out as chemistry files and as pictures that open again as the drawing, through the clipboard to other programs, and whole files convert on the command line. Names turn into structures and structures into names, offline; 1H and 13C NMR spectra are predicted with the method and version beside every number; and measured spectra open from JCAMP-DX files with their peaks linked to atoms. Structures turn in 3D: built from the drawing with their stereo checked, with conformers, minimisation, dihedral scans, measurements and surfaces, placed on the page as 3D views, and proteins open from PDB and mmCIF files with their ligands. Agents draw in the same window: they draw and edit structures and reactions, from names too, predict and read spectra and build in 3D through 60 MCP tools, check their work with a picture of what you see, and every call is one undo step you can review, undo or stop.
 
 <table>
   <tr>
@@ -62,7 +62,17 @@ FormChem draws structures and reactions: draw on the canvas with the mouse or th
     <td width="33%" valign="top"><h3>Size on the sheet</h3>Drag a corner handle, or use Arrange > Scale, Scale Up and Scale Down, to make structures larger or smaller on the page by percent or bond length, with their labels and line widths or without.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><h3>MCP server</h3>42 tools over HTTP (with an agent token) and stdio: agents open and save drawings, draw from SMILES, reaction SMILES or molfiles, build and edit atom by atom by id, read structures back as SMILES, InChIKey and molfiles, render what you see, validate, convert files as the command line does, and run every menu command. Agent Activity lists each call with undo and Stop.</td>
+    <td width="33%" valign="top"><h3>Names</h3>Insert > Structure from Name reads "aspirin" or "(2R)-butan-2-ol" offline as you type, from a dictionary of 629 common names or a systematic IUPAC parser, with a confidence and the reason when it refuses. Paste a name to draw it; the Analysis panel names your structure, and a systematic name is shown only when it reads back to the same structure.</td>
+    <td width="33%" valign="top"><h3>NMR prediction</h3>Predict 1H and 13C NMR spectra with FormChem's own increment method: shifts with a confidence and an uncertainty, multiplets with J values, integrals, and the increments behind each shift. The spectrum lands beside the structure, linked to its atoms, titled with the method, version and frequency (holdout error 0.09 ppm for 1H, 1.1 ppm for 13C).</td>
+    <td width="33%" valign="top"><h3>Spectra</h3>Open IR, Raman, UV-Vis, MS and NMR spectra from JCAMP-DX files in every compression form, kept byte for byte in the drawing. The Spectrum editor zooms, picks peaks, integrates and switches transmittance and absorbance; peaks, integrals and multiplets link to atoms, and hovering one lights the other.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><h3>3D View</h3>Build 3D from 2D keeps every wedge and double bond as drawn and checks each stereocentre from the 3D model (Taxol keeps 11 of 11). Wire, stick, ball and stick, space filling and cartoon; van der Waals, solvent surfaces and ESP; distances, angles and dihedrals; a 3D view placed on the page keeps its angle and style. PNG and glTF out.</td>
+    <td width="33%" valign="top"><h3>Conformers and energies</h3>Conformer searches within an energy window with Boltzmann populations, MMFF94, MMFF94s or UFF minimisation, and relaxed dihedral scans plotted with their barrier, each energy shown with its force field and version. Edit the structure and its conformers go in the same undo step.</td>
+    <td width="33%" valign="top"><h3>Proteins and ligands</h3>PDB and mmCIF files open as cartoon with the ligand in focus and waters hidden, the file kept byte for byte in the drawing. Extract Ligand turns a ligand into an editable structure with its coordinates; 3D SD files keep theirs. Export as MOL, SD, PDB or XYZ with every hydrogen.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><h3>MCP server</h3>60 tools over HTTP (with an agent token) and stdio: agents open and save drawings, draw from SMILES, reaction SMILES, molfiles or names, build and edit atom by atom by id, read structures back as SMILES, InChIKey, molfiles and names, render what you see, validate, predict NMR, open spectra and pick their peaks, build 3D conformers, scan and measure them, open PDB files and extract ligands, convert files as the command line does, and run every menu command. Agent Activity lists each call with undo and Stop.</td>
     <td width="33%" valign="top"><h3>The family shell</h3>Home, Preferences, twelve menus with full keyboard use (those that do not fit fold into More menus), Find a Command, the terminal and agent dock, Help and updates, in 26 interface languages.</td>
     <td width="33%" valign="top"><h3>Form extensions</h3>Extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel, and ask before they read or change a drawing.</td>
   </tr>
@@ -70,13 +80,12 @@ FormChem draws structures and reactions: draw on the canvas with the mouse or th
 
 ### Coming next
 
-- Names (also as an agent tool), predicted spectra and spectrum viewing
-- 3D models of molecules
-- A local structure database with search
+- A local structure database: records with fields, exact, substructure, similarity and formula search, saved queries, SD import and export, and table and gallery views with structure columns
+- A notebook view: experiment entries with schemes, tables, spectra and text, searchable across entries
 
 ## Built for agents
 
-Claude Code, Codex, Cursor, Antigravity or any MCP client draws in the window you have open. `draw_from_smiles {"smiles": "CC(=O)Oc1ccccc1C(=O)O"}` lays aspirin out in free space on the page and answers with its ids, SMILES, InChIKey, formula and a picture drawn by the window's own renderer; `render`, `get_structure` and `validate` check the work; `get_atoms` and 14 edit tools (`add_atom`, `add_bond`, `set_charge`, `set_stereo`, `replace_substructure`, `move`, `scale`, `add_arrow`, `add_reaction` and more) build and change structures by id; `new_document`, `open_document`, `save_document` and `close_document` handle drawings; `convert` and `batch_convert` give the command line's exact output. The window's commands (`list_commands`, `run_command`), Form extensions, handoffs and the reaction and analysis tools are there as before.
+Claude Code, Codex, Cursor, Antigravity or any MCP client draws in the window you have open. `draw_from_smiles {"smiles": "CC(=O)Oc1ccccc1C(=O)O"}` lays aspirin out in free space on the page and answers with its ids, SMILES, InChIKey, formula and a picture drawn by the window's own renderer; `render`, `get_structure` and `validate` check the work; `get_atoms` and 14 edit tools (`add_atom`, `add_bond`, `set_charge`, `set_stereo`, `replace_substructure`, `move`, `scale`, `add_arrow`, `add_reaction` and more) build and change structures by id; `new_document`, `open_document`, `save_document` and `close_document` handle drawings; `convert` and `batch_convert` give the command line's exact output. From 0.9.0 `draw_from_name {"name": "caffeine"}` draws a name and says how it was read, `name_structure` names what is drawn, `predict_nmr` and `predict_spectrum` give predicted 1H and 13C NMR with their method and version, and `open_spectrum`, `spectrum_data`, `spectrum_peaks`, `spectrum_pick_peaks`, `spectrum_integrate` and `spectrum_export` work on JCAMP-DX spectra. From 0.10.0 `build_3d` builds a structure in 3D and says whether every stereo label was kept, `conformers_3d`, `minimise_3d`, `scan_dihedral` and `measure_3d` give energies and geometry with their force field and version, `open_3d_structure` opens PDB, mmCIF, SDF and MOL files, `extract_ligand` turns a bound ligand into a structure, and `export_3d` writes MOL, SDF, PDB or XYZ. The window's commands (`list_commands`, `run_command`), Form extensions, handoffs and the reaction and analysis tools are there as before.
 
 Every change is one undo step, labelled with the tool in Edit > Undo. Reading is always open; the window asks before an outside agent changes anything, the title bar shows which agent is editing with a Stop button, and Window > Agent Activity lists every call with undo for the latest one. The HTTP endpoint needs the agent token, which `./formchem agents install` writes into the agent configs; stdio clients send it themselves. An agent set up for 0.7.0 over HTTP needs `./formchem agents install` once more.
 
@@ -100,6 +109,8 @@ FormChem hosts Form extensions (Form Extension Contract, API 1): FormPortal inst
 - **Desktop:** a Tauri 2 shell around the same window, with the engine frozen by PyInstaller. On macOS it ships as a folder inside the app, so nothing is unpacked at launch (the one-file engine it replaces made the app take about 30 seconds to open); on Linux and Windows it is still a one-file sidecar.
 - **Pictures:** built from the drawing off screen, never from the canvas; PDF and EPS come from FormChem's own writer, with fontTools for the label fonts.
 - **Agents:** the drawing and edit tools build JSON ops in the engine and apply them as one transaction, so they work with or without a window; pictures for agents come from the window's own renderer over the live channel, with an RDKit fallback when no window is open. One function logs every call for Agent Activity.
+- **Names and spectra:** FormChem's own offline name engine, NMR increment predictor and JCAMP-DX reader, each behind a registry so that OPSIN or a data-backed predictor can be added later without changing the window or the tools. No name or shift database is copied; spectrum points are computed on request and never stored in the drawing.
+- **3D:** RDKit's ETKDGv3, MMFF94 and UFF in the engine, FormChem's own PDB and mmCIF readers and glTF writer, and 3Dmol.js in the window, loaded only when a 3D view first opens. Conformers live in the drawing and drop in the same undo step when the structure they were built from changes, in the engine and in the window alike.
 - **Format:** `.fchem` is a zip package around `document.json`, specified in [`docs/FORMAT.md`](docs/FORMAT.md), which both the engine and the window implement.
 
 ## Run it from source
@@ -118,7 +129,7 @@ cd formchem
 `./formchem desktop dev` opens the desktop window instead. On Windows use `formchem.bat install` and `formchem.bat`. The engine listens on `127.0.0.1:8220` (MCP at `/mcp`); `FORMCHEM_DATA_DIR` moves the data folder from `~/formchem`.
 
 > [!IMPORTANT]
-> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures and reactions, with stereochemistry, query structures and calculated properties, from 0.7.0 reads and writes the common chemistry files, exports pictures, prints, copies and pastes, and converts files on the command line, and from 0.8.0 lets agents draw, edit, check and convert directly; names, spectra and 3D come in later versions. The 0.7.0 and 0.8.0 desktop apps have not been run on a Mac yet, and 0.8.0's agent tools were checked over stdio and HTTP, not yet with a real Claude Code or Codex client. Nothing is built or released for download yet.
+> **Status:** in development, and the repository is private until the first release. This version draws, checks and analyses structures and reactions, with stereochemistry, query structures and calculated properties, from 0.7.0 reads and writes the common chemistry files, exports pictures, prints, copies and pastes, and converts files on the command line, from 0.8.0 lets agents draw, edit, check and convert directly, from 0.9.0 reads and writes chemical names, predicts NMR spectra and opens JCAMP-DX spectra, and from 0.10.0 builds structures in 3D, searches conformers, opens PDB and mmCIF files and extracts their ligands; a structure database comes next. The 0.7.0 to 0.10.0 desktop apps have not been run on a Mac yet, 0.8.0's agent tools were checked over stdio and HTTP and 0.9.0's and 0.10.0's in process, not yet with a real Claude Code or Codex client, the NMR accuracy figures rest on approximate reference shifts, the 3D View ran on software WebGL only, and xtb and CREST are not offered. Nothing is built or released for download yet.
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to FormCompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`.docs/BRANCHING.md`](.docs/BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
 
@@ -126,12 +137,12 @@ cd formchem
 
 | Path | What it is |
 |---|---|
-| `backend/` | FastAPI engine: documents, chemistry, reactions and analysis, file formats and pictures, the conversion command line, templates, live channel, terminal dock, extensions, MCP and the agent tools, the agent call log |
-| `frontend/` | Vanilla TypeScript and Vite window: the drawing canvas and tools, export, print and clipboard, shell, menus, Home, Preferences, dock |
+| `backend/` | FastAPI engine: documents, chemistry, reactions and analysis, names, NMR prediction and spectra, 3D (conformers, force fields, PDB and mmCIF), file formats and pictures, the conversion command line, templates, live channel, terminal dock, extensions, MCP and the agent tools, the agent call log |
+| `frontend/` | Vanilla TypeScript and Vite window: the drawing canvas and tools, spectra and the Spectrum editor, the 3D View, export, print and clipboard, shell, menus, Home, Preferences, dock |
 | `setup/` | Install, boot, build, freeze, convert and agent setup scripts |
 | `src-tauri/` | Desktop shell; it starts the engine folder on macOS and the engine sidecar elsewhere |
 
-Docs: [`.docs/wiki`](.docs/wiki) · Formats: [`docs/FORMATS.md`](docs/FORMATS.md) · Command line: [`docs/CLI.md`](docs/CLI.md) · Agent tools: [`docs/AGENTS.md`](docs/AGENTS.md) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) · Contributing: [`.docs/BRANCHING.md`](.docs/BRANCHING.md)
+Docs: [`.docs/wiki`](.docs/wiki) · Formats: [`docs/FORMATS.md`](docs/FORMATS.md) · Names: [`docs/NAMES.md`](docs/NAMES.md) · Spectra and NMR: [`docs/SPECTRA.md`](docs/SPECTRA.md) · 3D: [`docs/3D.md`](docs/3D.md) · Command line: [`docs/CLI.md`](docs/CLI.md) · Agent tools: [`docs/AGENTS.md`](docs/AGENTS.md) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) · Contributing: [`.docs/BRANCHING.md`](.docs/BRANCHING.md)
 
 <br>
 

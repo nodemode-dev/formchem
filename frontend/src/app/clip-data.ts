@@ -153,7 +153,13 @@ export function extractClip(doc: FormChemDocument, page: Page, sel: Selection): 
   const expansions: Record<Id, Expansion> = {};
   for (const o of Object.values(objects)) if (isFragment(o)) expansionsUsed(doc, Object.values(o.atoms), expansions);
   const media: Record<Id, Media> = {};
-  for (const o of Object.values(objects)) if (o.kind === 'image' && doc.media?.[o.media]) media[o.media] = clone(doc.media[o.media]);
+  for (const o of Object.values(objects)) {
+    const ids = o.kind === 'image' ? [o.media]
+      : o.kind === 'model3d' ? [o.snapshot, 'media' in o.source ? o.source.media : undefined]
+      : o.kind === 'spectrum' && 'media' in o.source ? [o.source.media]
+      : [];
+    for (const m of ids) if (m && doc.media?.[m]) media[m] = clone(doc.media[m]);
+  }
   const reactions: Reaction[] = [];
   const objectIds = new Set(Object.keys(objects));
   for (const r of page.reactions ?? []) {
@@ -349,6 +355,14 @@ export function pastePlan(target: FormChemDocument, pageId: Id, clip: FormChemDo
         }
         o.atoms = atoms;
         o.bonds = bonds;
+        if (o.conformers) {
+          const keys = <T>(rec: Record<Id, T>): Record<Id, T> => Object.fromEntries(Object.entries(rec).map(([a, v]) => [map(a), v]));
+          const named = (ref: string): string => { const at = ref.indexOf(':'); return at < 0 ? map(ref) : `${map(ref.slice(0, at))}${ref.slice(at)}`; };
+          o.conformers = o.conformers.map((c) => ({
+            ...c, coords: keys(c.coords), ...(c.h ? { h: keys(c.h) } : {}), ...(c.expanded ? { expanded: keys(c.expanded) } : {}),
+            ...(c.scan ? { scan: { ...c.scan, atoms: c.scan.atoms.map(named) } } : {}),
+          }));
+        }
         if (o.stereo_groups) o.stereo_groups = o.stereo_groups.map((g) => ({ ...g, atoms: (g.atoms ?? []).map(map) }));
         if (o.rgroups) {
           for (const def of Object.values(o.rgroups)) {
@@ -388,6 +402,42 @@ export function pastePlan(target: FormChemDocument, pageId: Id, clip: FormChemDo
         const m = media[o.media];
         if (m) o.media = m.id;
         else if (!target.media?.[o.media]) { skipped.add(id); continue; }
+        break;
+      }
+      case 'spectrum': {
+        if ('media' in o.source) {
+          const m = media[o.source.media];
+          if (m) o.source = { ...o.source, media: m.id };
+          else if (!target.media?.[o.source.media]) { skipped.add(id); continue; }
+        } else if (has(o.source.predicted.fragment)) o.source = { predicted: { ...o.source.predicted, fragment: map(o.source.predicted.fragment) } };
+        const refs = <T extends { id: Id; atoms?: { object: Id; atoms: Id[] } }>(list: T[] | undefined): T[] | undefined => list?.map((k) => {
+          const next = { ...k, id: newId('k') };
+          if (k.atoms) { if (has(k.atoms.object)) next.atoms = { object: map(k.atoms.object), atoms: k.atoms.atoms.map(map) }; else delete next.atoms; }
+          return next;
+        });
+        if (o.peaks) o.peaks = refs(o.peaks);
+        if (o.integrals) o.integrals = refs(o.integrals);
+        if (o.multiplets) o.multiplets = refs(o.multiplets);
+        if (o.overlays) o.overlays = o.overlays.filter((v) => has(v)).map(map);
+        break;
+      }
+      case 'model3d': {
+        if ('fragment' in o.source) {
+          const f = o.source.fragment;
+          if (has(f)) {
+            o.source = { fragment: map(f) };
+            if (o.labels) o.labels = o.labels.map((l) => ({ ...l, atoms: l.atoms.map((a) => { const [atom, h] = a.split(':'); return h ? `${map(atom)}:${h}` : map(atom); }) }));
+          } else if (target.objects[f]?.kind !== 'fragment') { skipped.add(id); continue; }
+        } else {
+          const m = media[o.source.media];
+          if (m) o.source = { ...o.source, media: m.id };
+          else if (!target.media?.[o.source.media]) { skipped.add(id); continue; }
+        }
+        if (o.snapshot) {
+          const s = media[o.snapshot];
+          if (s) o.snapshot = s.id;
+          else if (!target.media?.[o.snapshot]) delete o.snapshot;
+        }
         break;
       }
       default:

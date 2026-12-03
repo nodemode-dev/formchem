@@ -7,9 +7,13 @@ import { mountClipboard } from './app/clipboard';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
 import { DocumentActions } from './app/documents';
 import { mountImport } from './app/import-files';
+import { registerSpectrumCommands } from './app/spectrum-commands';
+import { mountSpectrumLinks } from './canvas/spectrum-links';
 import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
+import { registerNameCommands } from './app/name-commands';
+import { registerNmrCommands } from './app/nmr-commands';
 import { answerWindowTools } from './app/window-tools';
 import { commands } from './commands/registry';
 import { Dock } from './dock/dock';
@@ -27,8 +31,10 @@ import { inTauri, isMac, mountOnce, q, revealApp, setClass } from './ui/dom';
 import { aboutDialog, helpDialog, openGitHub, reportIssueDialog, shortcutsDialog, systemInfoDialog, watchErrors, whatsNewDialog } from './ui/help-dialogs';
 import { Home, type Library, type LibraryItem, type ListKind } from './ui/home';
 import { MenuBar } from './ui/menu';
+import { offerName } from './ui/name-dialog';
 import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
 import { preferencesDialog } from './ui/prefs';
+import { mountSpectrumPanel } from './ui/spectrum-panel';
 import { mountStatus } from './ui/status';
 import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from './ui/stoich-panel';
 import { insertTemplate, templateDialog, type TemplateHooks } from './ui/template-dialog';
@@ -209,14 +215,18 @@ export function startApp(): ShellHosts {
     inserted: (c, frags) => canvas.inserted(c, frags),
     createOptions: () => { const preset = canvas.preset(); return { ...(preset ? { preset } : {}), style: canvas.style() }; },
   };
-  const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {} });
+  const clip = mountClipboard({ view: canvas.view, homeOpen: () => !!home?.isOpen(), createOptions: () => tplHooks.createOptions?.() ?? {}, pasteName: (text) => offerName(text, tplHooks) });
   const imports = mountImport({ clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
+  registerSpectrumCommands({ view: canvas.view, homeOpen: () => !!home?.isOpen(), clip, reveal: (c, box) => { if (canvas.view.client === c) canvas.view.reveal(box); }, leaveHome: () => leaveHome() });
+  registerNmrCommands({ view: canvas.view, homeOpen: () => !!home?.isOpen() });
+  mountSpectrumLinks(canvas.view);
   let native: NativeMenus | null = null;
   let recentIds: string[] = [];
   let recentOff: () => void = () => undefined;
   let exportClosedAt = 0;
   const rebuildNative = (): void => { if (native) void native.build().catch(() => undefined); };
   const leaveHome = (): void => { if (home?.isOpen()) home.close(); };
+  registerNameCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
 
   reserveDock();
   const dock: Dock<'antigravity'> = new Dock(formchemDock({
@@ -311,6 +321,7 @@ export function startApp(): ShellHosts {
   const tools = mountTitleTools(h.titleTools, commands);
   mountAnalysisPanel(h.panel);
   mountStoichPanel(h.workspace);
+  mountSpectrumPanel(h.workspace, canvas.view);
   mountStatus(h, live);
   mountPalette();
 

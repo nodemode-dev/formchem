@@ -1,0 +1,95 @@
+NOTE = (
+    "Typical shifts of common compounds written from general chemistry knowledge for checking FormChem's increment rules; "
+    "approximate (about 0.05 ppm for 1H and 0.5 ppm for 13C), mostly CDCl3 (paracetamol DMSO-d6), not taken from a database. "
+    "Keys are heavy-atom indices in the SMILES; h gives the shift of the protons on that atom (a pair for the two halves of a "
+    "terminal =CH2), x the exchangeable protons, which are reported apart. DMF's two N-methyl values are averaged because "
+    "topological symmetry cannot split amide rotamers."
+)
+
+REFERENCE = [
+    {"name": "ethanol", "smiles": "CCO", "c": {0: 18.3, 1: 58.2}, "h": {0: 1.23, 1: 3.70}, "x": {2: 2.6}},
+    {"name": "ethyl acetate", "smiles": "CC(=O)OCC", "c": {0: 21.0, 1: 171.1, 4: 60.5, 5: 14.2}, "h": {0: 2.04, 4: 4.12, 5: 1.26}},
+    {"name": "toluene", "smiles": "Cc1ccccc1", "c": {0: 21.4, 1: 137.9, 2: 129.1, 3: 128.3, 4: 125.4}, "h": {0: 2.35, 2: 7.17, 3: 7.25, 4: 7.15}},
+    {"name": "acetophenone", "smiles": "CC(=O)c1ccccc1", "c": {0: 26.6, 1: 198.1, 3: 137.1, 4: 128.3, 5: 128.6, 6: 133.1},
+     "h": {0: 2.61, 4: 7.96, 5: 7.46, 6: 7.56}},
+    {"name": "anisole", "smiles": "COc1ccccc1", "c": {0: 55.1, 2: 159.6, 3: 113.9, 4: 129.5, 5: 120.7}, "h": {0: 3.80, 3: 6.90, 4: 7.29, 5: 6.94}},
+    {"name": "pyridine", "smiles": "n1ccccc1", "c": {1: 149.9, 2: 123.7, 3: 135.9}, "h": {1: 8.61, 2: 7.27, 3: 7.66}},
+    {"name": "acetone", "smiles": "CC(C)=O", "c": {0: 30.8, 1: 206.7}, "h": {0: 2.17}},
+    {"name": "acetic acid", "smiles": "CC(=O)O", "c": {0: 20.8, 1: 178.0}, "h": {0: 2.10}, "x": {3: 11.4}},
+    {"name": "isopropanol", "smiles": "CC(C)O", "c": {0: 25.3, 1: 64.3}, "h": {0: 1.20, 1: 4.02}, "x": {3: 2.0}},
+    {"name": "cyclohexanone", "smiles": "O=C1CCCCC1", "c": {1: 212.0, 2: 42.0, 3: 27.1, 4: 25.1}, "h": {2: 2.33, 3: 1.86, 4: 1.72}},
+    {"name": "styrene", "smiles": "C=Cc1ccccc1", "c": {0: 113.8, 1: 136.9, 2: 137.6, 3: 126.2, 4: 128.5, 5: 127.8},
+     "h": {0: [5.24, 5.75], 1: 6.72, 3: 7.41, 4: 7.33, 5: 7.26}},
+    {"name": "benzaldehyde", "smiles": "O=Cc1ccccc1", "c": {1: 192.4, 2: 136.4, 3: 129.7, 4: 129.0, 5: 134.5}, "h": {1: 10.02, 3: 7.88, 4: 7.53, 5: 7.63}},
+    {"name": "nitrobenzene", "smiles": "O=[N+]([O-])c1ccccc1", "c": {3: 148.3, 4: 123.5, 5: 129.4, 6: 134.7}, "h": {4: 8.23, 5: 7.56, 6: 7.71}},
+    {"name": "chlorobenzene", "smiles": "Clc1ccccc1", "c": {1: 134.3, 2: 128.6, 3: 129.7, 4: 126.4}, "h": {2: 7.34, 3: 7.29, 4: 7.23}},
+    {"name": "aniline", "smiles": "Nc1ccccc1", "c": {1: 146.4, 2: 115.1, 3: 129.3, 4: 118.5}, "h": {2: 6.70, 3: 7.17, 4: 6.77}, "x": {0: 3.6}},
+    {"name": "phenol", "smiles": "Oc1ccccc1", "c": {1: 155.0, 2: 115.3, 3: 129.7, 4: 120.8}, "h": {2: 6.84, 3: 7.25, 4: 6.94}, "x": {0: 5.3}},
+    {"name": "diethyl ether", "smiles": "CCOCC", "c": {0: 15.3, 1: 65.9}, "h": {0: 1.21, 1: 3.48}},
+    {"name": "tetrahydrofuran", "smiles": "C1CCOC1", "c": {0: 25.7, 2: 67.9}, "h": {0: 1.85, 2: 3.75}},
+    {"name": "N,N-dimethylformamide", "smiles": "CN(C)C=O", "c": {0: 33.9, 3: 162.6}, "h": {0: 2.92, 3: 8.02}},
+    {"name": "acetonitrile", "smiles": "CC#N", "c": {0: 1.9, 1: 116.4}, "h": {0: 2.10}},
+    {"name": "methyl benzoate", "smiles": "COC(=O)c1ccccc1", "c": {0: 52.1, 2: 167.1, 4: 130.2, 5: 129.6, 6: 128.4, 7: 132.9},
+     "h": {0: 3.91, 5: 8.04, 6: 7.43, 7: 7.54}},
+    {"name": "ibuprofen", "smiles": "CC(C)Cc1ccc(cc1)C(C)C(=O)O",
+     "c": {0: 22.4, 1: 30.2, 3: 45.0, 4: 140.9, 5: 129.4, 6: 127.3, 7: 137.0, 10: 45.0, 11: 18.1, 12: 181.0},
+     "h": {0: 0.90, 1: 1.85, 3: 2.45, 5: 7.10, 6: 7.22, 10: 3.71, 11: 1.50}, "x": {14: 11.0}},
+    {"name": "aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+     "c": {0: 21.0, 1: 169.8, 4: 151.3, 5: 124.0, 6: 134.9, 7: 126.2, 8: 132.5, 9: 122.3, 10: 170.2},
+     "h": {0: 2.36, 5: 7.14, 6: 7.62, 7: 7.35, 8: 8.12}, "x": {12: 11.0}},
+    {"name": "caffeine", "smiles": "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
+     "c": {0: 33.6, 2: 141.4, 4: 148.7, 5: 107.6, 6: 155.4, 9: 27.9, 10: 151.7, 13: 29.7}, "h": {0: 3.99, 2: 7.51, 9: 3.41, 13: 3.57}},
+    {"name": "paracetamol", "smiles": "CC(=O)Nc1ccc(O)cc1", "solvent": "DMSO-d6",
+     "c": {0: 23.8, 1: 167.6, 4: 131.1, 5: 120.9, 6: 115.1, 7: 153.2}, "h": {0: 1.98, 5: 7.34, 6: 6.68}, "x": {3: 9.65, 8: 9.15}},
+    {"name": "1-propanol", "smiles": "CCCO", "c": {0: 10.2, 1: 25.9, 2: 64.2}, "h": {0: 0.94, 1: 1.57, 2: 3.58}},
+    {"name": "2-butanone", "smiles": "CCC(C)=O", "c": {0: 7.9, 1: 36.9, 2: 209.3, 3: 29.4}, "h": {0: 1.06, 1: 2.44, 3: 2.14}},
+    {"name": "propanal", "smiles": "CCC=O", "c": {0: 6.0, 1: 37.3, 2: 203.1}, "h": {0: 1.13, 1: 2.46, 2: 9.79}},
+    {"name": "benzene", "smiles": "c1ccccc1", "c": {0: 128.4}, "h": {0: 7.36}},
+    {"name": "cyclohexane", "smiles": "C1CCCCC1", "c": {0: 26.9}, "h": {0: 1.43}},
+    {"name": "dichloromethane", "smiles": "ClCCl", "c": {1: 53.5}, "h": {1: 5.30}},
+    {"name": "chloroform", "smiles": "ClC(Cl)Cl", "c": {1: 77.2}, "h": {1: 7.26}},
+    {"name": "triethylamine", "smiles": "CCN(CC)CC", "c": {0: 11.8, 1: 46.4}, "h": {0: 1.03, 1: 2.53}},
+    {"name": "benzonitrile", "smiles": "N#Cc1ccccc1", "c": {1: 118.7, 2: 112.4, 3: 132.1, 4: 129.1, 5: 132.8}, "h": {3: 7.66, 4: 7.48, 5: 7.61}},
+    {"name": "methyl acrylate", "smiles": "C=CC(=O)OC", "c": {0: 130.6, 1: 128.3, 2: 166.5, 5: 51.5}, "h": {0: [5.82, 6.40], 1: 6.13, 5: 3.76}},
+    {"name": "thiophene", "smiles": "c1ccsc1", "c": {0: 127.2, 2: 125.4}, "h": {0: 7.12, 2: 7.33}},
+    {"name": "furan", "smiles": "c1ccoc1", "c": {0: 109.6, 2: 142.8}, "h": {0: 6.38, 2: 7.42}},
+    {"name": "pyrrole", "smiles": "c1cc[nH]c1", "c": {0: 108.2, 2: 117.9}, "h": {0: 6.24, 2: 6.74}, "x": {3: 8.1}},
+    {"name": "ethylbenzene", "smiles": "CCc1ccccc1", "c": {0: 15.6, 1: 28.9, 2: 144.2, 3: 127.9, 4: 128.4, 5: 125.7},
+     "h": {0: 1.24, 1: 2.65, 3: 7.20, 4: 7.29, 5: 7.18}},
+    {"name": "1-hexene", "smiles": "C=CCCCC", "c": {0: 114.1, 1: 139.2, 2: 33.6, 3: 31.2, 4: 22.4, 5: 14.0},
+     "h": {0: [4.93, 4.99], 1: 5.81, 2: 2.05, 3: 1.38, 4: 1.33, 5: 0.90}},
+]
+
+HOLDOUT_NOTE = (
+    "A second set the rules were never tuned on: the calibration set above shares parent compounds with the increments "
+    "(a monosubstituted benzene is where an ipso to para term comes from), so its error is optimistic and this one is the fair check."
+)
+
+HOLDOUT = [
+    {"name": "p-xylene", "smiles": "Cc1ccc(C)cc1", "c": {0: 21.0, 1: 134.7, 2: 129.0}, "h": {0: 2.30, 2: 7.05}},
+    {"name": "4-nitrotoluene", "smiles": "Cc1ccc(cc1)[N+](=O)[O-]", "c": {0: 21.6, 1: 145.9, 2: 129.8, 3: 123.5, 4: 146.2},
+     "h": {0: 2.46, 2: 7.31, 3: 8.10}},
+    {"name": "cyclopentanone", "smiles": "O=C1CCCC1", "c": {1: 219.9, 2: 38.3, 3: 23.3}, "h": {2: 2.14, 3: 1.98}},
+    {"name": "N,N-dimethylacetamide", "smiles": "CC(=O)N(C)C", "c": {0: 21.5, 1: 170.6, 4: 36.5}, "h": {0: 2.09, 4: 2.98}},
+    {"name": "tert-butyl methyl ether", "smiles": "COC(C)(C)C", "c": {0: 49.4, 2: 72.7, 3: 27.0}, "h": {0: 3.22, 3: 1.19}},
+    {"name": "ethyl benzoate", "smiles": "CCOC(=O)c1ccccc1", "c": {0: 14.3, 1: 60.9, 3: 166.6, 5: 130.6, 6: 129.5, 7: 128.3, 8: 132.8},
+     "h": {0: 1.39, 1: 4.38, 6: 8.05, 7: 7.43, 8: 7.54}},
+    {"name": "benzyl alcohol", "smiles": "OCc1ccccc1", "c": {1: 65.2, 2: 140.9, 3: 127.0, 4: 128.6, 5: 127.6},
+     "h": {1: 4.67, 3: 7.35, 4: 7.35, 5: 7.29}, "x": {0: 2.0}},
+    {"name": "1-butanol", "smiles": "CCCCO", "c": {0: 13.9, 1: 19.1, 2: 35.0, 3: 62.4}, "h": {0: 0.93, 1: 1.38, 2: 1.55, 3: 3.63}},
+    {"name": "pinacolone", "smiles": "CC(=O)C(C)(C)C", "c": {0: 24.6, 1: 213.9, 3: 44.3, 4: 26.5}, "h": {0: 2.13, 4: 1.14}},
+    {"name": "2-picoline", "smiles": "Cc1ccccn1", "c": {0: 24.5, 1: 158.3, 2: 123.3, 3: 136.3, 4: 120.8, 5: 149.2},
+     "h": {0: 2.55, 2: 7.13, 3: 7.55, 4: 7.06, 5: 8.49}},
+    {"name": "4-methoxyacetophenone", "smiles": "CC(=O)c1ccc(OC)cc1", "c": {0: 26.3, 1: 196.8, 3: 130.3, 4: 130.6, 5: 113.7, 6: 163.5, 8: 55.5},
+     "h": {0: 2.55, 4: 7.93, 5: 6.93, 8: 3.87}},
+    {"name": "cyclohexene", "smiles": "C1=CCCCC1", "c": {0: 127.3, 2: 25.3, 3: 22.9}, "h": {0: 5.67, 2: 1.99, 3: 1.61}},
+    {"name": "diethyl malonate", "smiles": "CCOC(=O)CC(=O)OCC", "c": {0: 14.0, 1: 61.5, 3: 166.8, 5: 41.6}, "h": {0: 1.28, 1: 4.20, 5: 3.36}},
+    {"name": "benzylamine", "smiles": "NCc1ccccc1", "c": {1: 46.5, 2: 143.3, 3: 127.1, 4: 128.5, 5: 126.8},
+     "h": {1: 3.85, 3: 7.30, 4: 7.32, 5: 7.24}, "x": {0: 1.5}},
+    {"name": "acetanilide", "smiles": "CC(=O)Nc1ccccc1", "c": {0: 24.5, 1: 168.5, 4: 138.0, 5: 120.0, 6: 128.9, 7: 124.3},
+     "h": {0: 2.17, 5: 7.50, 6: 7.31, 7: 7.10}, "x": {3: 7.4}},
+    {"name": "trans-cinnamic acid", "smiles": "OC(=O)/C=C/c1ccccc1", "c": {1: 172.7, 3: 117.3, 4: 147.1, 5: 134.1, 6: 128.4, 7: 129.0, 8: 130.8},
+     "h": {3: 6.46, 4: 7.80, 6: 7.56, 7: 7.41, 8: 7.42}, "x": {0: 12.0}},
+    {"name": "methyl methacrylate", "smiles": "C=C(C)C(=O)OC", "c": {0: 125.6, 1: 136.3, 2: 18.3, 3: 167.8, 6: 51.8},
+     "h": {0: [5.56, 6.10], 2: 1.95, 6: 3.75}},
+]

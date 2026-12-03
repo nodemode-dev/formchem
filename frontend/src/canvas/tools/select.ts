@@ -19,6 +19,9 @@ export const HANDLE_SLOP_PX = 8;
 export const DOUBLE_CLICK_MS = 400;
 export const NUDGE = { plain: 1, shift: 10, alt: 0.1 };
 const MARQUEE_ID = 'o_preview_marquee';
+export const OBJECT_OPEN_EVENT = 'formchem:object-open';
+export interface ObjectOpenDetail { object: Id; kind: string }
+const OPENABLE = new Set(['spectrum']);
 
 type Mode =
   | { kind: 'move'; start: ToolPointer; sel: Selection; dragging: boolean; duplicate: boolean }
@@ -207,6 +210,12 @@ export class SelectTool implements Tool {
     if (h.kind !== 'none') {
       if (dbl && (h.kind === 'atom' || h.kind === 'bond')) {
         ctx.setSelection(selectFragment(ctx.client.doc, h.frag));
+        this.mode = null;
+        return;
+      }
+      if (dbl && h.kind === 'object' && OPENABLE.has(ctx.client.doc.objects[h.object]?.kind ?? '')) {
+        ctx.setSelection(hitSelection(h));
+        document.dispatchEvent(new CustomEvent<ObjectOpenDetail>(OBJECT_OPEN_EVENT, { detail: { object: h.object, kind: ctx.client.doc.objects[h.object].kind } }));
         this.mode = null;
         return;
       }

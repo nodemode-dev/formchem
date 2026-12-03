@@ -1,0 +1,931 @@
+import '../styles/view3d.css';
+import { uploadMedia } from '../canvas/tools/image';
+import { activeConformer, conformerMolblock } from '../chem/conformer-mol';
+import { formatMeasure, measure, MEASURE_ATOMS, type MeasureKind } from '../chem/geom3d';
+import type { DocEvent, DocumentClient } from '../engine/client-api';
+import { newId, type Conformer, type FormChemDocument, type Fragment, type Id, type Model3dLabel, type Model3dObject, type Model3dStyle } from '../engine/model';
+import type { Op } from '../engine/ops';
+import { methodLabel, threeApi, untilRev, type ForceField, type ScanAnswer } from '../engine/three-api';
+import { t } from '../i18n';
+import { ApiError } from '../io/api';
+import { el, escapeHtml, overlayRoot, patchList, q, qa, setAttr, setClass, setDisabled, setHidden, setText, setTitle } from './dom';
+import { icon } from './icons';
+import { toast } from './toast';
+import { askConformers, openScan } from './view3d-dialogs';
+import { load3dmol, webglAvailable } from './view3d-lib';
+import { Scene3dViewer, type Camera3d, type Mark3d, type Source3d, type Surface3d } from './view3d-viewer';
+
+export interface View3dHost {
+  client(): DocumentClient | null;
+  selectedFragment(): Id | null;
+  onSelection(fn: () => void): () => void;
+}
+
+export interface View3dTarget { object?: Id; fragment?: Id }
+
+export type SurfaceChoice = 'none' | 'vdw' | 'sas' | 'ses';
+
+interface Mark { id: Id; kind: MeasureKind; atoms: string[]; value: number }
+
+const DISPLAYS: { key: Model3dStyle; label: string }[] = [
+  { key: 'wire', label: 'Wire' },
+  { key: 'stick', label: 'Stick' },
+  { key: 'ballstick', label: 'Ball and Stick' },
+  { key: 'spacefill', label: 'Space Filling' },
+  { key: 'cartoon', label: 'Cartoon' },
+];
+const SURFACES: { key: SurfaceChoice; label: string }[] = [
+  { key: 'none', label: 'No surface' },
+  { key: 'vdw', label: 'Van der Waals' },
+  { key: 'sas', label: 'Solvent accessible' },
+  { key: 'ses', label: 'Solvent excluded' },
+];
+const MEASURES: { key: MeasureKind; label: string }[] = [
+  { key: 'distance', label: 'Distance' },
+  { key: 'angle', label: 'Angle' },
+  { key: 'dihedral', label: 'Dihedral' },
+];
+const WRITE_DELAY_MS = 700;
+const SURFACE_OPACITY = 0.72;
+const REDUCED = '(prefers-reduced-motion: reduce)';
+
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
+const missingRoute = (e: unknown): boolean => e instanceof ApiError && (e.status === 404 || e.status === 405);
+
+function markup(): string {
+  const h = (s: string): string => escapeHtml(t(s));
+  const seg = (attr: string, items: { key: string; label: string }[]): string =>
+    items.map((i) => `<button type="button" role="radio" aria-checked="false" data-${attr}="${i.key}">${h(i.label)}</button>`).join('');
+  return `<section class="fc-v3d" role="dialog" aria-label="${h('3D View')}" hidden>
+<header class="fc-v3d-head" data-drag>
+${icon('model3d', 16)}<span class="fc-v3d-title">${h('3D View')}</span><span class="fc-v3d-source" translate="no"></span>
+<button class="fc-icon-btn is-sm" type="button" data-act="close" title="${h('Close')}" aria-label="${h('Close')}">${icon('close', 14)}</button>
+</header>
+<div class="fc-v3d-bar">
+<div class="fc-seg fc-v3d-display" role="radiogroup" aria-label="${h('Display style')}">${seg('display', DISPLAYS)}</div>
+<select class="fc-input fc-v3d-surface" aria-label="${h('Surface')}">${SURFACES.map((s) => `<option value="${s.key}">${h(s.label)}</option>`).join('')}</select>
+<button class="fc-btn fc-btn-sm fc-btn-ghost" type="button" data-act="esp" aria-pressed="false" title="${h('Colour the surface by electrostatic potential from empirical partial charges')}">${h('ESP')}</button>
+</div>
+<div class="fc-v3d-bar">
+<button class="fc-btn fc-btn-sm" type="button" data-act="build">${icon('model3d', 14)}<span>${h('Build 3D')}</span></button>
+<span class="fc-v3d-group"><button class="fc-btn fc-btn-sm" type="button" data-act="minimise">${icon('magic', 14)}<span>${h('Minimise')}</span></button><select class="fc-input fc-v3d-method" aria-label="${h('Force field')}"><option>MMFF94</option><option>MMFF94s</option><option>UFF</option></select></span>
+<button class="fc-btn fc-btn-sm" type="button" data-act="conformers">${icon('layers', 14)}<span>${h('Conformers...')}</span></button>
+<button class="fc-btn fc-btn-sm" type="button" data-act="scan">${icon('chartLine', 14)}<span>${h('Scan...')}</span></button>
+<span class="fc-v3d-spacer"></span>
+<button class="fc-icon-btn is-sm" type="button" data-act="ligand" title="${h('Focus the ligand')}" aria-label="${h('Focus the ligand')}">${icon('search', 14)}</button>
+<button class="fc-icon-btn is-sm" type="button" data-act="reset" title="${h('Reset view')}" aria-label="${h('Reset view')}">${icon('fitView', 14)}</button>
+<button class="fc-icon-btn is-sm" type="button" data-act="spin" aria-pressed="false" title="${h('Spin')}" aria-label="${h('Spin')}">${icon('orbit', 14)}</button>
+<button class="fc-icon-btn is-sm" type="button" data-act="export" title="${h('Export the 3D view')}" aria-label="${h('Export the 3D view')}">${icon('download', 14)}</button>
+</div>
+<div class="fc-v3d-main">
+<div class="fc-v3d-stage"><div class="fc-v3d-gl"></div><p class="fc-v3d-empty"></p><div class="fc-v3d-legend" hidden><span class="fc-v3d-legend-bar"></span><span class="fc-v3d-legend-text"></span></div></div>
+<aside class="fc-v3d-side">
+<div class="fc-v3d-sec"><div class="fc-v3d-sec-head">${h('Conformers')}</div><ol class="fc-v3d-confs" aria-label="${h('Conformers')}"></ol><p class="fc-v3d-hint" data-hint="confs"></p></div>
+<div class="fc-v3d-sec"><div class="fc-v3d-sec-head">${h('Measure')}<span class="fc-seg fc-v3d-measure" role="radiogroup" aria-label="${h('Measure')}">${seg('measure', MEASURES)}</span></div><ul class="fc-v3d-marks" aria-label="${h('Measurements')}"></ul><p class="fc-v3d-hint" data-hint="marks"></p></div>
+</aside>
+</div>
+<footer class="fc-v3d-status" aria-live="polite"></footer>
+</section>`;
+}
+
+const exportMenu = (): string => `<div class="fc-v3d-menu" role="menu" hidden>
+<button type="button" role="menuitem" data-exp="png">${escapeHtml(t('PNG Image'))}</button>
+<button type="button" role="menuitem" data-exp="png-clear">${escapeHtml(t('PNG Image, Transparent'))}</button>
+<button type="button" role="menuitem" data-exp="glb">${escapeHtml(t('glTF Binary (.glb)'))}</button>
+</div>`;
+
+export type ExportKind = 'png' | 'png-clear' | 'glb';
+
+export class View3dPanel {
+  readonly root: HTMLElement;
+  private readonly gl: HTMLElement;
+  private readonly empty: HTMLElement;
+  private readonly status: HTMLElement;
+  private readonly source: HTMLElement;
+  private readonly confs: HTMLElement;
+  private readonly marksList: HTMLElement;
+  private readonly surfaceSel: HTMLSelectElement;
+  private readonly methodSel: HTMLSelectElement;
+  private readonly legend: HTMLElement;
+  private readonly menu: HTMLElement;
+  private host: View3dHost | null = null;
+  private viewer: Scene3dViewer | null = null;
+  private starting: Promise<Scene3dViewer | null> | null = null;
+  private client: DocumentClient | null = null;
+  private clientOff: (() => void) | null = null;
+  private selOff: (() => void) | null = null;
+  private object: Id | null = null;
+  private fragment: Id | null = null;
+  private local: { src: Source3d; name: string; n: number } | null = null;
+  private localSeq = 0;
+  private loadedKey = '';
+  private loadTicket = 0;
+  private display: Model3dStyle = 'ballstick';
+  private surface: SurfaceChoice = 'none';
+  private esp = false;
+  private espRun = 0;
+  private espText = '';
+  private measureKind: MeasureKind = 'distance';
+  private picked: number[] = [];
+  private lastPicked: number[] = [];
+  private marks = new Map<string, Mark[]>();
+  private spinning = false;
+  private userMoved = false;
+  private writeTimer: number | undefined;
+  private writing = false;
+  private syncQueued = false;
+  private busy = '';
+  private engine = '';
+  private readonly ids = new WeakMap<Conformer, number>();
+  private idSeq = 0;
+  readonly reduced = window.matchMedia(REDUCED);
+
+  constructor() {
+    this.root = el(markup());
+    this.gl = q(this.root, '.fc-v3d-gl');
+    this.empty = q(this.root, '.fc-v3d-empty');
+    this.status = q(this.root, '.fc-v3d-status');
+    this.source = q(this.root, '.fc-v3d-source');
+    this.confs = q(this.root, '.fc-v3d-confs');
+    this.marksList = q(this.root, '.fc-v3d-marks');
+    this.surfaceSel = q<HTMLSelectElement>(this.root, '.fc-v3d-surface');
+    this.methodSel = q<HTMLSelectElement>(this.root, '.fc-v3d-method');
+    this.legend = q(this.root, '.fc-v3d-legend');
+    this.menu = el(exportMenu());
+    this.root.appendChild(this.menu);
+    overlayRoot().appendChild(this.root);
+    this.wire();
+    this.paintControls();
+  }
+
+  get isOpen(): boolean { return !this.root.hidden; }
+  get boundObject(): Id | null { return this.object; }
+
+  private wire(): void {
+    const r = this.root;
+    r.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act],[data-display],[data-measure],[data-exp]');
+      if (!b || (b as HTMLButtonElement).disabled) return;
+      if (b.dataset.display) this.setDisplay(b.dataset.display as Model3dStyle);
+      else if (b.dataset.measure) this.setMeasure(b.dataset.measure as MeasureKind);
+      else if (b.dataset.exp) { this.toggleMenu(false); void this.exportAs(b.dataset.exp as ExportKind); }
+      else this.act(b.dataset.act ?? '');
+    });
+    this.surfaceSel.addEventListener('change', () => this.setSurface(this.surfaceSel.value as SurfaceChoice));
+    this.root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      if (!this.menu.hidden) this.toggleMenu(false);
+      else if (this.picked.length) this.pick(-1);
+      else this.close();
+    });
+    this.gl.addEventListener('pointerdown', () => { this.userMoved = true; });
+    this.gl.addEventListener('wheel', () => { this.userMoved = true; }, { passive: true });
+    this.confs.addEventListener('click', (e) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>('[data-key]');
+      if (row?.dataset.key) void this.showConformer(row.dataset.key);
+    });
+    this.marksList.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-del]');
+      if (b?.dataset.del) this.removeMark(b.dataset.del);
+    });
+    this.dragging();
+    const stage = q(this.root, '.fc-v3d-stage');
+    new ResizeObserver(() => { if (this.isOpen && stage.clientWidth > 0 && stage.clientHeight > 0) this.viewer?.resize(); }).observe(stage);
+    const bg = (): void => this.viewer?.setBackground(getComputedStyle(q(this.root, '.fc-v3d-stage')).backgroundColor);
+    new MutationObserver(() => requestAnimationFrame(bg)).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme', 'data-oled'] });
+    this.reduced.addEventListener('change', () => { if (this.reduced.matches) this.setSpin(false); this.paintControls(); });
+    document.addEventListener('pointerdown', (e) => { if (!this.menu.hidden && !this.menu.contains(e.target as Node) && !(e.target as HTMLElement).closest('[data-act="export"]')) this.toggleMenu(false); });
+  }
+
+  private dragging(): void {
+    const head = q(this.root, '[data-drag]');
+    let start: { x: number; y: number; l: number; t: number } | null = null;
+    head.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      const box = this.root.getBoundingClientRect();
+      start = { x: e.clientX, y: e.clientY, l: box.left, t: box.top };
+      head.setPointerCapture(e.pointerId);
+    });
+    head.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const w = this.root.offsetWidth;
+      const l = Math.min(window.innerWidth - 80, Math.max(80 - w, start.l + e.clientX - start.x));
+      const tp = Math.min(window.innerHeight - 40, Math.max(0, start.t + e.clientY - start.y));
+      this.root.style.left = `${Math.round(l)}px`;
+      this.root.style.top = `${Math.round(tp)}px`;
+      this.root.style.right = 'auto';
+    });
+    const end = (): void => { start = null; };
+    head.addEventListener('pointerup', end);
+    head.addEventListener('pointercancel', end);
+  }
+
+  async open(host: View3dHost, target: View3dTarget = {}): Promise<Scene3dViewer | null> {
+    this.host = host;
+    this.selOff?.();
+    this.selOff = host.onSelection(() => this.followSelection());
+    this.bind(host.client(), target.object ?? null, target.fragment ?? (target.object ? null : host.selectedFragment()));
+    setHidden(this.root, false);
+    const v = await this.start();
+    this.queueSync();
+    return v;
+  }
+
+  close(): void {
+    this.flushWrite();
+    this.setSpin(false);
+    setHidden(this.root, true);
+    this.toggleMenu(false);
+    this.selOff?.();
+    this.selOff = null;
+  }
+
+  private start(): Promise<Scene3dViewer | null> {
+    if (this.viewer) return Promise.resolve(this.viewer);
+    if (!webglAvailable()) {
+      this.setEmpty(t('3D needs WebGL, which this window does not offer.'));
+      return Promise.resolve(null);
+    }
+    this.setEmpty(t('Loading the 3D viewer...'));
+    this.starting ??= load3dmol().then((lib) => {
+      const v = new Scene3dViewer(this.gl, lib, { pick: (i) => this.pick(i), view: () => this.viewChanged() });
+      v.setBackground(getComputedStyle(q(this.root, '.fc-v3d-stage')).backgroundColor);
+      this.viewer = v;
+      return v;
+    }).catch((e: unknown) => {
+      this.starting = null;
+      this.setEmpty(`${t('The 3D viewer could not load')}: ${errText(e)}`);
+      return null;
+    });
+    return this.starting;
+  }
+
+  private bind(client: DocumentClient | null, object: Id | null, fragment: Id | null): void {
+    if (client !== this.client) {
+      this.flushWrite();
+      this.clientOff?.();
+      this.client = client;
+      this.clientOff = client ? client.on((e: DocEvent) => { if (e.type === 'tx' || e.type === 'reset') this.queueSync(); }) : null;
+    }
+    if (object !== this.object) this.flushWrite();
+    if (object !== this.object || fragment !== this.fragment) this.say('');
+    this.object = object;
+    if (object && client) {
+      const o = client.doc.objects[object];
+      if (o?.kind === 'model3d') {
+        const src = o.source as { fragment?: Id };
+        fragment = src.fragment ?? null;
+        this.display = o.display ?? this.display;
+        this.surface = o.surface?.kind ?? 'none';
+        this.esp = o.surface?.color === 'esp';
+      }
+    }
+    this.fragment = fragment;
+    this.picked = [];
+    this.local = null;
+  }
+
+  async showLocal(host: View3dHost, text: string, format: 'pdb' | 'cif' | 'sdf' | 'mol', name: string): Promise<Scene3dViewer | null> {
+    const v = await this.open(host, {});
+    this.bind(this.client, null, null);
+    this.local = { src: { kind: 'structure', text, format }, name, n: ++this.localSeq };
+    this.queueSync();
+    return v;
+  }
+
+  bindTo(target: View3dTarget): void {
+    if (!this.host) return;
+    this.bind(this.host.client(), target.object ?? null, target.fragment ?? null);
+    this.queueSync();
+  }
+
+  private followSelection(): void {
+    if (!this.isOpen || this.object || this.local || !this.host) return;
+    const client = this.host.client();
+    const f = this.host.selectedFragment();
+    if (client === this.client && (!f || f === this.fragment)) return;
+    this.bind(client, null, f ?? (client === this.client ? this.fragment : null));
+    this.queueSync();
+  }
+
+  private queueSync(): void {
+    if (this.syncQueued) return;
+    this.syncQueued = true;
+    requestAnimationFrame(() => { this.syncQueued = false; void this.sync(); });
+  }
+
+  private modelObject(): Model3dObject | null {
+    const o = this.object && this.client ? this.client.doc.objects[this.object] : null;
+    return o?.kind === 'model3d' ? o : null;
+  }
+
+  private frag(): Fragment | null {
+    const o = this.fragment && this.client ? this.client.doc.objects[this.fragment] : null;
+    return o?.kind === 'fragment' ? o : null;
+  }
+
+  private confKey(c: Conformer | null): string {
+    if (!c) return 'none';
+    let n = this.ids.get(c);
+    if (n === undefined) { n = ++this.idSeq; this.ids.set(c, n); }
+    return `${c.id}#${n}`;
+  }
+
+  private async sync(): Promise<void> {
+    if (!this.isOpen) return;
+    if (this.object && !this.modelObject()) { this.bind(this.client, null, this.fragment); }
+    this.paintControls();
+    this.paintConformers();
+    const v = this.viewer;
+    if (!v || (!this.client && !this.local)) {
+      if (!this.client) this.setEmpty(t('Open a drawing and select a structure to see it in 3D.'));
+      return;
+    }
+    if (this.local) {
+      const key = `l:${this.local.n}`;
+      setText(this.source, this.local.name);
+      if (key !== this.loadedKey) {
+        v.load(this.local.src, 'cartoon');
+        this.loadedKey = key;
+        this.setEmpty('');
+        this.display = 'cartoon';
+        v.setDisplay(this.display);
+        this.applyObject(null, true);
+        void this.applySurface();
+        this.paintMarks();
+      }
+      return;
+    }
+    const client = this.client;
+    if (!client) return;
+    const obj = this.modelObject();
+    const media = obj && 'media' in obj.source ? obj.source : null;
+    const frag = this.frag();
+    const conf = frag ? activeConformer(frag) : null;
+    const key = media ? `m:${media.media}` : frag ? `f:${frag.id}:${this.confKey(conf)}` : '';
+    setText(this.source, media ? client.doc.media?.[media.media]?.name ?? media.format.toUpperCase() : frag ? frag.name ?? client.derived?.fragments[frag.id]?.formula ?? '' : '');
+    if (!key || (frag && !conf)) {
+      this.loadedKey = '';
+      this.setEmpty(frag ? t('No 3D coordinates yet: Build 3D makes a conformer from the drawing.') : t('Select a structure on the page to see it in 3D.'));
+      return;
+    }
+    if (key === this.loadedKey) { this.applyObject(obj, false); return; }
+    const ticket = ++this.loadTicket;
+    let src: Source3d;
+    try {
+      src = media ? { kind: 'structure', text: await threeApi.mediaText(client.id, media.media), format: media.format } : await this.molSource(client, frag as Fragment, conf as Conformer);
+    } catch (e) {
+      if (ticket === this.loadTicket) this.setEmpty(`${t('Could not read the 3D structure')}: ${errText(e)}`);
+      return;
+    }
+    if (ticket !== this.loadTicket || client !== this.client) return;
+    const sameFragment = this.loadedKey.startsWith(`f:${frag?.id ?? ''}:`) && !!frag;
+    const cam = sameFragment ? v.camera() : null;
+    v.load(src, this.display);
+    this.loadedKey = key;
+    this.setEmpty('');
+    if (cam) v.setCamera(cam);
+    this.applyObject(obj, !cam);
+    void this.applySurface();
+    this.paintMarks();
+  }
+
+  private async molSource(client: DocumentClient, frag: Fragment, conf: Conformer): Promise<Source3d> {
+    try {
+      const a = await threeApi.molblock(client.id, frag.id, { conformer: conf.id });
+      if (a.text) return { kind: 'mol', text: a.text, atoms: a.atoms };
+    } catch (e) {
+      if (!missingRoute(e) && !(e instanceof TypeError)) throw e;
+    }
+    const local = conformerMolblock(frag, conf);
+    if (!local) throw new Error(t('This conformer cannot be written as a molfile'));
+    return { kind: 'mol', text: local.text, atoms: local.atoms };
+  }
+
+  private applyObject(obj: Model3dObject | null, fresh: boolean): void {
+    const v = this.viewer;
+    if (!v) return;
+    if (obj) {
+      const mine = this.writeTimer !== undefined || this.writing;
+      const d = obj.display ?? (v.isStructure ? 'cartoon' : 'ballstick');
+      if (!mine && d !== this.display) { this.display = d; v.setDisplay(d); }
+      const s = obj.surface?.kind ?? 'none';
+      const esp = obj.surface?.color === 'esp';
+      if (!mine && (s !== this.surface || esp !== this.esp)) { this.surface = s; this.esp = esp; void this.applySurface(); }
+      if (!this.userMoved && obj.camera) v.setCamera({ matrix: obj.camera.matrix, zoom: obj.camera.zoom ?? v.camera().zoom });
+      else if (fresh && obj.focus?.ligand) v.focusLigand(obj.focus.ligand);
+      this.marks.set(this.markScope(), (obj.labels ?? []).map((l) => ({ id: l.id, kind: l.kind, atoms: l.atoms, value: l.value ?? 0 })));
+      this.paintMarks();
+      if (!obj.snapshot && !this.writing) this.scheduleWrite();
+    } else if (fresh && v.isStructure) {
+      if (this.display !== 'cartoon' && !this.userMoved) { this.display = 'cartoon'; v.setDisplay('cartoon'); }
+      v.focusLigand();
+    }
+    this.paintControls();
+  }
+
+  private setEmpty(text: string): void {
+    setText(this.empty, text);
+    setHidden(this.empty, !text);
+    setClass(this.gl, 'is-blank', !!text);
+  }
+
+  private paintControls(): void {
+    const v = this.viewer;
+    const frag = this.frag();
+    const loaded = !!this.loadedKey && !!v;
+    const structure = !!v?.isStructure && loaded;
+    for (const b of qa<HTMLButtonElement>(this.root, '[data-display]')) {
+      const on = b.dataset.display === this.display;
+      setAttr(b, 'aria-checked', on ? 'true' : 'false');
+      setClass(b, 'is-on', on);
+      setDisabled(b, !loaded || (b.dataset.display === 'cartoon' && !structure));
+    }
+    for (const b of qa<HTMLButtonElement>(this.root, '[data-measure]')) {
+      const on = b.dataset.measure === this.measureKind;
+      setAttr(b, 'aria-checked', on ? 'true' : 'false');
+      setClass(b, 'is-on', on);
+      setDisabled(b, !loaded);
+    }
+    if (this.surfaceSel.value !== this.surface) this.surfaceSel.value = this.surface;
+    setDisabled(this.surfaceSel, !loaded);
+    const espBtn = q<HTMLButtonElement>(this.root, '[data-act="esp"]');
+    setAttr(espBtn, 'aria-pressed', this.esp ? 'true' : 'false');
+    setClass(espBtn, 'is-on', this.esp);
+    setDisabled(espBtn, !loaded || structure || this.surface === 'none');
+    const working = !!this.busy;
+    const byId = (a: string): HTMLButtonElement => q<HTMLButtonElement>(this.root, `[data-act="${a}"]`);
+    setDisabled(byId('build'), working || !frag);
+    setDisabled(byId('minimise'), working || !frag);
+    setDisabled(this.methodSel, working || !frag);
+    setDisabled(byId('conformers'), working || !frag);
+    setDisabled(byId('scan'), working || !frag || !loaded);
+    setDisabled(byId('ligand'), !structure || !v?.ligands().length);
+    setDisabled(byId('reset'), !loaded);
+    setDisabled(byId('export'), !loaded);
+    const spin = byId('spin');
+    setDisabled(spin, !loaded || this.reduced.matches);
+    setTitle(spin, this.reduced.matches ? t('Spin is off: the system asks for reduced motion') : t('Spin'));
+    setAttr(spin, 'aria-pressed', this.spinning ? 'true' : 'false');
+    setClass(spin, 'is-on', this.spinning);
+  }
+
+  private paintConformers(): void {
+    const frag = this.frag();
+    const list = frag?.conformers ?? [];
+    const active = frag ? activeConformer(frag)?.id : undefined;
+    const lowest = Math.min(...list.map((c) => c.energy ?? Infinity));
+    const update = (n: HTMLElement, { c, i }: { c: Conformer; i: number }): void => {
+      setText(q(n, '.fc-v3d-conf-n'), String(i + 1));
+      const rel = c.energy !== undefined && Number.isFinite(lowest) ? c.energy - lowest : null;
+      setText(q(n, '.fc-v3d-conf-e'), rel === null ? '' : `${rel.toFixed(2)} kcal/mol`);
+      setText(q(n, '.fc-v3d-conf-m'), c.method ?? '');
+      const energy = c.energy !== undefined ? c.energy.toFixed(3) : null, how = methodLabel(c.method ?? '', this.engine);
+      setTitle(n, energy === null ? c.method ?? '' : c.converged === false ? t(`${energy} kcal/mol, ${how}, not converged`) : `${energy} kcal/mol, ${how}`);
+      setClass(n, 'is-active', c.id === active);
+      setAttr(n, 'aria-current', c.id === active ? 'true' : null);
+    };
+    patchList(this.confs, list.map((c, i) => ({ c, i })), {
+      key: ({ c }) => c.id,
+      create: (item) => {
+        const n = el(`<li role="button" tabindex="0"><span class="fc-v3d-conf-n" translate="no"></span><span class="fc-v3d-conf-e" translate="no"></span><span class="fc-v3d-conf-m" translate="no"></span></li>`);
+        update(n, item);
+        return n;
+      },
+      update,
+    });
+    const hint = q(this.root, '[data-hint="confs"]');
+    setText(hint, !frag ? (this.modelObject() ? t('A PDB or CIF model has no conformers.') : '') : list.length ? t('Energies relative to the lowest; click one to show it.') : t('Build 3D or Conformers... fill this list.'));
+  }
+
+  private markScope(): string { return this.object ?? `f:${this.fragment ?? ''}`; }
+
+  private currentMarks(): Mark[] { return this.marks.get(this.markScope()) ?? []; }
+
+  private paintMarks(): void {
+    const v = this.viewer;
+    const marks = this.currentMarks();
+    const usable = v ? marks.map((m) => ({ m, idx: m.atoms.map((a) => v.indexOf(a)) })).filter((x) => x.idx.every((i) => i >= 0)) : [];
+    v?.setMarks(usable.map(({ m, idx }): Mark3d => ({ id: m.id, atoms: idx, text: formatMeasure(m.kind, m.value) })));
+    const update = (n: HTMLElement, { m, idx }: { m: Mark; idx: number[] }): void => {
+      setText(q(n, '.fc-v3d-mark-atoms'), idx.map((i) => v?.atomName(i) ?? '?').join('-'));
+      setText(q(n, '.fc-v3d-mark-v'), formatMeasure(m.kind, m.value));
+    };
+    patchList(this.marksList, usable, {
+      key: ({ m }) => m.id,
+      create: (item) => {
+        const n = el(`<li><span class="fc-v3d-mark-atoms" translate="no"></span><b class="fc-v3d-mark-v" translate="no"></b><button class="fc-icon-btn is-xs" type="button" data-del="${escapeHtml(item.m.id)}" title="${escapeHtml(t('Remove'))}" aria-label="${escapeHtml(t('Remove'))}">${icon('close', 12)}</button></li>`);
+        update(n, item);
+        return n;
+      },
+      update,
+    });
+    const need = MEASURE_ATOMS[this.measureKind];
+    const hint = this.picked.length
+      ? t(`Picked ${this.picked.length} / ${need}: ${this.picked.map((i) => v?.atomName(i) ?? '?').join('-')}`)
+      : t(`Click ${need} atoms to measure`);
+    setText(q(this.root, '[data-hint="marks"]'), hint);
+  }
+
+  private act(a: string): void {
+    switch (a) {
+      case 'close': this.close(); break;
+      case 'build': void this.build(); break;
+      case 'minimise': void this.minimise(); break;
+      case 'conformers': void this.conformers(); break;
+      case 'scan': this.scan(); break;
+      case 'ligand': this.viewer?.focusLigand(); this.userMoved = true; this.viewChanged(); break;
+      case 'reset': this.viewer?.reset(); this.userMoved = true; this.viewChanged(); break;
+      case 'spin': this.setSpin(!this.spinning); break;
+      case 'esp': this.setEsp(!this.esp); break;
+      case 'export': this.toggleMenu(this.menu.hidden !== false); break;
+    }
+  }
+
+  private toggleMenu(on: boolean): void {
+    if (on) {
+      const b = q(this.root, '[data-act="export"]').getBoundingClientRect();
+      const r = this.root.getBoundingClientRect();
+      this.menu.style.left = `${Math.round(b.right - r.left - 200)}px`;
+      this.menu.style.top = `${Math.round(b.bottom - r.top + 4)}px`;
+    }
+    setHidden(this.menu, !on);
+  }
+
+  setDisplay(d: Model3dStyle): void {
+    if (d === this.display) return;
+    this.display = d;
+    this.viewer?.setDisplay(d);
+    this.paintControls();
+    this.scheduleWrite();
+  }
+
+  setSurface(s: SurfaceChoice): void {
+    if (s === this.surface) return;
+    this.surface = s;
+    this.paintControls();
+    void this.applySurface();
+    this.scheduleWrite();
+  }
+
+  setEsp(on: boolean): void {
+    if (on === this.esp) return;
+    this.esp = on;
+    if (on && this.surface === 'none') this.surface = 'vdw';
+    this.paintControls();
+    void this.applySurface();
+    this.scheduleWrite();
+  }
+
+  setMeasure(k: MeasureKind): void {
+    this.measureKind = k;
+    this.picked = this.picked.slice(-MEASURE_ATOMS[k]).slice(0, MEASURE_ATOMS[k] - 1);
+    this.viewer?.setPicked(this.picked);
+    this.paintControls();
+    this.paintMarks();
+  }
+
+  setSpin(on: boolean): void {
+    const next = on && !this.reduced.matches && !!this.loadedKey;
+    if (next === this.spinning) return;
+    this.spinning = next;
+    this.viewer?.setSpin(next);
+    this.paintControls();
+    if (!next) this.viewChanged();
+  }
+
+  private async applySurface(): Promise<void> {
+    const v = this.viewer;
+    if (!v) return;
+    const run = ++this.espRun;
+    const kind = this.surface;
+    if (kind === 'none') { setHidden(this.legend, true); await v.setSurface(null); return; }
+    let charges: (number | null)[] | null = null;
+    if (this.esp && !v.isStructure && this.client && this.fragment) {
+      try {
+        const c = await threeApi.charges(this.client.id, this.fragment);
+        if (run !== this.espRun) return;
+        const src = v.source;
+        charges = src?.kind === 'mol' ? src.atoms.map((a) => {
+          const m = /^(.*):h(\d+)$/.exec(a.id);
+          return m ? c.h[m[1]]?.[Number(m[2])] ?? null : c.charges[a.id] ?? null;
+        }) : null;
+        const lo = Math.min(...(charges ?? []).map((x) => x ?? 0)), hi = Math.max(...(charges ?? []).map((x) => x ?? 0));
+        this.espText = t(`ESP (${c.label}): ${methodLabel(c.method, c.engine)}, red ${lo.toFixed(2)} e to blue +${hi.toFixed(2)} e`);
+      } catch (e) {
+        if (run !== this.espRun) return;
+        this.say(`${t('Partial charges unavailable')}: ${errText(e)}`);
+      }
+    }
+    setText(q(this.legend, '.fc-v3d-legend-text'), charges ? this.espText : '');
+    setHidden(this.legend, !charges);
+    const spec: Surface3d = { kind, color: charges ? 'esp' : 'uniform', opacity: SURFACE_OPACITY };
+    await v.setSurface(spec, charges);
+  }
+
+  private pick(index: number): void {
+    const v = this.viewer;
+    if (!v) return;
+    if (index < 0) { this.picked = []; v.setPicked([]); this.paintMarks(); return; }
+    const need = MEASURE_ATOMS[this.measureKind];
+    const at = this.picked.indexOf(index);
+    if (at >= 0) this.picked.splice(at, 1);
+    else this.picked.push(index);
+    if (this.picked.length >= need) {
+      const idx = this.picked.slice(0, need);
+      const atoms = v.atoms();
+      const m = measure(idx.map((i) => atoms[i]));
+      if (m) {
+        const mark: Mark = { id: newId('k'), kind: m.kind, atoms: idx.map((i) => v.atomId(i)), value: Math.round(m.value * 1000) / 1000 };
+        this.marks.set(this.markScope(), [...this.currentMarks(), mark]);
+        const names = idx.map((i) => v.atomName(i)).join('-'), shown = formatMeasure(m.kind, m.value);
+        this.say(m.kind === 'distance' ? t(`Distance ${names}: ${shown}`) : m.kind === 'angle' ? t(`Angle ${names}: ${shown}`) : t(`Dihedral ${names}: ${shown}`));
+        this.scheduleWrite();
+      }
+      this.lastPicked = idx;
+      this.picked = [];
+    }
+    v.setPicked(this.picked);
+    this.paintMarks();
+  }
+
+  private removeMark(id: string): void {
+    this.marks.set(this.markScope(), this.currentMarks().filter((m) => m.id !== id));
+    this.paintMarks();
+    this.scheduleWrite();
+  }
+
+  measureAtoms(kind: MeasureKind, atoms: string[]): Mark | null {
+    const v = this.viewer;
+    if (!v) return null;
+    const idx = atoms.map((a) => v.indexOf(a));
+    if (idx.some((i) => i < 0) || idx.length !== MEASURE_ATOMS[kind]) return null;
+    const m = measure(idx.map((i) => v.atoms()[i]));
+    if (!m) return null;
+    const mark: Mark = { id: newId('k'), kind: m.kind, atoms, value: Math.round(m.value * 1000) / 1000 };
+    this.marks.set(this.markScope(), [...this.currentMarks(), mark]);
+    this.paintMarks();
+    this.scheduleWrite();
+    return mark;
+  }
+
+  marksNow(): { kind: MeasureKind; atoms: string[]; value: number }[] {
+    return this.currentMarks().map((m) => ({ kind: m.kind, atoms: m.atoms, value: m.value }));
+  }
+
+  private say(text: string): void { setText(this.status, text); }
+
+  private async engineRun<T>(label: string, fn: (client: DocumentClient, frag: Id) => Promise<T & { rev: number }>, done: (a: T) => string): Promise<T | null> {
+    const client = this.client, frag = this.fragment;
+    if (!client || !frag || this.busy) return null;
+    this.busy = label;
+    this.paintControls();
+    this.say(`${t(label)}...`);
+    try {
+      const a = await fn(client, frag);
+      await untilRev(client, a.rev);
+      this.say(done(a));
+      this.queueSync();
+      return a;
+    } catch (e) {
+      this.say(`${t(label)}: ${missingRoute(e) ? t('the engine has no 3D routes yet') : errText(e)}`);
+      return null;
+    } finally {
+      this.busy = '';
+      this.paintControls();
+    }
+  }
+
+  private method(): ForceField { return this.methodSel.value as ForceField; }
+
+  async build(): Promise<boolean> {
+    const a = await this.engineRun('Build 3D', (c, f) => threeApi.build(c.id, f, { minimise: true, method: this.method() }), (a) => {
+      this.engine = a.engine || this.engine;
+      const e = a.conformer?.energy;
+      return [t(`Built: ${methodLabel(a.method, a.engine)}`), e !== null && e !== undefined ? `${e.toFixed(2)} kcal/mol` : '', ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
+    });
+    return !!a;
+  }
+
+  async minimise(): Promise<boolean> {
+    const a = await this.engineRun('Minimise', (c, f) => threeApi.minimise(c.id, f, { method: this.method() }), (a) => {
+      this.engine = a.engine || this.engine;
+      const r = a.report;
+      const e = r && r.before !== null && r.after !== null ? `${r.before.toFixed(2)} → ${r.after.toFixed(2)} kcal/mol` : '';
+      return [t(`Minimised: ${methodLabel(r?.method ?? this.method(), a.engine)}`), e, r?.converged === false ? t('not converged') : '', ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
+    });
+    return !!a;
+  }
+
+  async conformers(opts?: { n: number; window: number; method: ForceField }): Promise<boolean> {
+    if (!this.fragment) return false;
+    const ask = opts ?? await askConformers(this.method());
+    if (!ask) return false;
+    const a = await this.engineRun('Conformers', (c, f) => threeApi.conformers(c.id, f, { n: ask.n, window: ask.window, method: ask.method }), (a) => {
+      this.engine = a.engine || this.engine;
+      const kept = a.embedded !== null ? t(`${a.conformers.length} conformers kept of ${a.embedded}`) : t(`${a.conformers.length} conformers kept`);
+      return [kept, methodLabel(a.method, a.engine), ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
+    });
+    return !!a;
+  }
+
+  scanAtoms(): string[] | null {
+    const v = this.viewer;
+    if (!v) return null;
+    if (this.picked.length === 4) return this.picked.map((i) => v.atomId(i));
+    if (this.lastPicked.length === 4) return this.lastPicked.map((i) => v.atomId(i));
+    const d = [...this.currentMarks()].reverse().find((m) => m.kind === 'dihedral');
+    return d ? d.atoms : null;
+  }
+
+  scan(): void {
+    const v = this.viewer, client = this.client, frag = this.fragment;
+    if (!v || !client || !frag) return;
+    const atoms = this.scanAtoms();
+    if (!atoms) {
+      this.setMeasure('dihedral');
+      this.say(t('Pick four bonded atoms in a row (a dihedral), then Scan.'));
+      return;
+    }
+    const names = atoms.map((a) => v.atomName(v.indexOf(a))).join('-');
+    openScan({
+      atoms: t(`Dihedral ${names}`),
+      method: this.method(),
+      run: async (ask, signal) => {
+        const a = await threeApi.scan(client.id, frag, atoms, { start: ask.start, end: ask.end, step: ask.step, method: ask.method, store: ask.store }, signal);
+        if (a.changed) await untilRev(client, a.rev);
+        this.engine = a.engine || this.engine;
+        return a;
+      },
+      show: (i: number, a: ScanAnswer) => {
+        const f = this.frag();
+        const c = a.changed ? f?.conformers?.[i] : undefined;
+        if (c) void this.showConformer(c.id);
+        else this.say(t('Tick Keep each point as a conformer to view the geometries.'));
+      },
+    });
+  }
+
+  async showConformer(id: Id): Promise<void> {
+    const client = this.client, frag = this.frag();
+    if (!client || !frag || frag.conformer === id || (!frag.conformer && frag.conformers?.[0]?.id === id)) return;
+    try {
+      const a = await threeApi.active(client.id, frag.id, id);
+      await untilRev(client, a.rev);
+    } catch (e) {
+      if (!missingRoute(e)) { this.say(errText(e)); return; }
+      client.commit(t('Show conformer'), [{ op: 'set', path: ['objects', frag.id, 'conformer'], value: id }]);
+    }
+    this.queueSync();
+  }
+
+  png(transparent: boolean): string | null {
+    return this.viewer && this.loadedKey ? this.viewer.png(transparent) : null;
+  }
+
+  scene(): ReturnType<Scene3dViewer['scene']> | null {
+    return this.viewer && this.loadedKey ? this.viewer.scene() : null;
+  }
+
+  title(): string {
+    const name = this.source.textContent ?? '';
+    return name.replace(/\.(pdb|ent|cif|mmcif|sdf|mol)$/i, '') || this.client?.doc.title || 'Molecule';
+  }
+
+  exporter: ((kind: ExportKind) => Promise<void>) | null = null;
+
+  private async exportAs(kind: ExportKind): Promise<void> {
+    if (this.exporter) await this.exporter(kind);
+  }
+
+  private viewChanged(): void {
+    if (!this.userMoved || this.spinning) return;
+    this.scheduleWrite();
+  }
+
+  private scheduleWrite(): void {
+    if (!this.object) return;
+    window.clearTimeout(this.writeTimer);
+    this.writeTimer = window.setTimeout(() => { this.writeTimer = undefined; void this.writeBack(); }, WRITE_DELAY_MS);
+  }
+
+  private flushWrite(): void {
+    if (this.writeTimer === undefined) return;
+    window.clearTimeout(this.writeTimer);
+    this.writeTimer = undefined;
+    void this.writeBack();
+  }
+
+  private async writeBack(): Promise<void> {
+    const v = this.viewer, client = this.client, oid = this.object;
+    const obj = this.modelObject();
+    if (!v || !client || !oid || !obj || !this.loadedKey || this.writing) return;
+    this.writing = true;
+    try {
+      const blob = await trimmedPng(v.png(true));
+      const sent = await uploadMedia(client.id, new File([blob], `${oid}-snapshot.png`, { type: 'image/png' }));
+      if (this.client !== client || this.object !== oid) return;
+      await preload(`/api/documents/${encodeURIComponent(client.id)}/media/${encodeURIComponent(sent.id)}`);
+      const now = this.modelObject();
+      if (!now) return;
+      client.commit(t('Update 3D view'), model3dViewOps(client.doc, now, {
+        snapshot: { id: sent.id, media: sent.media },
+        camera: v.camera(),
+        display: this.display,
+        surface: this.surface === 'none' ? undefined : { kind: this.surface, color: this.esp ? 'esp' : 'uniform', opacity: SURFACE_OPACITY },
+        labels: this.currentMarks().map((m): Model3dLabel => ({ id: m.id, kind: m.kind, atoms: m.atoms, value: m.value })),
+      }), { coalesce: `model3d-view:${oid}` });
+    } catch (e) {
+      this.say(`${t('Could not update the page snapshot')}: ${errText(e)}`);
+    } finally {
+      this.writing = false;
+      this.userMoved = false;
+    }
+  }
+}
+
+async function trimmedPng(uri: string, pad = 0.06): Promise<Blob> {
+  const img = new Image();
+  img.src = uri;
+  await img.decode();
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g) return (await fetch(uri)).blob();
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3] < 8) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < 0) return (await fetch(uri)).blob();
+  const p = Math.round(Math.max(x1 - x0, y1 - y0) * pad);
+  const cx = Math.max(0, x0 - p), cy = Math.max(0, y0 - p);
+  const cw = Math.min(w, x1 + p + 1) - cx, ch = Math.min(h, y1 + p + 1) - cy;
+  const out = document.createElement('canvas');
+  out.width = cw;
+  out.height = ch;
+  out.getContext('2d')?.drawImage(c, cx, cy, cw, ch, 0, 0, cw, ch);
+  return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encoding failed'))), 'image/png'));
+}
+
+function preload(url: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { void img.decode?.().catch(() => undefined).then(() => resolve()); };
+    img.onerror = () => resolve();
+    img.src = url;
+  });
+}
+
+export interface ViewState {
+  snapshot: { id: Id; media: { name: string; mime: string; bytes: number; w?: number; h?: number; sha256?: string } };
+  camera: Camera3d;
+  display: Model3dStyle;
+  surface: Model3dObject['surface'];
+  labels: Model3dLabel[];
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+function mediaInUse(doc: FormChemDocument, media: Id, except: Id): boolean {
+  for (const o of Object.values(doc.objects)) {
+    if (o.id === except) continue;
+    if ((o.kind === 'image' && o.media === media) || (o.kind === 'model3d' && (o.snapshot === media || ('media' in o.source && o.source.media === media)))) return true;
+  }
+  return false;
+}
+
+export function model3dViewOps(doc: FormChemDocument, obj: Model3dObject, s: ViewState): Op[] {
+  const ops: Op[] = [];
+  const path = (k: string): (string)[] => ['objects', obj.id, k];
+  if (!doc.media) ops.push({ op: 'set', path: ['media'], value: {} });
+  ops.push({ op: 'set', path: ['media', s.snapshot.id], value: s.snapshot.media });
+  ops.push({ op: 'set', path: path('snapshot'), value: s.snapshot.id });
+  const old = obj.snapshot;
+  if (old && old !== s.snapshot.id && doc.media?.[old] && !mediaInUse(doc, old, obj.id)) ops.push({ op: 'set', path: ['media', old] });
+  if (!same(obj.camera, s.camera)) ops.push({ op: 'set', path: path('camera'), value: s.camera });
+  if (obj.display !== s.display) ops.push({ op: 'set', path: path('display'), value: s.display });
+  if (!same(obj.surface, s.surface)) ops.push(s.surface ? { op: 'set', path: path('surface'), value: s.surface } : { op: 'set', path: path('surface') });
+  const labels = s.labels.length ? s.labels : undefined;
+  if (!same(obj.labels, labels)) ops.push(labels ? { op: 'set', path: path('labels'), value: labels } : { op: 'set', path: path('labels') });
+  return ops;
+}
+
+let panel: View3dPanel | null = null;
+
+export function view3dPanel(): View3dPanel {
+  panel ??= new View3dPanel();
+  return panel;
+}
+
+export const isView3dOpen = (): boolean => !!panel?.isOpen;

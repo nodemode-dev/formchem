@@ -3,6 +3,7 @@ import { documentCounts, hillFormula } from '../chem/formula';
 import type { DocEvent } from '../engine/client-api';
 import { isFragment, type Derived, type DerivedFragment, type FormChemDocument, type Fragment, type Id } from '../engine/model';
 import { t } from '../i18n';
+import { mountAnalysisName, type NameSection } from './analysis-name';
 import { mountAnalysisProperties, type PropertiesSection } from './analysis-properties';
 import { setStatusFormula } from './status';
 import { mountOnce, q, setAttr, setClass, setHidden, setText } from './dom';
@@ -24,6 +25,7 @@ const DASH = '–';
 
 let panel: HTMLElement | null = null;
 let props: PropertiesSection | null = null;
+let nameSection: NameSection | null = null;
 let open = false;
 const listeners = new Set<(open: boolean) => void>();
 
@@ -54,6 +56,7 @@ export function mountAnalysisPanel(host: HTMLElement): void {
 </div>
 </div>`);
   panel = host;
+  nameSection = mountAnalysisName(q(host, '.fc-ap-body'));
   props = mountAnalysisProperties(q(host, '.fc-ap-body'));
   open = readOpen();
   apply();
@@ -152,6 +155,7 @@ function combinedAnalysis(frags: DerivedFragment[], formula: string, charge: num
 export function refreshAnalysis(): void {
   const s = source;
   const frags = s ? pageFragments(s.doc) : [];
+  if (open) nameSection?.update(s?.doc ?? null, frags);
   if (open) props?.update(s?.doc ?? null, frags);
   if (!s || !frags.length) {
     setAnalysis(null);

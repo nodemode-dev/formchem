@@ -1,6 +1,6 @@
 # FormChem for agents
 
-From 0.8.0 an agent draws in FormChem directly. The engine's MCP server has 42 tools: it opens and makes drawings, draws structures and reaction schemes from SMILES or molfiles, builds and edits them atom by atom by id, reads every structure back in machine form, checks its own work with a picture drawn by the window's own renderer, and converts files with the same code as the command line. The person watches every change land in the FormChem window, can undo any agent call in one step, and can stop an agent at any time.
+From 0.8.0 an agent draws in FormChem directly. The engine's MCP server has 60 tools: it opens and makes drawings, draws structures and reaction schemes from SMILES, molfiles or (from 0.9.0) chemical names, builds and edits them atom by atom by id, reads every structure back in machine form and names it, checks its own work with a picture drawn by the window's own renderer, predicts 1H and 13C NMR spectra, opens JCAMP-DX spectra and picks their peaks and integrals, (from 0.10.0) builds 3D conformers, minimises, scans and measures them, opens PDB, mmCIF and 3D SD files, extracts ligands and exports 3D files, and converts files with the same code as the command line. The person watches every change land in the FormChem window, can undo any agent call in one step, and can stop an agent at any time.
 
 This page is the reference for agent authors and for anyone wiring a client. The generated list of every argument is `.claude/skills/formchem-harness/references/tools.md` (`./formchem agents sync` writes it from the server); how to set a client up step by step is in the wiki's Agents page.
 
@@ -17,6 +17,8 @@ This page is the reference for agent authors and for anyone wiring a client. The
 - The agent call log
 - Example: draw aspirin and check it
 - Example: build acetic acid atom by atom
+- Example: a name, its names and its NMR (0.9.0)
+- Example: ethanol in 3D, and a ligand from a PDB file (0.10.0)
 - Where the code lives
 - Known limits
 
@@ -95,7 +97,7 @@ The values come from the engine's derived cache after the transaction, never ech
 
 ## Which drawing a tool uses
 
-`doc` when given; else the only open drawing; else the drawing the FormChem window shows; else the tool asks for `doc` (an id from `list_open_documents`). `draw_from_smiles`, `draw_from_molfile`, `add_atom` and `add_reaction` make a new drawing when none is open, show it in the window, and close it again when their input cannot be read. The 0.5.0 and 0.6.0 tools (the reaction and analysis tools) still need `doc` when several drawings are open.
+`doc` when given; else the only open drawing; else the drawing the FormChem window shows; else the tool asks for `doc` (an id from `list_open_documents`). `draw_from_smiles`, `draw_from_molfile`, `draw_from_name`, `add_atom` and `add_reaction` make a new drawing when none is open, show it in the window, and close it again when their input cannot be read (`draw_from_name` refuses an unread name before any drawing is made). `open_spectrum` always opens a new drawing. `open_3d_structure` opens into the drawing chosen by the rule above, makes one when none is open, and closes that new drawing again when the file cannot be read. The 0.9.0 NMR and spectrum tools and the 0.10.0 3D tools follow the same rule as the 0.8.0 tools. The 0.5.0 and 0.6.0 tools (the reaction and analysis tools) still need `doc` when several drawings are open.
 
 Coordinates are points, x to the right and y down, on the page; the default bond length is 14.4 points. Ids are the ones the tools return (`fragment`, `atom`, `bond`, `arrow` and so on); they never change while the object exists.
 
@@ -164,6 +166,54 @@ Every edit tool answers with a write result whose `edit` field says what it did 
 | `batch_convert` | `input_dir`, `to`, `output_dir?` (default `converted` inside the input folder), `standardise?`, `recursive?`, `v3000?` | per file the same summary, the totals, `seconds` and `report` (the path of `formchem-batch-report.csv` when any record failed) |
 
 Both run the code behind `./formchem convert` and `./formchem batch` ([CLI.md](CLI.md)), so the output is byte for byte the same. Neither writes over an existing file or into a folder that already holds files. A long batch answers when it is done; there is no progress stream.
+
+### Names (0.9.0)
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `draw_from_name` | `name` (a common or systematic name, up to 300 characters), `doc?`, `x?`, `y?`, `label?` (the new structure's name; default the name read) | the `draw_from_smiles` write result, its text starting with how the name was read, plus `read`: `smiles`, `inchikey`, `confidence`, `method` (`dictionary` or `systematic parser`), `engine`, `version`, `warnings` |
+| `name_structure` | `smiles?`, or `doc?` with `object?` (a fragment or group id) or `selection?` (true: what the person selected); default every fragment | `doc` and `structures`: per structure `id`, `smiles`, `names` (each `text`, `kind` trivial or systematic, `confidence`, `method`), `engine`, `version`, `inchikey`, `warnings`, and `reason` when there is no name. Reads only |
+
+Names are read offline by FormChem's own engine: its dictionary of 629 common names first, then its systematic parser. Confidence is `high` for a dictionary hit or a full parse with one reading, `medium` when a locant had to be assumed or the name has two readings (the warning says which), and the name is refused otherwise, with the character where reading stopped. Inverted index names and D- or L- outside the dictionary are refused rather than guessed. A systematic name from `name_structure` comes from the rule-based namer and is listed only when it parses back to the same standard InChIKey; otherwise the answer gives the reason. Prefer `draw_from_smiles` when you know the SMILES. How names work and what they cover: [NAMES.md](NAMES.md).
+
+### NMR prediction (0.9.0)
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `predict_nmr` | `doc?` with `object?` (a fragment id; may be left out when the drawing has one), or `smiles`; `nucleus?` (`1H`, `13C` or `both`, default `1H`), `frequency?` (MHz, default 400 for 1H and 100 for 13C) | the journal line and the warnings as text; `signals` (each `shift`, `count`, `atoms`, `hydrogens`, `class`, `confidence`, `uncertainty`, `multiplicity`, `j`, `couplings`, `terms`, `label`, `method`, `version`), `atoms` (per fragment atom id), `journal`, `warnings`, `method`, `version`; with `both`, a `1H` and a `13C` part. Reads only |
+| `predict_spectrum` | `object` (a fragment id), `doc?`, `nucleus?` (`1H` or `13C`), `frequency?`, `x?`, `y?` | adds one spectrum object beside the structure (one undo step, "Predict 1H NMR Spectrum"): `doc`, `id`, `rev`, `object` (with `source.predicted` naming the fragment, method, version and frequency, and its multiplets and integrals or peaks linked to atoms), `journal`, `warnings` |
+
+The method is FormChem increments 0.9.0, FormChem's own additive rules with no shift database; its accuracy and limits are in [SPECTRA.md](SPECTRA.md). The spectrum object stores only its settings and links; `spectrum_data` reads its points, computed from the structure on every call.
+
+### Spectra (0.9.0)
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `open_spectrum` | `text` (the JCAMP-DX file, starting with `##TITLE=`), or `base64`, or `path` (absolute, `.jdx`, `.dx` or `.jcamp`); `name?` (a file name for the title) | a new drawing with one spectrum object per data block, shown in the window: `doc`, `title`, `spectra` (each `id`, `technique`, `nucleus`, `name`), `shown`, `report` |
+| `spectrum_data` | `doc?`, `object?` (may be left out when the drawing has one spectrum), `from?`, `to?` (in the x unit), `points?` (16 to 2000, default 200), `y_mode?` (`transmittance` or `absorbance`) | `technique`, `nucleus`, `kind` (`continuous`, `sticks` or `fid`), `title`, `frequency`, `x`, `y`, `n`, `total`, `decimated`, `range`, `full`, `direction`, `view`, `axis`, `y_mode`, `y_modes`, `report`, `method`, `predicted`. Reads only |
+| `spectrum_peaks` | `doc?`, `object?`, `detect?` (true: also run the peak picker), `from?`, `to?` | `peaks`, `integrals`, `multiplets` with their ids and atom links; with `detect`, `detected` and `already` (found but not added). Reads only |
+| `spectrum_pick_peaks` | `doc?`, `object?`, `from?`, `to?`, `max?` (default 50), `threshold?` (NMR floor), `prominence?`, `replace?` | adds the peaks found as one undo step ("Pick Peaks"): `rev`, `peaks`, `skipped` (already there), `y_mode` |
+| `spectrum_integrate` | `doc?`, `object?`, and `from` with `to` (ppm), or `ranges` (several `[from, to]` pairs), or `id` (an existing integral); `value?` | adds or renormalises NMR integrals as one undo step ("Integrate"): `rev`, `integrals` (each `from`, `to`, `value`), `scale` |
+| `spectrum_export` | `doc?`, `object?`, `format?` (`jdx` or `csv`), `original?` (with `jdx`: the imported file untouched) | the file as text, with `name` and `format`. Reads only |
+
+`direction: decreasing` means the largest x is at the left edge (IR and Raman wavenumber, NMR shift), as the window draws it. Peaks are minima in transmittance and maxima otherwise, MS sticks above 1 percent of the base peak, NMR lines above six times the noise. A value on an integral rescales every integral of the spectrum. `open_spectrum` cannot insert a spectrum into an existing drawing; the window's Insert > Spectrum from File can. File support and the spectrum object: [SPECTRA.md](SPECTRA.md).
+
+### 3D (0.10.0)
+
+`object` is a fragment id, or a 3D object bound to one, and may be left out when the drawing has one structure. `method` is `MMFF94` (default), `MMFF94s` or `UFF`; UFF is used, with a note saying why, when MMFF94 has no parameters. Atoms are fragment atom ids from `get_atoms`; a hydrogen is `a1:h0` (the first hydrogen of `a1`).
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `build_3d` | `doc?`, `object?`, `minimise?` (default true), `method?` | one conformer built from the 2D drawing (ETKDGv3 with a fixed seed, then the force field), stored as one undo step ("Build 3D"): `object`, `rev`, `conformer` (`id`, `energy`, `method`, `converged`), `report` (`stereo` with `expected`, `found`, `kept`, `lost`; `clashes`; `minimise`; `warnings`; `timing_ms`; `atoms`; `engine`; `method`). The text says whether every stereo label was kept |
+| `conformers_3d` | `doc?`, `object?`, `n?` (1 to 1000, default 50), `window?` (kcal/mol, default 10), `keep?` (1 to 200, default 10), `method?` | replaces the conformers with those kept, the lowest shown, as one undo step ("Conformers"): `conformers` (each `id`, `energy`, `relative`, `method`, `converged`, `rmsd_to_lowest`, `population`), `active`, `report` (`embedded`, `within_window`, `kept`, `temperature`, `warnings`) |
+| `minimise_3d` | `doc?`, `object?`, `conformer?` (default the shown one), `method?` | minimises and replaces that conformer as one undo step ("Minimise"); a structure without one is built first: `conformer`, `report` (`energy_before`, `energy_after`, `rms_gradient`, `converged`, `fallback`, `stereo`, `built`) |
+| `scan_dihedral` | `atoms` (four bonded atom ids in a row), `doc?`, `object?`, `start?` (default -180), `end?` (180), `step?` (10), `method?`, `store?` (default false) | a relaxed scan: `points` (each `angle`, `measured`, `energy`, `relative`, `converged`), `minimum`, `maximum`, `method`, `engine`, `warnings`; the text gives the barrier. Reads only, unless `store` keeps one conformer per angle as one undo step ("Dihedral scan") |
+| `measure_3d` | `atoms` (two to four), `doc?`, `object?`, `conformer?` | `kind` (`distance`, `angle`, `dihedral`), `value`, `unit` (Å or °), `atoms`, `conformer`, `method`. Reads only |
+| `open_3d_structure` | `path` (absolute: `.pdb`, `.ent`, `.cif`, `.mmcif`, `.sdf` or `.mol`), `doc?`, `as?` (`model`, default for PDB and mmCIF, or `fragment`, default for SDF and MOL), `x?`, `y?` (default free space) | one undo step ("Open 3D structure"). A model: `object` (the model3d: cartoon for a protein, ligands ball and stick, waters hidden, the primary ligand focused), `media`, `format`, `summary` (`atoms`, `chains`, `ligands` with `key`, `waters`, `warnings`); SDF and MOL: `fragments`, each with the file coordinates as its conformer. Also `created` and `shown` |
+| `extract_ligand` | `doc?`, `object?` (the model3d; may be left out when the drawing has one), `ligand?` (`A:ATP:301` or a het code; default the primary ligand) | a structure beside the model as one undo step ("Extract ligand"): `fragment`, `ligand`, `bonds` (`template` or `perceived`), `smiles`, `warnings` |
+| `export_3d` | `doc?`, `object?`, `format?` (`mol`, `sdf` default, `pdb`, `xyz`), `conformer?` (an id or `all`; default `all` for sdf, else the shown one), `output?` (absolute path of a new file) | the text with every hydrogen, `format`, `count`, `conformer`, `filename`; with `output`, `written` instead. Never writes over an existing file |
+
+The 3D tools answer with the method and the engine version (`rdkit 2025.09.3`) next to every energy and measurement. `build_3d` compares the CIP labels read back from the 3D coordinates with the drawing's and says which were kept; check that line before using the geometry. A later edit to a structure's atoms or bonds removes its conformers in the same undo step (moves do not), so build again after editing. `extract_ligand` takes bond orders from a table of 30 common ligands and otherwise infers them from the geometry, and the answer says "inferred from the geometry"; check such a ligand's SMILES. `build_3d`, `conformers_3d`, `minimise_3d`, `open_3d_structure` and `extract_ligand` ask the person the first time; `scan_dihedral` only with `store: true`, `export_3d` only with an `output` outside the temporary folder. Methods, limits and the routes behind the tools: [3D.md](3D.md).
 
 ### Window commands, extensions and handoffs
 
@@ -259,11 +309,53 @@ Edit tools by id, in the same drawing (each answer also carries a window-drawn P
 
 Five calls, five undo steps: Undo in Agent activity five times walked back through CC(=O)O, CCO, CC and C to an empty page, and every row ended Undone. The same flow can be written with `add_bond` (ethanol plus an O at `x, y`, then `add_bond {atom1: "<C2>", atom2: "<O>", order: 2}`), and `get_atoms` lists the ids when an agent has lost them.
 
+## Example: a name, its names and its NMR (0.9.0)
+
+From the integration run, in process as an in-app agent (so no consent question). The names, journal lines and values are as recorded; the surrounding text follows the handlers' format, shortened with "...":
+
+```
+> draw_from_name {"name": "2-methylpropan-1-ol"}
+< Read "2-methylpropan-1-ol" by systematic parser (high confidence, formchem names 0.9.0) as ... then the draw_from_smiles answer, one undo step
+> draw_from_name {"name": "benzoic acdi"}
+< isError: Could not read the name: ... Check the spelling and locants, or use draw_from_smiles.
+> name_structure {"smiles": "CC(=O)Oc1ccccc1C(=O)O"}
+< aspirin (trivial, dictionary, high); 2-(acetyloxy)benzoic acid (systematic, rule-based namer, round-trip checked, high) [formchem 0.9.0]
+> predict_nmr {"smiles": "CCOC(C)=O", "nucleus": "both"}
+< 1H NMR (400 MHz, predicted, FormChem increments 0.9.0): δ 4.10 (q, J = 7.0 Hz, 2H), 2.05 (s, 3H), 1.25 (t, J = 7.0 Hz, 3H).
+  13C NMR (100.6 MHz, predicted, FormChem increments 0.9.0): δ 171.0, 59.8, 20.2, 13.8.
+```
+
+`predict_spectrum {object}` on the drawn ethyl acetate added one spectrum object as one undo step; `open_spectrum` of an IR JCAMP-DX file followed by `spectrum_pick_peaks` added 2984, 1742, 1446, 1373, 1241, 1048, 938, 848 and 636; `spectrum_integrate` with `from` 1.4, `to` 1.0 and `value` 3 on an ethanol 1H spectrum, then 3.8 to 3.55, gave 1.9869 for the CH2.
+
+## Example: ethanol in 3D, and a ligand from a PDB file (0.10.0)
+
+From the integration run, in process as an in-app agent. The values are as recorded; the surrounding text follows the handlers' format, with ids shortened to `f...`, `c...` and `o...`:
+
+```
+> draw_from_smiles {"smiles": "CCO"}
+> build_3d {}
+< Built 3D for f...: conformer c..., -1.34 kcal/mol, ETKDGv3+MMFF94 (rdkit 2025.09.3), 9 atoms with hydrogens; no stereocentres or stereo double bonds; 0 clashes. One undo step (rev ...).
+> measure_3d {"atoms": ["<C2>", "<O>"]}
+< Distance <C2>-<O> of f...: 1.42 Å (conformer c..., MMFF94).
+> scan_dihedral {"atoms": ["<C1>:h0", "<C1>", "<C2>", "<O>"], "step": 60}
+< Scanned ... of f...: 7 points, minimum at ... degrees, barrier 3.56 kcal/mol at ... degrees, MMFF94 (rdkit 2025.09.3); nothing stored.
+> open_3d_structure {"path": "/.../gasfk-ligands.pdb"}
+< Opened gasfk-ligands.pdb (pdb) into ... as 3D object o...: ... atoms, chain A protein 5 residues; ligands A:BEN:301, A:TYL:302; 3 waters (hidden). One undo step (rev ...).
+> extract_ligand {"ligand": "A:BEN:301"}
+< Extracted ligand A:BEN:301 of o... as fragment f...: N=C(N)c1ccccc1 (bond orders from the template table). One undo step (rev ...).
+```
+
+The C-C bond measured 1.515 Å. `minimise_3d`, `conformers_3d` (one conformer kept: ethanol's rotamers differ only in hydrogens) and `export_3d` as XYZ text and as an SD file ran in the same session, and Agent activity listed every call with the agent's name, each changing call one undo step.
+
 ## Where the code lives
 
 | Path | What it holds |
 | --- | --- |
 | `backend/app/routers/mcp.py` | the server: `TOOLS`, `MUTATING`, the `t_` handlers, `call_tool`, the token check, `INSTRUCTIONS` and `GUIDE` |
+| `backend/app/services/names/`, `routers/names.py` | the name engine registry, the offline engine and the names routes behind `draw_from_name` and `name_structure` |
+| `backend/app/services/nmr/`, `routers/nmr.py` | the increment predictor and the predicted spectrum object behind `predict_nmr` and `predict_spectrum` |
+| `backend/app/services/spectra/`, `routers/spectra.py` | the JCAMP-DX reader, data, peaks, integrals and export behind the spectrum tools |
+| `backend/app/services/three_d/`, `routers/three_d.py` | building, conformers, minimisation, scans, measurements, structure files, ligands and 3D export behind the 3D tools |
 | `backend/app/services/agent_out.py` | the write result, `render` through the window and its engine fallback, free space |
 | `backend/app/services/agent_draw.py` | structures and reaction schemes from text as one set of ops |
 | `backend/app/services/agent_edits.py` | the edit tools as pure builders `fn(doc, args) -> (ops, info)` |
@@ -274,13 +366,17 @@ Five calls, five undo steps: Undo in Agent activity five times walked back throu
 | `frontend/src/app/agent-activity.ts`, `ui/agent-activity.ts`, `ui/agent-chip.ts`, `canvas/agent-marks.ts` | Agent activity, the editing chip and the marks |
 | `setup/mcp_stdio.py`, `setup/agents.py` | the stdio relay, `./formchem agents install`, `sync` and `token` |
 
-The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to 164) and `frontend/HASHOUT_LOG.md` (187 to 200).
+The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to 164 for the 0.8.0 tools, 165 to 198 for names, NMR and spectra, 199 to 222 for 3D) and `frontend/HASHOUT_LOG.md` (187 to 200, 201 to 221, and 222 to 244).
 
 ## Known limits
 
 - The reaction and analysis tools of 0.5.0 and 0.6.0 still need `doc` when several drawings are open.
 - Read-only calls show no drawing in Agent activity.
-- There is no `draw_from_name` yet; names wait for the decision on how name to structure ships.
+- `draw_from_name` reads FormChem's dictionary and the common systematic classes; hydro prefixes, spiro and bridged parents, peptide and sugar systematic names are refused, and a misspelt name is refused from its first character rather than at the misspelt word. `name_structure` gives no systematic name for salts, unlisted ring systems and stereocentres outside the parent chain.
+- `open_spectrum` opens a new drawing; there is no tool that inserts a spectrum file into an existing drawing.
+- After the structure behind a predicted spectrum changes, its curve follows at once but its links move only with the window's Refresh Predicted Spectrum; no agent tool refreshes yet. The window command `nmr-refresh` does (`run_command`), and it is on while a predicted spectrum is selected or open in the Spectrum editor.
 - Agents cannot type amounts into the Stoichiometry panel. The export and copy commands hand their file to the person; use `convert` for text the agent can read.
 - `perceive_reactions` lists the conditions below an arrow before those above it.
-- Not run for 0.8.0: the macOS desktop app, and real Claude Code or Codex clients (the tools were checked with the stdio transport, curl and a browser window).
+- Not run for 0.8.0: the macOS desktop app, and real Claude Code or Codex clients (the tools were checked with the stdio transport, curl and a browser window). The ten 0.9.0 tools and the eight 0.10.0 tools were checked in process only, as an in-app agent.
+- There is no tool to choose the shown conformer, add a surface or style a 3D object; `run_command` with `style-ballstick`, `surface-vdw` and the other 3D commands does it while the 3D View is open. `export_3d` writes chemistry files; the PNG and glTF exports of the view are window commands that hand their file to the person.
+- No tight-binding method (xtb, CREST): every energy is a force-field energy.

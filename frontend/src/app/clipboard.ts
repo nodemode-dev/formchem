@@ -33,6 +33,7 @@ export interface ClipboardDeps {
   view: CanvasView;
   homeOpen(): boolean;
   createOptions(): { preset?: string; style?: StyleOverride };
+  pasteName?(text: string): Promise<boolean>;
 }
 
 export interface InsertOptions {
@@ -338,8 +339,8 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
       }
       if (!payload) continue;
       if (payload.kind === 'text') {
-        const named = looksLikeName(payload.text);
-        toast(named ? t('No structure was found in the text, so it was pasted as text. Chemical names such as aspirin are not read yet; name to structure arrives in a later version.') : t('No structure was found in the text, so it was pasted as text.'));
+        if (looksLikeName(payload.text) && deps.pasteName && await deps.pasteName(payload.text)) return true;
+        toast(t('No structure was found in the text, so it was pasted as text.'));
       }
       return run(payload);
     }

@@ -14,7 +14,7 @@ export interface ObjectHandle { object: Id; kind: HandleKind; at: Point; index?:
 
 export interface HandleDrag { shift: boolean; alt: boolean }
 
-const BOXED = new Set(['shape', 'image', 'bracket', 'tlc', 'table']);
+const BOXED = new Set(['shape', 'image', 'bracket', 'tlc', 'table', 'spectrum', 'model3d']);
 const BOX_HANDLES: [BoxHandle, number, number][] = [
   ['nw', 0, 0], ['n', 0.5, 0], ['ne', 1, 0], ['e', 1, 0.5], ['se', 1, 1], ['s', 0.5, 1], ['sw', 0, 1], ['w', 0, 0.5],
 ];

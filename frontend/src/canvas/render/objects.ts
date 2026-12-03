@@ -9,6 +9,8 @@ import { tableKind } from './table';
 import { imageKind } from './image';
 import { tlcKind } from './tlc';
 import { orbitalKind } from './orbital';
+import { model3dKind } from './model3d';
+import { spectrumKind } from './spectrum';
 import { groupKind } from './group';
 import { captionKind, textKind } from './caption';
 import type { Box, V } from './geom';
@@ -30,6 +32,7 @@ export interface ObjectCtx {
   derived: Derived | null;
   boxOf(id: Id): Box | null;
   media(id: Id): MediaRef;
+  scale?: number;
 }
 
 export interface ObjectView { specs: NodeSpec[]; box: Box | null }
@@ -40,6 +43,8 @@ export interface ObjectKindDef<K extends ObjectKind> {
   view(obj: ObjectOf<K>, ctx: ObjectCtx): ObjectView;
   deps?(obj: ObjectOf<K>, doc: FormChemDocument): unknown[];
   derived?: boolean;
+  scaled?: boolean;
+  watch?(changed: () => void): () => void;
 }
 
 type Registry = { [K in ObjectKind]?: ObjectKindDef<K> };
@@ -54,6 +59,8 @@ export const OBJECT_KINDS: Registry = {
   image: imageKind,
   tlc: tlcKind,
   orbital: orbitalKind,
+  spectrum: spectrumKind,
+  model3d: model3dKind,
   group: groupKind,
   text: textKind,
   caption: captionKind,

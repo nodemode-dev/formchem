@@ -32,7 +32,7 @@ Edit > Copy As puts one chosen form on the clipboard: SMILES, CXSMILES, Molfile,
 
 In this order: a FormChem drawing, a picture that carries a drawing (an SVG or PNG exported or copied by FormChem), structure text in any format FormChem reads (SMILES, CXSMILES, reaction SMILES, molfile, SD, RXN, InChI, CML, CDXML), SMARTS (as a query structure), a plain picture (placed as an image) and plain text (a text object). Structure text takes your drawing's bond length. When the text holds something that could not be read exactly, a note says so.
 
-Chemical names are not read yet: pasting "aspirin" gives a text object and a note that name to structure arrives in a later version.
+From 0.9.0 a pasted chemical name is read: pasting "aspirin" opens Structure from Name with its structure, and Enter draws it ([Names](Names)). Text that is not a name, or a name FormChem cannot read, still becomes a text object.
 
 ## Platforms
 

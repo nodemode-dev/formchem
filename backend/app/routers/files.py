@@ -15,8 +15,8 @@ SUFFIXES = {
     ".svg", ".svgz", ".png", ".pdf", ".eps", ".ps",
     ".mol", ".mdl", ".sdf", ".sd", ".rxn", ".rdf", ".rd",
     ".smi", ".smiles", ".cxsmi", ".cxsmiles", ".sma", ".smarts", ".inchi", ".key",
-    ".cml", ".cdxml", ".cdx", ".helm", ".xyz", ".mol2", ".pdb",
-    ".txt", ".csv", ".tsv", ".json", ".jdx", ".dx",
+    ".cml", ".cdxml", ".cdx", ".helm", ".xyz", ".mol2", ".pdb", ".ent", ".cif", ".mmcif", ".glb",
+    ".txt", ".csv", ".tsv", ".json", ".jdx", ".dx", ".jcamp",
 }
 
 

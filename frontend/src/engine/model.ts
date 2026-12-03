@@ -173,6 +173,8 @@ export interface Fragment extends ObjectBase {
   chiral?: 'absolute' | 'relative' | 'racemic';
   stereo_groups?: StereoGroup[];
   rgroups?: Record<string, RGroupDef>;
+  conformers?: Conformer[];
+  conformer?: Id;
 }
 
 export interface Run {
@@ -316,9 +318,54 @@ export interface OrbitalObject extends ObjectBase {
   atom?: { object: Id; atom: Id };
 }
 
+export interface AtomRef { object: Id; atoms: Id[] }
+export type SpectrumTechnique = 'ir' | 'raman' | 'uvvis' | 'ms' | 'nmr';
+export interface SpectrumPeak { id: Id; x: number; y?: number; label?: string; atoms?: AtomRef }
+export interface SpectrumIntegral { id: Id; from: number; to: number; value?: number; atoms?: AtomRef }
+export interface SpectrumMultiplet { id: Id; from: number; to: number; shift: number; kind?: string; j?: number[]; atoms?: AtomRef }
+export type SpectrumSource =
+  | { media: Id; block?: number }
+  | { predicted: { fragment: Id; method: string; version?: string; frequency?: number } };
+export interface SpectrumObject extends ObjectBase {
+  kind: 'spectrum';
+  x: number; y: number; w: number; h: number;
+  technique: SpectrumTechnique;
+  nucleus?: string;
+  source: SpectrumSource;
+  view?: { x_from?: number; x_to?: number; y_from?: number; y_to?: number; y_mode?: 'transmittance' | 'absorbance' };
+  peaks?: SpectrumPeak[];
+  integrals?: SpectrumIntegral[];
+  multiplets?: SpectrumMultiplet[];
+  overlays?: Id[];
+}
+
+export interface Conformer {
+  id: Id;
+  coords: Record<Id, [number, number, number]>;
+  h?: Record<Id, [number, number, number][]>;
+  expanded?: Record<Id, [number, number, number][]>;
+  energy?: number;
+  method?: string;
+  converged?: boolean;
+  scan?: { atoms: string[]; angle: number };
+}
+export type Model3dStyle = 'wire' | 'stick' | 'ballstick' | 'spacefill' | 'cartoon';
+export interface Model3dLabel { id: Id; kind: 'distance' | 'angle' | 'dihedral'; atoms: string[]; value?: number }
+export interface Model3dObject extends ObjectBase {
+  kind: 'model3d';
+  x: number; y: number; w: number; h: number;
+  source: { fragment: Id } | { media: Id; format: 'pdb' | 'cif' | 'sdf' | 'mol' };
+  display?: Model3dStyle;
+  surface?: { kind: 'vdw' | 'sas' | 'ses'; color?: 'esp' | 'uniform'; opacity?: number };
+  camera?: { matrix: number[]; zoom?: number };
+  focus?: Record<string, string>;
+  snapshot?: Id;
+  labels?: Model3dLabel[];
+}
+
 export type DocObject =
   | Fragment | TextObject | CaptionObject | ArrowObject | PlusObject | BracketObject | ShapeObject
-  | LineObject | TableObject | ImageObject | GroupObject | TlcObject | OrbitalObject;
+  | LineObject | TableObject | ImageObject | GroupObject | TlcObject | OrbitalObject | SpectrumObject | Model3dObject;
 export type ObjectKind = DocObject['kind'];
 
 export interface Expansion {

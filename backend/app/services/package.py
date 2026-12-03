@@ -24,6 +24,11 @@ EXT_BY_MIME = {
     "image/tiff": ".tif",
     "image/bmp": ".bmp",
     "application/pdf": ".pdf",
+    "chemical/x-jcamp-dx": ".jdx",
+    "chemical/x-pdb": ".pdb",
+    "chemical/x-mmcif": ".cif",
+    "chemical/x-mdl-sdfile": ".sdf",
+    "chemical/x-mdl-molfile": ".mol",
 }
 
 

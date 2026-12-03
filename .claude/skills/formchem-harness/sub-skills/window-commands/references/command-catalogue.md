@@ -1,6 +1,6 @@
 # Commands that touch a drawing
 
-The window's command registry, as far as it concerns drawings, for FormChem 0.8.0 (the commands are those of 0.7.0, plus `agent-activity`, which opens Window > Agent Activity for the person). From 0.8.0 the agent's own tools draw, edit, read back, render and convert; this page covers what the window's commands add. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
+The window's command registry, as far as it concerns drawings, for FormChem 0.10.0 (the commands of 0.7.0, plus `agent-activity` from 0.8.0, which opens Window > Agent Activity for the person, plus the name, spectrum and NMR commands of 0.9.0, plus the 3D commands of 0.10.0). From 0.8.0 the agent's own tools draw, edit, read back, render and convert; this page covers what the window's commands add. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
 
 ## Contents
 
@@ -12,6 +12,8 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.8.
 - Stereo, queries and analysis
 - Import, export, print and the clipboard
 - Standardise and size on the sheet
+- Names, spectra and NMR prediction
+- 3D
 - The canvas, the view and the grid
 - Registered but off until a later version
 - What no command does yet
@@ -106,7 +108,7 @@ From 0.7.0. Exports and copies act on the selection where the command says so, e
 
 | Command | Params | What it does |
 | --- | --- | --- |
-| `import` | `path` (absolute, optional) | inserts a chemistry file, a `.fchem` drawing or a picture with its FormChem drawing into the active drawing (a new one when none is open), in free space right of or below what is there, selected, one undo step per file, with the import report for the person; an SD file brings at most 50 structures. The answer names what came in. Without `path` the person picks files in a dialog |
+| `import` | `path` (absolute, optional) | inserts a chemistry file (from 0.10.0 also PDB and mmCIF, as a 3D object), a `.fchem` drawing or a picture with its FormChem drawing into the active drawing (a new one when none is open), in free space right of or below what is there, selected, one undo step per file, with the import report for the person; an SD file brings at most 50 structures. The answer names what came in. Without `path` the person picks files in a dialog |
 | `export-png`, `export-svg`, `export-pdf`, `export-eps` | | save the whole page as a picture with the drawing kept inside (300 dpi PNG by default); the desktop app shows the person's save dialog, a browser downloads |
 | `export-picture` | | opens the Export Picture dialog for the person (format, scope, resolution, background, scale, margin) |
 | `export-cdxml`, `export-mol`, `export-smiles` | | save the page as CDXML, molfile or SMILES; warn and error report items show to the person |
@@ -127,6 +129,46 @@ The agent never receives the saved file or the clipboard text. To read a structu
 | `scale-labels` | | toggles whether labels and text scale with structures (on by default) |
 
 Zoom never changes the drawing; use these when the person wants a structure larger.
+
+## Names, spectra and NMR prediction
+
+From 0.9.0. The MCP tools `draw_from_name`, `name_structure`, `predict_nmr`, `predict_spectrum` and the spectrum tools do most of this with answers an agent can read (`names-and-spectra`); these commands are the window's own route. Spectrum commands take `object` and otherwise use the selected spectrum, then the one open in the Spectrum editor, then the only spectrum on the page.
+
+| Command | Params | What it does |
+| --- | --- | --- |
+| `insert-name` | `name` (optional) | reads the name offline and inserts the structure like a template, selected, one undo step; without `name` it opens Structure from Name for the person |
+| `copy-name` | `kind` (`trivial` or `systematic`, optional) | the selection's name on the person's clipboard (Edit > Copy Name) |
+| `predict-nmr-1h`, `predict-nmr-13c` | `object` (fragment id), `frequency` (optional) | a predicted spectrum beside the selected structure, or the only one on the page, one undo step; off with two structures and none selected |
+| `nmr-refresh` | `object` (predicted spectrum id, optional) | moves a predicted spectrum's multiplets, integrals or peaks to match an edited structure, one undo step; on only while a predicted spectrum is selected or open in the Spectrum editor |
+| `open-spectrum` | `path` (absolute `.jdx`, `.dx` or `.jcamp`, optional) | inserts a file's spectra into the open drawing, one undo step per file; without `path` the person picks a file |
+| `edit-spectrum` | `object` | opens the Spectrum editor for the person |
+| `pick-peaks` | `object`, `from`, `to`, `threshold`, `replace` (all optional) | picks peaks in the range (default the range shown), one undo step |
+| `integrate` | `object`, `from`, `to`, `value` | an NMR integral over the range, one undo step; without `from` and `to` it switches the editor to its integrate tool for the person |
+| `link-peak-to-atoms` | `object`, `peak`, `fragment`, `atoms` (list of atom ids) | links a peak, integral or multiplet to atoms of one structure, one undo step; without `atoms` it uses the selected atoms or waits for the person's clicks. The only agent route to atom links |
+| `unlink` | `object`, `peak` | removes a mark's atom link, one undo step |
+| `spectrum-y-mode` | `object`, `mode` (`transmittance` or `absorbance`; leave out to toggle) | IR, Raman and UV-Vis y axis, one undo step |
+| `export-spectrum` | `object`, `format` (`jdx` or `csv`), `original`, `path` (optional) | saves the spectrum for the person, or to `path`; the agent's own copy comes from `spectrum_export` |
+
+## 3D
+
+From 0.10.0, group `3D`. Building, conformers, minimising, scans, measuring, opening and extracting also have MCP tools (`three-d`); prefer them, because they answer with the numbers. The commands add the 3D View panel, its styles and surfaces, and the files saved for the person. Commands marked "while the 3D View is open" are off with "Open the 3D View first" otherwise.
+
+| Command | Params | What it does |
+| --- | --- | --- |
+| `view-3d` | | opens the 3D View panel on the selected structure or 3D object and follows the selection (Mod+3; checked while open); running it again with no 3D object selected closes it |
+| `build-3d` | | builds a conformer of the selected structure with the panel's force field, one undo step (`build_3d` answers with the stereo check) |
+| `minimize-3d` | | minimises the shown conformer, one undo step |
+| `conformers` | `n` (1 to 1000), `window` (kcal/mol), `method` (`MMFF94`, `MMFF94s`, `UFF`) | a conformer search without the dialog; without `n` it opens the Conformers dialog for the person |
+| `dihedral-scan` | | opens the Dihedral Scan dialog on the four atoms picked in the panel, for the person (while the 3D View is open) |
+| `measure-3d` | `atoms` (two to four ids: `a1`, `a1:h0`, or PDB serial numbers) | measures in the panel and lists it (kept on a bound 3D object); answers `{kind, value, atoms}`; without `atoms` it switches the panel to picking (while the 3D View is open) |
+| `insert-3d-view` | | places a 3D object beside the selected structure (building first when it has no conformer) and binds the panel to it, one undo step |
+| `open-3d-structure` | | the person picks a PDB, mmCIF, SDF or MOL file; it is placed as a 3D object or as structures. For an agent, `open_3d_structure {path}` |
+| `extract-ligand` | `ligand` (`A:ATP:301` or a het code, optional) | a ligand of the selected (or bound) PDB or mmCIF model as a structure beside it, one undo step; without `ligand` and with several ligands it asks the person |
+| `style-wire`, `style-stick`, `style-ballstick`, `style-spacefill`, `style-cartoon` | | the panel's display style; on a bound 3D object the style, picture and camera are saved, one undo step per burst (while the 3D View is open) |
+| `surface-none`, `surface-vdw`, `surface-sas`, `surface-ses`, `surface-esp` | | the panel's surface; ESP colours it by approximate Gasteiger charges, off for PDB models (while the 3D View is open) |
+| `export-3d-png` | `transparent` (boolean) | saves the 3D View as PNG for the person (while the 3D View is open) |
+| `export-gltf` | | saves the 3D View as binary glTF (`.glb`) for the person (while the 3D View is open) |
+| `export-3d-file` | `format` (`mol`, `sdf`, `pdb`, `xyz`), `all` (every conformer) | saves the selected structure's 3D coordinates for the person, or a PDB or mmCIF model's original file; without `format` it opens the dialog. For text the agent reads, `export_3d` |
 
 ## The canvas, the view and the grid
 
@@ -149,8 +191,8 @@ Zoom never changes the drawing; use these when the person wants a structure larg
 
 ## Registered but off until a later version
 
-`insert-name` (0.9.0); the 3D commands `view-3d`, `build-3d`, `minimize-3d`, `conformers` (0.10.0); `demos` (0.13.0). Every 0.7.0 placeholder is now a working command. Running an off one returns "is not available right now: Arrives in [version]". Say so; do not retry.
+`demos` (0.13.0). Every 0.7.0, 0.9.0 and 0.10.0 placeholder is now a working command (`insert-name`, `view-3d`, `build-3d`, `minimize-3d` and `conformers` among them). Running an off one returns "is not available right now: Arrives in [version]". Say so; do not retry.
 
 ## What no command does yet
 
-Selecting particular atoms or objects, typing stoichiometry amounts, and filling the person's dialogs (atom list, R-group, abbreviation label). Drawing atoms, bonds, arrows and text at given positions, reading the structure back, rendering and converting are not commands: the 0.8.0 tools do them (`drawing`, `edit-by-id`, `visual-qa`). An installed extension with the `document` permission can also read and change the drawing (`extension-drawings`).
+Selecting particular atoms or objects, typing stoichiometry amounts, and filling the person's dialogs (atom list, R-group, abbreviation label). Drawing atoms, bonds, arrows and text at given positions, reading the structure back, rendering and converting are not commands: the 0.8.0 tools do them (`drawing`, `edit-by-id`, `visual-qa`). Reading a spectrum's points, its peaks or the predicted shifts as data is not a command either: the 0.9.0 tools do it (`names-and-spectra`). Nor is reading conformer energies, a scan profile or a 3D measurement as data, or 3D coordinates as text: the 0.10.0 tools do it (`three-d`). Picking atoms in the 3D View, choosing the shown conformer and running a scan from the dialog belong to the person. An installed extension with the `document` permission can also read and change the drawing (`extension-drawings`).

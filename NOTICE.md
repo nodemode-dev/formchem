@@ -20,6 +20,10 @@ This file is the human list, with the reason each work is there. The full licenc
 | Package | License | Notes |
 | --- | --- | --- |
 | @xterm/xterm 6.0.0, @xterm/addon-fit 0.11.0 | MIT | app, the terminal dock |
+| 3Dmol.js 3.0.0 (`3dmol`, Copyright (c) 2014, University of Pittsburgh and contributors), only its ES build `3Dmol.es6-min.js`, loaded the first time a 3D view opens | BSD-3-Clause | app, the 3D View panel and the 3D objects' snapshots; it incorporates GLmol, Three.js and jQuery code under the notices below |
+| pako 2.2.0, and pako 1.0.11 under upng-js | MIT AND Zlib | app, through 3dmol (compressed structure files) |
+| upng-js 2.1.0 | MIT | app, through 3dmol (PNG encoding) |
+| iobuffer 5.4.0, netcdfjs 3.0.0 | MIT | app, through 3dmol (binary trajectory and NetCDF readers) |
 | ptyprocess 0.7.0 (not Windows), pywinpty 3.0.5 (Windows; its wheel carries winpty and OpenConsole.exe and conpty.dll from Microsoft Terminal, both MIT, and MIT or Apache-2.0 Rust crates listed in its SBOM) | ISC, MIT | engine, the terminal dock's pseudo-terminal |
 | keyring 25.7.0, jaraco.classes, jaraco.context, jaraco.functools, more-itertools, jeepney (Linux) | MIT | engine, keeps the key that seals the agent access setting in the system keychain |
 | SecretStorage (Linux), pywin32-ctypes (Windows) | BSD-3-Clause | engine, keychain access for keyring |
@@ -27,6 +31,7 @@ This file is the human list, with the reason each work is there. The full licenc
 | httpx 0.28.1 | BSD-3-Clause | engine |
 | starlette, pydantic, pydantic-core | BSD-3-Clause, MIT, MIT | engine, through fastapi |
 | RDKit 2025.9.3 (`rdkit` Python wheel, with the InChI library and CoordGen it carries) | BSD-3-Clause | engine, the chemistry core: structure model, sanitisation, canonical SMILES, InChI, stereo, coordinates; required from 0.1.0 |
+| numpy 2.5.5 (its wheels carry OpenBLAS and LAPACK, BSD-3-Clause, and the GCC runtime libraries, GPL-3.0-or-later WITH GCC-exception-3.1, as separate shared libraries) | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | engine, decoding, decimating, peak picking and integrating JCAMP-DX spectra and simulating predicted NMR spectra; also a dependency of RDKit; pinned from 0.9.0 |
 | Indigo 1.49.0 (`epam.indigo`) | Apache-2.0 | engine, reading and writing chemical drawing formats; required from 0.1.0 |
 | fontTools 4.69.1 (fonttools) | MIT | engine, embeds subsets of the label fonts in exported SVG and draws label outlines in PDF and EPS |
 | Other Python packages frozen into the engine | listed with their licences in `THIRD-PARTY-NOTICES.txt` | read from the installed metadata of `backend/requirements.txt` |
@@ -35,6 +40,16 @@ This file is the human list, with the reason each work is there. The full licenc
 | objc2-foundation 0.3 (macOS shell) | MIT | desktop shell, window geometry for the traffic-light placement |
 | Arimo (Copyright 2020-2026 The Arimo Project Authors; googlefonts/arimo 4a6255f, through google/fonts 659809e), variable weight, roman and italic | SIL OFL-1.1 | app, atom labels and captions standing in for Arial and Helvetica so output measures the same everywhere; `frontend/public/fonts/Arimo-*.ttf` with `Arimo-OFL.txt` beside them |
 | Tinos (Copyright 2026 The Tinos Project Authors; googlefonts/tinos 3b4482a, through google/fonts 659809e), regular, bold, italic, bold italic | SIL OFL-1.1 | app, the serif presets standing in for Times; `frontend/public/fonts/Tinos-*.ttf` with `Tinos-OFL.txt` beside them |
+
+### Works incorporated in 3Dmol.js
+
+Quoted from `node_modules/3dmol/LICENSE`, which says: "3Dmol.js incorporates code from GLmol, Three.js, and jQuery and is licensed under a BSD-3-Clause license." The full texts are in `THIRD-PARTY-NOTICES.txt`.
+
+| Work | Notice | License |
+| --- | --- | --- |
+| GLmol 0.47 (Molecular Viewer on WebGL/Javascript; contributor Robert Hanson for parseXYZ, deferred instantiation) | (C) Copyright 2011-2012, biochem_fan | dual MIT or LGPL3; FormChem uses it under MIT |
+| Three.js (https://github.com/mrdoob/three.js) | Copyright (c) 2010-2012 three.js Authors. All rights reserved. | MIT |
+| jQuery (http://jquery.org/) | Copyright (c) 2011 John Resig | MIT |
 
 ## Desktop shell: crates under other licences
 
@@ -56,6 +71,13 @@ The Linux AppImage also carries the build machine's WebKitGTK, GTK and GLib (LGP
 | TypeScript 7.0.2, Vite 8.3.5, @tauri-apps/cli | Apache-2.0, MIT, MIT or Apache-2.0 |
 | cairosvg, Pillow (run by `assets/icon_src/build.py` in a throwaway environment to draw the icon set; the icons are shipped, the tools are not) | LGPL-3.0-or-later, MIT-CMU |
 | PyInstaller | GPL-2.0 with the bootloader exception, which permits distributing the frozen engine; the bootloader is inside the engine, so its licence text is in `THIRD-PARTY-NOTICES.txt` |
+
+## FormChem's own data
+
+These ship with the engine and are FormChem's own work under Apache-2.0; no third-party database or list was copied to make them:
+
+- The names dictionary in `backend/app/data/names/` (common names with SMILES written for FormChem and InChIKeys computed with RDKit), read by the offline name engine.
+- The NMR increments in `backend/app/services/nmr/` (rounded base values and substituent terms of textbook additive methods), and the reference shifts in `backend/app/services/nmr/reference.py`, approximate typical values used only to measure the predictor's error. NMRShiftDB2 data is not used.
 
 ## Trademarks
 
