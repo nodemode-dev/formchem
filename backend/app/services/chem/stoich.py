@@ -141,7 +141,7 @@ def compute(doc: dict, reaction: dict, step: dict, derived: dict | None) -> dict
             "rows": rows, "yield": summary, "warnings": notes}
 
 
-HEADERS = ("Compound", "Formula", "Role", "MW", "Equiv", "Amount", "Mass", "Volume", "Yield")
+HEADERS = ("Compound", "Formula", "Role", "MW", "Equiv", "Amount", "Mass", "Volume", "Isolated", "Yield")
 ROLE_NAMES = {"reactant": "reactant", "agent": "reagent", "product": "product"}
 PADDING = 3.0
 GRID_GAP_BONDS = 1.5
@@ -150,29 +150,32 @@ GRID_GAP_BONDS = 1.5
 def sig3(v: float) -> str:
     if v == 0:
         return "0"
-    places = max(0, 2 - int(math.floor(math.log10(abs(v)))))
+    exponent = int(math.floor(math.log10(abs(v))))
+    if abs(round(v, 2 - exponent)) >= 10 ** (exponent + 1):
+        exponent += 1
+    places = max(0, 2 - exponent)
     return f"{round(v, places):.{places}f}"
 
 
-def _scaled(v: float | None, steps: tuple[tuple[float, str], ...]) -> str:
+def _scaled(v: float | None, steps: tuple[tuple[float, str], ...], least: float) -> str:
     if v is None:
         return ""
     for factor, unit in reversed(steps):
-        if abs(v) * factor >= 0.1 or unit == steps[0][1]:
+        if abs(v) * factor >= least or unit == steps[0][1]:
             return f"{sig3(v * factor)} {unit}"
     return ""
 
 
 def amount_text(mmol: float | None) -> str:
-    return _scaled(mmol, ((1000.0, "µmol"), (1.0, "mmol"), (0.001, "mol")))
+    return _scaled(mmol, ((1000.0, "µmol"), (1.0, "mmol"), (0.001, "mol")), 1.0)
 
 
 def mass_text(mg: float | None) -> str:
-    return _scaled(mg, ((1000.0, "µg"), (1.0, "mg"), (0.001, "g"), (0.000001, "kg")))
+    return _scaled(mg, ((1000.0, "µg"), (1.0, "mg"), (0.001, "g"), (0.000001, "kg")), 1.0)
 
 
 def volume_text(ml: float | None) -> str:
-    return _scaled(ml, ((1000.0, "µL"), (1.0, "mL"), (0.001, "L")))
+    return _scaled(ml, ((1000.0, "µL"), (1.0, "mL"), (0.001, "L")), 0.1)
 
 
 def _formula_runs(text: str) -> list[dict]:
@@ -194,13 +197,15 @@ def _cells(row: dict) -> list[list[dict]]:
         f"{row['mw']:.2f}" if row["mw"] else "",
         sig3(row["equiv"]) if row.get("equiv") else "",
         amount_text(row["mmol"]),
-        mass_text(row["actual_mg"] if row["role"] == "product" and row.get("actual_mg") else row["mass_mg"]),
+        mass_text(row["mass_mg"]),
         volume_text(row.get("volume_ml")),
+        mass_text(row.get("actual_mg")) if row["role"] == "product" else "",
         f"{row['yield_pct']:.1f}%" if row.get("yield_pct") is not None else "",
     ]
     out = []
     for n, t in enumerate(texts):
-        out.append(_formula_runs(row["formula"] or "") if n == 1 else [{"t": t or ""}])
+        formula = n == 1 or (n == 0 and row["formula"] and row["label"] == row["formula"])
+        out.append(_formula_runs(row["formula"] or "") if formula else [{"t": t or ""}])
     return out
 
 
