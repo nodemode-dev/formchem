@@ -1,14 +1,16 @@
 import asyncio
 import copy
+import math
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from app.core import window_key
 from app.services import ops as opsmod
-from app.services.chem import reactions
+from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, mapping, reactions, rxnio, scheme
 from app.services.store import STORE
 
 router = APIRouter()
+MAX_TEXT = 20 * 1024 * 1024
 
 
 def _guard(request: Request) -> None:
@@ -90,3 +92,88 @@ async def perceive_reactions(doc_id: str, body: dict = Body(default={})) -> dict
     out = await _commit(doc_id, "Perceive reactions", ops, body, s.rev)
     _, after = _snapshot(doc_id)
     return {**out, "summary": summaries, "pages": _listing(after)}
+
+
+def _step(doc: dict, reaction_id: str, step_id: str) -> tuple[dict, dict, dict]:
+    try:
+        return reactions.find_step(doc, reaction_id, step_id)
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+
+
+STEP = "/api/documents/{doc_id}/reactions/{reaction_id}/steps/{step_id}"
+
+
+@router.post(STEP + "/map", dependencies=GUARD)
+async def map_step(doc_id: str, reaction_id: str, step_id: str, body: dict = Body(default={})) -> dict:
+    s, doc = _snapshot(doc_id)
+    _, _, step = _step(doc, reaction_id, step_id)
+    mode = body.get("mode", "discard")
+    if mode not in ("discard", "keep", "alter"):
+        raise HTTPException(422, "mode must be discard, keep or alter")
+    try:
+        ops, info = await asyncio.to_thread(mapping.map_ops, doc, step, mode, body.get("centres", True) is not False)
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    return {**await _commit(doc_id, "Map atoms", ops, body, s.rev), "mapping": info}
+
+
+@router.delete(STEP + "/map", dependencies=GUARD)
+async def clear_map(doc_id: str, reaction_id: str, step_id: str, centres: bool = True, client: str | None = None) -> dict:
+    s, doc = _snapshot(doc_id)
+    _, _, step = _step(doc, reaction_id, step_id)
+    ops, info = mapping.clear_ops(doc, step, centres)
+    return {**await _commit(doc_id, "Clear mapping", ops, {"client": client}, s.rev), "mapping": info}
+
+
+@router.get(STEP + "/export")
+def export_step(doc_id: str, reaction_id: str, step_id: str, format: str = "rxn") -> dict:
+    _, doc = _snapshot(doc_id)
+    _, reaction, step = _step(doc, reaction_id, step_id)
+    title = reaction.get("name") or step.get("name") or doc.get("title") or ""
+    try:
+        text, warnings = rxnio.export_step(doc, step, format, str(title))
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    return {"format": format, "text": text, "warnings": warnings, "engine": ENGINE}
+
+
+def _text(body: dict) -> str:
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(422, "text is required")
+    if len(text) > MAX_TEXT:
+        raise HTTPException(413, "text is too large")
+    return text
+
+
+def _point(value: object) -> tuple[float, float] | None:
+    if isinstance(value, list) and len(value) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value):
+        return (float(value[0]), float(value[1]))
+    return None
+
+
+@router.post("/api/chem/reactions/import")
+def import_reaction(body: dict = Body(...)) -> dict:
+    text = _text(body)
+    length = body.get("bond_length", DEFAULT_BOND_LENGTH)
+    if isinstance(length, bool) or not isinstance(length, (int, float)) or not 1 <= length <= 500:
+        raise HTTPException(422, "bond_length must be a number of points from 1 to 500")
+    try:
+        return scheme.parse(text, body.get("format"), float(length), _point(body.get("origin")) or (72.0, 72.0))
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+
+
+@router.post("/api/documents/{doc_id}/reactions/import", dependencies=GUARD)
+async def insert_reaction(doc_id: str, body: dict = Body(...)) -> dict:
+    text = _text(body)
+    s, doc = _snapshot(doc_id)
+    try:
+        page = reactions.page_of(doc, body.get("page") if isinstance(body.get("page"), str) else None)
+        ops, found = await asyncio.to_thread(scheme.insert_ops, doc, page, text, body.get("format"), _point(body.get("origin")))
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    out = await _commit(doc_id, "Insert reaction", ops, body, s.rev)
+    return {**out, "page": page["id"], "format": found["format"], "objects": [o["id"] for o in found["objects"]],
+            "reaction": found["reaction"], "warnings": found["warnings"]}
