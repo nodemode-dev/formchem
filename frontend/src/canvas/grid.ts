@@ -212,6 +212,30 @@ function active(ctx: ToolContext, free?: boolean): Grid | null {
 
 export const snapActive = (ctx: ToolContext, free?: boolean): boolean => active(ctx, free) !== null;
 
+export function latticeGrid(ctx: ToolContext, free?: boolean): Grid | null {
+  const g = active(ctx, free);
+  if (!g || g.lattice === 'square') return null;
+  return Math.abs(g.spacing - ctx.style().bond_length) <= 1e-6 * g.spacing ? g : null;
+}
+
+const LATTICE_DIRS: Readonly<Record<'all' | 0 | 1, readonly number[]>> = { all: [30, 90, 150, 210, 270, 330], 0: [330, 90, 210], 1: [30, 150, 270] };
+
+export function latticeDirections(g: Grid, from: Point): readonly number[] {
+  const c = latticeClass(g, from);
+  return c === 0 || c === 1 ? LATTICE_DIRS[c] : LATTICE_DIRS.all;
+}
+
+export function latticeAngle(ctx: ToolContext, from: Point, raw: number, free?: boolean): number | null {
+  const g = latticeGrid(ctx, free);
+  if (!g) return null;
+  let best = raw, bd = Infinity;
+  for (const a of latticeDirections(g, from)) {
+    const d = Math.abs((((raw - a) % 360) + 540) % 360 - 180);
+    if (d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+
 export function snapPoint(ctx: ToolContext, p: Point, free?: boolean): Point {
   const g = active(ctx, free);
   return g ? nearestPoint(g, p) : p;

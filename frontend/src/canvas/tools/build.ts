@@ -186,9 +186,9 @@ export function closeRing(d: Draft, fid: Id, verts: Point[], fixed: (Id | null)[
   return { frag, atoms: ids };
 }
 
-export function ringAt(d: Draft, centre: Point, spec: RingSpec, style: Style): { frag: Id; atoms: Id[] } {
+export function ringAt(d: Draft, centre: Point, spec: RingSpec, style: Style, turn = 0): { frag: Id; atoms: Id[] } {
   const fid = d.newFragment();
-  return closeRing(d, fid, ringAtPoint(spec.size, centre, style.bond_length), [], spec.fill, style);
+  return closeRing(d, fid, ringAtPoint(spec.size, centre, style.bond_length, turn), [], spec.fill, style);
 }
 
 export function spiroRing(d: Draft, at: AtomRef, spec: RingSpec, style: Style): { frag: Id; atoms: Id[] } {

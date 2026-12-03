@@ -120,10 +120,10 @@ export function bestDirection(at: Point, s: Surroundings): number {
 export const ringRadius = (n: number, edge: number): number => edge / (2 * Math.sin(Math.PI / n));
 export const ringApothem = (n: number, edge: number): number => edge / (2 * Math.tan(Math.PI / n));
 
-export function ringAtPoint(n: number, centre: Point, edge: number): Point[] {
+export function ringAtPoint(n: number, centre: Point, edge: number, turn = 0): Point[] {
   const r = ringRadius(n, edge);
   const step = 360 / n;
-  const start = 270 - step / 2;
+  const start = 270 - step / 2 + turn;
   const out: Point[] = [];
   for (let k = 0; k < n; k++) out.push(polar(centre, start + k * step, r));
   return out;
