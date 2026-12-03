@@ -343,9 +343,11 @@ export interface Conformer {
   id: Id;
   coords: Record<Id, [number, number, number]>;
   h?: Record<Id, [number, number, number][]>;
+  expanded?: Record<Id, [number, number, number][]>;
   energy?: number;
   method?: string;
   converged?: boolean;
+  scan?: { atoms: string[]; angle: number };
 }
 export type Model3dStyle = 'wire' | 'stick' | 'ballstick' | 'spacefill' | 'cartoon';
 export interface Model3dLabel { id: Id; kind: 'distance' | 'angle' | 'dihedral'; atoms: string[]; value?: number }

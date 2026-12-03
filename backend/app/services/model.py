@@ -108,6 +108,22 @@ class RGroupDef(TypedDict):
     attach: NotRequired[dict[str, list[str]]]
 
 
+class ScanPoint(TypedDict):
+    atoms: list[str]
+    angle: float
+
+
+class Conformer(TypedDict):
+    id: str
+    coords: dict[str, list[float]]
+    h: NotRequired[dict[str, list[list[float]]]]
+    expanded: NotRequired[dict[str, list[list[float]]]]
+    energy: NotRequired[float]
+    method: NotRequired[str]
+    converged: NotRequired[bool]
+    scan: NotRequired[ScanPoint]
+
+
 class Fragment(TypedDict):
     id: str
     kind: Literal["fragment"]
@@ -122,7 +138,7 @@ class Fragment(TypedDict):
     chiral: NotRequired[Literal["absolute", "relative", "racemic"]]
     stereo_groups: NotRequired[list[dict[str, Any]]]
     rgroups: NotRequired[dict[str, RGroupDef]]
-    conformers: NotRequired[list[dict[str, Any]]]
+    conformers: NotRequired[list[Conformer]]
     conformer: NotRequired[str]
 
 
