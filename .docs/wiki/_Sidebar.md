@@ -12,6 +12,7 @@
 - [Clipboard](Clipboard)
 - [Command Line](Command-Line)
 - [Agents](Agents)
+- [Agent Activity](Agent-Activity)
 - [Terminal](Terminal)
 - [Extensions](Extensions)
 - [Project Format](Project-Format)
