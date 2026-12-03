@@ -106,7 +106,7 @@ def _valence(p: Perception, ignored: set[str]) -> None:
             violated = a.HasValenceViolation()
         except Exception:
             violated = False
-        if not violated and valence <= max(allowed):
+        if valence <= max(allowed) and not (violated and a.GetFormalCharge() == 0):
             continue
         aid = conv.owner[a.GetIdx()]
         if aid in ignored:
