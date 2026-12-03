@@ -38,6 +38,13 @@ NOT_TEXT = {
     "The window could not draw it: {0}.", "Drew {0} object{1} as SVG in the window.", "Drew {0} object{1} as a {2} x {3} PNG in the window.",
     "The window could not make the PNG: {0}.", "Give doc, the drawing to show.", "The window could not open the drawing {0}: {1}.",
     "The drawing {0} was already open in the window.", "Opened the drawing {0} in the window.", "{0} object{1} selected.",
+    "CSV", "JCAMP-DX", "MICROMETERS", "HZ", "systematic parser", "rule-based namer, round-trip checked",
+    "Named", '{0} "{1}" ({2}, {3}, {4} confidence, {5} {6})', "{0}, {1} confidence, {2} {3}",
+    'Inserted "{0}" as {1} ({2}) into "{3}" ({4}) as one undo step',
+    "Added predicted {0} NMR spectrum {1} for {2} ({3}, {4} MHz).", "Note: {0}", "Refreshed {0} ({1}).\\n{2}", "{0} was already up to date.",
+    "Integrated {0} to {1}", "Nothing to integrate in that range", "Linked {0} to {1} atoms of {2}", "It was not linked", "Unlinked {0}",
+    "Y axis: {0}", "Exported the spectrum to {0}", "Exported the spectrum as {0}", "Opened {0}",
+    'Inserted {0} spectrum object{1} from {2} into "{3}" ({4}), one undo step',
 }
 KEYED_WHOLE = {
     "1 thing was lost or changed on import", "things were lost or changed on import", "opened with notes",
