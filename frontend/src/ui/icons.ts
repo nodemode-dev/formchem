@@ -301,6 +301,18 @@ export const ICONS: Record<string, string> = {
   orbitalSp: L(`<path d="M10 12c3-4.5 10.5-4.5 10.5 0S13 16.5 10 12z" ${F}/><path d="M10 12c-1.5-2-5.5-2-5.5 0s4 2 5.5 0z"/>`),
   orbitalSigma: L(`<ellipse cx="12" cy="12" rx="8.5" ry="4.5"/><circle cx="8.5" cy="12" r="1.1" ${F}/><circle cx="15.5" cy="12" r="1.1" ${F}/>`),
   orbitalPi: L(`<ellipse cx="12" cy="6.8" rx="7.5" ry="2.8" ${F}/><ellipse cx="12" cy="17.2" rx="7.5" ry="2.8"/><circle cx="8" cy="12" r="1.1" ${F}/><circle cx="16" cy="12" r="1.1" ${F}/>`),
+  stereoCentre: L(`<path d="M12 12L4.5 16.5M12 12l7.5 4.5M12 12V4"/><path d="M12 12l-2.2 7.6h4.4z" ${F}/><circle cx="12" cy="12" r="1.6" ${F}/>`),
+  stereoGroup: L('<path d="M7 9.5l-3 5M7 9.5l3 5M7 9.5V5"/><path d="M17 9.5l-3 5M17 9.5l3 5M17 9.5V5"/><path d="M3.5 19.5h17" stroke-dasharray="2 2"/>'),
+  hydrogenAdd: L('<path d="M4 6v12M11 6v12M4 12h7"/><path d="M17.5 9v8M13.5 13h8"/>'),
+  hydrogenRemove: L('<path d="M4 6v12M11 6v12M4 12h7"/><path d="M13.5 13h8"/>'),
+  expandAbbr: L('<rect x="3.5" y="8" width="7" height="8" rx="1.5"/><path d="M13.5 12h3M16.5 12l2.5-4.5M16.5 12l2.5 4.5"/>'),
+  contractAbbr: L('<path d="M3.5 12h3M6.5 12L9 7.5M6.5 12L9 16.5"/><rect x="13.5" y="8" width="7" height="8" rx="1.5"/><path d="M10.5 12h1.5"/>'),
+  atomList: L('<path d="M7 4.5H4.5v15H7M17 4.5h2.5v15H17"/><path d="M10 9.5a2 2 0 1 0 0 5M14 14.5V9.5l2.5 5V9.5" stroke-width="1.4"/>'),
+  queryBond: L('<path d="M4.5 19.5L10 14M14 10l5.5-5.5"/><path d="M10.4 9.2a2 2 0 1 1 2.8 2.8L12 13.2M12 16.2v.1"/>'),
+  rgroup: L('<path d="M5 19.5v-15h5a3.5 3.5 0 0 1 0 7H5M9.5 11.5l4 8"/><path d="M16.5 14.5l2-1.5v6.5"/>'),
+  assignWedges: L(`<path d="M4 19l11-11 2 2z" ${F}/><path d="M18.5 3.5v4M16.5 5.5h4"/>`),
+  substructure: L('<polygon points="12 4 18 7.5 18 14 12 17.5 6 14 6 7.5"/><circle cx="16.5" cy="16.5" r="3.2"/><path d="M18.8 18.8l2 2"/>'),
+  periodicTable: L('<rect x="3.5" y="5" width="4" height="4" rx=".6"/><rect x="16.5" y="5" width="4" height="4" rx=".6"/><rect x="3.5" y="10" width="4" height="4" rx=".6"/><rect x="8" y="10" width="4" height="4" rx=".6"/><rect x="12.5" y="10" width="4" height="4" rx=".6"/><rect x="16.5" y="10" width="4" height="4" rx=".6"/><path d="M5.5 18h13"/>'),
 };
 
 export function icon(name: string, size = 16): string {
