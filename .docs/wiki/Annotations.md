@@ -51,11 +51,11 @@ Your own templates: put JSON files in `~/formchem/templates` (or `FORMCHEM_DATA_
 
 ## Find
 
-Edit > Find... searches the text in the drawing. Next and Previous step through the matches, and Replace puts your text in place of a match, as one undo step.
+Edit > Find... (`Ctrl+F`) searches text objects, captions, table cells, atom labels (with their hydrogens, so `OH` also finds `HO`), abbreviations, element symbols, formulas (`C2H6O` finds ethanol and dimethyl ether) and SMILES (compared in canonical form). The bar shows "n of m"; `Enter`, `Shift+Enter`, `F3` and `Shift+F3` step through the matches, and the view pans only when a match is off screen. Match Case narrows the search. Replace (`Ctrl+Alt+F`) changes text objects, captions and table cells and keeps their formatting; Replace All is one undo step. `Escape` closes the bar. Stoichiometry tables bound to a reaction are not searched, because their numbers are worked out rather than stored.
 
 ## Rulers
 
-View > Show Rulers shows rulers along the canvas. Drag out of a ruler to place a guide to line objects up against.
+View > Show Rulers shows rulers along the top and left edges of the canvas; they lie over the edges, so turning them on does not move the drawing, and the setting is remembered. They count in the drawing's units; click the corner square to switch between pt, mm, cm and in for this window. Drag out of a ruler to place a guide, drag a guide back onto the ruler to remove it, or use View > Clear Guides. Guides belong to the window and are not saved in the file, and tools do not snap to them yet.
 
 ## Not yet
 
