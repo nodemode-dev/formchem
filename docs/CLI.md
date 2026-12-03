@@ -1,0 +1,161 @@
+# FormChem command line
+
+Four commands convert, describe and draw whole files of structures without opening the window, built from 0.7.0: `convert`, `batch`, `descriptors` and `render`. They run the engine's chemistry in-process from the source tree (the engine's `backend/venv`), with no server and no window. The formats they read and write are described in [FORMATS.md](FORMATS.md).
+
+## Contents
+
+- Quick start
+- convert
+- batch
+- descriptors
+- render
+- Standardising first
+- Failed records and exit codes
+- Speed and parallel jobs
+- Where the code lives
+- Known limits
+
+## Quick start
+
+```
+./formchem convert big.sdf big.smi --errors failed.csv
+./formchem convert salts.smi - --to smiles --standardise
+./formchem convert in.sdf out.inchikey --jobs 0
+./formchem batch ~/mols --to sdf --out ~/mols-sdf --jobs 2
+./formchem descriptors big.sdf --csv props.csv --props mw,clogp,tpsa,hbd,hba,lipinski_violations
+./formchem render big.sdf --out pictures --format png --size 600x400
+```
+
+On Windows use `formchem.bat` with the same arguments; type the command name (`convert`, `batch`, `descriptors`, `render`) in lower case there. Paths are relative to the folder you ran the command from.
+
+## convert
+
+```
+./formchem convert IN OUT [--from FMT] [--to FMT] [--standardise [STEPS]] [--errors FILE] [--jobs N] [--v3000] [-q]
+./formchem convert --formats
+./formchem convert --steps
+```
+
+Converts one file. The formats come from the extensions, or from `--from` and `--to` when an extension does not say. `OUT` may be `-` to write to the terminal (then `--to` is required).
+
+| Id | Read | Write | Extensions |
+| --- | --- | --- | --- |
+| `sdf` | yes | yes (data fields kept) | `.sdf`, `.sd` |
+| `molfile` | yes | yes (V2000; `--v3000`, or by itself past 999 atoms or bonds) | `.mol`, `.mdl` |
+| `smiles` | yes | yes | `.smi`, `.smiles`, `.ism` |
+| `cxsmiles` | yes | yes | `.cxsmi`, `.cxsmiles` |
+| `inchi` | yes | yes | `.inchi`, `.ich` |
+| `inchikey` | no | yes | `.inchikey`, `.key` |
+| `cml` | yes | yes | `.cml` |
+| `rxn` | yes | yes (reaction records only) | `.rxn` |
+| `rsmiles` | yes | yes (reaction records only) | `.rsmi` |
+| `rdf` | yes | no | `.rdf`, `.rd` |
+| `cdxml`, `cdx` | yes (through Indigo) | no | `.cdxml`, `.cdx` |
+| `fchem` | yes (every structure of every page, in page order) | yes (up to 1000 structures in rows on one page; the rest are reported) | `.fchem` |
+
+Any input may be gzip-compressed (`.sdf.gz`, `.smi.gz`). SMILES, InChI and InChIKey lines are written as `TEXT name`; the SMILES is the engine's canonical form, the same as the window's identifiers. Formats that hold one structure per file (molfile, CML, RXN) write `OUT` itself for one record and `OUT-0001.mol`, `OUT-0002.mol` and so on for more.
+
+Example:
+
+```
+$ ./formchem convert small.smi - --to smiles --standardise
+CC(=O)Oc1ccccc1C(=O)O aspirin
+O=C(O)c1ccccc1 sodium benzoate
+converted 2 of 3 records from SMILES to SMILES in 0.01 s; 1 failed; standardise changed 1 by neutralise, 1 by salts
+  small.smi record 3 (broken): SMILES Parse Error: unclosed ring for input: 'C1CC'
+```
+
+## batch
+
+```
+./formchem batch DIR --to FMT [--out DIR] [--jobs N] [--standardise [STEPS]] [--recursive] [--errors FILE] [--v3000]
+```
+
+Converts every readable file in `DIR` into `OUT` (default `DIR/converted`, which is never read back as input), as the file's stem plus the target extension. With `--recursive` subfolders are converted too and mirrored under `OUT`. When two inputs would give the same name (`a.sdf` and `a.smi` to SMILES), the second becomes `a-smi.smi`. When anything fails, `OUT/formchem-batch-report.csv` lists it.
+
+`./formchem batch` converts files; `./formchem cli batch` is a different command that runs several window commands at once.
+
+## descriptors
+
+```
+./formchem descriptors IN --csv OUT [--props LIST] [--standardise [STEPS]] [--jobs N] [--errors FILE]
+./formchem descriptors --list
+```
+
+Writes one CSV row per record: `record`, `name`, `smiles`, then the columns of `--props`. The values and their rounding are exactly those of the Analysis panel. The default columns are `formula`, `mw`, `exact_mass`, `clogp`, `mr`, `tpsa`, `tpsa_sp`, `hbd`, `hba`, `hbd_refined`, `hba_refined`, `rotatable_bonds`, `heavy_atoms`, `rings`, `aromatic_rings`, `fraction_csp3`, `formal_charge`, `stereocentres`, `undefined_stereocentres` and `pieces`; `--props all` adds `inchi`, `inchikey`, `lipinski_violations` and `veber_violations`. `--list` prints every column with its unit and method (for example `clogp  cLogP  Crippen.MolLogP`), which keeps the CSV to one header row. A reaction has no descriptors; give single structures.
+
+```
+$ ./formchem descriptors small.smi --csv props.csv --props mw,clogp,tpsa
+record,name,smiles,mw,clogp,tpsa
+1,aspirin,CC(=O)Oc1ccccc1C(=O)O,180.16,1.31,63.6
+2,sodium benzoate,O=C([O-])c1ccccc1.[Na+],144.1,-2.95,40.13
+```
+
+## render
+
+```
+./formchem render IN --out DIR [--format svg|png] [--size W[xH]] [--transparent] [--standardise [STEPS]] [--jobs N] [--errors FILE]
+```
+
+Draws one picture per record, named `NNNNN-name.svg` or `.png` (the name made safe for file names, at most 60 characters). Reactions are drawn with their arrow. Without `--size` the drawing is at the journal scale (14.4 pt bonds); SVG is sized in points and PNG is 300 dpi. `--size` fits each drawing into that many pixels, and `--transparent` leaves out the white background.
+
+The command line draws with RDKit, not with the window's renderer, set close to the journal style: 0.6 pt lines, 10 pt Arimo labels, black and white. It places labels, hydrogens, wedges and double bonds its own way, has no aromatic or charge circles, and draws only the structures of a `.fchem` file, not its text, arrows or styles. For pictures exactly as the window draws them, use File > Export.
+
+## Standardising first
+
+Every command takes `--standardise` (also spelt `--standardize`): alone, it runs the default set of steps; with a value, it runs the steps named. Put it after the file names, or give it a value, because the value is optional.
+
+| Step | Default | What it does |
+| --- | --- | --- |
+| `cleanup` | yes | sanitises the structure, fixes hypervalent nitro and perchlorate groups, breaks bonds from metals to N, O and halogens into ions |
+| `normalise` | yes | writes nitro, N-oxide, azide, diazo, sulfoxide and similar groups in one form |
+| `salts` | yes | removes counter-ions and solvents on the built-in list, never the last fragment |
+| `largest` | no | keeps the largest organic fragment |
+| `reionise` | yes | moves charges so the strongest acid group is the one ionised |
+| `neutralise` | yes | removes charges by adding or removing hydrogens where the species stays the same |
+| `tautomer` | no | the canonical tautomer of RDKit's scoring rules (2-hydroxypyridine to 2-pyridone); keeps stereo |
+| `isotopes` | no | sets every atom to natural abundance, so D becomes H |
+| `stereo` | no | removes tetrahedral and double bond stereo |
+| `strip_h` | yes | removes drawn H atoms, keeping those with an isotope, a map number or a wedge |
+
+Steps always run in this order, whatever order you give them. Examples: `--standardise`, `--standardise all`, `--standardise salts,neutralise,tautomer`, `--standardise default,tautomer,-strip_h`. The -ize spellings and a few other names (`strip_salts`, `largest_fragment`, `uncharge`, `hydrogens`) are accepted. `./formchem convert --steps` prints the list with the RDKit method behind each step. The window's Structure > Standardise... uses the same steps.
+
+## Failed records and exit codes
+
+A record that cannot be read or written never stops a run. Without `--errors` the first 20 failures are printed as `file record N (name): reason`, with a count of the rest; with `--errors FILE` every failed or warned record goes to a CSV with the columns `file`, `record` (counted from 1), `name`, `status` (`failed` or `warning`) and `message`. The reason is RDKit's own message, such as `Explicit valence for atom # 0 C, 5, is greater than permitted` or `Atom line too short: 'garbage line' on line 5`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | at least one record was written |
+| 1 | nothing was written (no empty output file is left behind) |
+| 2 | bad arguments: an unknown format, step or column, or a missing file |
+| 130 | stopped with Ctrl+C |
+
+## Speed and parallel jobs
+
+`--jobs N` sets the number of worker processes (`0` is one per CPU). SD, SMILES, CXSMILES and InChI inputs are split into chunks of 1000 records, and the pool is used only when there are at least two chunks. `batch` spreads files over the pool and gives a lone file the whole pool. Output order always equals input order.
+
+Timings on a two-core Linux machine with other work running (RDKit 2025.09.3, Python 3.13), for an SD file of 10,000 varied NCI structures (15 MB, metal complexes and salts included):
+
+| Run | Time |
+| --- | --- |
+| SD to SMILES, one process (the whole command, Python start included) | 1.4 s |
+| SD to SMILES, `--jobs 2` | 0.7 to 1.3 s |
+| SD to SD | 1.5 s |
+| SD to InChIKey | 4.1 s |
+| SD to SMILES with `--standardise`, one process / `--jobs 2` | 22.3 s / 13.1 s |
+| descriptors, every default column, one process / `--jobs 2` | 9.5 s / 4.3 to 5.3 s |
+| render SVG, `--jobs 2` | 14.3 s |
+| render PNG at 300 dpi, `--jobs 2` | 47.6 s |
+
+Standardising costs about 2 ms a record, most of it the canonical SMILES taken after each step to tell whether it changed anything.
+
+## Where the code lives
+
+`backend/app/cli.py` parses the arguments (started as `python -m app.cli` from `backend/` by `setup/convert` and `setup/convert.bat`, which `./formchem` and `formchem.bat` call). `backend/app/services/batch.py` holds the runners (`convert_file`, `batch`, `descriptors_file`, `render_file`), `services/chem/records.py` adapts records to the writers, `services/chem/stream.py` reads files record by record without building drawings, `services/chem/standardise.py` holds the steps and `services/chem/depict.py` draws. The agent tools `convert` and `batch_convert` of 0.8.0 are meant to call the same runners, so they give the same output. The reasons are in `backend/HASHOUT_LOG.md` entries 114 and 122 to 128.
+
+## Known limits
+
+- The command line runs from the source tree; the desktop app does not include it yet.
+- CDXML, CDX and RD files can be read but not written from the command line, and SMARTS is not offered; File > Export writes all four from a drawing.
+- `formchem.bat` and the process pool on macOS and Windows (the spawn start method) were not run for this version.
