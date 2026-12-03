@@ -1,6 +1,6 @@
 # backend HASHOUT_LOG
 
-Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.4.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, and from 0.3.0 it records the chemistry engine, the document store and the file format, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.5.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, and from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -10,15 +10,21 @@ backend/app/main.py          app, middleware order, discovery file (engine.json)
 backend/app/core/            config.py (ports, data dirs, settings store), local_guard.py, window_key.py, seal.py,
                              startup.py, runtime.py, ids.py
 backend/app/routers/         system (health, version, capabilities, settings, notices, window key and ticket), live (WebSocket),
-                             library, commands, terminal, chat, extensions, mcp, documents (0.3.0), chem (0.3.0)
+                             library, commands, terminal, chat, extensions, mcp, documents (0.3.0, media 0.5.0), chem (0.3.0),
+                             reactions (0.5.0), templates (0.5.0)
 backend/app/core/files.py    safe file names and free names for saves and imports (0.3.0)
 backend/app/services/        hub.py (client and agent table), bridge.py (window tools over the live channel), library.py,
                              terminal.py, consent.py, claude_code.py, agent_programs.py, agent_lookup.py (vendored),
                              formext_host.py (vendored), chat/
                              model.py, ops.py (the format contract and transactions, 0.3.0), store.py (open documents,
                              undo, derive loop), package.py (.fchem zip), history.py (autosave, versions), importers.py
+                             templates.py (the template library, 0.5.0)
 backend/app/services/chem/   abbrev, convert, perceive, ids, mass, layout, io, derive (RDKit and Indigo, 0.3.0)
+                             geometry, reactions, rxnio, scheme, mapping, balance, stoich (reactions, 0.5.0)
+backend/app/data/templates/  206 original templates in nine category files (0.5.0)
 docs/FORMAT.md               the document format, the single source for both languages (0.3.0)
+docs/REACTIONS.md            reaction perception, mapping, balance, stoichiometry and their routes (0.5.0)
+docs/TEMPLATES.md            the template file format and API (0.5.0)
 backend/requirements*.txt    pins for the engine and for the desktop freeze
 formchem, formchem.bat       one dispatcher for install, boot, serve, build, desktop, doctor, clean
 setup/                       the commands behind the dispatcher, plus notices.py, i18n_tool.py, catalogue.py
@@ -89,6 +95,15 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 60. The skill packs describe what the code does, not the plan · .claude/skills, .agents/skills, agents/manifest.json
 61. get_context lists open drawings and says what agents can do today · routers/mcp.py
 62. The notices generator reads the flat font layout · setup/notices.py
+63. Page geometry for reactions is an estimate in points · services/chem/geometry.py
+64. Perception works in the arrow's own frame · services/chem/reactions.py
+65. Re-perceiving keeps ids, explicit steps and writes nothing when equal · services/chem/reactions.py perceive_ops
+66. Reaction SMILES and RXN from one builder · services/chem/rxnio.py
+67. Reaction files open as drawn schemes · services/chem/scheme.py, services/importers.py
+68. Mapping tries molecule orders and keeps the best score · services/chem/mapping.py
+69. Balance solves exactly and suggests co-products · services/chem/balance.py
+70. Stoichiometry: typed amounts win, a typed scale wins over them · services/chem/stoich.py
+71. The reactions router: one transaction per changing route · routers/reactions.py
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -337,3 +352,39 @@ The MCP text still said there were no documents. `get_context` now lists each op
 ## 62. The notices generator reads the flat font layout · _v0.4.0 (setup/notices.py)
 
 The bundled fonts sit flat in `frontend/public/fonts` with `Arimo-OFL.txt` and `Tinos-OFL.txt`, but the generator only looked for `fonts/full/<family>/OFL.txt`, so THIRD-PARTY-NOTICES.txt carried no font licences. It now reads both layouts (a `Family-OFL.txt` file and an optional `Family-VERSION` file beside the fonts, or the old folder), and the notices were regenerated with both families. The licence is SIL OFL 1.1: Arimo and Tinos moved from `apache/` to `ofl/` in google/fonts in April 2026, so the Apache-2.0 named in the brief and in the first FORMAT.md is out of date; OFL allows bundling with software as long as the licence and copyright travel with the files.
+
+## 63. Page geometry for reactions is an estimate in points · _v0.5.0 (services/chem/geometry.py)
+
+Perception, layout and the grid need boxes for every object without a renderer. `object_box(doc, oid, style)` covers every kind: fragments from atom positions (`fragment_box`), text by an estimate of 0.55 em per character and 1.2 line height with sub and superscripts at 75 percent (`text_box`), arrows from their ends plus the arc's midpoint when bent (`arrow_box`), groups as the union of their children, and boxed kinds from `x`, `y`, `w`, `h` and `rot`. The estimate errs a little wide, which is the safe side for "is this near the arrow". `Frame(tail, head)` gives `along(p)` and `across(p)` and `project(box) -> (s0, s1, t0, t1)`, the coordinates every perception rule is written in. The window's render/bounds.ts measures the drawn text instead, so the two can differ by a fraction of a character; nothing compares them.
+
+## 64. Perception works in the arrow's own frame · _v0.5.0 (services/chem/reactions.py)
+
+Measuring along the shaft (s from the tail) and across it (t) makes tilted and vertical arrows work with the same rules. The constants are bond lengths of the drawing: `BAND_BONDS = 1.5` (agents and conditions: centre between the ends, within 1.5 of the shaft, from clean-room spec A section 11), `ROW_BONDS = 2.5` (reactants and products reach within 2.5 of the shaft's line), `END_BONDS = 0.5` (an object may overlap an end by half a bond), `JOIN_BONDS = 1.0`. Walking away from the tail (or head), the nearest structure takes the role and the next joins only across a plus sign in the gap or a gap under one bond length, so in A + B -> C + D -> E the second step's reactants are C and D, and a step stops at another arrow. Captions never take a role; text takes one only as conditions in the band, or as a reactant or product when `formula` is true. Resonance, curved, fishhook, arc, plain, fragmentation and dissociation arrows are not steps; a retro arrow swaps the sides; an arrow with `head: none` and a tail head points backwards. Steps whose products are another step's reactants chain into one reaction, ordered by chain depth then arrow position; separate arrows are separate reactions, top to bottom, left to right. Only top-level page objects are looked at (a group is one object) and a bent arrow is read by its chord. FORMAT states the distances.
+
+## 65. Re-perceiving keeps ids, explicit steps and writes nothing when equal · _v0.5.0 (services/chem/reactions.py perceive_ops, preview)
+
+Perception is one `set` of `["pages", {id}, "reactions"]` labelled "Perceive reactions". Running it again keeps reaction and step ids (matched by arrow), keeps `coefficients` and `stoich` filtered to the ids still in the step, and returns no op when the result equals what is stored, so a second run answers `changed: false` and adds no undo step. A step with `explicit: true` is copied verbatim, even when its arrow was deleted (reported in the summary's `stale`), because the person or an agent set it on purpose. `preview` runs the same code without writing, for `GET .../reactions/preview`.
+
+## 66. Reaction SMILES and RXN from one builder · _v0.5.0 (services/chem/rxnio.py)
+
+`build(doc, step)` turns a step into an RDKit ChemicalReaction (groups expand to their fragments, agents included), and `export_step` writes `smiles`, `rxn` (V2000) or `rxnv3000`. RXN line 2 is the reaction or drawing title and line 4 the conditions text, which the importer reads back, so a round trip keeps the conditions. RXN molecules are kekulised like single molfiles, because an aromatic ring came out as bond type 4, which V2000 reserves for queries; reaction SMILES stays aromatic lower case. V3000 writes the `reacting` marks as RXCTR (broken and formed 4, order changed 8, unchanged 2, centre and stereo 1); RDKit has no V2000 writer for them. Coefficients have no place in either format and are dropped with `coefficient_dropped`; text conditions in reaction SMILES are dropped with `conditions_dropped`.
+
+## 67. Reaction files open as drawn schemes · _v0.5.0 (services/chem/scheme.py, services/importers.py)
+
+Imported reactions (RXN, reaction SMILES, CML or CDXML with a reaction) are laid out on one centre line: 1 bond length between structures and plus signs, 0.5 between the arrow ends and the structures, agents above the arrow, the arrow at least 4 bond lengths and as wide as the agents or the conditions text plus 7.2 pt each side. Structures that take no role go one row below. The step is written with `explicit: true`, because the file declared the roles. `importers.import_file` uses `scheme.layout` for reaction files and falls back to rows if layout raises; molecules with no usable coordinates (hydrogen-only species give NaN from `convert.from_mol`) are drawn in a row with a `no_coordinates` warning, the root cause being in `convert._ensure_2d` or `layout.depict`. `POST /api/chem/reactions/import` answers objects with fresh ids not checked against any drawing; `POST /api/documents/{id}/reactions/import` checks them and places the scheme under the page's content (`free_origin`). Not fixed: a `.smi` file holding reaction SMILES does not open, because `io.EXTENSIONS` maps `.smi` to `smiles` and `read_file` never detects `rsmiles`; the fix belongs in chem/io.py (a `>` in the first token).
+
+## 68. Mapping tries molecule orders and keeps the best score · _v0.5.0 (services/chem/mapping.py)
+
+Indigo's automap answer depends on the molecule order, and for the esterification some orders left a whole fragment unmapped. Discard mode therefore tries up to 24 molecule orders within 6 s (aam-timeout 3 s each), scores each by unmapped atoms, then bond edits, then hydrogen moves, keeps the best, and then swaps same-element product atoms while the score drops (up to 80 product atoms, 6 rounds). Keep and alter run once in the drawn order with the drawn numbers loaded. Map numbers are renumbered 1 to n in reactant order. The `reacting` marks (broken, formed, order) are computed from the mapping, not taken from Indigo, and a bond with an unmapped end gets none. AC11.3 holds: the acid's carbonyl carbon maps to the ester carbonyl and one C-O bond is formed (which oxygen ends in water is a tie the score cannot break). Map numbers live on atoms, so a structure that is the product of one step and the reactant of the next carries one set, and mapping the second step overwrites the first. Agents are not mapped, and atoms inside abbreviations get no number (`abbreviations_unmapped`).
+
+## 69. Balance solves exactly and suggests co-products · _v0.5.0 (services/chem/balance.py)
+
+`check(doc, step)` counts reactants and products, not agents (as the clean-room spec does), with their coefficients, by element symbol (isotopes merged), with charge and average mass. `solve(left, right)` solves the element and charge conservation system exactly with fractions; a unique positive solution with every coefficient up to 50 becomes `suggestion.coefficients`, otherwise up to two common co-products (water, HCl, HBr, CO2, SO2, N2, H2, NaCl) are tried and ranked by coefficient sum. `coefficient_ops` writes coefficient 1 as absent. The resonance check (AC11.4) takes the nearest structure on each side of a resonance arrow: a different formula or charge is `resonance_formula`, a different heavy-atom skeleton (all bonds single, no charges, hydrogens or isotopes) `resonance_connectivity`. Known effect: a step whose atoms come from a reagent drawn above the arrow (SOCl2) reads as unbalanced with no suggestion.
+
+## 70. Stoichiometry: typed amounts win, a typed scale wins over them · _v0.5.0 (services/chem/stoich.py)
+
+A typed amount (a mass, a volume with density, or a volume with concentration) wins over typed equivalents, which then only warn (`equiv_mismatch`) when they disagree by more than 1 percent. The reference is `scale_mmol`, else the typed limiting reactant's amount divided by its equiv, else the first reactant or agent with an amount; the window's chem/stoich.ts follows the same order (frontend log 125) and FORMAT states it with the clearing rules that keep the readings equal. Limiting is the typed one when it is a reactant, else the reactant with the fewest mmol per coefficient. Theoretical yield is limiting mmol over its coefficient times the product coefficient; percent yield uses `isolated_mg` for `product` (default the first product) or a product row's own `mass_mg`. Molecular weight is the component's `mw`, else the derived `mw` summed over a group's fragments. The grid (`grid`, `table_ops`) has the columns Compound, Formula, Role, MW, Equiv, Amount, Mass, Volume, Isolated, Yield, three significant figures, mass and amount switching unit at 1 (mg, g, kg; µmol, mmol, mol), volume at 0.1 (0.713 mL), formulas as subscript runs, and column widths from the same 0.55 em estimate. The window draws a live grid of seven columns; FORMAT documents both and a later change should settle on one set. AC11.1 and AC11.2 were checked through the route.
+
+## 71. The reactions router: one transaction per changing route · _v0.5.0 (routers/reactions.py)
+
+Every changing route answers `{changed, tx, rev, ...}`. `tx` is the applied transaction, broadcast on the live socket like any other with the body's `client` echoed, so the window that asked recognises its own change; `tx` is null and `changed` false when nothing changed, so no empty undo step is recorded. `origin` is `user` by default or `system`. Errors: 404 for an unknown drawing, page, reaction or step; 422 for bad input; 409 `{detail: {message, errors}}` when the store refuses the transaction; 413 for text over 20 MB. Mutating routes use the same window-key guard as documents.py. The router copies the document under the session lock, computes on the copy (mapping and reaction import in a worker thread) and commits through `STORE.apply`, so a long mapping never holds the lock. The ops are built from that copy and applied to whatever the document is when they arrive; a route does not check that the revision is unchanged, which is a gap only when the person edits the same step during a mapping. `POST .../export {format, path}` writes the export to an absolute path for the desktop window, which has no file system plugin. The routes and shapes are in docs/REACTIONS.md.
