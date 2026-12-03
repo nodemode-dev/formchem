@@ -170,6 +170,17 @@ class Store:
             s.media[mid] = data
         return {"id": mid, "media": media}
 
+    def add_file_media(self, doc_id: str, data: bytes, name: str, mime: str) -> dict:
+        s = self.get(doc_id)
+        media = {"name": files.safe_name(name, "Structure"), "mime": mime, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        with s.lock:
+            listed = s.doc.get("media") if isinstance(s.doc.get("media"), dict) else {}
+            mid = model.new_id("m")
+            while mid in s.media or mid in listed:
+                mid = model.new_id("m")
+            s.media[mid] = data
+        return {"id": mid, "media": media}
+
     def media_bytes(self, doc_id: str, media_id: str) -> tuple[bytes, str]:
         s = self.get(doc_id)
         with s.lock:
