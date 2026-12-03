@@ -122,6 +122,8 @@ class Fragment(TypedDict):
     chiral: NotRequired[Literal["absolute", "relative", "racemic"]]
     stereo_groups: NotRequired[list[dict[str, Any]]]
     rgroups: NotRequired[dict[str, RGroupDef]]
+    conformers: NotRequired[list[dict[str, Any]]]
+    conformer: NotRequired[str]
 
 
 class Page(TypedDict):

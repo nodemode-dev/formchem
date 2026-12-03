@@ -202,6 +202,8 @@ Readers keep objects of a kind they do not know, draw nothing for them, and writ
 | `image` | 0.5.0 | an embedded picture |
 | `tlc` | 0.5.0 | a TLC plate with lanes and spots |
 | `orbital` | 0.5.0 | s, p, d and hybrid orbital lobes |
+| `spectrum` | 0.9.0 | an IR, UV-Vis, mass or NMR spectrum, measured or predicted, with peaks linked to atoms |
+| `model3d` | 0.10.0 | a 3D view of a structure or a PDB or CIF file placed on the page |
 
 ## Fragments: atoms and bonds
 
@@ -221,6 +223,8 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | `chiral` | optional whole-molecule stereo flag: `"absolute"`, `"relative"` or `"racemic"` (built from 0.6.0). For chemistry, `relative` puts every stereocentre that is in no stereo group into one OR group and `racemic` puts them into one AND group, each with the next free group number; `absolute` (and absent) leaves them absolute. `absolute` also sets the molfile chiral flag |
 | `stereo_groups` | optional enhanced stereo groups `[ { "kind": "abs" }, { "kind": "and", "n": 1, "atoms": ["a4", "a9"] } ]`, kind `abs`, `and` or `or` (built from 0.6.0) |
 | `rgroups` | optional R-group definitions keyed by number as a string: `{ "1": { "members": ["f..."], "occurrence": ">0", "rest_h": false, "if_then": 2 } }`, `members` naming fragment objects that hold one member each (built from 0.6.0). A definition may carry `attach`, a map of member fragment id to that member's attachment atom ids in order (first, then second attachment point): `{ "f...": ["a..."] }`. A member without an `attach` entry uses its atoms whose `data.attach` is 1 or 2 (V3000 import writes these), else its attachment stubs: `"*"` atoms with no label, no `generic` and exactly one bond, in id order. An attachment atom that is such a stub stands for the R-group atom: its neighbour bonds to the scaffold and the stub is not part of the member; any other attachment atom bonds to the scaffold itself. A member with none of these attaches at its first atom by id |
+| `conformers` | optional 3D coordinates (built from 0.10.0): `[ { "id": "c...", "coords": { "a1": [0.0, 1.2, -0.4] }, "h": { "a1": [[0.5, 1.9, 0.1]] }, "energy": -12.3, "method": "MMFF94", "converged": true } ]`. `coords` holds every atom of the fragment in ångström; `h` holds the positions of each atom's implicit hydrogens in the order RDKit adds them; `energy` is in kcal/mol for the named `method` (`"ETKDG"` when only embedded, `"MMFF94"`, `"MMFF94s"`, `"UFF"`, or `"xtb"`). A conformer is valid only for the graph it was made from: any change to the fragment's atoms or bonds other than 2D positions and display fields drops `conformers` in the same transaction |
+| `conformer` | optional id of the conformer the 3D view shows; absent means the first |
 
 ### Atoms
 
@@ -335,6 +339,20 @@ Media bytes reach a drawing in two steps. `POST /api/documents/{id}/media` (mult
 ### orbital (built from 0.5.0)
 
 `type` (`"s"`, `"p"`, `"d"`, `"dz2"`, `"sp"`, `"sigma"`, `"pi"`), `x`, `y`, `size` (points), `rot`, `fill` (`"filled"`, `"hollow"`, `"shaded"`), `phase` (true swaps which lobe is filled), `atom` (`{ "object": "f...", "atom": "a..." }` when attached).
+
+### spectrum (built from 0.9.0)
+
+`x`, `y`, `w`, `h` (the plot box on the page), `technique` (`"ir"`, `"raman"`, `"uvvis"`, `"ms"`, `"nmr"`), `nucleus` (NMR only: `"1H"`, `"13C"`, `"19F"`, `"31P"` and so on), `source`, `view` and the annotation lists below.
+
+`source` is one of `{ "media": "m..." }` (a measured spectrum: the original JCAMP-DX file kept byte for byte in the package, `mime` `chemical/x-jcamp-dx`; `block` picks one block of a multi-block file by index, default 0) or `{ "predicted": { "fragment": "f...", "method": "...", "version": "...", "frequency": 400 } }` (a prediction for a fragment on the page; the engine recomputes it when the fragment changes, so only these settings are stored). The engine parses the source; the parsed points are derived values and never stored.
+
+`view`: `{ "x_from": 4000, "x_to": 400, "y_from": 0, "y_to": 100, "y_mode": "transmittance" }`, all optional. `x_from` is the value at the left edge, so IR and NMR spectra run from high to low without a flag; absent values mean the source's full range in the technique's usual direction (IR wavenumber and NMR shift decreasing left to right, UV-Vis wavelength and m/z increasing). `y_mode` (IR and UV-Vis) is `"transmittance"` or `"absorbance"`.
+
+`peaks`: `[ { "id": "k...", "x": 1715.2, "y": 12.5, "label": "C=O", "atoms": { "object": "f...", "atoms": ["a3", "a4"] } } ]`. `integrals` (NMR): `[ { "id": "k...", "from": 7.45, "to": 7.20, "value": 5, "atoms": { ... } } ]`, `value` the area normalised so the person's chosen integral reads as typed. `multiplets` (NMR, optional): `[ { "id": "k...", "from": ..., "to": ..., "shift": 3.71, "kind": "q", "j": [7.1], "atoms": { ... } } ]`. `overlays`: other spectrum object ids drawn in the same plot box (a predicted spectrum over a measured one). Peak, integral and multiplet ids share the object id space of the document.
+
+### model3d (built from 0.10.0)
+
+`x`, `y`, `w`, `h`, `source` (`{ "fragment": "f..." }` for a structure on the page, using its active conformer, or `{ "media": "m...", "format": "pdb" }` for a PDB, mmCIF or 3D SDF/MOL file kept byte for byte in the package), `display` (`"wire"`, `"stick"`, `"ballstick"`, `"spacefill"`, `"cartoon"`; a PDB defaults to cartoon with ligands as ball and stick; named `display` because `style` is the object's style sheet override), `surface` (optional: `{ "kind": "vdw" | "sas" | "ses", "color": "esp" | "uniform", "opacity": 0.7 }`), `camera` (the view as a 4 by 4 matrix in column order plus `zoom`, so the page shows the angle the person chose), `focus` (optional: residue or ligand selection, e.g. `{ "ligand": "ATP" }`), `snapshot` (a media id of a PNG of the current view, written by the window whenever the view changes so exports, print and thumbnails show the 3D view without a 3D renderer), and `labels` (optional measurements `[ { "id": "k...", "kind": "distance" | "angle" | "dihedral", "atoms": ["a1", "a2"], "value": 1.43 } ]`, atoms by fragment atom id or, for PDB sources, by serial number as a string).
 
 ## Reactions on a page
 
