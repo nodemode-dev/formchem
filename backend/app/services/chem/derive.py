@@ -7,6 +7,8 @@ from collections import OrderedDict
 from app.services.chem import ENGINE, ids, mass, perceive, warning
 
 CACHE_SIZE = 2048
+REACTION_CHECKS = 64
+CHECK_FIELDS = ("balanced", "elements", "charge", "mass", "warnings")
 ATOM_FIELDS = ("element", "charge", "isotope", "radical", "hydrogens", "label", "expansion", "generic", "rgroup", "map", "query", "ignore_warnings")
 BOND_FIELDS = ("a", "b", "order", "stereo", "query", "topology")
 
@@ -85,16 +87,35 @@ def fragments_of(doc: dict) -> dict[str, dict]:
     return {k: o for k, o in (doc.get("objects") or {}).items() if isinstance(o, dict) and o.get("kind") == "fragment"}
 
 
+def reaction_checks(doc: dict) -> dict:
+    from app.services.chem import balance
+    out: dict = {}
+    for page in doc.get("pages") or []:
+        for reaction in page.get("reactions") or []:
+            for step in reaction.get("steps") or []:
+                if len(out) >= REACTION_CHECKS or not isinstance(step, dict) or not isinstance(step.get("id"), str):
+                    continue
+                try:
+                    found = balance.check(doc, step)
+                except Exception:
+                    continue
+                out[step["id"]] = {k: found[k] for k in CHECK_FIELDS if k in found}
+    return out
+
+
 def derive_document(doc: dict, rev: int = 0, only: list[str] | None = None) -> dict:
     expansions = doc.get("expansions") or {}
     frags = fragments_of(doc)
     chosen = frags if only is None else {k: v for k, v in frags.items() if k in set(only)}
-    return {
+    out = {
         "doc": doc.get("id", ""),
         "rev": rev,
         "engine": ENGINE,
         "fragments": {fid: derive_fragment(f, expansions, rev) for fid, f in chosen.items()},
     }
+    if only is None:
+        out["reactions"] = reaction_checks(doc)
+    return out
 
 
 def clear_cache() -> None:

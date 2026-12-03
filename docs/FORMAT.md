@@ -357,6 +357,7 @@ What the engine computes from a fragment is engine output, never user data. It i
 | `aromatic_rings` | lists of atom ids, one per aromatic ring |
 | `cip` | map of atom or bond id to `R`, `S`, `r`, `s`, `E`, `Z`, `M`, `P` (built from 0.6.0) |
 | `warnings` | `[ { "code": "...", "atoms": [], "bonds": [], "text": "..." } ]` |
+| `reactions` | map of reaction step id to the step's balance check: `{ "balanced": true, "elements": [ { "element": "C", "left": 4, "right": 4, "diff": 0 } ], "charge": { "left": 0, "right": 0, "diff": 0 }, "mass": { "left": 106.12, "right": 106.12, "diff": 0 }, "warnings": [] }` (built from 0.5.0). This slot sits beside `fragments` at the top level of the derived message, not inside a fragment; it counts reactants and products with their coefficients (agents are not counted) and covers at most 64 steps |
 
 The window draws immediately from its own default-valence table and ring perception, and replaces its guesses with the engine's values when they arrive for the current revision.
 

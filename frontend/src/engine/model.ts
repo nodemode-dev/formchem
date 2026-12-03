@@ -372,7 +372,15 @@ export interface DerivedFragment {
   cip?: Record<Id, string>;
   warnings?: ChemWarning[];
 }
-export interface Derived { doc: Id; rev: number; fragments: Record<Id, DerivedFragment> }
+export interface BalanceSide { left: number; right: number; diff: number }
+export interface DerivedReactionCheck {
+  balanced: boolean;
+  elements: Array<{ element: string } & BalanceSide>;
+  charge: BalanceSide;
+  mass: BalanceSide;
+  warnings: ChemWarning[];
+}
+export interface Derived { doc: Id; rev: number; fragments: Record<Id, DerivedFragment>; reactions?: Record<Id, DerivedReactionCheck> }
 
 export const ELEMENTS: readonly string[] = [
   'H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar', 'K', 'Ca',
