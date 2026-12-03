@@ -44,6 +44,11 @@ select.fc-input { padding-right: 6px; }
 .fc-dialog .fc-seg button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
 .fc-dialog .fc-check { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--fc-13); cursor: pointer; }
 .fc-dialog .fc-check:hover { color: var(--text-primary); }
+.fc-scale-num { display: flex; align-items: center; gap: var(--space-2); }
+.fc-scale-num > .fc-input { width: 112px; font-variant-numeric: tabular-nums; }
+.fc-scale-unit { color: var(--text-muted); font-size: var(--fc-12); }
+.fc-scale-now { margin-top: 0; font-variant-numeric: tabular-nums; }
+.fc-dialog .fc-scale-labels { margin-top: var(--space-1); }
 .fc-dialog input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent-color); cursor: pointer; }
 .fc-dialog .fc-swatch { display: inline-block; flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); border-radius: var(--radius-sm); background: var(--swatch, var(--surface-2)); cursor: pointer; }
 .fc-dialog .fc-swatch:hover { outline: 1px solid var(--cta-bg); outline-offset: 1px; }
