@@ -3,6 +3,7 @@ import { ArrowTool, type ArrowKind } from './arrow';
 import { BondTool } from './bond';
 import type { BondKindId } from './build';
 import { ChainTool } from './chain';
+import { CurvedArrowTool } from './curved';
 import { EraserTool } from './eraser';
 import { ElementTool, LabelTool, TextTool } from './label';
 import { RingTool } from './ring';
@@ -67,6 +68,8 @@ export const TOOLS: ToolDef[] = [
   arrow('nogo', 'No-go arrow', 'arrowNogo'),
   arrow('dashed', 'Dashed arrow', 'arrowDashed'),
   arrow('plain', 'Line arrow', 'arrowPlain'),
+  { id: 'arrow-curved', label: 'Electron-pushing arrow', icon: 'arrowCurved', group: 'arrow', create: () => new CurvedArrowTool('arrow-curved', 'full') },
+  { id: 'arrow-fishhook', label: 'Fishhook arrow', icon: 'arrowFishhook', group: 'arrow', create: () => new CurvedArrowTool('arrow-fishhook', 'half') },
   { id: 'shape-rect', label: 'Rectangle', icon: 'shapes', group: 'shape', create: () => new ShapeTool('shape-rect', 'rect') },
   { id: 'shape-round-rect', label: 'Rounded rectangle', icon: 'shapeRoundRect', group: 'shape', create: () => new ShapeTool('shape-round-rect', 'round_rect') },
   { id: 'shape-ellipse', label: 'Ellipse', icon: 'shapeEllipse', group: 'shape', create: () => new ShapeTool('shape-ellipse', 'ellipse') },
@@ -82,6 +85,7 @@ export const elementTool = (symbol: string): Tool => new ElementTool(symbol);
 export { ArrowTool, arrowObject, ARROW_KINDS, type ArrowKind } from './arrow';
 export { BondTool } from './bond';
 export { ChainTool } from './chain';
+export { CurvedArrowTool, arcMid, bendThrough, anchorPoint } from './curved';
 export { EraserTool } from './eraser';
 export { ElementTool, LabelTool, TextTool } from './label';
 export { RingTool } from './ring';
