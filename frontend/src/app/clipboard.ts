@@ -66,7 +66,7 @@ const MEDIA_LIMIT = 16 * 1024 * 1024;
 const CASCADE = 10;
 const MENU_POINT_MS = 20000;
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 const typing = (n: Element | null): boolean =>
   n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement || (n instanceof HTMLElement && n.isContentEditable);
 const short = (s: string, n = 72): string => { const one = s.replace(/\s+/g, ' ').trim(); return one.length > n ? `${one.slice(0, n - 3)}...` : one; };

@@ -77,7 +77,7 @@ class AgentsDialog extends Dialog {
     this.allow.addEventListener('change', () => {
       const on = this.allow.checked;
       this.syncBadge();
-      void setAgentsAllowed(on).catch((e) => { toast(`${t('Could not change agent access:')} ${errText(e)}`, 'error'); void this.syncAllow(); });
+      void setAgentsAllowed(on).catch((e) => { toast(`${t('Could not change agent access:')} ${t(errText(e))}`, 'error'); void this.syncAllow(); });
     });
     document.addEventListener(PREFS_EVENT, (e) => {
       const keys = (e as CustomEvent<{ keys?: string[] }>).detail?.keys ?? [];

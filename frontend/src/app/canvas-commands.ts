@@ -113,7 +113,7 @@ interface LayoutAnswer { coords?: Record<Id, [number, number]>; stereo?: Record<
 const LAYOUT_URL = '/api/chem/layout';
 const DUPLICATE_OFFSET = 10;
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 function pageFragments(view: CanvasView): Fragment[] {
   const page = view.page();

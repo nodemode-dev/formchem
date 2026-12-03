@@ -78,7 +78,7 @@ export async function placeImage(ctx: ToolContext, at: Point, drawn: Rect | null
     d.addObject(o);
     return commitDraft(ctx, 'Add image', d) ? o.id : null;
   } catch (e) {
-    toast(`${t('Could not add the image')}: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    toast(`${t('Could not add the image')}: ${t(e instanceof Error ? e.message : String(e))}`, 'error');
     return null;
   }
 }

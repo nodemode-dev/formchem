@@ -31,7 +31,7 @@ const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'rdf', 'rd',
 const UPLOAD_URL = '/api/documents/upload';
 const PARSE_URL = '/api/chem/parse';
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 const stem = (path: string): string => (path.split(/[\\/]/).pop() ?? path).replace(/\.fchem$/i, '');
 const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
 
@@ -196,7 +196,7 @@ export class DocumentActions {
       return refuse(`${t('Could not read the SMILES')}: ${errText(e)}`);
     }
     const frags = (answer.fragments ?? []).filter((f) => isFragment(f) && Object.keys(f.atoms).length > 0);
-    if (!frags.length) return refuse(`${t('Could not read the SMILES')}: ${answer.warnings?.find((w) => w?.text)?.text ?? t('it holds no structure')}`);
+    if (!frags.length) return refuse(`${t('Could not read the SMILES')}: ${t(answer.warnings?.find((w) => w?.text)?.text ?? 'it holds no structure')}`);
     let created = '';
     const c = session.active ?? await session.create(this.createOpts()).catch((e: unknown) => { created = errText(e); return null; });
     if (!c) return refuse(`${t('Could not create a drawing')}: ${created}`);

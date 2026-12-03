@@ -169,7 +169,7 @@ class PreferencesDialog extends Dialog {
           value = n;
         } else value = input.value;
         const patch = key === 'drawStyle' ? { drawStyle: value, ...drawStyleNumbers(String(value)) } : { [key]: value };
-        void saveSettings(patch).catch((e) => { toast(`${t('Could not save the preference:')} ${errText(e)}`, 'error'); this.syncPrefs(); });
+        void saveSettings(patch).catch((e) => { toast(`${t('Could not save the preference:')} ${t(errText(e))}`, 'error'); this.syncPrefs(); });
       });
     }
   }
@@ -214,14 +214,14 @@ class PreferencesDialog extends Dialog {
   private wirePlugins(): void {
     this.agents.addEventListener('change', () => {
       const on = this.agents.checked;
-      void setAgentsAllowed(on).catch((e) => { toast(`${t('Could not change agent access:')} ${errText(e)}`, 'error'); void this.syncAgents(); });
+      void setAgentsAllowed(on).catch((e) => { toast(`${t('Could not change agent access:')} ${t(errText(e))}`, 'error'); void this.syncAgents(); });
     });
     for (const f of this.claudeFields) f.addEventListener('change', () => {
       const claude = Object.fromEntries(this.claudeFields.map((x) => [x.dataset.c ?? '', x.value.trim()]));
-      void saveSettings({ claude }).then(() => this.syncClaude()).catch((e) => toast(`${t('Could not save the preference:')} ${errText(e)}`, 'error'));
+      void saveSettings({ claude }).then(() => this.syncClaude()).catch((e) => toast(`${t('Could not save the preference:')} ${t(errText(e))}`, 'error'));
     });
     for (const f of this.programFields) f.addEventListener('change', () => {
-      void saveSettings({ [f.dataset.p ?? '']: f.value.trim() }).catch((e) => toast(`${t('Could not save the preference:')} ${errText(e)}`, 'error'));
+      void saveSettings({ [f.dataset.p ?? '']: f.value.trim() }).catch((e) => toast(`${t('Could not save the preference:')} ${t(errText(e))}`, 'error'));
     });
   }
 

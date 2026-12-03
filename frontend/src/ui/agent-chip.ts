@@ -12,7 +12,7 @@ export interface ChipHooks {
   openActivity(call: AgentCall): void;
 }
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 export class AgentChip {
   readonly root: HTMLElement;

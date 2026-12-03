@@ -97,7 +97,7 @@ function isTyping(t: EventTarget | null): boolean {
 const RECENT_IN_MENU = 10;
 const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', 'export-eps', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 const tauriCore = (): Promise<typeof import('@tauri-apps/api/core')> => import('@tauri-apps/api/core');
 const tauriWindow = (): Promise<typeof import('@tauri-apps/api/window')> => import('@tauri-apps/api/window');
 

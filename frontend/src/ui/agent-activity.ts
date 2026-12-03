@@ -14,7 +14,7 @@ export interface ActivityHooks {
 }
 
 const h = (s: string): string => escapeHtml(t(s));
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 function duration(c: AgentCall): string {
   if (c.status === 'running' || c.ms === null) return t('running');

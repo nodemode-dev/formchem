@@ -245,7 +245,7 @@ export class Home {
     try {
       this.setLibrary(await post<Partial<Library>>('/api/library/forget', { ids }));
     } catch (e) {
-      toast(`${t('Could not update the list:')} ${e instanceof Error ? e.message : String(e)}`, 'error');
+      toast(`${t('Could not update the list:')} ${t(e instanceof Error ? e.message : String(e))}`, 'error');
     }
   }
 

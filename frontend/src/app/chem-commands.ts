@@ -57,7 +57,7 @@ export const CHEM_COMMAND_IDS: readonly string[] = [
   'assign-wedges', 'check-structure', 'compute-properties', 'copy-analysis', 'search-substructure', 'enumerate-markush', 'copy-smarts', 'export-smarts',
 ];
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 function topFragments(doc: FormChemDocument, ids: readonly Id[], out: Id[] = [], seen = new Set<Id>()): Id[] {
   for (const id of ids) {

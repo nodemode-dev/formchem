@@ -28,7 +28,7 @@ const PICTURE_MIME: Record<PictureFormat, string> = { svg: 'image/svg+xml', png:
 const pictureKind = (f: PictureFormat): string => (f === 'svg' ? t('SVG picture') : f === 'png' ? t('PNG picture') : f === 'pdf' ? t('PDF document') : t('EPS picture'));
 const CHEM_KIND: Record<ChemFormat, string> = { cdxml: 'CDXML', molfile: 'MDL molfile', smiles: 'SMILES' };
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 function bytesOf(b64: string): Uint8Array {
   const bin = atob(b64);

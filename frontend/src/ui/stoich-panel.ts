@@ -380,7 +380,7 @@ export function insertStoichTable(): Id | null {
   if (!entry) return null;
   const bound = Object.values(s.doc.objects).find((o) => o.kind === 'table' && o.stoich?.reaction === entry.ref.reaction && o.stoich.step === entry.ref.step);
   if (bound) {
-    void reactionsApi.stoichTable(s.id, entry.ref).catch((e: unknown) => toast(`${t('Could not refresh the stoichiometry table')}: ${e instanceof Error ? e.message : String(e)}`, 'error'));
+    void reactionsApi.stoichTable(s.id, entry.ref).catch((e: unknown) => toast(`${t('Could not refresh the stoichiometry table')}: ${t(e instanceof Error ? e.message : String(e))}`, 'error'));
     return bound.id;
   }
   const derived = s.derived && s.derived.rev === s.rev ? s.derived : null;

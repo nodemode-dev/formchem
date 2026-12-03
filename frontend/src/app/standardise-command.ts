@@ -9,7 +9,7 @@ import type { ChemHost } from './chem-commands';
 
 export interface StandardiseDeps { host: ChemHost; homeOpen(): boolean }
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 function fragmentsIn(doc: FormChemDocument, ids: Iterable<Id>, out: Id[] = [], seen = new Set<Id>()): Id[] {
   for (const id of ids) {
