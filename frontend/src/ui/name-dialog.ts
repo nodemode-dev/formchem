@@ -4,12 +4,13 @@ import { namesApi, type NameConfidence, type StructureFromName } from '../engine
 import { session } from '../engine/session';
 import { t } from '../i18n';
 import { Dialog } from './dialogs';
-import { el, escapeHtml, patchList, pendingClass, q, setAttr, setClass, setDisabled, setHidden, setHtml, setText, setTitle } from './dom';
+import { el, escapeHtml, patchList, pendingClass, q, setAttr, setClass, setDisabled, setHidden, setHtml, setStyleVar, setText, setTitle } from './dom';
 import { placeTemplateOps, type TemplateHooks } from './template-dialog';
-import { templateThumb } from './template-thumb';
+import { templateThumb, thumbBounds } from './template-thumb';
 import { toast } from './toast';
 
 const DEBOUNCE_MS = 220;
+const PX_PER_POINT = 2.6;
 const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 const METHODS: Record<string, string> = {
@@ -112,7 +113,9 @@ class NameDialog extends Dialog {
     setAttr(this.input, 'aria-label', t('Chemical name'));
     const row = this.field(t('Name'), this.input);
     setClass(row, 'is-stack', true);
-    this.body.append(this.preview, this.meta, this.where, this.notes);
+    const info = el('<div class="fc-nd-info"></div>');
+    info.append(this.where, this.notes);
+    this.body.append(this.preview, this.meta, info);
     this.button(t('Cancel'), 'ghost', () => this.close());
     this.insertBtn = this.button(t('Insert'), 'primary', () => void this.commit());
     this.input.addEventListener('input', () => this.schedule());
@@ -176,6 +179,8 @@ class NameDialog extends Dialog {
     const thumb = q(this.preview, '.fc-nd-thumb');
     const empty = q(this.preview, '.fc-nd-empty');
     const svg = f?.fragment ? templateThumb([f.fragment], [f.fragment.id]) : '';
+    const b = f?.fragment ? thumbBounds([f.fragment]) : null;
+    if (b) setStyleVar(thumb, '--fc-nd-side', `${Math.round((Math.max(b.w, b.h, 24) + 16) * PX_PER_POINT)}px`);
     setHtml(thumb, svg, svg ? `n:${f?.inchikey ?? ''}:${f?.name ?? ''}` : 'blank');
     setHidden(thumb, !svg);
     setText(empty, !this.input.value.trim() ? t('Type a name to see its structure.') : f?.error ? t('No structure for this name') : '');
