@@ -1,0 +1,242 @@
+# FormChem formats and exchange
+
+How FormChem reads and writes chemistry files and pictures, what each format keeps and loses, the report items that say so, and the HTTP routes behind File > Open, File > Export, File > Import and the clipboard, built from 0.7.0. FormChem's own `.fchem` file is defined in [FORMAT.md](FORMAT.md), which wins over this page; the command line that converts whole files is in [CLI.md](CLI.md).
+
+## Contents
+
+- Where the code lives
+- The formats
+- What each format keeps
+- Pictures and the drawing inside them
+- Reports
+- HTTP API
+- The window
+- Round trips
+- Known limits
+
+## Where the code lives
+
+The engine code is in `backend/app/services/chem/`: `formats.py` (the table of formats), `report.py` (report items), `io.py` (readers), `writers.py` (writers), `cdxio.py` (CDXML and CDX through Indigo), `rdfio.py` (RD files), `cml.py` (CML) and `stream.py` (record by record reading for batch work). Pictures are in `backend/app/services/pictures/` (`fonts.py`, `svgdraw.py`, `pdf.py`, `eps.py`) and `backend/app/services/embedded_source.py`. The routes are in `backend/app/routers/chem.py`, `documents.py`, `files.py` and `pictures.py`. In the window, `frontend/src/app/picture.ts` builds pictures, `embedded-source.ts` carries the drawing inside them, `save-file.ts` saves every exported file and `export-commands.ts` holds the File > Export commands. The reasons for each choice are in `backend/HASHOUT_LOG.md` entries 106 to 121 and `frontend/HASHOUT_LOG.md` entries 169 to 179.
+
+## The formats
+
+One table in `formats.py` describes every format. The window's list of what a format will lose before saving and the report after saving both read it, so they agree.
+
+| Id | Name | Extensions | Read | Write | Several structures | Reactions |
+| --- | --- | --- | --- | --- | --- | --- |
+| `molfile` | MDL molfile, V2000 or V3000 chosen by the drawing | `.mol`, `.mdl` | yes | yes | merged into one | no |
+| `molfile3000` | MDL molfile V3000 | `.mol` | yes | yes | merged into one | no |
+| `sdf` | SD file | `.sdf`, `.sd` | yes | yes | one record each | no |
+| `rxn` | MDL reaction file | `.rxn` | yes | yes | the first step | yes |
+| `rdf` | RD file | `.rdf`, `.rd` | yes | yes | one record each | yes, every step |
+| `smiles` | SMILES | `.smi`, `.smiles` | yes | yes | one line each | as reaction SMILES |
+| `cxsmiles` | CXSMILES | `.cxsmi`, `.cxsmiles` | yes | yes | one line each | as reaction SMILES |
+| `rsmiles` | Reaction SMILES | `.smi`, `.rsmi` | yes | yes | steps only | yes |
+| `smarts` | SMARTS | `.sma`, `.smarts` | yes | yes | one line each | no |
+| `inchi` | InChI | `.inchi` | yes | yes | one line each | no |
+| `inchikey` | InChIKey | `.txt` | no | yes | one line each | no |
+| `cml` | Chemical Markup Language | `.cml` | yes | yes | yes | yes, several |
+| `cdxml` | CDXML drawing | `.cdxml` | yes | yes | yes | yes |
+| `cdx` | CDX drawing (binary) | `.cdx` | yes | yes | yes | yes |
+
+Aliases accepted wherever a format id is: `mol` and `mdl` (molfile), `v3000` (molfile3000), `sd`, `rd`, `smi`, `cxsmi`, `sma`, `rxnv3000` (rxn) and `reaction_smiles` (rsmiles). Options: the molfile family takes `version` (`auto`, `v2000` or `v3000`) and CXSMILES takes `coords` (write the coordinates). Any file may be gzip-compressed when it is read by the command line.
+
+A molfile switches to V3000 by itself when the drawing has more than 999 atoms or bonds, AND or OR stereo groups, query features, R-groups, or dative or hydrogen bonds; the report says why with a `v3000` item. Forcing V2000 strips the stereo groups first. The molfile chiral flag is written only when the structure says `chiral: "absolute"` (FORMAT.md), so another program may read unflagged stereo as relative.
+
+## What each format keeps
+
+What a format cannot hold is listed by feature in `GET /api/formats` (`loses`, plus `loses_v2000` for the molfile family):
+
+| Format | Loses |
+| --- | --- |
+| molfile, molfile3000 | text, drawing objects, positions on the page, abbreviations (written expanded), data fields, reaction roles, styles; V2000 also loses enhanced stereo, queries and R-groups |
+| sdf | text, drawing objects, positions, abbreviations, reaction roles, styles; V2000 records also lose enhanced stereo, queries and R-groups |
+| rxn | text, drawing objects, positions, abbreviations, data, every step after the first, styles; V2000 as above |
+| rdf | text, drawing objects, positions, abbreviations, styles; V2000 as above |
+| smiles, rsmiles | text, drawing objects, positions, coordinates, enhanced stereo, queries, R-groups, abbreviations, data, conditions, styles |
+| cxsmiles | text, drawing objects, positions, queries, R-groups, abbreviations, data, conditions, styles (it keeps enhanced stereo, labels and, with `coords`, coordinates) |
+| smarts | text, drawing objects, positions, coordinates, enhanced stereo, R-groups (written as any atom), abbreviations, data, reaction roles, styles |
+| inchi | everything but the structure: text, drawing objects, positions, coordinates, enhanced stereo, queries, R-groups, abbreviations, data, names, map numbers, reaction roles, styles, and the drawn tautomer and charge placement (InChI normalises them) |
+| inchikey | everything except a hashed identity |
+| cml | text, drawing objects, positions, enhanced stereo, queries, R-groups, abbreviations, map numbers, styles |
+| cdxml, cdx | R-groups, abbreviations, data, names, styles (colours, fonts and the bond length; Indigo writes Arial and Times and a bond length of 30) |
+
+More about the formats that need it:
+
+- **SD files** are read with FormChem's own record splitter, so data fields are kept, V2000 and V3000 records can be mixed and a record that fails is skipped and counted. On writing, each structure is one record with its name in the header and its `data` as fields, and R-group members stay inside their scaffold's V3000 record.
+- **RXN**: the title line becomes the step's name and the comment line its conditions. Only the first step is written; RD files and CML keep every step.
+- **RD files** hold reaction (`$RFMT`) and molecule (`$MFMT`) records with data fields; a field whose name ends in CONDITIONS is read as the step's conditions, and each written step carries `RXN:CONDITIONS`.
+- **SMILES and CXSMILES** files are one structure per line, `SMILES name`; a line with two `>` is a reaction. Query structures cannot be written as plain SMILES (`query_refused`); use SMARTS or a V3000 molfile.
+- **SMARTS** files are `.sma` lines with optional names. Chirality in SMARTS is drawn as wedges on reading and written so that it reads back the same.
+- **InChI** files are lines of `InChI=... name`. Amides that InChI hands back as iminols are drawn as amides again.
+- **CML**: molecules with or without a namespace, `propertyList` as data, `label` for R and pseudo atoms, and reactions that refer to molecules by `ref` (several reactions and a `conditionList` included). The writer uses the same dialect.
+- **CDXML and CDX** go through Indigo 1.49 and its document JSON: structures, arrows (mapped to FormChem arrow types), plus signs and text with bold, italic, underline, subscript, superscript and size come in; reaction steps are worked out from where things sit. On writing, structures, arrows, plus signs and text go out. See Known limits for what Indigo cannot carry.
+
+Documents read at most 1000 records of a file; the command line and the stream reader read any number.
+
+## Pictures and the drawing inside them
+
+File > Export writes pictures from the document model, never from the screen, so the dark page, the selection and the grid never reach them.
+
+| Format | What it is | Labels | The drawing inside |
+| --- | --- | --- | --- |
+| SVG | vector, sized in points | text, with WOFF subsets of Arimo and Tinos embedded as `@font-face`; programs that ignore them fall back to Arial, Helvetica or Times | `<metadata id="formchem-source">` holding `<fc:source xmlns:fc="https://formai.tools/ns/formchem/1" type="application/x-formchem+json" encoding="base64">` |
+| PNG | 72 to 600 dpi (300 by default), transparent or white, with a pHYs chunk giving the exact dpi | drawn | an uncompressed iTXt chunk with the keyword `application/x-formchem+json` |
+| PDF | PDF 1.7, one page, vector | glyph outlines, plus an invisible text layer so the labels can be searched and copied | an embedded file `drawing.fchem.json` (`/AFRelationship /Source`), stored uncompressed |
+| EPS | Level 2 EPSF-3.0 with a tight bounding box, vector | glyph outlines | `%FormChemSource:` comment lines of base64 |
+
+The drawing inside a picture is a plain document.json (FORMAT.md) holding one page and only the exported objects, with `meta.embedded = { "scope": "page" | "selection" | "structure", "from": "<document id>" }`. Pictures placed in the drawing are drawn into the export but left out of the embedded drawing, because their bytes are not carried. File > Open reads `.svg`, `.png`, `.pdf` and `.eps` files that hold a drawing and opens it as a new drawing with the file name as its title; the same drawing pastes back from the clipboard. "Keep the editable drawing inside the file" in the export dialog turns it off.
+
+Scope is Whole page (everything on the page, cropped to the drawing plus the margin, 6 pt by default), Selection (partly selected structures keep only the selected atoms and the bonds between them) or Each structure (one file per structure, named after the structure's name or the drawing's title and a number). Scale is a percent of real size: at 100 percent one point of the drawing is one point in the file. Gradients become their mean colour in PDF and EPS, and EPS has no transparency; a warning says so.
+
+## Reports
+
+Every reader and writer returns report items of one shape:
+
+```json
+{ "code": "enhanced_stereo_lost", "count": 2, "text": "2 enhanced stereo groups (AND, OR) are not stored in SMILES; the centres are written as plain stereo.",
+  "severity": "warn", "atoms": ["a3", "a7"], "bonds": [], "objects": ["f1"] }
+```
+
+`code` is stable, so a program can act on it; `text` is a short English sentence; `count` is how many things the item covers; `atoms`, `bonds` and `objects` are present when known. Severity is `info` for routine changes, `warn` for real loss and `error` for a record or structure that failed. Items are merged by code and sorted error, warn, info, at most 200.
+
+Import codes (File > Open, File > Import, paste, `POST /api/chem/parse`):
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `record_failed` | error | a record could not be read and was skipped |
+| `parse_failed` | error | part of the file could not be read |
+| `structure_problem` | warn | valence or aromaticity problems, kept as drawn |
+| `valence_fixed` | warn | atoms had their valence or hydrogen count adjusted |
+| `stereo_unknown` | warn | stereocentres or double bonds of unknown configuration |
+| `cannot_kekulise` | warn | aromatic systems that could not be kekulised |
+| `unknown_label` | warn | labels that are not elements or known abbreviations |
+| `sgroups_dropped` | warn | Sgroups (brackets, data or superatoms) that were not read |
+| `unsupported_object` | warn | drawing objects of kinds FormChem does not read |
+| `coordinates_generated` | info | structures without 2D coordinates got a layout |
+| `coordinates_flattened` | info | 3D coordinates flattened to 2D |
+| `rescaled` | info | a drawing scaled to the document's bond length |
+| `styles_dropped` | info | fonts, colours and line breaks of text approximated |
+| `abbreviations_expanded` | info | abbreviations read as their full structures |
+| `inchi_normalised` | info | InChI normalised the tautomer or charges |
+| `bond_length_changed`, `reaction_layout` | info | routine layout notes |
+
+Export codes (File > Export, Copy As, `GET /api/documents/{id}/export`, `POST /api/chem/export`):
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `text_dropped`, `graphics_dropped` | warn | text, arrows, plus signs and other objects the format does not store |
+| `enhanced_stereo_lost` | warn | AND and OR groups written as plain stereo |
+| `query_lost` | warn | query features not stored |
+| `rgroups_lost` | warn | R-group definitions not stored; R-group atoms written as any atoms |
+| `data_dropped`, `maps_dropped` | warn | data fields or atom map numbers not stored |
+| `names_dropped`, `styles_dropped` | info | structure names or styles not stored |
+| `reactions_dropped` | warn | reaction steps written as separate structures |
+| `steps_dropped` | warn | RXN holds one step; the others are not written |
+| `structures_dropped` | warn | structures outside the reaction are not written to RXN |
+| `conditions_dropped` | warn | reaction SMILES has no place for the conditions text |
+| `query_refused` | warn | a query structure cannot be written as SMILES |
+| `components_split` | warn | a salt or mixture written to CDXML reads back as one structure per part |
+| `arrow_straightened` | warn | a curved arrow written straight to CDXML or CDX |
+| `coordinates_dropped` | info | the format keeps no coordinates; a layout is made on reading |
+| `molfile_merged` | info | several structures written as one molfile; use SD to keep them apart |
+| `v3000` | info | written as V3000, and why |
+| `tautomer_normalised` | info | InChI may give back a different tautomer |
+| `inchi_unavailable`, `inchi_failed`, `inchi_warning` | warn, error, warn | the InChI library could not write a structure, or warned |
+| `smarts_any_atom`, `smarts_bond_simplified`, `smarts_chirality`, `smarts_opaque`, `smarts_rgroups`, `smarts_stereo_groups` | warn | what SMARTS could not express exactly |
+| `report_truncated` | info | the report was too long for the response header; ask with `as=json` |
+
+The window shows warn and error items after an export, and after opening a file from another program it shows a short note with a Details panel listing every item; the file on disk is never changed. The report of an opened file is kept in `meta.imported.report` until the drawing is saved as `.fchem`.
+
+## HTTP API
+
+Every POST needs the window key header (`x-formchem-window-key`), like every other POST in the engine; GETs do not.
+
+### GET /api/formats
+
+```json
+{ "formats": [ { "id": "molfile", "name": "MDL molfile", "extensions": [".mol", ".mdl"], "mime": "chemical/x-mdl-molfile",
+                 "read": true, "write": true, "binary": false, "multi": false, "reactions": false,
+                 "scopes": ["document", "page", "selection", "fragments"],
+                 "options": { "version": ["auto", "v2000", "v3000"] },
+                 "loses": [ { "code": "text", "text": "Text and captions" } ],
+                 "loses_v2000": [ { "code": "enhanced_stereo", "text": "Enhanced stereo groups (AND, OR, ABS)" } ] } ],
+  "features": { "text": "Text and captions" }, "engine": "rdkit 2025.09.3" }
+```
+
+### GET /api/documents/{id}/export
+
+Query: `format` (an id or alias), `scope` (`page` by default, `selection` or `document`), `page` (a page id; default the first page), `ids` (comma-separated object ids for `selection`; groups are expanded and atom ids are refused with a 422 naming the id), `options` (URL-encoded JSON such as `{"version":"v3000"}` or `{"coords":true}`) and `as` (`bytes` by default, or `json`).
+
+- `as=bytes` answers the file body with `Content-Type` set to the format's mime (`; charset=utf-8` for text), `Content-Disposition: attachment` with `filename` and `filename*`, and `X-FormChem-Filename` (URL-encoded), `X-FormChem-Format` (the format actually written, so a molfile that switched says `molfile3000`) and `X-FormChem-Report` (URL-encoded JSON list, at most 8 KB, else one `report_truncated` item), all listed in `Access-Control-Expose-Headers`.
+- `as=json` answers `{ "format", "filename", "mime", "binary", "text" | null, "base64" | null, "report": [...] }`.
+- The suggested filename is the structure's name when the scope holds exactly one named structure, else the drawing's title, made safe, plus the format's first extension.
+- Errors: 404 for an unknown document; 422 `{ "detail": { "message", "report" } }` for an unknown format or scope, nothing to write, a query written as plain SMILES, or Indigo refusing (CDX of a query).
+
+### POST /api/chem/export
+
+```json
+{ "format": "sdf", "fragments": [ { "kind": "fragment", "atoms": {}, "bonds": {} } ], "objects": {}, "reactions": [],
+  "expansions": {}, "options": {}, "name": "Aspirin" }
+```
+
+`fragments` is a list or a map by id, validated like `/api/chem/convert`; `objects` (arrows, plus signs, text) and `reactions` (page reaction records) are optional. The answer is the `as=json` shape above.
+
+### POST /api/chem/parse
+
+Body `text` and an optional `format`, `bond_length` and `origin`, as before 0.7.0, or `base64` instead of `text` for binary data: CDX is recognised by its `VjCD0100` signature when no format is given. New format ids are `rdf` and `smarts`. The answer gains `report` (import report items), `reactions` (every step when there is more than one) and `objects` (arrows, plus signs and text read from CDXML or CDX).
+
+### POST /api/documents/open and /api/documents/upload
+
+As before, plus `report` when the file was imported from another format; `warnings` (strings) stays and holds the report texts. Both also open `.svg`, `.png`, `.pdf` and `.eps` pictures that carry a FormChem drawing, and refuse one that does not with a 400 whose message says it "has no FormChem drawing inside".
+
+### POST /api/files/write
+
+The desktop window shows the native save dialog and asks the engine to write the file, because the window cannot.
+
+```json
+{ "path": "/Users/me/Desktop/Aspirin.svg", "text": "<svg ...>", "picked": true }
+```
+
+Send `text` (written as UTF-8) or `base64`. The answer is `{ "path", "bytes" }`. The engine refuses a relative path, a folder that does not exist, a folder as the target, a file over 200 MB, an extension outside its list (pictures `.svg`, `.svgz`, `.png`, `.pdf`, `.eps`, `.ps`; chemistry `.mol`, `.mdl`, `.sdf`, `.sd`, `.rxn`, `.rdf`, `.rd`, `.smi`, `.smiles`, `.cxsmi`, `.cxsmiles`, `.sma`, `.smarts`, `.inchi`, `.key`, `.cml`, `.cdxml`, `.cdx`, `.helm`, `.xyz`, `.mol2`, `.pdb`; data `.txt`, `.csv`, `.tsv`, `.json`, `.jdx`, `.dx`), and any path outside the home folder unless `picked` is true, which the window sends only for a path the person chose in a save dialog. `.fchem` files go through the drawing's own save path. The write is atomic. Agents on `/mcp` do not hold the window key and cannot call it.
+
+### Pictures
+
+- `GET /api/pictures/capabilities` answers `{ "formats": ["eps", "pdf"], "fonts": true }`; `fonts` is false when fontTools is missing.
+- `POST /api/pictures/fonts` with `{ "faces": [ { "family": "Arimo", "bold": false, "italic": false, "text": "OHN" } ] }` answers WOFF subsets as base64 and lists the faces it could not find in `missing`.
+- `POST /api/pictures/convert` with `{ "format": "pdf" | "eps", "svg": "<svg ...>", "source": "<document json>" | null, "title": "..." }` answers `{ "base64", "mime", "warnings" }`.
+
+## The window
+
+- **File > Open** reads every format above, pictures that carry a drawing and `.fchem`. A file from another program opens as a new, unsaved drawing, with the import report.
+- **File > Import...** brings what one or more files hold into the drawing that is open, as one undo step.
+- **File > Export** has Export Picture... (the dialog: format, scope, resolution, background, scale, margin and "Keep the editable drawing inside the file", remembered between exports), Export as PNG..., SVG..., PDF..., EPS..., CDXML..., Molfile... and SMILES..., and Print.... In the desktop app each one shows the native save dialog (Each structure asks for a folder); in a browser it downloads.
+- **Edit > Copy As** writes SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, SVG, PNG or CDXML to the clipboard, and **Paste** reads every text format above. The clipboard is described in the wiki page Clipboard.
+- Agents run the same through `run_command`: `export-png`, `export-svg`, `export-pdf`, `export-eps`, `export-picture`, `export-cdxml`, `export-mol`, `export-smiles`, `print`, the `copy-*` commands and `paste-special`.
+
+## Round trips
+
+A corpus of fourteen drawings (benzene, aspirin, caffeine, L-alanine, Taxol, sodium acetate, tetramethylammonium, chloroform-d, an AND group pair, an atom-list query, a Markush scaffold with two R1 members, an esterification with a conditions text, a two-step oxidation scheme, and a drawing with text, a curved arrow and a plus sign) was exported to every format and read back, comparing atoms and bonds, stereo and CIP labels, enhanced stereo, charges, isotopes, queries, R-groups, names, data, text, arrows and steps. "ok" means nothing was lost; every loss is named by a report item (code in brackets).
+
+| Drawing | molfile | sdf | rdf | smiles | cxsmiles | smarts | inchi | cml | cdxml, cdx |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| benzene, aspirin, caffeine, L-alanine, charged, isotope, Taxol | ok | ok | ok | ok (coordinates_dropped) | ok | ok | names (names_dropped) | ok | names |
+| sodium acetate | ok | ok | ok | ok | ok | ok | names | ok | one structure per ion (components_split), names |
+| AND group | ok (V3000) | ok | ok | groups lost (enhanced_stereo_lost) | ok | groups lost (smarts_stereo_groups) | groups lost | groups lost | names |
+| atom-list query | ok (V3000) | ok | ok | refused (query_refused) | refused | ok | refused (inchi_unavailable) | query lost (query_lost) | CDXML names; CDX refused by Indigo |
+| Markush R1 | ok (V3000) | ok | ok | R-groups lost (rgroups_lost) | R-groups lost | R as any atom (smarts_rgroups) | refused for the scaffold | R-groups lost | members lost |
+| esterification with conditions | merged, arrow and text lost | reaction and text lost | ok | conditions lost (conditions_dropped) | conditions lost | reaction and text lost | reaction and text lost | ok | ok |
+| two-step scheme | merged (molfile_merged) | steps lost (reactions_dropped) | ok | ok | ok | steps lost | steps lost | ok | ok |
+| text, curved arrow, plus | text and graphics lost (text_dropped, graphics_dropped) | same | same | same | same | same | same | same | arrow written straight (arrow_straightened) |
+
+RXN keeps the esterification whole and the first step of the scheme (steps_dropped); it refuses drawings without a reaction. Pictures were checked separately: Taxol and the esterification exported as SVG, PNG, PDF and EPS reopen with the same object, atom and bond ids, no coordinate change, the same wedges and the same reaction steps.
+
+Timings on a two-core Linux machine: the whole corpus to every format and back in about 3 s; Taxol from SMILES, CXSMILES or InChI in about 0.13 s each; 10,000 SD records to SMILES through the stream reader in 0.73 s, against about 11 s through the drawing reader, which is why batch work uses the stream reader (see CLI.md).
+
+## Known limits
+
+- CDXML and CDX go through Indigo, which does not carry colours, fonts (it writes Arial and Times), the bond length (it writes 30), line breaks in text (read back as spaces), curved arrows (written straight), shapes, brackets, tables, TLC plates and images, structure names and data, or R-group members on reading. Query structures cannot be written as CDX. Only files written by Indigo were tested, not files from the program that made the format.
+- Enhanced stereo is lost in CML, SMILES, InChI and SMARTS, conditions in SMILES, and every step after the first in RXN: these are limits of the formats. Abbreviations are written as their full structures in every format but `.fchem`.
+- Chemical names are not read: a name pasted as text becomes a text object.
+- EPS was checked by reopening its drawing, not by drawing it in a PostScript viewer.
+- In the desktop app the engine writes where the window says the person chose; it cannot prove a save dialog produced the path, and relies on the window key and its list of extensions.
