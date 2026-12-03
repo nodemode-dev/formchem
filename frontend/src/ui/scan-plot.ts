@@ -135,6 +135,6 @@ export class ScanPlot {
     if (p) { setText(this.readout, `${p.angle.toFixed(0)}°  ${p.energy.toFixed(2)} kcal/mol`); return; }
     let min: PlotPoint | null = null;
     for (const q of this.points) if (!min || q.energy < min.energy) min = q;
-    setText(this.readout, min ? `${t('Minimum')} ${min.angle.toFixed(0)}°` : '');
+    setText(this.readout, min ? t(`Minimum ${min.angle.toFixed(0)}°`) : '');
   }
 }

@@ -138,10 +138,10 @@ class ScanDialog extends Dialog {
       this.plot.update(a.points.map((p) => ({ angle: p.angle, energy: p.relative })));
       const lo = a.minimum, hi = a.maximum;
       const parts = [
-        lo ? `${t('Minimum')} ${lo.angle.toFixed(0)}°` : '',
-        hi && lo ? `${t('barrier')} ${(hi.energy - lo.energy).toFixed(2)} kcal/mol` : '',
+        lo ? t(`Minimum ${lo.angle.toFixed(0)}°`) : '',
+        hi && lo ? t(`barrier ${(hi.energy - lo.energy).toFixed(2)} kcal/mol`) : '',
         methodLabel(a.method, a.engine),
-        ...a.warnings.map((w) => w.text),
+        ...a.warnings.map((w) => t(w.text)),
       ].filter(Boolean);
       setText(this.status, parts.join(' · '));
     } catch (e) {
