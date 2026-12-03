@@ -1119,7 +1119,8 @@ def _structure_result(doc_id: str, done: dict | None, ids: list[str], text: str,
                             "warnings": d.get("warnings") or []})
             rows.append(row)
         rev = s.rev
-    lines = [text] + [f"{r['id']}: {r.get('formula') or '?'} · {r.get('smiles') or ''} · {r.get('inchikey') or ''}".rstrip(" ·") for r in rows if r["kind"] == "fragment"]
+    head = text.rstrip(". ") + (f" (rev {done['rev']}, one undo step)." if done else ".")
+    lines = [head] + [f"{r['id']}: {r.get('formula') or '?'} · {r.get('smiles') or ''} · {r.get('inchikey') or ''}".rstrip(" ·") for r in rows if r["kind"] == "fragment"]
     return _ok("\n".join(lines), {"doc": doc_id, "rev": done["rev"] if done else rev, "changed": bool(done), "undo": "one step" if done else None, "objects": rows, **extra})
 
 
@@ -1151,8 +1152,8 @@ async def _edit(a: Agent, args: dict, fn, label: str, say, create: bool = False)
     s = STORE.get(doc_id)
     with s.lock:
         ids = [i for i in _touched(info) if i in (s.doc.get("objects") or {})]
-    text = f"{say(info)} " + (f"Rev {done['rev']}, one undo step ({label})." if done else "Nothing changed, so there is nothing to undo.")
-    return await _written(doc_id, done, ids, text, {"edit": info})
+    text = say(info) if done else f"{say(info).rstrip('. ')}; nothing changed, so there is nothing to undo"
+    return await _written(doc_id, done, ids, text, {"edit": info, "label": label})
 
 
 def _order_text(order: object) -> str:
