@@ -16,6 +16,7 @@ class Shift:
     exchangeable: bool = False
     range: tuple[float, float] | None = None
     source: str = ""
+    side: int = 0
 
     def add(self, name: str, amount: float) -> None:
         self.terms.append((name, round(amount, 2)))
@@ -40,14 +41,14 @@ class Registry:
     items: list = field(default_factory=list)
 
     def register(self, predictor, first: bool = True) -> None:
-        self.items = [p for p in self.items if p.name != predictor.name]
+        self.items = [p for p in self.items if not (p.name == predictor.name and set(p.nuclei) & set(predictor.nuclei))]
         if first:
             self.items.insert(0, predictor)
         else:
             self.items.append(predictor)
 
-    def unregister(self, name: str) -> None:
-        self.items = [p for p in self.items if p.name != name]
+    def unregister(self, name: str, nucleus: str | None = None) -> None:
+        self.items = [p for p in self.items if not (p.name == name and (nucleus is None or nucleus in p.nuclei))]
 
     def chain(self, nucleus: str, only: str | None = None) -> list:
         found = [p for p in self.items if nucleus in p.nuclei]

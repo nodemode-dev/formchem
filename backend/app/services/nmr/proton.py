@@ -166,6 +166,7 @@ def _alkene(env: Environment, i: int, p: int, coords) -> list[Shift]:
     out = []
     for hs in h_sides:
         s = Shift(base.value, 0.0, base.confidence, base.rule, base.cls, list(base.terms))
+        s.side = int(hs) if i < p else -int(hs)
         for n in far:
             key, terms = _alkene_terms(env, n, p)
             keys.append(key)
