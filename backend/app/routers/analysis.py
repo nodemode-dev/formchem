@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.routers.chem import MAX_TEXT, _bond_length, _expansions, _fragment, _num
 from app.services import ops as opsmod
-from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, markush, props, query, search, stereo, superatom, v3000
+from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, isotopes, markush, props, query, search, stereo, superatom, v3000
 from app.services.store import STORE
 
 router = APIRouter()
@@ -313,3 +313,30 @@ async def enumerate_markush(body: dict) -> dict:
     out = await run(markush.enumerate_structures, src.one, src.members, src.expansions, limit, body.get("force") is True)
     out["groups"] = markush.describe(src.one, src.members)["groups"]
     return out
+
+
+def _threshold(value) -> float:
+    if value is None:
+        return isotopes.THRESHOLD
+    if not _num(value) or not 0 <= value <= 100:
+        raise HTTPException(422, "threshold must be a percent of the base peak from 0 to 100")
+    return float(value)
+
+
+@router.get("/api/analysis/isotope-pattern")
+async def isotope_pattern_of_formula(formula: str = "", threshold: float | None = None) -> dict:
+    if not formula.strip() or len(formula) > 2000:
+        raise HTTPException(422, "give a formula such as C13H18O2")
+    level = _threshold(threshold)
+
+    def compute() -> dict:
+        counts, charge = isotopes.parse_formula(formula)
+        return {**isotopes.from_counts(counts, charge, level), "warnings": [], "engine": ENGINE}
+    return await run(compute)
+
+
+@router.post("/api/analysis/isotope-pattern")
+async def isotope_pattern(body: dict) -> dict:
+    src = source(body)
+    level = _threshold(body.get("threshold"))
+    return await run(_each, src, lambda f: isotopes.pattern(f, src.expansions, level))
