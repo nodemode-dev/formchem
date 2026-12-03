@@ -2,6 +2,7 @@ import type { Derived, DocObject, FormChemDocument, Id, ObjectKind, Style } from
 import { isFragment, resolveStyle } from '../../engine/model';
 import { arrowKind } from './arrow';
 import { plusKind } from './plus';
+import { bracketKind } from './bracket';
 import type { Box, V } from './geom';
 import type { NodeSpec } from './svg';
 
@@ -37,6 +38,7 @@ type Registry = { [K in ObjectKind]?: ObjectKindDef<K> };
 export const OBJECT_KINDS: Registry = {
   arrow: arrowKind,
   plus: plusKind,
+  bracket: bracketKind,
 };
 
 export function kindDef(kind: string): ObjectKindDef<ObjectKind> | undefined {

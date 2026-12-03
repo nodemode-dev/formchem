@@ -57,12 +57,19 @@ export function withRotation(specs: NodeSpec[], rot: number | undefined, cx: num
   return [{ tag: 'g', a: { transform: tf }, kids: specs }];
 }
 
-export function rotatedBox(x: number, y: number, w: number, h: number, rot: number | undefined): { x: number; y: number; w: number; h: number } {
-  if (!rot) return { x, y, w, h };
-  const r = (rot * Math.PI) / 180;
-  const c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
-  const W = w * c + h * s, H = w * s + h * c;
-  return { x: x + w / 2 - W / 2, y: y + h / 2 - H / 2, w: W, h: H };
+export function rotatePoint(p: readonly [number, number], rot: number | undefined, cx: number, cy: number): [number, number] {
+  if (!rot) return [p[0], p[1]];
+  const r = (rot * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+  const dx = p[0] - cx, dy = p[1] - cy;
+  return [cx + dx * c + dy * s, cy - dx * s + dy * c];
+}
+
+export function rotatedBox(b: { x: number; y: number; w: number; h: number }, rot: number | undefined, cx = b.x + b.w / 2, cy = b.y + b.h / 2): { x: number; y: number; w: number; h: number } {
+  if (!rot) return { x: b.x, y: b.y, w: b.w, h: b.h };
+  const corners = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map((p) => rotatePoint(p as [number, number], rot, cx, cy));
+  const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  return { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
 }
 
 export interface Label { text: string; x: number; y: number; w: number; h: number; spec: NodeSpec }
