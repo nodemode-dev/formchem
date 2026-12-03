@@ -236,6 +236,23 @@ def clean(frag: dict, ids: list[str] | None = None, bond_length: float | None = 
     return out
 
 
+def score_fragment(frag: dict, coords: dict[str, Point] | None = None) -> dict | None:
+    atoms = frag.get("atoms") or {}
+    if not atoms:
+        return None
+    try:
+        conv = _prepared(frag)
+        if len(conv.index) != conv.mol.GetNumAtoms():
+            return None
+        pts = [(0.0, 0.0)] * conv.mol.GetNumAtoms()
+        for aid, a in atoms.items():
+            x, y = (coords or {}).get(aid, (a["x"], a["y"]))
+            pts[conv.index[aid]] = (x, -y)
+        return layout_score.evaluate(layout_score.shape(conv.mol), pts).as_dict()
+    except Exception:
+        return None
+
+
 def restereo(frag: dict, coords: dict[str, Point]) -> tuple[dict[str, str], list[dict]]:
     if not any((b.get("stereo") or "none") != "none" for b in (frag.get("bonds") or {}).values()):
         return {}, []

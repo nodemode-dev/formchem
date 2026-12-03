@@ -93,7 +93,8 @@ def layout_fragment(body: dict) -> dict:
     else:
         coords = layout.compute_coords(frag, ids, length, _ids(body, "fixed"))
     stereo, warnings = layout.restereo(frag, coords)
-    return {"coords": {k: [x, y] for k, (x, y) in coords.items()}, "stereo": stereo, "warnings": warnings}
+    return {"coords": {k: [x, y] for k, (x, y) in coords.items()}, "stereo": stereo, "warnings": warnings,
+            "score": layout.score_fragment(frag, coords)}
 
 
 @router.post("/api/chem/convert")
