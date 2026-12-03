@@ -141,7 +141,8 @@ def _safe(name: str) -> str:
 def _render(rec: Record, opts: Options, file: str) -> tuple[str | None, list[dict], list[str]]:
     if rec.error:
         return None, [row(file, rec.index, rec.name, "failed", rec.error)], []
-    item, rows, changed = (rec.reaction, [], []) if rec.reaction is not None else _standard(rec, opts, file)
+    reaction = getattr(rec, "reaction", None)
+    item, rows, changed = (reaction, [], []) if reaction is not None else _standard(rec, opts, file)
     if item is None:
         return None, rows, changed
     stem = f"{rec.index + 1:05d}" + (f"-{_safe(rec.name)}" if _safe(rec.name) else "")
@@ -167,9 +168,10 @@ def _process(rec: Record, opts: Options, file: str) -> tuple[object, list[dict],
 def _payload(rec: Record, opts: Options, file: str) -> tuple[str | Record | None, list[dict], list[str]]:
     if rec.error:
         return None, [row(file, rec.index, rec.name, "failed", rec.error)], []
-    if rec.reaction is not None:
+    reaction = getattr(rec, "reaction", None)
+    if reaction is not None:
         try:
-            return records.reaction_text(rec.reaction, opts.to, rec.name), [], []
+            return records.reaction_text(reaction, opts.to, rec.name), [], []
         except Exception as exc:
             return None, [row(file, rec.index, rec.name, "failed", str(exc))], []
     if opts.to in records.REACTIONS:

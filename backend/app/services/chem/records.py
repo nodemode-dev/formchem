@@ -1,4 +1,5 @@
 import gzip
+import importlib
 import io as stdio
 import re
 import sys
@@ -11,19 +12,20 @@ from rdkit.Chem import rdChemReactions
 
 from app.services.chem import ids, io, perceive
 
-READ = ("sdf", "smiles", "cxsmiles", "inchi", "molfile", "rxn", "rsmiles", "cml", "cdxml", "cdx", "fchem")
+STREAM_MODULE = ""
+READ = ("sdf", "smiles", "cxsmiles", "inchi", "molfile", "rxn", "rsmiles", "rdf", "cml", "cdxml", "cdx", "fchem")
 WRITE = ("smiles", "cxsmiles", "sdf", "molfile", "inchi", "inchikey", "cml", "rxn", "rsmiles", "fchem")
 STREAMED = ("sdf", "smiles", "cxsmiles", "inchi")
 REACTIONS = ("rxn", "rsmiles")
 EXTENSIONS = {
     ".sdf": "sdf", ".sd": "sdf", ".smi": "smiles", ".smiles": "smiles", ".ism": "smiles", ".cxsmi": "cxsmiles", ".cxsmiles": "cxsmiles",
     ".inchi": "inchi", ".ich": "inchi", ".mol": "molfile", ".mdl": "molfile", ".rxn": "rxn", ".rsmi": "rsmiles", ".cml": "cml",
-    ".cdxml": "cdxml", ".cdx": "cdx", ".fchem": "fchem", ".inchikey": "inchikey", ".key": "inchikey",
+    ".cdxml": "cdxml", ".cdx": "cdx", ".fchem": "fchem", ".inchikey": "inchikey", ".key": "inchikey", ".rdf": "rdf", ".rd": "rdf",
 }
 NAMES = {
     "sdf": "SD file", "smiles": "SMILES", "cxsmiles": "CXSMILES", "inchi": "InChI", "inchikey": "InChIKey", "molfile": "MDL molfile",
     "rxn": "MDL reaction file", "rsmiles": "reaction SMILES", "cml": "Chemical Markup Language", "cdxml": "CDXML", "cdx": "ChemDraw binary",
-    "fchem": "FormChem document",
+    "fchem": "FormChem document", "rdf": "RD file",
 }
 ALIASES = {"smi": "smiles", "mol": "molfile", "mdl": "molfile", "sd": "sdf", "cxsmi": "cxsmiles", "key": "inchikey", "rsmi": "rsmiles"}
 
@@ -168,7 +170,25 @@ def _inchi(text: str, start: int) -> Iterator[Record]:
         yield Record(start + n, mol, name, {}, None if mol is not None else "not a readable InChI")
 
 
+def stream_module():
+    if not STREAM_MODULE:
+        return None
+    try:
+        return importlib.import_module(STREAM_MODULE)
+    except Exception:
+        return None
+
+
+def _offset(found: Iterator, start: int) -> Iterator:
+    for rec in found:
+        rec.index += start
+        yield rec
+
+
 def parse_chunk(fmt: str, text: str, start: int = 0) -> Iterator[Record]:
+    fio = stream_module()
+    if fio is not None:
+        return _offset(fio.iter_records(stdio.StringIO(text), fmt), start)
     if fmt == "sdf":
         return _sdf(text, start)
     if fmt in ("smiles", "cxsmiles"):
@@ -245,6 +265,12 @@ def _own_records(path: str | Path, fmt: str | None = None) -> Iterator[Record]:
         return
     if kind == "fchem":
         yield from _document_records(path)
+        return
+    if kind == "rdf":
+        fio = stream_module()
+        if fio is None:
+            raise ValueError("reading RD files needs the 0.7.0 record reader (records.STREAM_MODULE)")
+        yield from fio.iter_records(Path(path), "rdf")
         return
     if kind in ("cml", "cdxml", "cdx"):
         res = io.read_file(path)
