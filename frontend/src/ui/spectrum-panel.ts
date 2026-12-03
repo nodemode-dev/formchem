@@ -194,7 +194,9 @@ function refresh(): void {
   if (!section) return;
   const o = open ? obj() : null;
   setHidden(q(section, '.fc-spv-empty'), !!o);
-  setText(q(section, '.fc-spv-name'), o ? spectrumName(o) : '');
+  const name = o ? spectrumName(o) : '';
+  setText(q(section, '.fc-spv-name'), name);
+  setTitle(q(section, '.fc-spv-name'), name);
   syncTools(o);
   drawPlot(o);
   syncList(o);
@@ -204,6 +206,10 @@ function refresh(): void {
 
 function spectrumName(o: SpectrumObject): string {
   const n = o.technique === 'nmr' ? `${o.nucleus ?? '1H'} NMR` : o.technique === 'uvvis' ? 'UV-Vis' : o.technique.toUpperCase();
+  if ('predicted' in o.source) {
+    const p = o.source.predicted;
+    return `${n} · ${t('Predicted')} · ${[p.method, p.version].filter(Boolean).join(' ')}${p.frequency ? ` · ${p.frequency} MHz` : ''}`;
+  }
   return lastData?.title ? `${n} · ${lastData.title}` : n;
 }
 
