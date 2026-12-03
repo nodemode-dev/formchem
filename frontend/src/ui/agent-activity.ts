@@ -195,6 +195,6 @@ export class AgentActivityPanel {
     setText(q(li, '.fc-aa-when'), clock(c.started));
     setText(q(li, '.fc-aa-state'), c.undone ? t('Undone') : t(STATUS_WORDS[c.status] ?? c.status));
     setHidden(q<HTMLElement>(li, '.fc-aa-undo'), !this.store.undoable(c));
-    setTitle(li, [c.note, c.objects.length ? t('Click to select what it changed.') : ''].filter(Boolean).join('\n'));
+    setTitle(li, [t(c.note), c.objects.length ? t('Click to select what it changed.') : ''].filter(Boolean).join('\n'));
   }
 }
