@@ -9,6 +9,7 @@ import type { Fragment, Id, Point, StyleOverride } from '../engine/model';
 import { session } from '../engine/session';
 import { setAnalysisScope } from '../ui/analysis-panel';
 import { drawStyleOverride, drawStylePreset, loadSettings, pref, PREFS_EVENT } from '../ui/prefs/store';
+import { setStoichScope } from '../ui/stoich-panel';
 import { mountToolRail, type ToolRail } from '../ui/tool-rail';
 import { registerCanvasCommands } from './canvas-commands';
 import { commandStateChanged } from './commands-shell';
@@ -56,6 +57,7 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
       for (const id of s.objects) if (view.doc.objects[id]?.kind === 'fragment') ids.add(id);
       setAnalysisScope([...ids]);
     }
+    setStoichScope(isEmpty(s) ? null : [...new Set<Id>([...fragmentsTouched(s), ...s.objects])], view.page()?.id ?? null);
     commandStateChanged();
   };
   view.on('selection', scope);

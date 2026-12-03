@@ -8,6 +8,7 @@ import { setAnalysisSource } from '../ui/analysis-panel';
 import { askSaveChanges, promptName } from '../ui/dialogs';
 import { inTauri } from '../ui/dom';
 import { chooseStructureFiles } from '../ui/home';
+import { setStoichSource } from '../ui/stoich-panel';
 import { setDocTitle } from '../ui/titlebar';
 import { toast } from '../ui/toast';
 import { commandStateChanged } from './commands-shell';
@@ -253,6 +254,7 @@ export class DocumentActions {
     this.off = null;
     this.shown = c;
     setAnalysisSource(c);
+    setStoichSource(c);
     if (c) {
       this.hadDocument = true;
       this.hooks.hideHome();

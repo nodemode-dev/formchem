@@ -10,6 +10,10 @@ export interface ShellCommandDeps {
   palette(): unknown;
   toggleAnalysis(): unknown;
   analysisOpen(): boolean;
+  insertTemplate(id?: string): unknown;
+  toggleStoich(): unknown;
+  stoichOpen(): boolean;
+  insertStoichTable(): unknown;
   terminal(): unknown;
   newTerminal(): unknown;
   claudeCode(): unknown;
@@ -172,6 +176,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'show-grid', label: () => t('Show Grid'), group: 'View', icon: 'grid', checked: () => deps.gridOn?.() ?? true, run: () => deps.showGrid() },
     later('show-rulers', 'Show Rulers', 'View', '0.5.0', 'ruler'),
     { id: 'toggle-analysis', label: () => t('Analysis Panel'), group: 'View', icon: 'panelProps', checked: () => deps.analysisOpen(), run: () => deps.toggleAnalysis() },
+    { id: 'show-stoichiometry', label: () => t('Stoichiometry Panel'), group: 'View', icon: 'table', checked: () => deps.stoichOpen(), run: () => deps.toggleStoich() },
     { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', checked: () => deps.terminalOpen?.() ?? false, run: () => deps.terminal() },
     { id: 'new-terminal', label: () => t('New Terminal'), group: 'View', icon: 'terminal', run: () => deps.newTerminal() },
     { id: 'claude-code', label: () => t('Claude Code'), group: 'View', keys: ['Shift+Mod+`'], icon: 'agent', run: () => deps.claudeCode() },
@@ -181,7 +186,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
 
     { id: 'insert-smiles', label: () => t('Structure from SMILES...'), group: 'Insert', mutates: true, description: 'Adds the structure of a SMILES string to the active drawing (a new one when none is open) at the middle of the visible page, selected, as one undo step. With smiles it inserts that string; without it asks the person for one.', params: { smiles: { type: 'string', description: 'SMILES to insert, such as c1ccccc1O; leave it out to ask the person', example: 'c1ccccc1O' } }, run: (params) => deps.insertSmiles(typeof params?.smiles === 'string' ? params.smiles : undefined) },
     later('insert-name', 'Structure from Name...', 'Insert', '0.9.0'),
-    later('insert-template', 'Template...', 'Insert', '0.5.0', 'template'),
+    { id: 'insert-template', label: () => t('Template...'), group: 'Insert', icon: 'template', mutates: true, description: 'Opens the template library; with id it inserts that template (fresh ids, scaled to the drawing bond length) centred in the view of the active drawing, or a new one, as one undo step. GET /api/templates lists the ids.', params: { id: { type: 'string', description: 'Template id from GET /api/templates, such as benzene or l-alanine; leave it out to open the library', example: 'benzene' } }, run: (params) => deps.insertTemplate(typeof params?.id === 'string' ? params.id : undefined) },
     later('insert-arrow', 'Arrow', 'Insert', '0.5.0', 'arrow'),
     later('insert-shape', 'Shape', 'Insert', '0.5.0', 'shapes'),
     later('insert-table', 'Table', 'Insert', '0.5.0', 'table'),
@@ -197,7 +202,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('set-reaction-roles', 'Set Reaction Roles', 'Reaction', '0.5.0'),
     later('map-atoms', 'Map Atoms', 'Reaction', '0.5.0'),
     later('clear-mapping', 'Clear Atom Mapping', 'Reaction', '0.5.0'),
-    later('stoichiometry-grid', 'Stoichiometry Grid', 'Reaction', '0.5.0', 'table'),
+    { id: 'stoichiometry-grid', label: () => t('Insert Stoichiometry Table'), group: 'Reaction', icon: 'table', mutates: true, description: 'Inserts the stoichiometry grid of the selected reaction step as a table under the reaction, or refreshes the table already bound to that step, as one undo step.', when: 'Draw a reaction with an arrow first', enabled: () => deps.hasDocument(), run: () => deps.insertStoichTable() },
 
     later('bring-front', 'Bring to Front', 'Arrange', '0.5.0', 'bringFront'),
     later('bring-forward', 'Bring Forward', 'Arrange', '0.5.0', 'bringForward'),

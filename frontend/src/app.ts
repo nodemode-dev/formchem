@@ -25,6 +25,8 @@ import { MenuBar } from './ui/menu';
 import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
 import { preferencesDialog } from './ui/prefs';
 import { mountStatus } from './ui/status';
+import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from './ui/stoich-panel';
+import { insertTemplate, templateDialog, type TemplateHooks } from './ui/template-dialog';
 import { applyTheme, readDensity, watchSharedTheme } from './ui/themes';
 import { mountTitleTools } from './ui/titlebar';
 import { toast } from './ui/toast';
@@ -201,6 +203,11 @@ export function startApp(): ShellHosts {
   syncGrid(h.stage);
   let home: Home | null = null;
   const canvas = mountCanvas(h, () => !!home?.isOpen());
+  const tplHooks: TemplateHooks = {
+    placement: (c) => canvas.placement(c),
+    inserted: (c, frags) => canvas.inserted(c, frags),
+    createOptions: () => { const preset = canvas.preset(); return { ...(preset ? { preset } : {}), style: canvas.style() }; },
+  };
   let native: NativeMenus | null = null;
   let recentIds: string[] = [];
   let recentOff: () => void = () => undefined;
@@ -253,6 +260,10 @@ export function startApp(): ShellHosts {
     palette: openPalette,
     toggleAnalysis,
     analysisOpen: isAnalysisOpen,
+    insertTemplate: (id?: string) => (id ? insertTemplate(id, tplHooks, true) : templateDialog(tplHooks)),
+    toggleStoich,
+    stoichOpen: isStoichOpen,
+    insertStoichTable: () => insertStoichTable(),
     terminal: () => { leaveHome(); dock.toggle(); },
     terminalOpen: () => dock.isOpen(),
     newTerminal: () => { leaveHome(); void dock.newTerminal(); },
@@ -296,6 +307,7 @@ export function startApp(): ShellHosts {
 
   const tools = mountTitleTools(h.titleTools, commands);
   mountAnalysisPanel(h.panel);
+  mountStoichPanel(h.workspace);
   mountStatus(h, live);
   mountPalette();
 
