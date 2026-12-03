@@ -6,6 +6,7 @@ import { EraserTool } from './eraser';
 import { ElementTool, LabelTool, TextTool } from './label';
 import { RingTool } from './ring';
 import { SelectTool } from './select';
+import { ShapeTool } from './shape';
 import { HandTool, ZoomTool } from './view';
 
 const bond = (kind: BondKindId, label: string, icon: string, keys?: string[]): ToolDef => ({
@@ -50,6 +51,10 @@ export const TOOLS: ToolDef[] = [
   { id: 'label', label: 'Atom label', icon: 'atomLabel', group: 'atom', keys: ['A'], create: () => new LabelTool() },
   { id: 'text', label: 'Text', icon: 'textBox', group: 'text', keys: ['T'], create: () => new TextTool() },
   { id: 'eraser', label: 'Eraser', icon: 'eraser', group: 'eraser', keys: ['E'], create: () => new EraserTool() },
+  { id: 'shape-rect', label: 'Rectangle', icon: 'shapes', group: 'shape', create: () => new ShapeTool('shape-rect', 'rect') },
+  { id: 'shape-round-rect', label: 'Rounded rectangle', icon: 'shapeRoundRect', group: 'shape', create: () => new ShapeTool('shape-round-rect', 'round_rect') },
+  { id: 'shape-ellipse', label: 'Ellipse', icon: 'shapeEllipse', group: 'shape', create: () => new ShapeTool('shape-ellipse', 'ellipse') },
+  { id: 'shape-polygon', label: 'Polygon', icon: 'shapePolygon', group: 'shape', create: () => new ShapeTool('shape-polygon', 'polygon') },
   { id: 'hand', label: 'Hand', icon: 'hand', group: 'hand', keys: ['H'], create: () => new HandTool() },
   { id: 'zoom', label: 'Zoom', icon: 'zoomIn', group: 'zoom', keys: ['Z'], create: () => new ZoomTool() },
 ];
@@ -64,6 +69,7 @@ export { EraserTool } from './eraser';
 export { ElementTool, LabelTool, TextTool } from './label';
 export { RingTool } from './ring';
 export { SelectTool } from './select';
+export { ShapeTool } from './shape';
 export { HandTool, ZoomTool } from './view';
 export { HOVER_KEY_MAP, hoverKey, TWO_LETTER_MS } from './hotkeys';
 export * from './transform';
