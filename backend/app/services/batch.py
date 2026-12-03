@@ -262,6 +262,9 @@ class Sink:
             self.paths.append(self.target)
         if self.stream is not None and self.stream is not sys.stdout:
             self.stream.close()
+            if not self.count:
+                Path(self.target).unlink(missing_ok=True)
+                self.paths.remove(self.target)
         elif self.stream is sys.stdout:
             sys.stdout.flush()
 
@@ -272,7 +275,8 @@ def formats(src: str | Path, dst: str, opts: Options) -> tuple[str, str]:
     if fin not in records.READ:
         raise BadArguments(f"cannot tell the format of {Path(str(src)).name}; give --from ({', '.join(records.READ)})")
     if fout not in records.WRITE:
-        raise BadArguments(f"cannot write {fout or Path(dst).suffix or 'that'}; give --to ({', '.join(records.WRITE)})")
+        what = "to the terminal without --to" if dst == "-" and not fout else (fout or Path(dst).suffix or "that")
+        raise BadArguments(f"cannot write {what}; give --to ({', '.join(records.WRITE)})")
     return fin, fout
 
 
