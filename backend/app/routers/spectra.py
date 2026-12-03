@@ -203,9 +203,7 @@ def _spacing(sp: jcamp.Spectrum) -> float:
     return 0.5 * float(np.median(np.abs(np.diff(sp.x))))
 
 
-@router.post("/api/documents/{doc_id}/spectra/{obj_id}/peaks", dependencies=GUARD)
-async def pick_peaks(doc_id: str, obj_id: str, body: dict = Body(default={})) -> dict:
-    got = await _load(doc_id, obj_id)
+async def peak_ops(got: Loaded, obj_id: str, body: dict) -> tuple[list[dict], list[dict], int, str | None]:
     sp = got.spectrum
     limit = body.get("max", 50)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= measure.MAX_PEAKS:
@@ -226,8 +224,15 @@ async def pick_peaks(doc_id: str, obj_id: str, body: dict = Body(default={})) ->
             continue
         added.append({"id": _fresh(used, "k"), **p})
     ops = _list_ops(obj_id, "peaks", current, added, replace) if added or replace else []
+    return ops, added, skipped, display.mode(sp, mode) if sp.y_modes() else None
+
+
+@router.post("/api/documents/{doc_id}/spectra/{obj_id}/peaks", dependencies=GUARD)
+async def pick_peaks(doc_id: str, obj_id: str, body: dict = Body(default={})) -> dict:
+    got = await _load(doc_id, obj_id)
+    ops, added, skipped, mode = await peak_ops(got, obj_id, body)
     out = await _commit(doc_id, "Pick Peaks", ops, body, got.rev)
-    return {**out, "peaks": added, "skipped": skipped, "y_mode": display.mode(sp, mode) if sp.y_modes() else None, "method": READER}
+    return {**out, "peaks": added, "skipped": skipped, "y_mode": mode, "method": READER}
 
 
 def _range(pair: object, what: str) -> tuple[float, float]:
@@ -239,9 +244,7 @@ def _range(pair: object, what: str) -> tuple[float, float]:
     return a, b
 
 
-@router.post("/api/documents/{doc_id}/spectra/{obj_id}/integrals", dependencies=GUARD)
-async def integrate(doc_id: str, obj_id: str, body: dict = Body(default={})) -> dict:
-    got = await _load(doc_id, obj_id)
+async def integral_ops(got: Loaded, obj_id: str, body: dict) -> tuple[list[dict], list[dict], float]:
     sp = got.spectrum
     if sp.kind == tech.STICKS:
         raise HTTPException(422, "Stick spectra have no areas to integrate.")
@@ -278,6 +281,13 @@ async def integrate(doc_id: str, obj_id: str, body: dict = Body(default={})) -> 
     fresh = [{k: v for k, v in row.items() if k != "area" and v is not None} for row in rows[len(existing):]]
     if fresh:
         ops += _list_ops(obj_id, "integrals", current, fresh, False)
+    return ops, rows, scale
+
+
+@router.post("/api/documents/{doc_id}/spectra/{obj_id}/integrals", dependencies=GUARD)
+async def integrate(doc_id: str, obj_id: str, body: dict = Body(default={})) -> dict:
+    got = await _load(doc_id, obj_id)
+    ops, rows, scale = await integral_ops(got, obj_id, body)
     out = await _commit(doc_id, "Integrate", ops, body, got.rev)
     return {**out, "integrals": rows, "scale": scale, "method": READER}
 
