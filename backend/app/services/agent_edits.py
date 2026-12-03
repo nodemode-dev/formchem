@@ -393,3 +393,54 @@ def add_bond(doc: dict, args: dict) -> tuple[list[dict], dict]:
         ops.extend({**op, "path": atom_path(keep["id"], aid, *op["path"][4:])} for op in _room_ops(owner, aid, valence_of(order)))
     info.update({"fragment": keep["id"], "bond": bid, "existing": False})
     return ops, info
+
+
+def _field_ops(frag: dict, atom: dict, change: dict) -> list[dict]:
+    ops = []
+    for key, value in change.items():
+        if atom.get(key) == value or (value is None and key not in atom):
+            continue
+        ops.append({"op": "set", "path": atom_path(frag["id"], atom["id"], key), **({"value": value} if value is not None else {})})
+    return ops
+
+
+def set_charge(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    frag, atom = locate_atom(doc, args.get("atom"), str(args.get("fragment") or "") or None)
+    charge = charge_of(args.get("charge"))
+    ops = _field_ops(frag, atom, {"charge": charge or None})
+    return ops, {"fragment": frag["id"], "atom": atom["id"], "charge": charge, "was": atom.get("charge", 0)}
+
+
+def isotope_of(value: object) -> int | None:
+    if value in (None, 0, "", "natural"):
+        return None
+    if not _num(value) or not float(value).is_integer() or not 1 <= value <= 300:
+        raise EditError("isotope is a mass number from 1 to 300, or 0 for natural abundance.")
+    return int(value)
+
+
+def set_atom(doc: dict, args: dict) -> tuple[list[dict], dict]:
+    frag, atom = locate_atom(doc, args.get("atom"), str(args.get("fragment") or "") or None)
+    change: dict = {}
+    if args.get("element") is not None:
+        element = element_of(args.get("element"))
+        if element == "R#":
+            raise EditError("Set an R-group with the window's define-rgroup command; set_atom takes element symbols and * only.")
+        if element != atom.get("element"):
+            change.update({"element": element, "label": None, "hydrogens": None, "isotope": None, "expansion": None, "generic": None})
+    if "isotope" in args:
+        change["isotope"] = isotope_of(args.get("isotope"))
+    if "label" in args:
+        label = str(args.get("label") or "").strip()
+        if len(label) > 40:
+            raise EditError("label is short text shown for the atom, at most 40 characters, such as OH, D or CO2Me; an empty label shows the element.")
+        change["label"] = label or None
+    if args.get("radical") is not None:
+        radical = str(args.get("radical")).strip().lower()
+        if radical not in model.RADICALS:
+            raise EditError("radical is none, doublet (one dot), singlet or triplet.")
+        change["radical"] = None if radical == "none" else radical
+    if not change:
+        raise EditError("Give at least one of element, isotope, label or radical to change; set_charge changes the charge.")
+    ops = _field_ops(frag, atom, change)
+    return ops, {"fragment": frag["id"], "atom": atom["id"], "changed": [op["path"][-1] for op in ops]}
