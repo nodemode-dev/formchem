@@ -3,9 +3,9 @@ import statistics
 
 from rdkit import Chem
 from rdkit.Chem import rdCoordGen, rdDepictor
-from rdkit.Geometry import Point2D
+from rdkit.Geometry import Point2D, Point3D
 
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, layout_score, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, layout_refine, layout_score, warning
 
 Point = tuple[float, float]
 
@@ -73,10 +73,17 @@ def depict(mol: Chem.Mol, fixed: dict[int, Point] | None = None) -> layout_score
         coord_map = {i: Point2D(x, y) for i, (x, y) in (fixed or {}).items()}
         rdDepictor.Compute2DCoords(mol, coordMap=coord_map or None, clearConfs=True)
         return None
+    score, chosen, name = best
+    conf = Chem.Conformer(chosen.GetConformer())
+    if mol.GetNumAtoms() <= CANDIDATE_LIMIT and shape is not None:
+        pts, score, tries = layout_refine.refine(mol, shape, layout_score.conformer_points(chosen), score, set(fixed or {}))
+        if tries:
+            for i, (x, y) in enumerate(pts):
+                conf.SetAtomPosition(i, Point3D(float(x), float(y), 0.0))
     mol.RemoveAllConformers()
-    mol.AddConformer(Chem.Conformer(best[1].GetConformer()), assignId=True)
-    best[0].parts["method"] = best[2]
-    return best[0]
+    mol.AddConformer(conf, assignId=True)
+    score.parts["method"] = name
+    return score
 
 
 def _fit(src: list[Point], dst: list[Point], reflect: bool) -> tuple[float, callable]:
