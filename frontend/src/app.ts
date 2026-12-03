@@ -1,3 +1,4 @@
+import { mountAgentActivity } from './app/agent-activity';
 import { registerAgentWindow } from './app/agent-window';
 import { display as canvasDisplay, mountCanvas } from './app/canvas';
 import { gridShown, onGridChange, setGridShown } from './canvas/grid';
@@ -348,6 +349,7 @@ export function startApp(): ShellHosts {
   registerAgentWindow({ view: canvas.view, display: canvasDisplay, hideHome: leaveHome });
   mirrorCatalogue(commands, live, () => menus);
   showHandoffs(live);
+  mountAgentActivity({ stage: h.stage, docSlot: h.docSlot, view: canvas.view });
   live.onStatus((s) => { if (s === 'open' && home?.isOpen()) void home.refresh(); });
   session.onRecent(() => { void home?.refresh(); });
   live.connect();

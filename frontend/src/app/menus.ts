@@ -28,7 +28,7 @@ export function buildMenus(extensionItems?: MenuSource, recentItems?: MenuSource
     { label: 'Arrange', items: ['bring-front', 'bring-forward', 'send-backward', 'send-back', '-', ALIGN, 'distribute-h', 'distribute-v', '-', 'rotate-90', '-', 'scale-selection', 'scale-up', 'scale-down', 'scale-labels', '-', 'group', 'ungroup'] },
     { label: 'Analysis', items: ['show-analysis', ...CHEM_MENU_ITEMS.analysis] },
     { label: '3D', items: ['view-3d', '-', 'build-3d', 'minimize-3d', 'conformers'] },
-    { label: 'Window', items: ['next-window', '-', 'agents'] },
+    { label: 'Window', items: ['next-window', '-', 'agents', 'agent-activity'] },
     { label: 'Extensions', items: () => { const own = extensionItems?.(); return own?.length ? own : EXTENSIONS_FALLBACK; } },
     { label: 'Help', items: ['help', 'whats-new', 'shortcuts', 'demos', '-', 'help-github', 'report-issue', '-', 'check-for-updates', 'system-info', 'about'] },
   ];
