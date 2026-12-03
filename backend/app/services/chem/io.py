@@ -416,6 +416,39 @@ def _read_rsmiles(text: str, res: ParseResult, row: _Row) -> None:
         res.warnings.append(counted("coordinates_generated", "Reaction SMILES has no coordinates; a 2D layout was generated.", 1))
 
 
+IMINOL = Chem.MolFromSmarts("[OX2H1]-[CX3;!R]=[NX2;!R]")
+
+
+def amide_form(mol: Chem.Mol) -> Chem.Mol:
+    matches = mol.GetSubstructMatches(IMINOL)
+    if not matches:
+        return mol
+    rw = Chem.RWMol(mol)
+    seen: set[int] = set()
+    for o, c, n in matches:
+        if {o, c, n} & seen:
+            continue
+        seen.update((o, c, n))
+        rw.GetBondBetweenAtoms(o, c).SetBondType(Chem.BondType.DOUBLE)
+        cn = rw.GetBondBetweenAtoms(c, n)
+        cn.SetBondType(Chem.BondType.SINGLE)
+        cn.SetStereo(Chem.BondStereo.STEREONONE)
+        for i in (o, n):
+            atom = rw.GetAtomWithIdx(i)
+            atom.SetNumExplicitHs(0)
+            atom.SetNoImplicit(False)
+    for b in rw.GetBonds():
+        if b.GetBondDir() in (Chem.BondDir.ENDUPRIGHT, Chem.BondDir.ENDDOWNRIGHT) and (b.GetBeginAtomIdx() in seen or b.GetEndAtomIdx() in seen):
+            b.SetBondDir(Chem.BondDir.NONE)
+    out = rw.GetMol()
+    try:
+        Chem.SanitizeMol(out)
+        Chem.AssignStereochemistry(out, cleanIt=True, force=True)
+    except Exception:
+        return mol
+    return out
+
+
 def _read_inchi(text: str, res: ParseResult, row: _Row) -> None:
     n_read = 0
     for n, line in enumerate(l.strip() for l in text.splitlines() if l.strip()):
@@ -426,6 +459,7 @@ def _read_inchi(text: str, res: ParseResult, row: _Row) -> None:
         if mol is None:
             res.warnings.append(warning("parse_failed", f"line {n + 1}: not a readable InChI."))
             continue
+        mol = amide_form(mol)
         name = line[len(token):].strip() or None
         res.fragments.append(row.place(mol, name))
         n_read += 1
@@ -720,7 +754,7 @@ def _cdxml_unread(text: str) -> list[dict]:
     for el in root.iter():
         tag = _local(el.tag).lower()
         name = CDXML_UNREAD.get(tag)
-        if tag == "graphic" and el.get("SymbolType") != "Plus" and not el.get("ArrowType"):
+        if tag == "graphic" and el.get("SymbolType") not in ("Plus", "Absolute", "Relative", "Racemic") and not el.get("ArrowType"):
             name = f"{(el.get('GraphicType') or 'graphic').lower()} graphic"
         if name:
             counts[name] = counts.get(name, 0) + 1
