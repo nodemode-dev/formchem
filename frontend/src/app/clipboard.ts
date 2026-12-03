@@ -10,7 +10,6 @@ import { session } from '../engine/session';
 import { t } from '../i18n';
 import { request } from '../io/api';
 import { copyText, anyDialogOpen } from '../ui/dialogs';
-import { inTauri } from '../ui/dom';
 import { flashHint } from '../ui/status';
 import { toast } from '../ui/toast';
 import { clipFragments, clipMeta, extractClip, fragmentsDoc, pastePlan, readClip, CLIP_MIME, type MediaMap } from './clip-data';
@@ -399,9 +398,8 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
   document.addEventListener('copy', (e) => { if (ours(e)) void copy(e); });
   document.addEventListener('cut', (e) => { if (ours(e)) void cut(e); });
   document.addEventListener('paste', (e) => { if (ours(e)) void paste(e); });
-  const nativeKeys = inTauri() && IS_MAC;
   window.addEventListener('keydown', (e) => {
-    if (nativeKeys || e.defaultPrevented || e.altKey || e.shiftKey || !(IS_MAC ? e.metaKey : e.ctrlKey) || typing(document.activeElement)) return;
+    if (e.defaultPrevented || e.altKey || e.shiftKey || !(IS_MAC ? e.metaKey : e.ctrlKey) || typing(document.activeElement)) return;
     const k = e.key.toLowerCase();
     if (k === 'c' || k === 'x' || k === 'v') e.stopImmediatePropagation();
   }, { capture: true });
