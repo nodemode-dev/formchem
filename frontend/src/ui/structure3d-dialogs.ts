@@ -52,7 +52,7 @@ class Export3dDialog extends Dialog {
   private sync(): void {
     const single = this.format.value === 'mol' || this.count < 2;
     setDisabled(this.all, single);
-    setText(this.note, `${this.count} ${t(this.count === 1 ? 'conformer stored; every hydrogen is written with its 3D position.' : 'conformers stored; every hydrogen is written with its 3D position.')}`);
+    setText(this.note, this.count === 1 ? t('1 conformer stored; every hydrogen is written with its 3D position.') : t(`${this.count} conformers stored; every hydrogen is written with its 3D position.`));
   }
 
   private finish(v: File3dAsk | null): void {
