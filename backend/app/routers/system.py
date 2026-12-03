@@ -19,6 +19,7 @@ PREF_SHAPES: dict[str, tuple] = {
     "lineWidth": ("num", 0.1, 8.0),
     "boldWidth": ("num", 0.5, 16.0),
     "labelSize": ("num", 4.0, 48.0),
+    "scaleLabels": ("bool",),
     "colorAtoms": ("bool",),
     "carbonLabels": ("enum", ("none", "terminal", "all")),
     "valenceWarnings": ("bool",),
