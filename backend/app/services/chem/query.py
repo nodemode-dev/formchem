@@ -1,7 +1,10 @@
-from rdkit import Chem
+import re
 
-from app.services.chem import convert, perceive, warning
-from app.services.model import ELEMENTS
+from rdkit import Chem
+from rdkit.Chem import rdDepictor
+
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, perceive, warning
+from app.services.model import ELEMENTS, new_id
 
 BT = Chem.BondType
 NONMETALS = frozenset({1, 2, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 32, 33, 34, 35, 36, 51, 52, 53, 54, 85, 86, 117, 118})
@@ -155,3 +158,183 @@ def to_smarts(frag: dict, expansions: dict | None = None, atoms: list[str] | Non
     if frag.get("stereo_groups"):
         notes.append(warning("smarts_stereo_groups", "SMARTS cannot hold enhanced stereo groups."))
     return Chem.MolToSmarts(qm), notes
+
+
+PRIMITIVE_LETTERS = {"A", "D", "H", "R", "X"}
+AROMATIC_SYMBOLS = {"c": "C", "n": "N", "o": "O", "s": "S", "p": "P", "b": "B", "se": "Se", "as": "As", "te": "Te"}
+GENERIC_BY_SMARTS = {v: k for k, v in GENERIC_SMARTS.items()}
+BOND_FROM_SMARTS = {"-": (1, None), "=": (2, None), "#": (3, None), ":": (1.5, None), "$": (4, None), "~": (1, "any"), "": (1, "single_or_aromatic"),
+                    "-,=": (1, "single_or_double"), "=,-": (1, "single_or_double"), "-,:": (1, "single_or_aromatic"), ":,-": (1, "single_or_aromatic"),
+                    "=,:": (2, "double_or_aromatic"), ":,=": (2, "double_or_aromatic")}
+_ISOTOPE = re.compile(r"^(\d+)(.*)$")
+_CHARGE = re.compile(r"^([+-])(\d*)$|^(\+\++|--+)$")
+
+
+def _element(prim: str) -> tuple[str, bool | None] | None:
+    m = re.fullmatch(r"#(\d+)", prim)
+    if m:
+        z = int(m.group(1))
+        return (ELEMENTS[z - 1], None) if 1 <= z <= len(ELEMENTS) else None
+    if prim in AROMATIC_SYMBOLS:
+        return AROMATIC_SYMBOLS[prim], True
+    if prim in ELEMENTS and prim not in PRIMITIVE_LETTERS:
+        return prim, False
+    return None
+
+
+def parse_atom_smarts(text: str) -> dict | None:
+    body = text[1:-1] if text.startswith("[") and text.endswith("]") else text
+    out: dict = {"query": {}}
+    m = re.fullmatch(r"(.*):(\d+)", body)
+    if m:
+        body, out["map"] = m.group(1), int(m.group(2))
+    if body in GENERIC_BY_SMARTS:
+        out["element"] = "*"
+        out["query"]["generic"] = GENERIC_BY_SMARTS[body]
+        return out
+    if body == "*":
+        out["element"] = "*"
+        out["query"]["generic"] = "AH"
+        return out
+    h_not: list[int] = []
+    nots: list[str] = []
+    for term in re.split(r"[&;]", body):
+        if not term:
+            return None
+        if term == "$(*=,#,:*)":
+            out["query"]["unsat"] = True
+            continue
+        if "," in term:
+            alts = term.split(",")
+            els = [_element(a) for a in alts]
+            if all(els) and "element" not in out and "list" not in out["query"]:
+                out["query"]["list"] = [e[0] for e in els]
+                out["element"] = "*"
+                continue
+            if alts in (["x4", "x5", "x6"],):
+                out["query"]["ring_bonds"] = 4
+                continue
+            if alts == ["D6", "D7", "D8"]:
+                out["query"]["subst"] = 6
+                continue
+            return None
+        iso = _ISOTOPE.match(term)
+        if iso and iso.group(2) in ("*", "") or iso and _element(iso.group(2)):
+            out["isotope"] = int(iso.group(1))
+            term = iso.group(2)
+            if term in ("*", ""):
+                continue
+        el = _element(term)
+        if el and "element" not in out:
+            out["element"] = el[0]
+            if el[1] is not None:
+                out["query"]["aromatic"] = el[1]
+            continue
+        neg = re.fullmatch(r"!(#\d+|[A-Z][a-z]?)", term)
+        if neg and _element(neg.group(1)):
+            nots.append(_element(neg.group(1))[0])
+            continue
+        hm = re.fullmatch(r"!H(\d)", term)
+        if hm:
+            h_not.append(int(hm.group(1)))
+            continue
+        ch = _CHARGE.fullmatch(term)
+        if ch:
+            if ch.group(3):
+                out["charge"] = len(ch.group(3)) * (1 if ch.group(3)[0] == "+" else -1)
+            else:
+                out["charge"] = int(ch.group(2) or 1) * (1 if ch.group(1) == "+" else -1)
+            continue
+        for pattern, key in ((r"x(\d)", "ring_bonds"), (r"D(\d)", "subst")):
+            pm = re.fullmatch(pattern, term)
+            if pm:
+                out["query"][key] = int(pm.group(1))
+                break
+        else:
+            if term == "R0":
+                out["query"]["ring_bonds"] = 0
+            elif term in ("a", "A") and "aromatic" not in out["query"]:
+                out["query"]["aromatic"] = term == "a"
+            else:
+                return None
+    if nots:
+        if "element" in out or "list" in out["query"]:
+            return None
+        out["element"] = "*"
+        out["query"]["list"] = nots
+        out["query"]["not"] = True
+    if h_not:
+        if sorted(h_not) != list(range(len(h_not))):
+            return None
+        out["query"]["h_min"] = len(h_not)
+    out.setdefault("element", "*")
+    return out
+
+
+def from_smarts(text: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0)) -> tuple[dict, list[dict]]:
+    mol = Chem.MolFromSmarts(text.strip())
+    if mol is None:
+        raise ValueError("not valid SMARTS")
+    notes: list[dict] = []
+    try:
+        mol.UpdatePropertyCache(strict=False)
+        Chem.FastFindRings(mol)
+    except Exception:
+        pass
+    rdDepictor.Compute2DCoords(mol)
+    pts = convert._page_coords(mol, bond_length)
+    if pts:
+        dx, dy = origin[0] - min(p[0] for p in pts), origin[1] - min(p[1] for p in pts)
+        pts = [(round(x + dx, 3), round(y + dy, 3)) for x, y in pts]
+    used: set[str] = set()
+
+    def fresh(prefix: str) -> str:
+        while True:
+            i = new_id(prefix)
+            if i not in used:
+                used.add(i)
+                return i
+
+    frag: dict = {"id": fresh("f"), "kind": "fragment", "atoms": {}, "bonds": {}}
+    ids: list[str] = []
+    opaque: list[str] = []
+    for a in mol.GetAtoms():
+        aid = fresh("a")
+        ids.append(aid)
+        x, y = pts[a.GetIdx()]
+        found = parse_atom_smarts(a.GetSmarts())
+        if found is None:
+            z = a.GetAtomicNum()
+            rec = {"id": aid, "element": ELEMENTS[z - 1] if 0 < z <= len(ELEMENTS) else "*", "x": x, "y": y, "query": {"smarts": a.GetSmarts()}}
+            opaque.append(aid)
+        else:
+            rec = {"id": aid, "x": x, "y": y, **found}
+            if not rec["query"]:
+                del rec["query"]
+        if a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED:
+            notes.append(warning("smarts_chirality", "Chirality in the SMARTS is not drawn; set it with wedges.", [aid]))
+        frag["atoms"][aid] = rec
+    if opaque:
+        notes.append(warning("smarts_opaque", "These atoms keep their SMARTS text as an opaque query.", opaque))
+    for b in mol.GetBonds():
+        bid = fresh("b")
+        text_b = b.GetSmarts()
+        topo = None
+        base = text_b
+        for suffix, kind in ((";!@", "chain"), ("&!@", "chain"), (";@", "ring"), ("&@", "ring")):
+            if text_b.endswith(suffix):
+                base, topo = text_b[: -len(suffix)], kind
+                break
+        else:
+            if text_b in ("@", "!@"):
+                base, topo = "~", "ring" if text_b == "@" else "chain"
+        order, q = BOND_FROM_SMARTS.get(base, (1, None))
+        if base not in BOND_FROM_SMARTS:
+            notes.append(warning("smarts_bond_simplified", f"The bond query {text_b} is read as a single bond.", bonds=[bid]))
+        rec = {"id": bid, "a": ids[b.GetBeginAtomIdx()], "b": ids[b.GetEndAtomIdx()], "order": order}
+        if q:
+            rec["query"] = q
+        if topo:
+            rec["topology"] = topo
+        frag["bonds"][bid] = rec
+    return frag, notes
