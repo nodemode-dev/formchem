@@ -33,14 +33,18 @@ INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, r
                 "convert and batch_convert convert files with the same code as ./formchem convert and batch. "
                 "The window's own commands stay reachable through list_commands and run_command; reaction tools (perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry) and analysis tools "
                 "(compute_properties, stereo, substructure) work on a drawing directly; extensions_list and extension_command reach Form extensions; handoff {state: ready or question, note} tells the person where your work stands. "
+                "Edit tools change a drawing by id, one undo step per call, and answer with the structure and a picture: get_atoms lists the atom and bond ids; add_atom, add_bond, set_charge, set_atom, "
+                "set_stereo, replace_substructure, delete, move, scale, align, clean_layout, add_arrow, add_text and add_reaction. "
                 "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
 WORKFLOW = [
     "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
     "2. draw_from_smiles {smiles} or draw_from_molfile {molfile} -> new object ids, structure and a picture (one undo step); new_document, open_document {path}, save_document, close_document",
-    "3. check: render {ids | scope} -> picture; get_structure {object} -> SMILES, InChIKey, molfile; validate -> issues by atom and bond id",
-    "4. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: compute_properties, stereo, substructure; files: convert, batch_convert",
-    "5. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
-    "6. handoff {state: ready, note} when you are done; state question when you need the person's input",
+    "3. edit by id: get_atoms -> atom and bond ids; add_atom, add_bond, set_charge, set_atom, set_stereo, replace_substructure, delete, move, scale, align, clean_layout, "
+    "add_arrow, add_text, add_reaction (one undo step each)",
+    "4. check: render {ids | scope} -> picture; get_structure {object} -> SMILES, InChIKey, molfile; validate -> issues by atom and bond id",
+    "5. reactions: perceive_reactions, map_reaction, export_reaction, reaction_stoichiometry; analysis: compute_properties, stereo, substructure; files: convert, batch_convert",
+    "6. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
+    "7. handoff {state: ready, note} when you are done; state question when you need the person's input",
 ]
 GUIDE = f"""# FormChem agent guide
 
@@ -58,6 +62,7 @@ How an agent works on drawings:
 - The reaction tools below write reaction steps and atom mapping straight into a drawing and read reactions and stoichiometry back.
 - The analysis tools below read a drawing: properties, the structure check, CIP stereo and substructure hits. They never change it.
 - Form extensions, through extension_command: an extension may read the drawing and apply transactions to it.
+- Edit tools (since {DRAWING_FROM}) change a drawing by id without a window: get_atoms names the atoms and bonds, the edit tools below each apply one transaction (one undo step) and answer with the structure in machine form and a picture.
 Every change an agent makes is one undo step, so the person undoes a whole call with one Undo in the window. Ids of objects, atoms and bonds are stable: use the ids a tool returned, never positions.
 
 ## Tools
@@ -84,9 +89,18 @@ Every change an agent makes is one undo step, so the person undoes a whole call 
 - check_structure {{doc?, object?, query?}}: the structure check: issues with a code, a severity and the atom and bond ids. Read only.
 - stereo {{doc?, object?}}: stereocentres, double bonds and axes with CIP labels, defined or not, and their enhanced stereo groups. Read only.
 - substructure {{doc?, smarts | query_object, objects?, chirality?, max_hits?}}: substructure hits across the drawing's fragments by atom and bond id. Read only.
+- get_atoms {{doc?, object?}}: every atom (element, x, y, charge, isotope, label, implicit H, CIP, bond ids) and bond (atoms, order, wedge, E or Z) by id, per fragment with formula, SMILES and InChIKey. Read only.
+- add_atom {{element, bond_to?, order?, fragment?, x?, y?, doc?}}: one atom; with bond_to it sits at bond length in the freest direction (a zigzag for chains); without, it starts a new fragment. Makes a drawing when none is open.
+- add_bond {{atom1, atom2, order?, stereo?}}: bonds two atoms (joining their fragments), or sets the order and wedge of the bond already between them; a wedge's narrow end is at atom1.
+- set_charge {{atom, charge}} and set_atom {{atom, element?, isotope?, label?, radical?}}: change one atom.
+- set_stereo {{atom, label R|S}} rewrites that centre's wedges to the wanted CIP label; {{bond, label E|Z}} mirrors the smaller side of a chain double bond. It refuses, with the reason, an atom that is not a stereocentre or a ring double bond.
+- replace_substructure {{smarts, replacement, object?, all?}}: replaces the first match (all: every match) with a SMILES group, as RDKit ReplaceSubstructs does; the replacement's first atom, or the atom next to its *, takes the outside bonds. Untouched atoms keep ids and places.
+- delete {{ids}}, move {{ids, dx, dy}}, scale {{ids?, percent | bond_length, labels?}}, align {{ids, mode}}: arrange atoms and objects; scale changes the drawing, not the zoom.
+- clean_layout {{objects?, mode clean|layout}}: Clean Up or Lay Out through the scored layout, with the score before and after.
+- add_arrow {{kind?, from, to?, bend?, head?, tail?}}: from and to are [x, y] or an object, atom or bond id. add_text {{text, x?, y?, style?, size?, align?, below?}}: free text, or a caption under a structure. add_reaction {{reaction_smiles, x?, y?}}: a whole scheme from reaction SMILES with its step recorded.
 
 ## Asking the person
-Tools that change a drawing or what the person sees (the drawing and document tools, run_command, extension_command, the reaction writers and handoff with a state), and convert or batch_convert writing outside the temporary folder, ask the person in the FormChem window the first time: Deny, Allow once or Always allow. Read-only tools never ask. With no window open there is nobody to ask, and the call is refused with a sentence saying so, unless the person chose Always allow earlier. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
+Tools that change a drawing or what the person sees (the drawing, document and edit tools, run_command, extension_command, the reaction writers and handoff with a state), and convert or batch_convert writing outside the temporary folder, ask the person in the FormChem window the first time: Deny, Allow once or Always allow. Read-only tools never ask. With no window open there is nobody to ask, and the call is refused with a sentence saying so, unless the person chose Always allow earlier. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are already trusted and are never asked.
 
 ## Errors
 Every error names the next step. Read it, do that, retry once. If get_context itself fails, the problem is the connection or the engine: ask the person to run ./formchem (or open the app).
@@ -120,6 +134,7 @@ _IDS = {"type": "array", "items": {"type": "string"}, "description": "Object ids
 TOOLS = [
     _tool("get_context", "FormChem's version, whether a window is open, whether agents are allowed, the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula), "
           "the command catalogue size and your last handoff. Draw with draw_from_smiles and draw_from_molfile and check with render, get_structure and validate; "
+          "get_atoms names atoms and bonds by id for the edit tools (add_atom, add_bond and the rest); "
           "run_command reaches the window's own commands; perceive_reactions and map_reaction write reactions; compute_properties, stereo and substructure read chemistry.", {}, read=True),
     _tool("render", "A picture of what the person sees: objects by id, the person's selection in the window or the whole page, as PNG (an image) or SVG (text). With a FormChem window open, the window's own "
           "renderer draws it, arrows, plus signs and text included; with none open the engine draws the structures in the journal style. The answer says which renderer drew it.",
@@ -424,7 +439,7 @@ async def t_get_context(a: Agent, args: dict) -> dict:
         lines.append("Agents: " + ("blocked by the person (Preferences)" if blocked else "allowed" if allowed else "not yet allowed (your first change asks the person in the window)"))
     docs = _documents()
     if docs:
-        lines.append(f"Documents: {len(docs)} open (draw on them with draw_from_smiles and draw_from_molfile, check them with render, get_structure and validate, "
+        lines.append(f"Documents: {len(docs)} open (draw on them with draw_from_smiles and draw_from_molfile, edit them by id with get_atoms and the edit tools, check them with render, get_structure and validate, "
                      "write reactions with perceive_reactions and map_reaction, read them with export_reaction, reaction_stoichiometry, compute_properties, stereo and substructure)")
         lines.extend(_document_line(d) for d in docs)
     else:
