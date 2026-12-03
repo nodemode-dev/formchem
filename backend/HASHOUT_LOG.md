@@ -1,6 +1,6 @@
 # backend HASHOUT_LOG
 
-Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.6.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, and from 0.6.0 the analysis services (stereo and enhanced stereo, wedges, abbreviations, hydrogens, queries and SMARTS, V3000 query molfiles, Markush, properties, the structure check, the isotope pattern), the analysis router and tools, and the desktop build fixes, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.7.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, and from 0.6.0 the analysis services (stereo and enhanced stereo, wedges, abbreviations, hydrogens, queries and SMARTS, V3000 query molfiles, Markush, properties, the structure check, the isotope pattern), the analysis router and tools, and the desktop build fixes, and from 0.7.0 the one-folder macOS engine, the scored 2D layout, the formats table with its readers, writers and report items, the stream reader, picture export with its own PDF and EPS writer, the embedded source, the file write route, standardisation, the batch command line and the quick command state mirror, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -22,6 +22,14 @@ backend/app/services/        hub.py (client and agent table), bridge.py (window 
 backend/app/services/chem/   abbrev, convert, perceive, ids, mass, layout, io, derive (RDKit and Indigo, 0.3.0)
                              geometry, reactions, rxnio, scheme, mapping, balance, stoich (reactions, 0.5.0)
                              stereo, superatom, hydrogens, query, search, v3000, markush, props, check, isotopes (analysis, 0.6.0)
+                             layout_score, layout_refine (scored 2D layout, 0.7.0)
+                             formats, report, writers, cdxio, rdfio, cml, stream, records, standardise, depict (formats, 0.7.0)
+backend/app/services/        also embedded_source.py (the drawing inside pictures), batch.py (convert, batch, descriptors,
+                             render runners), pictures/ (fonts, svgdraw, pdf, eps: the picture writers), 0.7.0
+backend/app/routers/         also files (POST /api/files/write) and pictures (font subsets, PDF and EPS), 0.7.0
+backend/app/cli.py           the command line behind ./formchem convert, batch, descriptors and render (0.7.0)
+docs/FORMATS.md              every format, what it loses, the report codes and the exchange routes (0.7.0)
+docs/CLI.md                  the conversion command line with examples and timings (0.7.0)
 backend/app/data/templates/  206 original templates in nine category files (0.5.0)
 docs/FORMAT.md               the document format, the single source for both languages (0.3.0)
 docs/REACTIONS.md            reaction perception, mapping, balance, stoichiometry and their routes (0.5.0)
@@ -29,7 +37,8 @@ docs/ANALYSIS.md             stereo, queries, R-groups, properties, the structur
 docs/TEMPLATES.md            the template file format and API (0.5.0)
 backend/requirements*.txt    pins for the engine and for the desktop freeze
 formchem, formchem.bat       one dispatcher for install, boot, serve, build, desktop, doctor, clean
-setup/                       the commands behind the dispatcher, plus notices.py, i18n_tool.py, catalogue.py
+setup/                       the commands behind the dispatcher, plus notices.py, i18n_tool.py, catalogue.py;
+                             lib.sh holds fc_flatten_engine, fc_sign_engine and fc_engine_folder (0.7.0), convert launches the CLI
 build_app, build_app.bat     desktop bundle build, teed to build_app.log
 ```
 
@@ -133,6 +142,39 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 96. Four analysis tools on the MCP server · routers/mcp.py
 97. build_app names package.json when the Tauri CLI is missing · build_app
 98. build_app bundles the template library when it freezes the engine · build_app
+99. The macOS engine is a flattened one-folder, unpacked once at install · setup/freeze_backend, setup/lib.sh, build_app
+100. The dev, check and clean scripts know the engine folder · setup/desktop_dev, setup/desktop_check, setup/clean
+101. Nothing in the engine's own start was deferred · formchem_engine.py, app/main.py
+102. A 2D layout gets a score for crowding, crossings and labels · services/chem/layout_score.py
+103. Several layout candidates, CoordGen first among equals · services/chem/layout.py depict
+104. Crowded substituents swing on their hinge bond · services/chem/layout_refine.py
+105. Clean Up picks the candidate nearest the drawing · services/chem/layout.py clean
+106. One table of formats drives menus, warnings and reports · services/chem/formats.py
+107. Report items share one shape everywhere · services/chem/report.py
+108. One writer per format, with a report of what was left out · services/chem/writers.py
+109. CDXML and CDX go through Indigo's document JSON · services/chem/cdxio.py
+110. RD files and CML are FormChem's own readers and writers · services/chem/rdfio.py, services/chem/cml.py
+111. The readers keep annotations and every reaction step · services/chem/io.py, services/importers.py
+112. What the round-trip corpus found and fixed · services/chem/cdxio.py, query.py, io.py, scheme.py
+113. The export and format routes · routers/documents.py, routers/chem.py
+114. One stream reader for batch work · services/chem/stream.py
+115. The file write route trusts the window key and an extension list · routers/files.py
+116. The engine reads the drawing kept inside pictures · services/embedded_source.py, services/store.py
+117. fontTools subsets and outlines the label fonts · services/pictures/fonts.py, requirements.txt
+118. The export SVG becomes a display list · services/pictures/svgdraw.py
+119. FormChem writes its own PDF · services/pictures/pdf.py
+120. And its own EPS · services/pictures/eps.py
+121. The pictures router · routers/pictures.py, app/main.py
+122. Standardise is one pipeline in a fixed order · services/chem/standardise.py run
+123. Standardised structures are written back as one transaction · services/chem/standardise.py _fragment_ops
+124. The standardise route · routers/analysis.py standardise_steps, standardise_structures
+125. The engine draws in the journal style for the command line · services/chem/depict.py
+126. Properties run on a molecule as well as a fragment · services/chem/props.py measure
+127. Batch runners and the record adapter · services/batch.py, services/chem/records.py
+128. The command line · app/cli.py, setup/convert, formchem, formchem.bat
+129. The engine takes quick command state and lets the window decide · routers/commands.py state, execute
+130. Preferences, model and guide additions of 0.7.0 · routers/system.py PREF_SHAPES, services/model.py Grid, routers/mcp.py GUIDE
+131. The i18n scanner reads template placeholders and t() wrappers · setup/i18n_tool.py
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -525,3 +567,139 @@ Every POST takes its structure either stateless (`fragment`, optional `expansion
 ## 98. build_app bundles the template library when it freezes the engine · _v0.6.0 (build_app freeze)
 
 Entry 76 added `backend/app/data/templates` as `templates` data to `setup/freeze_backend` and its `.bat` twin, but `build_app` runs PyInstaller itself and missed it, so a desktop app built with `./build_app` had an empty template library (`templates.builtin_dir()` reads `config.resource_dir() / "templates"` when frozen). It now passes the same `--add-data`. `build_app.bat` goes through `setup/desktop_build.bat` and `freeze_backend.bat`, so Windows already had it. Not run here (no pyinstaller or Tauri on this machine). The owner ran `./build_app` on macOS arm64 (Python 3.14.6, Node 24.16, Rust 1.97.1) after the CLI pin, and the desktop app built; the frozen engine at runtime (the template library in particular) and the native macOS menu were not reported on.
+
+## 99. The macOS engine is a flattened one-folder, unpacked once at install · _v0.7.0 (setup/freeze_backend, setup/lib.sh fc_flatten_engine, fc_sign_engine, fc_engine_folder; build_app freeze)
+
+The owner's macOS app took about 30 seconds to open. The engine was a PyInstaller `--onefile` sidecar, which unpacks everything (314 MB, 1280 files, 417 shared libraries: RDKit, Indigo, numpy, Python) into a new `_MEIxxxxxx` folder at every launch, and macOS scans every new unsigned library each time. Python itself is not slow: from source the engine prints its address in about 0.46 s, frozen one-file in 1.51 s, frozen one-folder in 0.54 s (medians on this Linux machine). The fix is FormVis 2.9.0's layout (Apache-2.0, same owner): on macOS `freeze_backend` and `build_app` freeze `--onedir` (with `--codesign-identity` and the entitlements when `APPLE_SIGNING_IDENTITY` is set), and `fc_engine_folder` copies the result to `src-tauri/engine`, flattens it and runs `--selfcheck`. Flattening (`fc_flatten_engine`) replaces every symbolic link with a copy and `_internal/Python.framework` with a plain `_internal/Python`, because a bundle resource may hold neither; on Linux it grows the folder from 314 to 426 MB. `fc_sign_engine` signs every Mach-O file that PyInstaller left unsigned. The pipes use `grep ... >/dev/null` rather than `grep -q`, because build_app runs with `pipefail` and an early grep exit would turn a match into a failure. Linux and Windows keep the one-file sidecar: deb, rpm and AppImage put resources in `/usr/lib/FormChem/` while the binary sits in `/usr/bin`, so the shell would need a third place to look, and none of it can be bundled and tested here. On Linux the one-folder would save about 1 s.
+
+## 100. The dev, check and clean scripts know the engine folder · _v0.7.0 (setup/desktop_dev, setup/desktop_check, setup/clean, setup/clean.bat, formchem, .gitignore)
+
+On macOS tauri-build checks resources, so `cargo check`, `cargo build` and `tauri dev` need `src-tauri/engine` to exist, just as Linux needs the sidecar file. `desktop_dev` freezes when `src-tauri/engine/formchem-engine` is missing (a stale one-file binary no longer counts). `desktop_check` fails on macOS when the folder exists but has no program, a symbolic link or a `.framework`, the three things a bundle cannot carry. `clean` and `clean.bat` remove the folder, `.gitignore` lists it and the `freeze` help line of `./formchem` says where it goes.
+
+## 101. Nothing in the engine's own start was deferred · _v0.7.0 (formchem_engine.py, app/main.py)
+
+`python -X importtime` up to the address line: about 0.42 s of imports (fastapi and uvicorn 0.19 s, `rdkit.Chem` 0.06 to 0.10 s, the rest of `app.*` 0.14 s), then the lifespan (discovery file, one glob, terminal binding, a history task that sleeps first). Indigo, templates, the command catalogue, agent lookup and notices already load lazily. RDKit is imported at module level by twenty chem modules and through them by three routers; deferring it would save about 0.1 s and restructure those routers, and the first drawing needs RDKit anyway, so it stays. `serve()` calls `runtime.start_logging` twice; harmless and left.
+
+## 102. A 2D layout gets a score for crowding, crossings and labels · _v0.7.0 (services/chem/layout_score.py shape, evaluate, score_mol, Score)
+
+The Taxol test showed substituent labels touching around the taxane core. `shape(mol)` and `evaluate(shape, pts)` score coordinates scaled so the median bond is 1. Hard terms: non-bonded pairs closer than 0.5 (`close`, weight 10), proper crossings of bonds that share no atom (`cross`, 10), atoms within 0.35 of a non-incident bond (`near`, 5) and label conflicts (`label`, 3). The soft term, a tie-breaker, sums (1 - d)^2 over non-bonded pairs closer than 1 and 2 x (0.4 - gap)^2 over label boxes less than 0.4 apart. The label model follows the window's renderer with the default journal-1996 style (10 pt Arimo on a 14.4 pt bond, hetero hydrogens shown, terminal carbons as line ends): every non-carbon is labelled, plus isolated, isotopic or radical carbons; a box is 0.5 per capital and 0.38 per lower-case letter wide, plus the H and its count on the side `labelSide()` would choose, plus 0.3 for a charge, half height 0.25, so a one-letter label takes about 0.62 x 0.62 bond lengths. `Score.crowded` lists the atoms involved for the refinement. numpy is imported directly here for the first time; it was already bundled through RDKit and listed in THIRD-PARTY-NOTICES.txt. `score_fragment` returns null above 600 atoms, where the pairwise arrays grow too large.
+
+## 103. Several layout candidates, CoordGen first among equals · _v0.7.0 (services/chem/layout.py depict, _candidates)
+
+The candidates are CoordGen, RDKit's native layout with and without ring templates, the native layout with sampled rotatable-bond flips (seeds 1 and 2, ten samples, up to 150 atoms), each also straightened when no atoms are fixed. The winner is the first candidate, in that order, whose total is within 0.5 of the lowest, so CoordGen stays the house style unless another is clearly better. CoordGen has no seed: twelve random atom renumberings and all four precision presets gave the same Taxol and vancomycin layouts, so the variety comes from RDKit's flips. RDKit runs with `bondLength=1.0` so a coordinate map of fixed atoms matches CoordGen's unit bond. Above 300 atoms `depict` is plain CoordGen as before. `depict` now returns the chosen Score and takes an optional `reference`; the old callers ignore both. When every score is not a number (H2 in a reaction SMILES did that), it falls back to the first candidate. `query.from_smarts` uses `depict` too, so SMARTS inserts look like SMILES inserts, and the layout route adds `score` to its answer (the window ignores it).
+
+## 104. Crowded substituents swing on their hinge bond · _v0.7.0 (services/chem/layout_refine.py refine)
+
+No candidate avoids Taxol's clashes (the C1 OH touching the C2 ester O, the C4 acetate O touching that same O), so `refine` moves branches. For every acyclic bond the smaller side is a branch hinged on the other atom; only branches that hold or hinge on a crowded atom are tried. Moves rotate by plus or minus 12, 24 or 36 degrees (cost 0.1, 0.25, 0.4) or mirror the branch across its hinge bond (single bonds, two atoms or more, cost 0.05), plus 0.01 per branch atom; a move is kept when the total drops by more than its cost and the hard part does not rise. Guards: the smallest angle at the hinge stays at least 60 degrees (45 at a four-connected hinge) or no smaller than it was, every double bond keeps its substituents on the same side (E/Z never changes), and atoms fixed by a partial Lay Out never move. At most six greedy passes, and work is capped at max(40, 6000 / atoms) evaluations: a count, not a clock, so the result is the same on every machine and hash seed. Results (total, then close/cross/near/label): Taxol 10.14 (0/0/0/3) to 0.68 (0/0/0/0) in 98 ms, erythromycin 3.26 to 0.07, vancomycin 7.31 to 0.76 in about 180 ms; benzene, aspirin, cholesterol and the cyclophane give byte-identical fragments to 0.6.0. Every CIP label and the canonical SMILES were unchanged in all ten test molecules. Morphine stays at 40.68: every candidate crosses the bridge over a ring bond, and the moves only touch acyclic branches.
+
+## 105. Clean Up picks the candidate nearest the drawing · _v0.7.0 (services/chem/layout.py clean, depict reference)
+
+Clean Up re-lays out each component and fits it back over the drawing, so its contract is to stay close to what was drawn. `depict(mol, reference=drawn)` picks, among the candidates with the lowest hard penalty, the one nearest the drawn coordinates (rigid fit with reflection), and refines only when that one still has a hard problem. On jittered drawings of six molecules the new Clean Up never moved atoms further than the old one. Wedges are untouched by the layout: insert and import derive them from the final coordinates, and the layout route still flips them through `restereo`.
+
+## 106. One table of formats drives menus, warnings and reports · _v0.7.0 (services/chem/formats.py TABLE, FEATURES, ALIASES, get, by_extension, loses, describe)
+
+Each format is one record: id, name, extensions, mime, read and write, binary, multi, reactions, options and `loses` (feature codes from `FEATURES`, plus `loses_v2000` for the molfile family). `GET /api/formats` serves `describe()`, so the window's "this will lose" list before saving and the writers' report after saving read the same table and cannot disagree. Ids: molfile (auto V2000 or V3000), molfile3000, sdf, rxn, rdf, smiles, cxsmiles (option `coords`), rsmiles, smarts, inchi, inchikey (write only), cml, cdxml and cdx (binary). Aliases (`mol`, `sd`, `smi`, `v3000`, `reaction_smiles` and the rest) resolve through `get`. `fchem` is not in the table: it has its own save path.
+
+## 107. Report items share one shape everywhere · _v0.7.0 (services/chem/report.py item, collect, SEVERITY, TEXTS, INTERNAL)
+
+An import or export report item is `{code, count, text, severity, atoms?, bonds?, objects?}`. Codes are stable, so the window can key translations on them later; `text` is a short English sentence. Severity is `info` for routine changes (coordinates generated, abbreviations expanded, written as V3000), `warn` for real loss and `error` for a record or structure that failed. `collect` merges items by code (adding counts and ids), drops internal notes (`INTERNAL`: reaction_arrow, query_ignored, conditions_comment) that earlier readers used for their own bookkeeping, sorts error, warn, info and caps the list at 200. Strings become `note` items, so old readers that return plain warnings still fit.
+
+## 108. One writer per format, with a report of what was left out · _v0.7.0 (services/chem/writers.py export_document, export_fragments, Exported, ExportError, _Writer, LOSS_CODES, LOSS_TEXTS)
+
+`export_document(doc, fmt, scope, page, ids_, options)` builds a scope (a page, the selection with groups expanded, or every page; atom ids are refused) and `export_fragments` does the same from loose fragments, objects and reaction records, so the routes, the CLI and the MCP tools of 0.8.0 share one path. `Exported` carries the body, the mime, a suggested filename (the single named structure's name, else the document title, made safe) and the report. The writer counts what the format cannot hold (enhanced stereo, queries, R-groups, data, names, maps, styles) from the scope itself and words it with the format's name; `note_annotations` reports text and graphics that no written reaction step used. Molfile switches to V3000 by itself past 999 atoms or bonds, or for AND/OR groups, queries, R-groups, dative or hydrogen bonds; forcing V2000 strips stereo groups first, because RDKit would otherwise switch to V3000 silently. Several structures on a page become one molfile with an info item; RXN writes the first step only; queries refuse plain SMILES with `query_refused`. The molfile chiral flag is written only when the fragment says `chiral: "absolute"`, as FORMAT says.
+
+## 109. CDXML and CDX go through Indigo's document JSON · _v0.7.0 (services/chem/cdxio.py read, write, _Frame)
+
+Indigo 1.49 reads CDXML and CDX with `loadMolecule` (then `loadReaction`) and can describe the result as KET JSON with structures, arrows, plus signs and styled text, so the reader walks the KET document rather than the XML, and the clean-room rule (no vendor code, text or sample files) holds. KET arrow modes map to FormChem arrow types, text keeps bold, italic, underline, sub, sup and size, and reaction steps are perceived from the geometry with `reactions.perceive_page`. The writer builds one KET document (structures as V3000 through Indigo, arrows, plus, text) and saves it with `cdxml()` or `b64cdx()`. What Indigo cannot carry is reported, not faked: colours and fonts (it writes Arial and Times), the bond length (it writes 30), line breaks in text (read back as spaces), curved arrows (written straight, `arrow_straightened`), shapes, brackets, tables, TLC plates, images, fragment names and data, R-group members on reading, and query structures in CDX ("Unsupported type 17"). Indigo's `loadKetDocument` handles macromolecules only and is not used.
+
+## 110. RD files and CML are FormChem's own readers and writers · _v0.7.0 (services/chem/rdfio.py, services/chem/cml.py)
+
+RD files hold `$RFMT` and `$MFMT` records with `$DTYPE`/`$DATUM` fields (with `+` continuation lines); a field whose name ends in CONDITIONS is read as the step's conditions, and each written step carries `RXN:CONDITIONS`. Every other structure becomes an `$MFMT` record with its data, and R-group members stay inside their scaffold's V3000 record instead of also being written as records of their own. CML writes the dialect the reader accepts: each molecule once, a `reactionScheme` or `reactionList` that refers to molecules by `ref`, `propertyList` as data, `label` for R and pseudo atoms, and a `conditionList`. Enhanced stereo, queries, R-group definitions and map numbers are not written to CML.
+
+## 111. The readers keep annotations and every reaction step · _v0.7.0 (services/chem/io.py read_text, read_file, read_bytes, ParseResult; services/importers.py import_file; services/chem/scheme.py)
+
+`ParseResult` gained `objects` (arrows, plus signs and text from CDXML and CDX), `reactions` (every step when a file holds more than one) and `report`. New inputs: RD files, `.sma` files of SMARTS lines with optional names (chirality drawn as wedges), InChI lines with a name, and reaction lines (a line with two `>`) in SMILES files. `importers.import_file` keeps the annotations and lays several steps out as chains (`scheme.layout`), continuing a row when a step starts from the last products, and stores the report in `meta.imported.report`; `warnings` stays as the report texts for older callers. Documents read at most `MAX_RECORDS = 1000` records (about 1.1 s); batch work must use the stream reader (entry 114). The old `io.split_components`, `_indigo` and the `cdx_dropped` and `cdxml_dropped` codes are gone.
+
+## 112. What the round-trip corpus found and fixed · _v0.7.0 (services/chem/cdxio.py, query.py, io.py, scheme.py)
+
+Fourteen documents (benzene, aspirin, caffeine, L-alanine, Taxol, sodium acetate, tetramethylammonium, chloroform-d, an AND pair, an atom-list query, a Markush scaffold, an esterification with conditions, a two-step scheme, a drawing with text and a curved arrow) were exported to every format and read back, comparing canonical and isomeric SMILES, CIP labels, CXSMILES, charges, isotopes, queries, R-groups, names, data, text, arrows and steps; the corpus lives outside the repository and takes about 3 s. Fixed on the way: `loadReaction` turned every single molecule into a reaction, so `loadMolecule` goes first; structures without a chiral flag came back as racemic AND groups, so the writer sets the flag for absolute stereo and an ABS-only group read back becomes `chiral: "absolute"`; element lists came back as a pseudo atom "C,N,O"; a salt was split into one KET molecule per ion on writing; forward arrows came back open-headed; text sizes were written on every run. RDKit wrote some three-coordinate centres of a SMARTS query with inverted parity (Taxol lost three), so `to_smarts` checks its text against the query and inverts those centres. InChI read Taxol's amide back as an iminol, so acyclic iminols from InChI become amides again. A two-step scheme read from RD or SMILES had its intermediate twice, so consecutive steps whose reactant matches the previous product (canonical SMILES) share it. Every loss left is named by a report item; the table is in `docs/FORMATS.md`.
+
+## 113. The export and format routes · _v0.7.0 (routers/documents.py export_document; routers/chem.py formats, export_fragments, export_options, parse)
+
+`GET /api/documents/{id}/export?format=&scope=&page=&ids=&options=&as=` answers the file body by default, with `Content-Disposition` (both `filename` and `filename*`), `X-FormChem-Filename`, `X-FormChem-Format` (the format actually written, so a molfile that switched says `molfile3000`) and `X-FormChem-Report` (URL-encoded JSON, at most 8 KB, halved and then replaced by one `report_truncated` item), all listed in `Access-Control-Expose-Headers`; `as=json` answers `{format, filename, mime, binary, text | base64, report}`. Failures are 422 with `{detail: {message, report}}`. `POST /api/chem/export` takes fragments, objects, reactions and expansions validated like `/api/chem/convert`. `POST /api/chem/parse` takes `base64` for binary data and sniffs CDX by its `VjCD0100` signature when no format is given. GETs need no window key; POSTs do, like every other POST.
+
+## 114. One stream reader for batch work · _v0.7.0 (services/chem/stream.py iter_records, Record, convert, explain)
+
+Building drawable fragments costs about 1 ms a record (10,000 SD records took 11.1 s through `io.read_file`), so batch work never builds them. `iter_records(path | text | file, fmt)` yields `Record(index, mol | None, name, block, error)` for SD, molfile, SMILES, CXSMILES, InChI and RD files, with SD data parsed lazily (`.data`), gzip read transparently and `#` comment lines skipped. `convert(source, to, out, fmt, limit)` writes SMILES, CXSMILES, InChI, InChIKey, SD or molfile and returns `{records, written, failed, seconds, to}`; 10,000 records to SMILES take 0.73 s. A failed record keeps its index and name, and `explain` gives RDKit's own reason ("Explicit valence for atom # 0 C, 5, is greater than permitted") by routing RDKit's error log to a captured `sys.stderr` while it parses that record again. That swap is process-wide for a moment: fine in the CLI and a single call, but in the engine's thread pool another thread's stderr could land in the capture.
+
+## 115. The file write route trusts the window key and an extension list · _v0.7.0 (routers/files.py write_file, _target, SUFFIXES, WRITE_LIMIT)
+
+In the desktop shell the window shows the native save dialog and asks the engine to write, because the webview cannot. `POST /api/files/write {path, text | base64, picked}` needs the window key, an absolute path, an existing parent folder, a target that is not a folder and an extension from `SUFFIXES` (pictures, chemistry and data text formats; `.fchem` stays on the store's save path); it writes atomically through `core/files.write_atomic`, up to 200 MB. Paths outside the home folder are refused unless `picked` is true. The engine cannot prove a native dialog produced the path: `picked` is the window's word, and the real boundary is the window key (agents on `/mcp` do not hold it) plus the extension list (no dotfiles, scripts or binaries). A stronger design, a Rust command that shows the dialog and registers the grant with the engine, is left for later.
+
+## 116. The engine reads the drawing kept inside pictures · _v0.7.0 (services/embedded_source.py extract, from_svg, from_png, from_pdf, from_eps, open_picture; services/store.py open; routers/documents.py upload_document)
+
+Exported pictures can carry the drawing as a plain document.json (one page, the exported objects, `meta.embedded`), under the mime `application/x-formchem+json`: SVG in `<metadata id="formchem-source">` as base64, PNG in an uncompressed iTXt chunk with that keyword (the compressed flag is also accepted), PDF as an uncompressed `/EmbeddedFile` named `drawing.fchem.json` (so both readers find it by a byte search; its length is found past the nested Params dictionary), and EPS in `%FormChemSource:` comment lines. `open_picture` validates the payload with `model.validate`, gives the document and page new ids and the file stem as title, and keeps object ids; a picture without a drawing is refused with a sentence that says so. Store.open and the upload route call it for `.svg`, `.png`, `.pdf` and `.eps`.
+
+## 117. fontTools subsets and outlines the label fonts · _v0.7.0 (services/pictures/fonts.py subset_woff, outline, advance, face, pdf_base; requirements.txt, requirements_macos.txt, setup/freeze_backend)
+
+SVG export embeds WOFF subsets of Arimo and Tinos as `@font-face` data URIs, keeping `kern` and `liga`, with timestamps not recalculated so the same drawing gives the same bytes; text stays text and the family list falls back to Arial, Helvetica or Times in programs that ignore `@font-face`. The OFL 1.1 allows embedding subsets. Arimo is a variable font, so it is instanced to static 400 and 700 with `fontTools.varLib.instancer`, cached per process; weight 500 maps to regular and 600 or more to bold, the same rule in SVG, PDF and EPS. PDF and EPS draw labels from the glyph outlines (`outline`, `advance`), without kerning pairs, a sub-pixel difference on short labels. fontTools 4.69.1 (MIT) is pinned in both engine requirement files and is the one new dependency of 0.7.0; `freeze_backend` and its `.bat` twin pass `--collect-submodules fontTools`, because fontTools loads its table modules by tag at run time. Without fontTools `/api/pictures/capabilities` says `fonts: false`, SVG embeds the full TTF faces, PNG still works and PDF and EPS draw everything except text, with a warning. svglib and cairosvg (LGPL-3.0, native cairo) and reportlab (large, and its PostScript backend cannot embed TrueType) were rejected.
+
+## 118. The export SVG becomes a display list · _v0.7.0 (services/pictures/svgdraw.py Reader, read, Drawing, Item, parse_transform, path_segments)
+
+The PDF and EPS writers do not interpret SVG themselves. `read` turns the export SVG, which the window built from its own renderer, into a display list of filled and stroked paths, text runs and images in page coordinates. It covers exactly what that SVG uses: paths with arcs, line, polyline, polygon, rect with rx, circle, ellipse, text and tspan with absolute positions and text-anchor chunks, image data URIs, transforms, clip-path rectangles, opacity, dashes, caps and joins. Gradients become their mean colour with a warning. Anything else is skipped with a warning rather than guessed.
+
+## 119. FormChem writes its own PDF · _v0.7.0 (services/pictures/pdf.py write, path_ops, _Images)
+
+PDF 1.7 with Flate content streams, an ExtGState per opacity, images as Flate RGB with an SMask (or DCT for JPEG, through Pillow when it is present), labels as glyph outlines and an invisible text layer (render mode 3, base-14 Helvetica or Times, metric twins of Arimo and Tinos) so pdftotext, search and copy work. The source goes in as an `/EmbeddedFile` with `/AFRelationship /Source`, listed in `/Names /EmbeddedFiles` and `/AF`. Checked with pdfinfo, pdftotext, pdfdetach, pypdf and `qpdf --check` (no errors), and pdftoppm renders match the PNG. Pillow comes with RDKit and is not pinned; without it a placed picture is left out of PDF and EPS with a warning.
+
+## 120. And its own EPS · _v0.7.0 (services/pictures/eps.py write, PROLOG)
+
+Level 2 EPSF-3.0 with a tight `%%BoundingBox`, the same path operators as the PDF from the same display list, outlined labels, ASCII85 images composited on white (EPS has no transparency; a warning says so) and the source in `%FormChemSource:` comment lines. No Ghostscript was available, so EPS was checked by reopening its source, not by rendering it.
+
+## 121. The pictures router · _v0.7.0 (routers/pictures.py capabilities, subset_fonts, convert; app/main.py)
+
+`GET /api/pictures/capabilities` answers `{formats: ["eps", "pdf"], fonts}`. `POST /api/pictures/fonts {faces: [{family, bold, italic, text}]}` answers WOFF subsets as base64 and lists the faces it could not find. `POST /api/pictures/convert {format, svg, source, title}` answers `{base64, mime, warnings}`. Both POSTs need the window key. main.py includes `files` (imported as `file_writes`, because `app.core.files` is already in scope) and `pictures` on their own lines after the existing routers.
+
+## 122. Standardise is one pipeline in a fixed order · _v0.7.0 (services/chem/standardise.py run, STEPS, ALIASES)
+
+Steps always run as cleanup, normalise, salts, largest, reionise, neutralise, tautomer, isotopes, stereo, strip_h, whatever order they are given in, so the same choice gives the same result in the window, the route and the CLI. The default set is cleanup, normalise, salts, reionise, neutralise and strip_h; `largest` is off because on a page it would keep one molecule of a whole scheme. Each step reports whether it changed anything (by canonical SMILES before and after, about 2 ms a record and most of the cost), a short detail ("removed Na+", "charged atoms 1 to 0") or its error; a failing step is skipped, never fatal. The fragments in scope are standardised together as one molecule, so a drawn Na+ beside a benzoate is a salt. The tautomer step keeps sp3 and double-bond stereo (`tautomerRemoveSp3Stereo` and `tautomerRemoveBondStereo` false), because with RDKit's defaults alanine lost its stereocentre. The window path skips perceive.prepare's sanitising (`SANITIZE_ALL` minus `SANITIZE_CLEANUP`), because RDKit's clean-up would rewrite N(=O)=O as the charge-separated nitro before the cleanup and normalise steps could report it. The UI says Standardise, as the rest of the app is British; the CLI also accepts `--standardize` and the -ize step names.
+
+## 123. Standardised structures are written back as one transaction · _v0.7.0 (services/chem/standardise.py _fragment_ops)
+
+Each RDKit atom carries an int property (`fc_std`) indexing a table of fragment, owner atom id and drawn flag. The Normalizer's reactions drop atom properties, so after each step any atom without it gets it back from a graph match of the skeletons, preferring the match that agrees with the atoms that kept theirs. Write-back deletes removed atoms and their bonds; sets charge, isotope (clearing D and T labels) and radical changes; rewrites bond orders only where the aromatic-model bond type changed, plus every bond of an aromatic system that holds a changed atom, from a fresh Kekule structure (that is how 2-hydroxypyridine becomes a correctly drawn 2-pyridone without touching an untouched benzene); pins hydrogens only where the window's valence model would read the new atom wrong; and clears element-like labels (OH, NH3+) on changed atoms so the renderer redraws them. A fragment that loses every atom leaves its page or group (an emptied group goes too) and the reaction roles. Wedges are cleared by the stereo step or when their bond stops being single. Changes inside an abbreviation are computed but not drawn, with an `abbreviation_kept` warning.
+
+## 124. The standardise route · _v0.7.0 (routers/analysis.py standardise_steps, standardise_structures)
+
+`GET /api/analysis/standardise` lists the steps with labels and methods. `POST /api/analysis/standardise` takes a fragment or a document with objects (the selection or the page, groups walked) and `steps`, and answers the per-step report, the SMILES before and after and `tx: {label, ops}` for the window to commit as one undo step, following entry 95's rules. The dialog previews by calling it without applying and commits on Apply after checking that no fragment changed meanwhile.
+
+## 125. The engine draws in the journal style for the command line · _v0.7.0 (services/chem/depict.py svg, png, Style, font_file)
+
+The window's renderer is TypeScript and not available in-process, so `./formchem render` draws with RDKit's MolDraw2DSVG and MolDraw2DCairo set close to the journal style: coordinates rescaled so the median bond is 1.5 A, then 14.4 pt bonds, 0.6 pt lines (`scaleBondWidth` off), an 18 percent double-bond offset, 10 pt Arimo labels when `frontend/public/fonts`, `FORMCHEM_DIST/fonts` or `FORMCHEM_FONTS` holds the font (RDKit's own font otherwise), black and white, a white background unless `--transparent`. SVG is sized in pt; PNG is 300 dpi with a pHYs chunk. It differs from the window: RDKit places labels and hydrogens itself, draws its own wedge and hash shapes, picks double-bond sides, has no aromatic circles or charge circles, and draws no FormChem text, arrows or styles. The Cairo library inside the RDKit wheel is covered by RDKit's row.
+
+## 126. Properties run on a molecule as well as a fragment · _v0.7.0 (services/chem/props.py measure, compute)
+
+`measure(mol)` holds what `compute(frag)` did after building the molecule, so `./formchem descriptors` reports exactly the Analysis panel's values and rounding without building drawings. The window's answers were checked unchanged on five structures.
+
+## 127. Batch runners and the record adapter · _v0.7.0 (services/batch.py convert_file, batch, descriptors_file, render_file, Options, Summary; services/chem/records.py parse_chunk, document, write_document)
+
+The runners are a library so the MCP `convert` and `batch_convert` tools of 0.8.0 give the same output as the CLI. Inputs that split into records (SD, SMILES, CXSMILES, InChI) are cut into chunks of 1000 and use a process pool (`--jobs`) only when there are at least two chunks; batch spreads files over the pool and gives a lone file the whole pool; output order always equals input order. The worker functions are module-level and picklable for the spawn start method of macOS and Windows. records.py reads through `stream.iter_records` only: the converter's own SD, SMILES and InChI readers were removed at integration, so there is one reader and no fallback path, and the 10,000-record outputs and failure CSVs were byte-identical before and after. Whole-document formats (CML, RXN, fchem) go through records.py's document writers; CDXML, CDX, RD and SMARTS output are not offered by the CLI yet and would go through `writers.export_fragments`. No empty output file is left when every record failed.
+
+## 128. The command line · _v0.7.0 (app/cli.py main, USAGE; setup/convert, setup/convert.bat; formchem, formchem.bat)
+
+`./formchem convert | batch | descriptors | render` run `python -m app.cli` from backend/ in the engine's venv, in-process, with no server or window. Paths are relative to the folder the person ran `./formchem` from (`FORMCHEM_CALLER_DIR`). Exit codes: 0 when at least one record was written, 1 when none was, 2 for bad arguments, 130 on Ctrl+C. Failures never stop a run; without `--errors` the first 20 are printed, with it every failed or warned record goes to a CSV (file, record, name, status, message), and `batch` always writes `formchem-batch-report.csv` when anything failed. `formchem.bat` passes `%*` untouched so comma lists survive cmd's argument splitting. `./formchem cli batch` (the window's command catalogue) and `./formchem batch` (files) are different commands; the usage text keeps them apart. The frozen desktop engine does not expose the CLI. Reference and timings: `docs/CLI.md`.
+
+## 129. The engine takes quick command state and lets the window decide · _v0.7.0 (routers/commands.py state, execute)
+
+The mirrored catalogue's `enabled` flags lagged behind keyboard edits (the window mirrored on registry changes and every two minutes), so agents were refused `undo` and `duplicate` right after a keyboard paste. `POST /api/commands/state {enabled, checked}` patches the mirror in memory (the file is rewritten by the next full mirror), and `execute` no longer refuses a command because the mirror says it is off: with a window connected the call goes to the window, which checks its registry and answers "X is not available right now: <why>". Without a window it answers NO_WINDOW as before. The mirror stays for `list_commands`.
+
+## 130. Preferences, model and guide additions of 0.7.0 · _v0.7.0 (routers/system.py PREF_SHAPES; services/model.py Grid, Style.grid; routers/mcp.py GUIDE)
+
+`scaleLabels` (bool) joins the settings store's shapes, so the Scale Labels and Text with Structures choice persists. The model gains the optional `Grid` TypedDict and `Style.grid` (FORMAT's Grid subsection); `_overlay` is unchanged and drops it from resolved styles, because a grid is only ever read from the document's own style. The agent guide names `scale-selection`, `scale-up` and `scale-down` and says zoom is only the view, so agents asked to make a structure larger do not zoom.
+
+## 131. The i18n scanner reads template placeholders and t() wrappers · _v0.7.0 (setup/i18n_tool.py EXPR, T_CALL, keep)
+
+The scanner skipped every string inside `${...}` of a template literal (how every HTML template passes text), lone lowercase words passed to `t()` and strings ending in a `{N}` placeholder, and it did not know the escaping wrappers `h()` and `x()`. It now visits placeholder expressions recursively, keeps every argument of `t()`, `h()` and `x()`, and no longer treats a closing `{N}` as code. The scan grew from 220 to 502 strings, 243 of them older than this version (Home, Help, About, Agents, Preferences, the stoichiometry and check panels, the find count). Some scanned strings are not UI text (MIME types, PNG chunk names, font keys) and belong in `NOT_TEXT`.
+
+## Not verified at 0.7.0
+
+No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).
