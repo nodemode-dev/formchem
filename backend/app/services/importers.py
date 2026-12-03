@@ -170,11 +170,12 @@ def place(frags: list[dict], page: dict, bond_length: float) -> None:
         top += height + gap
 
 
-def _reaction(doc: dict, page: dict, result: object, bond_length: float, ids: _Ids, warnings: list[str]) -> bool:
+def _reaction(doc: dict, page: dict, result: object, bond_length: float, ids: _Ids, warnings: list[str], source: Path) -> bool:
     margin = float(page.get("margins", 36))
     try:
         from app.services.chem import scheme
-        found = scheme.layout(result, bond_length, (margin, margin), ids.used)
+        comment = scheme.rxn_comment(source.read_text(encoding="utf-8", errors="replace")) if source.suffix.lower() == ".rxn" else ""
+        found = scheme.layout(result, bond_length, (margin, margin), ids.used, comment)
     except Exception as exc:
         warnings.append(f"the reaction could not be laid out, so its structures are placed in rows ({exc})")
         return False
@@ -205,7 +206,7 @@ def import_file(path: str | Path) -> tuple[dict, list[str]]:
     page = doc["pages"][0]
     ids = _Ids({doc["id"], page["id"]})
     warnings: list[str] = [t for t in (_warning_text(w) for w in getattr(result, "warnings", None) or []) if t]
-    if not (getattr(result, "reaction", None) and _reaction(doc, page, result, bond_length, ids, warnings)):
+    if not (getattr(result, "reaction", None) and _reaction(doc, page, result, bond_length, ids, warnings, p)):
         frags = [f for f in (normalise_fragment(raw, ids, warnings) for raw in parsed if isinstance(raw, dict)) if f is not None]
         if not frags:
             raise ImportFailed(f"{p.name} holds no structures FormChem can draw.")

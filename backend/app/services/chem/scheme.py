@@ -63,8 +63,13 @@ class _Placer:
         return left + b[2] - b[0]
 
 
+def rxn_comment(text: str) -> str:
+    lines = text.replace("\r\n", "\n").lstrip("﻿").split("\n")
+    return lines[3].strip() if len(lines) > 3 and lines[0].startswith("$RXN") else ""
+
+
 def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0),
-           used: set[str] | None = None) -> dict:
+           used: set[str] | None = None, conditions: str = "") -> dict:
     used = used if used is not None else set()
     roles = parsed.reaction or {}
     frags = {f["id"]: f for f in parsed.fragments}
@@ -99,7 +104,9 @@ def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, ori
     tail = x + END_BONDS * bl if reactants else x
     widths = [p.box(f)[2] - p.box(f)[0] for f in agents]
     span = sum(widths) + GAP_BONDS * bl * max(0, len(agents) - 1)
-    length = max(ARROW_BONDS * bl, span + 2 * CONDITION_PAD)
+    note = {"id": fresh_id(used, "o"), "kind": "text", "x": 0.0, "y": round(cy + END_BONDS * bl, 3), "align": "c", "runs": [{"t": conditions}]} if conditions else None
+    note_w = geometry.text_box(note, p.style)[2] - geometry.text_box(note, p.style)[0] if note else 0.0
+    length = max(ARROW_BONDS * bl, span + 2 * CONDITION_PAD, note_w + 2 * CONDITION_PAD)
     ax = tail + (length - span) / 2
     for f, w in zip(agents, widths):
         b = p.box(f)
@@ -110,6 +117,9 @@ def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, ori
     arrow = {"id": fresh_id(used, "o"), "kind": "arrow", "type": "forward", "x1": round(tail, 3), "y1": round(cy, 3),
              "x2": round(head, 3), "y2": round(cy, 3), "head": "full", "tail": "none"}
     objects.append(arrow)
+    if note:
+        note["x"] = round((tail + head) / 2, 3)
+        objects.append(note)
     side(products, head + END_BONDS * bl)
     bottom = max((p.box(f)[3] for f in reactants + products), default=cy) + ROW_GAP_BONDS * bl
     x = x0
@@ -121,7 +131,7 @@ def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, ori
     for f in parsed.fragments:
         _claim(f, used)
     step = {"id": fresh_id(used, "r"), "arrow": arrow["id"], "reactants": [f["id"] for f in reactants], "products": [f["id"] for f in products],
-            "agents": [f["id"] for f in agents], "conditions": [], "explicit": True}
+            "agents": [f["id"] for f in agents], "conditions": [note["id"]] if note else [], "explicit": True}
     notes = [w for w in parsed.warnings if w.get("code") != "reaction_arrow"]
     if repaired:
         notes.append(warning("no_coordinates", f"{len(repaired)} structure{'s' if len(repaired) != 1 else ''} got no 2D layout and {'were' if len(repaired) != 1 else 'was'} drawn as a row of atoms; clean them up."))
@@ -139,7 +149,8 @@ def parse(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BOND_L
         raise ReactionError(str(exc)) from exc
     if parsed.reaction is None:
         raise ReactionError(f"The text reads as {parsed.format}, not as a reaction.")
-    return {"format": parsed.format, **layout(parsed, bond_length, origin, used)}
+    comment = rxn_comment(text) if parsed.format == "rxn" else ""
+    return {"format": parsed.format, **layout(parsed, bond_length, origin, used, comment)}
 
 
 def free_origin(doc: dict, page: dict) -> tuple[float, float]:
