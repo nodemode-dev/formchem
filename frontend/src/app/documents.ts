@@ -205,8 +205,7 @@ export class DocumentActions {
     this.hooks.inserted?.(c, frags);
     const note = answer.warnings?.find((w) => w?.text)?.text;
     if (note) toast(note);
-    const count = frags.length === 1 ? '1 fragment' : `${frags.length} fragments`;
-    return `Inserted ${count} (${frags.map((f) => f.id).join(', ')}) into "${c.title || 'Untitled'}" (${c.id}) as one undo step${note ? `; note: ${note}` : ''}`;
+    return `Inserted ${frags.length} fragment${frags.length === 1 ? '' : 's'} (${frags.map((f) => f.id).join(', ')}) into "${c.title || 'Untitled'}" (${c.id}) as one undo step${note ? `; note: ${note}` : ''}`;
   }
 
   private placeOps(c: EngineDocumentClient, frags: Fragment[]): Op[] | null {
