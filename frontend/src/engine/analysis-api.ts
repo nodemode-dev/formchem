@@ -23,6 +23,7 @@ export interface CheckIssue {
   atoms: Id[];
   bonds: Id[];
   fix?: EngineTx | null;
+  fixCommand?: 'wedges' | 'expand';
 }
 
 export interface CheckResult { issues: CheckIssue[]; counts: Record<Severity, number> }
@@ -94,15 +95,38 @@ function issueOf(v: unknown): CheckIssue | null {
   const text = typeof v.text === 'string' ? v.text : typeof v.message === 'string' ? v.message : '';
   if (!text) return null;
   const sev = SEVERITIES.includes(v.severity as Severity) ? (v.severity as Severity) : v.severity === 'warn' ? 'warning' : 'info';
-  return { code: typeof v.code === 'string' ? v.code : 'issue', severity: sev, text, atoms: ids(v.atoms), bonds: ids(v.bonds), fix: txOf(v.fix) };
+  const out: CheckIssue = { code: typeof v.code === 'string' ? v.code : 'issue', severity: sev, text, atoms: ids(v.atoms), bonds: ids(v.bonds), fix: txOf(v.fix) };
+  if (v.fix === 'wedges' || v.fix === 'expand') out.fixCommand = v.fix;
+  return out;
 }
+
+const UNITS: Readonly<Record<string, string>> = { A2: 'Å²', 'cm3/mol': 'cm³/mol' };
+
+function rowsOf(rows: unknown): Rec {
+  const out: Rec = {};
+  if (!Array.isArray(rows)) return out;
+  for (const row of rows) {
+    if (!isRec(row) || typeof row.key !== 'string') continue;
+    const value = typeof row.value === 'number' || typeof row.value === 'string' ? row.value : null;
+    const pv: PropertyValue = { value };
+    const method = typeof row.method === 'string' ? row.method : '';
+    const note = typeof row.note === 'string' ? row.note : '';
+    if (method || note) pv.method = note && method ? `${note} (${method})` : note || method;
+    if (typeof row.unit === 'string' && row.unit) pv.unit = UNITS[row.unit] ?? row.unit;
+    if (note) pv.note = note;
+    out[row.key] = pv;
+  }
+  return out;
+}
+
+const RULE_NAMES: Readonly<Record<string, string>> = { mw: 'MW', clogp: 'cLogP', hbd: 'HBD', hba: 'HBA', tpsa: 'TPSA', rotatable_bonds: 'Rotatable bonds' };
 
 const PROPERTY_ALIASES: Readonly<Record<PropertyKey, readonly string[]>> = {
   formula: ['formula'],
   mw: ['mw', 'molecular_weight'],
   exact_mass: ['exact_mass', 'monoisotopic_mass'],
   mz: ['mz'],
-  charge: ['charge'],
+  charge: ['charge', 'formal_charge'],
   clogp: ['clogp', 'logp', 'crippen_logp'],
   tpsa: ['tpsa', 'psa'],
   mr: ['mr', 'molar_refractivity'],
@@ -132,9 +156,11 @@ export function propertiesOf(v: unknown): Properties {
   const r = isRec(v) ? v : {};
   const methods = isRec(r.methods) ? r.methods : {};
   const values: Partial<Record<PropertyKey, PropertyValue>> = {};
+  const rows = rowsOf(r.rows);
+  const flat: Rec = { ...r, ...(isRec(r.values) ? r.values : {}), ...rows };
   for (const [key, names] of Object.entries(PROPERTY_ALIASES) as [PropertyKey, readonly string[]][]) {
     for (const n of names) {
-      const pv = valueOf(r[n], {});
+      const pv = valueOf(flat[n], {});
       if (!pv) continue;
       const m = methods[key] ?? methods[n];
       if (!pv.method && typeof m === 'string') pv.method = m;
@@ -149,7 +175,11 @@ export function propertiesOf(v: unknown): Properties {
     const L = r.lipinski;
     const rules: LipinskiRule[] = [];
     const list = Array.isArray(L.rules) ? L.rules : [];
-    for (const x of list) if (isRec(x) && typeof x.rule === 'string') rules.push({ rule: x.rule, value: num(x.value), limit: num(x.limit) ?? 0, pass: x.pass !== false });
+    for (const x of list) {
+      if (!isRec(x)) continue;
+      const rule = typeof x.rule === 'string' ? x.rule : typeof x.key === 'string' ? RULE_NAMES[x.key] ?? x.key : null;
+      if (rule) rules.push({ rule, value: num(x.value), limit: num(x.limit) ?? 0, pass: x.pass !== false && x.ok !== false });
+    }
     const violations = num(L.violations) ?? rules.filter((x) => !x.pass).length;
     lipinski = { violations, rules, method: typeof L.method === 'string' ? L.method : undefined };
   }
@@ -159,8 +189,11 @@ export function propertiesOf(v: unknown): Properties {
 export function stereoOf(v: unknown): StereoInfo {
   const r = isRec(v) ? v : {};
   const cip: Record<Id, string> = {};
-  if (isRec(r.cip)) for (const [id, code] of Object.entries(r.cip)) if (typeof code === 'string') cip[id] = code;
-  return { cip, centres: ids(r.centres ?? r.centers), undefined_centres: ids(r.undefined_centres ?? r.undefined) };
+  for (const src of [r.cip, r.atoms, r.bonds]) if (isRec(src)) for (const [id, code] of Object.entries(src)) if (typeof code === 'string') cip[id] = code;
+  const units = Array.isArray(r.centres) ? r.centres.filter(isRec) : [];
+  if (!units.length) return { cip, centres: ids(r.centres ?? r.centers), undefined_centres: ids(r.undefined_centres ?? r.undefined) };
+  const atomOf = (u: Rec): Id[] => (typeof u.atom === 'string' ? [u.atom] : []);
+  return { cip, centres: units.flatMap(atomOf), undefined_centres: units.filter((u) => u.state !== 'defined').flatMap(atomOf) };
 }
 
 function perFragment<T>(res: unknown, read: (v: unknown) => T): Record<Id, T> {
