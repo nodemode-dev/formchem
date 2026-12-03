@@ -26,7 +26,7 @@ def plain_text(obj: dict | None) -> str:
     return " ".join("".join(str(r.get("t") or "") for r in obj.get("runs") or [] if isinstance(r, dict)).split())
 
 
-def molecule(doc: dict, frag: dict) -> tuple[Chem.Mol, list[dict]]:
+def molecule(doc: dict, frag: dict, kekulize: bool = False) -> tuple[Chem.Mol, list[dict]]:
     mol, notes = io._writable(frag, doc.get("expansions"))
     bonds = frag.get("bonds") or {}
     for b in mol.GetBonds():
@@ -36,10 +36,15 @@ def molecule(doc: dict, frag: dict) -> tuple[Chem.Mol, list[dict]]:
         if status:
             b.SetIntProp("molReactStatus", status)
         b.ClearProp(convert.ID_PROP)
+    if kekulize:
+        try:
+            Chem.Kekulize(mol, clearAromaticFlags=True)
+        except Exception:
+            notes.append(warning("cannot_kekulise", "Aromatic bonds were written as type 4 because the system cannot be kekulised."))
     return mol.GetMol(), notes
 
 
-def build(doc: dict, step: dict) -> tuple[rdChemReactions.ChemicalReaction, list[dict]]:
+def build(doc: dict, step: dict, kekulize: bool = False) -> tuple[rdChemReactions.ChemicalReaction, list[dict]]:
     rxn = rdChemReactions.ChemicalReaction()
     notes: list[dict] = []
     add = {"reactant": rxn.AddReactantTemplate, "product": rxn.AddProductTemplate, "agent": rxn.AddAgentTemplate}
@@ -54,7 +59,7 @@ def build(doc: dict, step: dict) -> tuple[rdChemReactions.ChemicalReaction, list
         if n != 1:
             notes.append(warning("coefficient_dropped", f"The coefficient {n:g} of {oid} has no place in the format and is not written."))
         for frag in frags:
-            mol, more = molecule(doc, frag)
+            mol, more = molecule(doc, frag, kekulize)
             notes.extend(more)
             add[role](mol)
     if not rxn.GetNumReactantTemplates() and not rxn.GetNumProductTemplates():
@@ -73,7 +78,7 @@ def _header(block: str, title: str, comment: str) -> str:
 def export_step(doc: dict, step: dict, fmt: str, title: str | None = None) -> tuple[str, list[dict]]:
     if fmt not in FORMATS:
         raise ReactionError(f"format must be one of {', '.join(FORMATS)}")
-    rxn, notes = build(doc, step)
+    rxn, notes = build(doc, step, fmt != "smiles")
     conditions = "; ".join(t for t in (plain_text((doc.get("objects") or {}).get(c)) for c in step.get("conditions") or []) if t)
     if fmt == "smiles":
         if conditions:
