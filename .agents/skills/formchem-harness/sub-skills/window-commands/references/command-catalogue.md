@@ -61,7 +61,7 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.4.
 
 ## Registered but off until a later version
 
-`expand-abbreviation`, `contract-abbreviation`, `show-stereo`, `compute-properties`, `copy-analysis` (0.6.0); every `copy-*` and `export-*`, `import`, `print` (0.7.0); `insert-name` (0.9.0); the 3D commands (0.10.0); reactions, arrows, shapes, tables and images (0.5.0). Running one returns "is not available right now: Arrives in [version]". Say so; do not retry. A few still read "Arrives in 0.4.0" although this is 0.4.0 (`find`, `show-rulers`, `insert-template`, `add-hydrogens`, `remove-hydrogens` and the stacking and grouping commands): they are off in this build all the same.
+`expand-abbreviation`, `contract-abbreviation`, `show-stereo`, `compute-properties`, `copy-analysis` (0.6.0); every `copy-*` and `export-*`, `import`, `print` (0.7.0); `insert-name` (0.9.0); the 3D commands (0.10.0); reactions, arrows, shapes, tables and images (0.5.0). Running one returns "is not available right now: Arrives in [version]". Say so; do not retry. `find`, `show-rulers`, `insert-template` and the stacking and grouping commands arrive in 0.5.0, and `add-hydrogens` and `remove-hydrogens` in 0.6.0.
 
 ## What no command does yet
 
