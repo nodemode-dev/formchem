@@ -119,7 +119,6 @@ const LATER: Record<string, string> = {
   '0.3.0': 'Arrives in 0.3.0 with documents',
   '0.4.0': 'Arrives in 0.4.0 with the drawing canvas',
   '0.5.0': 'Arrives in 0.5.0 with reactions and annotations',
-  '0.6.0': 'Arrives in 0.6.0 with stereo and analysis',
   '0.7.0': 'Arrives in 0.7.0 with formats and exchange',
   '0.9.0': 'Arrives in 0.9.0 with names and spectra',
   '0.10.0': 'Arrives in 0.10.0 with 3D',
@@ -186,7 +185,6 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     later('insert-name', 'Structure from Name...', 'Insert', '0.9.0'),
     { id: 'insert-template', label: () => t('Template...'), group: 'Insert', icon: 'template', mutates: true, description: 'Opens the template library; with id it inserts that template (fresh ids, scaled to the drawing bond length) centred in the view of the active drawing, or a new one, as one undo step. GET /api/templates lists the ids.', params: { id: { type: 'string', description: 'Template id from GET /api/templates, such as benzene or l-alanine; leave it out to open the library', example: 'benzene' } }, run: (params) => deps.insertTemplate(typeof params?.id === 'string' ? params.id : undefined) },
 
-    later('set-reaction-roles', 'Set Reaction Roles', 'Reaction', '0.6.0', undefined, 'Arrives in 0.6.0; until then Perceive Reactions sets the roles from the drawing'),
     { id: 'stoichiometry-grid', label: () => t('Insert Stoichiometry Table'), group: 'Reaction', icon: 'table', mutates: true, description: 'Inserts the stoichiometry grid of the selected reaction step as a table under the reaction, or refreshes the table already bound to that step, as one undo step.', when: 'Draw a reaction with an arrow first', enabled: () => deps.hasDocument(), run: () => deps.insertStoichTable() },
 
     later('view-3d', '3D View', '3D', '0.10.0', 'model3d'),

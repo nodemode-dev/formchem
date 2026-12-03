@@ -1,14 +1,17 @@
 import { fragmentsTouched, isEmpty } from '../canvas/selection';
 import type { CanvasView } from '../canvas/view';
+import { quickFormula } from '../chem/formula';
+import { canTakeRole, reactionRoleOps, REACTION_ROLES, roleOf, type ReactionRole } from '../chem/reaction-roles';
 import { reactionSteps, stepFor } from '../chem/stoich';
 import { commands, type CommandDef } from '../commands/registry';
 import type { DocumentClient } from '../engine/client-api';
-import type { Id } from '../engine/model';
+import { isFragment, type Id } from '../engine/model';
 import { reactionsApi, warningText, type CheckAnswer, type ReactionFormat, type StepRef } from '../engine/reactions-api';
 import { session } from '../engine/session';
 import { t } from '../i18n';
 import { copyText, Dialog, promptName } from '../ui/dialogs';
 import { el, inTauri, setText } from '../ui/dom';
+import { askReactionRoles, type RoleRow } from '../ui/roles-dialog';
 import { toast } from '../ui/toast';
 
 export interface ReactionCommandDeps {
@@ -158,6 +161,41 @@ async function exportReaction(view: CanvasView, client: DocumentClient, format: 
   toast(`${t('Exported the reaction to')} ${name}${noteWarnings(out.warnings)}`);
 }
 
+function roleRow(view: CanvasView, client: DocumentClient, id: Id, role: ReactionRole, selected: boolean): RoleRow {
+  const o = client.doc.objects[id];
+  if (isFragment(o)) {
+    const formula = client.derived?.fragments[id]?.formula || quickFormula(o, client.doc.expansions);
+    return { id, label: o.name || formula || id, detail: o.name ? formula : '', role, selected };
+  }
+  const runs = (o as { runs?: { t?: string }[] } | undefined)?.runs;
+  const text = Array.isArray(runs) ? runs.map((r) => r.t ?? '').join('').replace(/\s+/g, ' ').trim() : '';
+  return { id, label: text.length > 48 ? `${text.slice(0, 47)}...` : text || t(o?.kind === 'text' || o?.kind === 'caption' ? 'Text' : 'Object'), detail: '', role, selected };
+}
+
+async function setRoles(view: CanvasView, client: DocumentClient, params?: Record<string, unknown>): Promise<void> {
+  const ref = await ensureStep(view, client);
+  const entry = ref ? reactionSteps(client.doc).find((e) => e.ref.step === ref.step) : null;
+  if (!ref || !entry) return;
+  const step = entry.step;
+  const picked = Array.isArray(params?.objects) ? (params.objects as unknown[]).filter((x): x is Id => typeof x === 'string') : scopeIds(view) ?? [];
+  const chosen = picked.filter((id) => canTakeRole(client.doc, step, id));
+  let changes: Map<Id, ReactionRole> | null;
+  if (typeof params?.role === 'string') {
+    if (!REACTION_ROLES.includes(params.role as ReactionRole)) throw new Error(`role must be one of ${REACTION_ROLES.join(', ')}`);
+    changes = new Map(chosen.map((id) => [id, params.role as ReactionRole]));
+  } else {
+    const members = [...step.reactants, ...step.agents, ...(step.conditions ?? []), ...step.products];
+    const ids = [...new Set([...chosen, ...members])].filter((id) => canTakeRole(client.doc, step, id));
+    if (!ids.length) { toast(t('Select the structures or text to give a role first.')); return; }
+    const want = new Set(chosen);
+    const stepLabel = `${t('Reaction')} ${entry.reactionIndex + 1}, ${t('step')} ${entry.index + 1}`;
+    changes = await askReactionRoles(stepLabel, ids.map((id) => roleRow(view, client, id, roleOf(step, id), want.has(id))));
+  }
+  if (!changes?.size || view.client !== client) return;
+  const ops = reactionRoleOps(client.doc, ref, changes);
+  if (ops.length) client.commit(t('Set Reaction Roles'), ops);
+}
+
 async function readClipboard(): Promise<string | null> {
   try {
     const text = await navigator.clipboard.readText();
@@ -184,6 +222,7 @@ export function registerReactionCommands(deps: ReactionCommandDeps): () => void 
   };
   const defs: CommandDef[] = [
     { id: 'perceive-reactions', label: () => t('Perceive Reactions'), group: 'Reaction', icon: 'arrow', mutates: true, description: 'Reads the reaction arrows on the page and stores each step with its reactants, products, agents and conditions, as one undo step.', when: NEED_DRAWING, enabled: open, run: on('Could not perceive the reactions', perceive) },
+    { id: 'set-reaction-roles', label: () => t('Set Reaction Roles...'), group: 'Reaction', mutates: true, description: 'Sets the role of the selected structures or text in the selected reaction step (reactant, product, agent, condition or none) and marks the step\'s roles as set by hand, as one undo step. Without role it opens a dialog listing the step\'s members and the selection.', params: { role: { type: 'string', enum: ['reactant', 'product', 'agent', 'condition', 'none'], description: 'Role to give the objects; leave it out to open the dialog' }, objects: { type: 'array', description: 'Object ids to change; default the selection' } }, when: NEED_DRAWING, enabled: open, run: (params) => { const c = view.client; if (c) return setRoles(view, c, params).catch(fail('Could not set the reaction roles')); return undefined; } },
     { id: 'map-atoms', label: () => t('Map Atoms'), group: 'Reaction', mutates: true, description: 'Maps the atoms of the selected reaction step (perceiving reactions first when none is stored) and marks the bonds broken, formed and changed, as one undo step.', when: NEED_DRAWING, enabled: open, run: on('Could not map the atoms', mapAtoms) },
     { id: 'clear-mapping', label: () => t('Clear Atom Mapping'), group: 'Reaction', mutates: true, description: 'Removes the atom map numbers and reacting-centre marks of the selected reaction step.', when: NEED_REACTION, enabled: hasSteps, run: on('Could not clear the mapping', clearMap) },
     { id: 'check-reaction', label: () => t('Check Balance...'), group: 'Reaction', icon: 'approve', description: 'Shows the element, charge and mass balance of the selected reaction step, with a suggestion when it is not balanced.', when: NEED_DRAWING, enabled: open, run: on('Could not check the reaction', check) },
