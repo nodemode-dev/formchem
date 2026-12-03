@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.4.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, and from 0.4.0 the canvas: renderer, tools, view and tool rail. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.5.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -18,12 +18,18 @@ src/extensions/             host.ts and the vendored host-bridge.ts
 src/i18n/                   index.ts, keys/part00.json, keys/part01.json, locales/<code>/ (26 languages)
 src/engine/                 model.ts and ops.ts (the format contract, docs/FORMAT.md), client.ts (one document mirror), session.ts
 src/chem/                   graph, elements, label-text, valence, rings, formula (what the window draws without the engine)
-src/canvas/                 types.ts (contract), view.ts, hit.ts, selection.ts, text-editor.ts, context.ts, geom.ts,
-                            render/ (SVG renderer), tools/ (every tool, hover keys, transforms)
+src/canvas/                 types.ts (contract), view.ts, hit.ts, hit-objects.ts, selection.ts, text-editor.ts, context.ts, geom.ts,
+                            render/ (SVG renderer; objects.ts is the object kind registry, one module per kind, anchors.ts,
+                            paint.ts, bounds.ts), tools/ (every tool, hover keys, transforms, handles.ts, objects.ts)
+src/chem/stoich.ts          stoichiometry for a reaction step (the window's one source), stoich-ops.ts for typed cells
+src/engine/reactions-api.ts typed client for the engine's reaction routes
+src/app/                    also object-commands.ts (z-order, group, align) and reaction-commands.ts (the Reaction menu)
+src/ui/                     also stoich-panel.ts, template-dialog.ts, template-thumb.ts, home-templates.ts
 src/app/                    also documents.ts (DocumentActions), canvas.ts (mountCanvas), canvas-commands.ts
 src/ui/                     also tool-rail.ts
 public/fonts/               Arimo and Tinos (SIL OFL 1.1) with their licences
-src/styles/                 tokens.css (the only z-index source), base.css, shell.css, canvas.css, canvas-view.css, tool-rail.css
+src/styles/                 tokens.css (the only z-index source), base.css, shell.css, canvas.css, canvas-view.css, tool-rail.css,
+                            stoich.css, templates.css
 public/                     favicon.svg, manifest.webmanifest, splash.html
 index.html                  pre-paint script: theme, overlay title bar, native menus, dock reservation
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs
@@ -140,6 +146,15 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 105. New drawings take the default style preset · app/documents.ts
 106. The live view hides the renderer's page · styles/canvas-view.css
 107. 150 new strings in part03.json · i18n/keys/part03.json
+108. One registry draws every object kind · canvas/render/objects.ts, paint.ts, renderer.ts
+109. Node specs nest children · canvas/render/svg.ts
+110. Arrows are one curve model · canvas/render/arrow.ts
+111. Anchors resolve against the drawn chemistry · canvas/render/anchors.ts, atom.ts
+112. Brackets, shapes, lines, TLC plates and orbitals · canvas/render/bracket.ts, shape.ts, line.ts, tlc.ts, orbital.ts
+113. Images draw from a media cache with a placeholder · canvas/render/image.ts
+114. Bounds without a renderer · canvas/render/bounds.ts, group.ts
+115. A z-order change moves only the nodes out of place · canvas/render/renderer.ts inOrder
+116. Objects are hit by what is drawn · canvas/hit-objects.ts, canvas/hit.ts
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -568,6 +583,42 @@ The renderer draws a page rectangle for export, and in the live view it painted 
 ## 107. 150 new strings in part03.json · _v0.4.0 (i18n/keys/part03.json)
 
 `./formchem i18n scan --write` wrote part03.json for the canvas, tool, menu and command strings (part02.json holds the 23 document and Analysis strings of 0.3.0). The locales still need the translations for part02 and part03; none were written by hand here.
+
+## 108. One registry draws every object kind · _v0.5.0 (canvas/render/objects.ts, paint.ts, renderer.ts)
+
+`OBJECT_KINDS` maps each object kind to `{ view, deps?, derived? }`. A view takes the object and an `ObjectCtx` (the document, its style, the drawn chemistry from `docChem(doc)`, a `boxOf(id)` for other objects and the media cache) and returns `{ specs, box }`: keyed node specs and the drawn bounds. The renderer has one `objects` layer between `page` and `bonds`, so filled shapes and pictures sit behind structures and an arrow placed after a structure in z-order still stays under its labels; text and captions go through the same registry into the text layer. A kind is re-laid out only when the object record, the style, the font epoch or its `deps` change (an anchored arrow lists the fragments it points at, a caption its target), and the nodes are then patched, never rebuilt. A view that throws on malformed imported data draws nothing for that object instead of stopping the frame. `paint.ts` holds what the kinds share: `dashArray`, `strokeAttrs`, `fillPaint` (solid and linear gradient), `rotation`, `withRotation`, `rotatedBox` and `label` (one line of text with its box). Object strokes reuse the hairline class `fc-ln`, so no CSS was added.
+
+## 109. Node specs nest children · _v0.5.0 (canvas/render/svg.ts)
+
+Gradients and clip paths are elements inside the node that uses them, so `NodeSpec.kids` carries nested children and `patch` walks them recursively with the same keyed rules. Without it a gradient fill or a cropped picture would have needed a `defs` layer and global ids, which collide between drawings and break when a node is moved between layers.
+
+## 110. Arrows are one curve model · _v0.5.0 (canvas/render/arrow.ts)
+
+Every arrow is a line or a circular arc built from its tail, head and signed `bend` (`bentCurve`), with `subCurve`, `offsetCurve`, `reverseCurve` and `curveSamples` on that one model, so all 15 types bend the same way and heads sit on the curve's tangent. Heads follow FORMAT's defaults (length 6 times the line width, half width 2.5 times) with a notch at 75 percent of the length. Equilibrium is two shafts at the style's bond spacing (the clean-room acceptance asks for exactly the double bond spacing): the upper carries `head`, the lower, reversed, carries `tail`, both `half_left` by default so the barbs face out; unbalanced shortens the lower one to `shorter` (0.6), centred. Retro is two shafts at the larger of the bond spacing and 2.5 line widths ending on an open chevron. `reversible`, `resonance`, `fragmentation` and `dissociation` draw as FORMAT now states; an `arc` with no bend sweeps 180 degrees.
+
+## 111. Anchors resolve against the drawn chemistry · _v0.5.0 (canvas/render/anchors.ts, canvas/render/atom.ts)
+
+`anchorPoint` turns an anchor into a point from the drawn geometry, not the stored coordinates alone: an atom anchor is the atom centre, a bond anchor the bond midpoint, a `between` anchor the midpoint of the two atoms (a forming bond), and a lone pair anchor the pair's drawn centre, which is why `AtomView.pairs` now keeps the centres the atom view placed. When an atom shows no pairs, the lone pair end takes a free direction away from its neighbours. `arrowEnds` trims anchored ends along the curve by 0.15 bond lengths of the anchored fragment, capped at 40 percent of the arrow, so short mechanism arrows keep a visible shaft. `anchorDeps` lists the fragments an arrow depends on, so moving an atom re-lays out only the arrows anchored to its fragment; a MutationObserver showed one transaction moving an anchored atom produced attribute changes on that atom's label, the arrow and nothing else.
+
+## 112. Brackets, shapes, lines, TLC plates and orbitals · _v0.5.0 (canvas/render/bracket.ts, shape.ts, line.ts, tlc.ts, orbital.ts, plus.ts)
+
+Brackets put `label` (else `repeat` for a multiple group, else a semantic tag, `n` for `sru`) at the lower right, italic when it is one lower case letter, and `charge_label` with `connect` (unless `ht`) at the upper right. Shapes draw `round_rect` with a radius of 10 percent of the shorter side by default, regular polygons of 3 to 12 sides with a flat bottom for even counts, and `path` in the box's own space; fills, opacity, drop shadow and rotation come from paint.ts. Smooth lines convert a Catmull-Rom spline to cubic Beziers so the curve passes through every stored point, and `linePoints` gives the sampled outline the hit test uses. TLC lanes sit at (i + 1) / (n + 1) of the plate width, the rule the TLC tool uses, so no lane position is stored; Rf labels go beside a spot, or once per value at the plate's right edge when a lane is too narrow, so labels never cover the next lane. Orbitals fill the phase lobe solid and the other at 30 percent (`filled`), one lobe only (`shaded`) or none (`hollow`); `phase` swaps them, and an orbital with `atom` centres on that atom every frame. The plus kind draws plus, equals, dot and bullet at 0.6 bond lengths unless `size` is set.
+
+## 113. Images draw from a media cache with a placeholder · _v0.5.0 (canvas/render/image.ts)
+
+`MediaCache` loads each media id once from `/api/documents/{doc}/media/{id}` (`setMediaUrl(fn)` swaps the URL for a desktop shell) and asks for a new frame when a load ends. Until the picture has loaded the image draws a dashed box with a cross in its own size (and the media name once loading failed), so nothing jumps when it arrives. Crop is a clip path on the image, opacity and rotation are attributes. The engine's media routes landed at integration (backend log 72).
+
+## 114. Bounds without a renderer · _v0.5.0 (canvas/render/bounds.ts, canvas/render/group.ts)
+
+`objectBox(obj, doc)` and `objectBoxById(doc, id)` run the same view code as drawing, cached per object and document reference, so tools, hit testing and Arrange get the box that is drawn, bracket labels, TLC labels, arrow arcs and rotation included, without a renderer. Fragments use their atom positions. A group draws nothing (its members draw themselves, integral or not) and its box is the union of its children.
+
+## 115. A z-order change moves only the nodes out of place · _v0.5.0 (canvas/render/renderer.ts inOrder)
+
+When the page order changed (a new arrow, a caption, a template, any z-order command), the renderer re-appended every fragment, text and object node in all four layers, which a MutationObserver in the running app showed as the whole drawing detached and attached again. `inOrder(parent, want)` walks the wanted order and calls `insertBefore` only for a node that is not already next, so drawing a curved arrow now touches only the hover marks and a Ctrl-click caption removes no node at all. This is the zero-flash rule applied to stacking.
+
+## 116. Objects are hit by what is drawn · _v0.5.0 (canvas/hit-objects.ts, canvas/hit.ts)
+
+`hitObject(obj, p, tol, doc?)` answers a distance in points within `tol`, else null; `objectDistance` gives the raw distance. Arrows measure to shafts, marks and heads (inside a head is 0); lines to their sampled outline; a filled shape is hit anywhere inside and an unfilled one only on its outline, with rotation honoured; brackets on their two sides; orbitals by a circle of radius `size`; images by their rotated rectangle; groups by their nearest child. hit.ts calls it for those kinds and keeps its own rules for chemistry. The old arrow box in hit.ts read `bend` (degrees) as a length, so a 90 degree arrow 60 pt long claimed a 2700 pt box and took clicks meant for the shapes under it; arrows now fall back to the rendered box from bounds.ts.
 
 ## Not verified at 0.4.0
 
