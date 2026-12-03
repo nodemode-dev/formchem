@@ -27,6 +27,9 @@ function merged(doc: FormChemDocument, frags: readonly Fragment[]): Source {
   return src;
 }
 
+const NBSP = String.fromCharCode(0xa0);
+const glued = (v: string): string => v.replace(/([A-Z][a-z]?) (?=\d)/g, `$1${NBSP}`).replace(/(\d) (?=[^\s\d(][^\s,]*$)/, `$1${NBSP}`);
+
 const sameRefs = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
@@ -62,7 +65,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
   const paint = (): void => {
     for (const { row, dt, dd, def } of cells.values()) {
       const v = props ? rowValue(def, props) : '';
-      setText(dd, v || DASH);
+      setText(dd, v ? glued(v) : DASH);
       const method = `${t('Method')}: ${rowMethod(def, props)}`;
       setTitle(dt, method);
       setTitle(dd, v ? `${v}\n${method}` : method);
