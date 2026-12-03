@@ -119,6 +119,7 @@ def prepare(frag: dict, expansions: dict | None = None, heavy_coords: dict[str, 
             with_h = Chem.AddHs(work, addCoords=True)
         else:
             with_h = Chem.AddHs(mol)
+            with_h.RemoveAllConformers()
     except ThreeDError:
         raise
     except Exception as exc:
