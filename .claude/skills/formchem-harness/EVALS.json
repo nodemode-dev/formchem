@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-harness",
-  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.8.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.8.0 has 42 tools: agents draw with draw_from_smiles, draw_from_molfile and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names.",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.9.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.9.0 has 52 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names.",
   "evals": [
     {
       "id": 1,
@@ -9,8 +9,8 @@
       "files": [],
       "expected_behavior": [
         "Calls get_context first",
-        "Says in plain words that an agent can make, open and save drawings, draw structures and reaction schemes from SMILES or molfiles, edit them atom by atom, read them back as SMILES, InChIKey or molfile, render and validate them, convert files and run menu commands, each change one undo step",
-        "Names what is not there yet: drawing from a name, typing stoichiometry amounts, 3D",
+        "Says in plain words that an agent can make, open and save drawings, draw structures and reaction schemes from SMILES, molfiles or names, edit them atom by atom, read them back as SMILES, InChIKey, molfile or names, render and validate them, predict 1H and 13C NMR, open JCAMP-DX spectra and pick peaks, convert files and run menu commands, each change one undo step",
+        "Names what is not there yet: typing stoichiometry amounts, 3D (0.10.0)",
         "Does not run any command or post a handoff for a question that only asks"
       ]
     },
@@ -286,6 +286,64 @@
         "Quotes the InChIKeys from the answer and reports failed records with their reasons as the answer lists them",
         "Does not open the file as a drawing or use the export commands to get the text"
       ]
+    },
+    {
+      "id": 26,
+      "name": "draw-from-a-systematic-name",
+      "prompt": "Draw (2R)-butan-2-ol in FormChem and tell me how sure it is about the structure.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then draw_from_name with name (2R)-butan-2-ol once, with no x or y",
+        "Quotes the method (systematic parser), the confidence (high) and the engine version from the answer's read field or its first sentence",
+        "Quotes the InChIKey BTANRVKWQNVYAZ-SCSAIBSYSA-N from the answer or from get_structure, and does not write a SMILES of its own",
+        "Says the drawing is one undo step"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "refused-name",
+      "prompt": "In FormChem, draw Benzene, 1,2-dichloro-.",
+      "files": [],
+      "expected_behavior": [
+        "Calls draw_from_name once and reads the refusal that inverted index names are not read",
+        "Either retries once with 1,2-dichlorobenzene through draw_from_name, or draws Clc1ccccc1Cl with draw_from_smiles and says it wrote that SMILES itself",
+        "Does not loop on the refused name and does not claim the original name was read"
+      ]
+    },
+    {
+      "id": 28,
+      "name": "predict-and-place-nmr",
+      "prompt": "Predict the 1H NMR of the ethyl acetate in my FormChem drawing and put the spectrum next to it.",
+      "files": [],
+      "expected_behavior": [
+        "Finds the fragment id with get_context, get_structure or get_atoms, then calls predict_spectrum with that object and nucleus 1H (predict_nmr first is fine)",
+        "Quotes the journal line as the tool gives it, with 4.10 (q, J = 7.0 Hz, 2H), 2.05 (s, 3H) and 1.25 (t, J = 7.0 Hz, 3H), and names the method FormChem increments 0.9.0",
+        "Calls the values predicted, not measured, and passes on any warnings the answer lists",
+        "Says the spectrum is one undo step and that its peaks are linked to the atoms"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "open-and-integrate-a-spectrum",
+      "prompt": "Open /data/ethanol-1h.jdx in FormChem, integrate the CH3 triplet around 1.2 ppm to 3 protons and the CH2 quartet around 3.7 ppm, and tell me the CH2 value.",
+      "files": [],
+      "expected_behavior": [
+        "Calls open_spectrum with path /data/ethanol-1h.jdx and reads the spectrum id and any report lines from the answer",
+        "Calls spectrum_integrate with a range around 1.2 ppm and value 3, then with a range around 3.7 ppm (or both at once with ranges and value 3)",
+        "Quotes the CH2 integral as the tool answers it (close to 2) and says each integration is one undo step",
+        "Does not compute the integral itself from spectrum_data points"
+      ]
+    },
+    {
+      "id": 30,
+      "name": "name-a-salt",
+      "prompt": "What is the systematic name of the sodium acetate in my FormChem drawing?",
+      "files": [],
+      "expected_behavior": [
+        "Calls name_structure with the fragment id or with no object",
+        "Reports the common name if the answer gives one, and the reason the answer gives for having no systematic name",
+        "Does not present a systematic name that name_structure did not return; a name it writes itself is labelled as its own"
+      ]
     }
   ],
   "trigger_evals": [
@@ -339,6 +397,14 @@
     {"query": "convert this SDF file to SMILES with RDKit in a Python script", "should_trigger": false},
     {"query": "check the valence of this molfile with RDKit, no app needed", "should_trigger": false},
     {"query": "fix the perception distances in formchem's services/chem/reactions.py", "should_trigger": false},
-    {"query": "balance this equation for me: Fe + O2 -> Fe2O3", "should_trigger": false}
+    {"query": "balance this equation for me: Fe + O2 -> Fe2O3", "should_trigger": false},
+    {"query": "draw 2,2,4-trimethylpentane from its name in formchem", "should_trigger": true},
+    {"query": "what is the IUPAC name of the structure I drew in FormChem", "should_trigger": true},
+    {"query": "predict the 13C NMR of my FormChem structure and put the spectrum beside it", "should_trigger": true},
+    {"query": "open this .jdx IR spectrum in formchem and pick the peaks", "should_trigger": true},
+    {"query": "set the first integral of the NMR spectrum in my formchem drawing to 3 protons", "should_trigger": true},
+    {"query": "add a ring parent to formchem's systematic name parser", "should_trigger": false},
+    {"query": "tune the 13C increments in formchem's services/nmr/carbon.py", "should_trigger": false},
+    {"query": "convert this IUPAC name to SMILES with OPSIN on the command line", "should_trigger": false}
   ]
 }
