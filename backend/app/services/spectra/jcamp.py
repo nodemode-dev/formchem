@@ -222,7 +222,8 @@ def build(blk: ldr.RawBlock, index: int) -> Spectrum | dict:
         return {"title": title, "data_type": dtype, "line": blk.line, "reason": reason}
     unit = tech.x_unit(blk.value("XUNITS"))
     if data.key == "NTUPLES":
-        return {"title": title, "data_type": dtype, "line": blk.line, "reason": "NTUPLES tables are not read yet"}
+        from app.services.spectra import ntuples
+        return ntuples.build(blk, data, index, title, dtype, meta, comments, issues)
     x, y, forms, extra, kind = _xy(blk, data, issues)
     if not x.size:
         return {"title": title, "data_type": dtype, "line": blk.line, "reason": "its data table holds no points", "report": issues.as_list()}
