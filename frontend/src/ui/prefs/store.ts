@@ -13,6 +13,7 @@ export const ENGINE_DEFAULTS = {
   lineWidth: 0.6,
   boldWidth: 2,
   labelSize: 10,
+  scaleLabels: true,
   colorAtoms: false,
   carbonLabels: 'none',
   valenceWarnings: true,

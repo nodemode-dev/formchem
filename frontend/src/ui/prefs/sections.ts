@@ -50,6 +50,8 @@ function drawing(): string {
   return grp('Style', pick('drawStyle', 'Default style', [['journal1996', 'Journal standard (1996)'], ['journalCompact', 'Journal variant B'], ['presentation', 'Large screen'], ['largePrint', 'New document']])
     + num('bondLength', 'Bond length', 'pt', 4, 72, 0.1) + num('lineWidth', 'Line width', 'pt', 0.1, 8, 0.05) + num('boldWidth', 'Bold width', 'pt', 0.5, 16, 0.1) + num('labelSize', 'Label font size', 'pt', 4, 48, 0.5)
     + note('New drawings start from the default style with these values on top. Choosing a style fills them in from it.'))
+    + grp('Scaling', check('scaleLabels', 'Scale labels and text with structures')
+    + note('Arrange > Scale and the corner handles make the drawing itself larger or smaller. On, line widths, atom labels and text grow with it; off, they keep the drawing style. Zoom only changes the view.'))
     + grp('Atoms', check('colorAtoms', 'Colour atoms by element') + pick('carbonLabels', 'Show carbon labels', [['none', 'None'], ['terminal', 'Terminal carbons'], ['all', 'All carbons']]));
 }
 
