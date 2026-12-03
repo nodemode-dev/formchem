@@ -69,7 +69,7 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
       }
     }
     setDisabled(copyBtn, !props);
-    const warn = props?.warnings.map((w) => w.text).join(' ') ?? '';
+    const warn = [...new Set(props?.warnings.map((w) => w.text) ?? [])].join(' ');
     setText(note, warn);
     setClass(note, 'is-error', false);
     setHidden(note, !warn);
