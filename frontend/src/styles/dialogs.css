@@ -91,7 +91,7 @@ select.fc-input { padding-right: 6px; }
 .fc-dlg-code-text { max-height: 220px; margin: 0; padding: 10px 12px; overflow: auto; color: var(--text-primary); font-family: var(--font-mono); font-size: var(--fc-12); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .fc-dlg-code > .fc-note { padding: 0 12px 10px; }
 .fc-copy-label { min-width: 6ch; text-align: left; }
-.fc-copy.is-done { color: var(--ok-soft); }
+.fc-copy.is-done { color: var(--ok-ink); }
 .fc-sysinfo { min-height: 220px; max-height: 50vh; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-field); color: var(--text-primary); font: var(--fc-12)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 textarea.fc-sysinfo { width: 100%; min-height: 200px; resize: vertical; }
 
