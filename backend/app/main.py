@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.core import config
+from app.core import agent_token, config
 from app.core.local_guard import LocalGuard
 from app.core.window_key import WindowKeyGuard
 from app.routers import analysis, chat, chem, commands, documents, extensions, library, live, mcp, reactions, system, templates, terminal
@@ -45,6 +45,7 @@ def _clear_discovery() -> None:
 @asynccontextmanager
 async def lifespan(this: FastAPI):
     _write_discovery()
+    agent_token.value()
     claude_code.sweep()
     terminals.bind(asyncio.get_running_loop())
     history.start()
