@@ -1,5 +1,7 @@
-import { makeSelection, splitKey, topLevel } from '../canvas/selection';
+import { isEmpty, makeSelection, splitKey, topLevel } from '../canvas/selection';
 import { currentPage, Draft } from '../canvas/tools/draft';
+import { alignSelection, distributeSelection, type AlignHow } from '../canvas/tools/transform';
+import type { CommandDef } from '../commands/registry';
 import { selectionKey, type Selection } from '../canvas/types';
 import type { DocumentClient } from '../engine/client-api';
 import { isFragment, newId, type FormChemDocument, type GroupObject, type Id } from '../engine/model';
@@ -153,7 +155,49 @@ export function ungroupSelection(client: DocumentClient, sel: Selection, page?: 
   return selectObjects(client.doc, freed);
 }
 
-export const bringToFront =(client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'front');
+export function alignObjects(client: DocumentClient, sel: Selection, how: AlignHow, page?: Id): boolean {
+  const d = draftOn(client, sel, page);
+  alignSelection(d, sel, how);
+  return !d.empty && client.commit(t('Align'), d.ops) !== null;
+}
+
+export function distributeObjects(client: DocumentClient, sel: Selection, axis: 'h' | 'v', page?: Id): boolean {
+  const d = draftOn(client, sel, page);
+  distributeSelection(d, sel, axis);
+  return !d.empty && client.commit(t('Distribute'), d.ops) !== null;
+}
+
+export interface ObjectCommandHost {
+  readonly client: DocumentClient | null;
+  selection(): Selection;
+  setSelection(s: Selection): void;
+  page(): { id: Id } | null | undefined;
+}
+
+export function objectCommandDefs(host: ObjectCommandHost, enabled: () => boolean): CommandDef[] {
+  const NEED = 'Select something on the canvas first';
+  const run = (fn: (c: DocumentClient, s: Selection, page?: Id) => unknown) => (): void => {
+    const c = host.client;
+    if (c && !isEmpty(host.selection())) fn(c, host.selection(), host.page()?.id);
+  };
+  const pick = (fn: (c: DocumentClient, s: Selection, page?: Id) => Selection | null) => run((c, s, p) => {
+    const next = fn(c, s, p);
+    if (next) host.setSelection(next);
+  });
+  const z = (id: string, label: string, icon: string, keys: string[], how: ZOrder): CommandDef => ({
+    id, label: () => t(label), group: 'Arrange', icon, keys, mutates: true, when: NEED, enabled, run: run((c, s) => arrange(c, s, how)),
+  });
+  return [
+    z('bring-front', 'Bring to Front', 'bringFront', ['Shift+Mod+]'], 'front'),
+    z('bring-forward', 'Bring Forward', 'bringForward', ['Mod+]'], 'forward'),
+    z('send-backward', 'Send Backward', 'sendBackward', ['Mod+['], 'backward'),
+    z('send-back', 'Send to Back', 'sendBack', ['Shift+Mod+['], 'back'),
+    { id: 'group', label: () => t('Group'), group: 'Arrange', icon: 'group', keys: ['Mod+G'], mutates: true, when: NEED, enabled, run: pick(groupSelection) },
+    { id: 'ungroup', label: () => t('Ungroup'), group: 'Arrange', icon: 'ungroup', keys: ['Shift+Mod+G'], mutates: true, when: NEED, enabled, run: pick(ungroupSelection) },
+  ];
+}
+
+export const bringToFront = (client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'front');
 export const bringForward = (client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'forward');
 export const sendBackward = (client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'backward');
 export const sendToBack = (client: DocumentClient, sel: Selection): boolean => arrange(client, sel, 'back');
