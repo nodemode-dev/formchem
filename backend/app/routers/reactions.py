@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from app.core import window_key
 from app.services import ops as opsmod
-from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, mapping, reactions, rxnio, scheme
+from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, balance, mapping, reactions, rxnio, scheme, stoich
 from app.services.store import STORE
 
 router = APIRouter()
@@ -177,3 +177,72 @@ async def insert_reaction(doc_id: str, body: dict = Body(...)) -> dict:
     out = await _commit(doc_id, "Insert reaction", ops, body, s.rev)
     return {**out, "page": page["id"], "format": found["format"], "objects": [o["id"] for o in found["objects"]],
             "reaction": found["reaction"], "warnings": found["warnings"]}
+
+
+@router.get("/api/documents/{doc_id}/reactions/check")
+def check_reactions(doc_id: str, page: str | None = None) -> dict:
+    s, doc = _snapshot(doc_id)
+    try:
+        pages = [reactions.page_of(doc, page)] if page else [p for p in doc.get("pages") or [] if isinstance(p, dict)]
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    out = []
+    for p in pages:
+        steps = [{"reaction": r.get("id"), **balance.check(doc, st)} for r in p.get("reactions") or [] if isinstance(r, dict)
+                 for st in r.get("steps") or [] if isinstance(st, dict)]
+        out.append({"page": p.get("id"), "steps": steps, "resonance": balance.resonance(doc, p)})
+    return {"rev": s.rev, "pages": out}
+
+
+@router.get(STEP + "/check")
+def check_step(doc_id: str, reaction_id: str, step_id: str) -> dict:
+    s, doc = _snapshot(doc_id)
+    _, _, step = _step(doc, reaction_id, step_id)
+    return {"rev": s.rev, "reaction": reaction_id, **balance.check(doc, step)}
+
+
+@router.post(STEP + "/balance", dependencies=GUARD)
+async def balance_step(doc_id: str, reaction_id: str, step_id: str, body: dict = Body(default={})) -> dict:
+    s, doc = _snapshot(doc_id)
+    page, _, step = _step(doc, reaction_id, step_id)
+    wanted = body.get("coefficients")
+    if wanted is None:
+        found = balance.check(doc, step)
+        wanted = ((found.get("suggestion") or {}).get("coefficients"))
+        if wanted is None:
+            raise HTTPException(422, "This step has no balancing coefficients to apply: " + (
+                "it is already balanced." if found["balanced"] else "add the missing co-products first (see check)."))
+    elif not isinstance(wanted, dict) or not all(isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 999 for k, v in wanted.items()):
+        raise HTTPException(422, "coefficients must map object ids to whole numbers from 1 to 999")
+    ops = balance.coefficient_ops(reactions.step_path(page["id"], reaction_id, step_id), step, wanted)
+    out = await _commit(doc_id, "Balance reaction", ops, body, s.rev)
+    _, after = _snapshot(doc_id)
+    _, _, step = _step(after, reaction_id, step_id)
+    return {**out, "coefficients": step.get("coefficients") or {}, "check": balance.check(after, step)}
+
+
+async def _view(doc_id: str, reaction_id: str, step_id: str) -> tuple[object, dict, dict, dict, dict]:
+    s, doc = _snapshot(doc_id)
+    page, reaction, step = _step(doc, reaction_id, step_id)
+    try:
+        derived = await asyncio.to_thread(STORE.derive_now, doc_id)
+    except Exception:
+        derived = None
+    if derived is None or derived.get("rev") != s.rev:
+        s, doc = _snapshot(doc_id)
+        page, reaction, step = _step(doc, reaction_id, step_id)
+    return s, doc, page, reaction, stoich.compute(doc, reaction, step, derived)
+
+
+@router.get(STEP + "/stoich")
+async def step_stoich(doc_id: str, reaction_id: str, step_id: str) -> dict:
+    s, _, _, _, view = await _view(doc_id, reaction_id, step_id)
+    return {"rev": s.rev, **view}
+
+
+@router.post(STEP + "/stoich-table", dependencies=GUARD)
+async def step_stoich_table(doc_id: str, reaction_id: str, step_id: str, body: dict = Body(default={})) -> dict:
+    s, doc, page, _, view = await _view(doc_id, reaction_id, step_id)
+    ops, table = stoich.table_ops(doc, page, view, reactions.used_ids(doc), _point(body.get("at")))
+    out = await _commit(doc_id, "Stoichiometry grid", ops, body, s.rev)
+    return {**out, "table": table["id"], "stoich": view}
