@@ -1,5 +1,7 @@
+import math
+
 from app.services import model
-from app.services.chem import DEFAULT_BOND_LENGTH, geometry, io
+from app.services.chem import DEFAULT_BOND_LENGTH, geometry, io, warning
 from app.services.chem.reactions import ReactionError, fresh_id, used_ids
 
 GAP_BONDS = 1.0
@@ -32,6 +34,15 @@ def _claim(frag: dict, used: set[str]) -> dict:
     return frag
 
 
+def _repair(frag: dict, bond_length: float) -> bool:
+    atoms = list(frag["atoms"].values())
+    if all(math.isfinite(a["x"]) and math.isfinite(a["y"]) for a in atoms):
+        return False
+    for n, a in enumerate(atoms):
+        a["x"], a["y"] = round(n * bond_length, 3), 0.0
+    return True
+
+
 def _move(frag: dict, dx: float, dy: float) -> None:
     for a in frag["atoms"].values():
         a["x"] = round(a["x"] + dx, 3)
@@ -57,6 +68,7 @@ def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, ori
     used = used if used is not None else set()
     roles = parsed.reaction or {}
     frags = {f["id"]: f for f in parsed.fragments}
+    repaired = [f["id"] for f in parsed.fragments if _repair(f, bond_length)]
     pick = lambda key: [frags[i] for i in roles.get(key) or [] if i in frags]
     reactants, products, agents = pick("reactants"), pick("products"), pick("agents")
     if not reactants and not products:
@@ -110,8 +122,10 @@ def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, ori
         _claim(f, used)
     step = {"id": fresh_id(used, "r"), "arrow": arrow["id"], "reactants": [f["id"] for f in reactants], "products": [f["id"] for f in products],
             "agents": [f["id"] for f in agents], "conditions": [], "explicit": True}
-    return {"objects": objects, "reaction": {"id": fresh_id(used, "r"), "steps": [step]},
-            "warnings": [w for w in parsed.warnings if w.get("code") != "reaction_arrow"]}
+    notes = [w for w in parsed.warnings if w.get("code") != "reaction_arrow"]
+    if repaired:
+        notes.append(warning("no_coordinates", f"{len(repaired)} structure{'s' if len(repaired) != 1 else ''} got no 2D layout and {'were' if len(repaired) != 1 else 'was'} drawn as a row of atoms; clean them up."))
+    return {"objects": objects, "reaction": {"id": fresh_id(used, "r"), "steps": [step]}, "warnings": notes}
 
 
 def parse(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0),
