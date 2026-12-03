@@ -113,9 +113,9 @@ export function xTitle(obj: SpectrumObject, data: SpectrumData | null): string {
   const u = (data?.xUnit ?? '').toUpperCase();
   switch (obj.technique) {
     case 'ir':
-      return u === 'MICROMETERS' ? 'Wavelength (µm)' : `Wavenumber (${SUP_MINUS_ONE})`;
+      return u === 'MICROMETERS' ? 'Wavelength (µm)' : 'Wavenumber (cm⁻¹)';
     case 'raman':
-      return `Raman shift (${SUP_MINUS_ONE})`;
+      return 'Raman shift (cm⁻¹)';
     case 'uvvis':
       return 'Wavelength (nm)';
     case 'ms':
@@ -145,12 +145,14 @@ export function spectrumTitle(obj: SpectrumObject, data: SpectrumData | null): s
   const pred = 'predicted' in obj.source ? obj.source.predicted : null;
   const kind = obj.technique === 'nmr' ? `${nucleusText(obj.nucleus ?? data?.nucleus ?? '1H')} NMR` : obj.technique === 'ms' ? 'MS' : obj.technique === 'uvvis' ? 'UV-Vis' : obj.technique === 'raman' ? 'Raman' : 'IR';
   const mhz = pred?.frequency ?? data?.frequency ?? null;
-  const freq = obj.technique === 'nmr' && mhz ? `, ${Math.round(mhz)} MHz` : '';
+  const f = obj.technique === 'nmr' && mhz ? Math.round(mhz) : null;
   if (pred) {
     const how = [pred.method || data?.method, pred.version || data?.version].filter(Boolean).join(' ');
-    return `Predicted ${kind}${freq}${how ? ` (${how})` : ''}`;
+    if (f !== null) return how ?`Predicted ${kind}, ${f} MHz (${how})` : `Predicted ${kind}, ${f} MHz`;
+    return how ? `Predicted ${kind} (${how})` : `Predicted ${kind}`;
   }
-  return data?.title ? `${data.title}${freq}` : `${kind}${freq}`;
+  const head = data?.title || kind;
+  return f !== null ? `${head}, ${f} MHz` : head;
 }
 
 export function formatX(obj: SpectrumObject, v: number): string {
