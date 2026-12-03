@@ -45,6 +45,11 @@ NOT_TEXT = {
     "Integrated {0} to {1}", "Nothing to integrate in that range", "Linked {0} to {1} atoms of {2}", "It was not linked", "Unlinked {0}",
     "Y axis: {0}", "Exported the spectrum to {0}", "Exported the spectrum as {0}", "Opened {0}",
     'Inserted {0} spectrum object{1} from {2} into "{3}" ({4}), one undo step',
+    "MDL Molfile", "SD File", "XYZ", "PDB (.pdb)", "XYZ (.xyz)", "MMFF94s", "A:ATP:301", "Molecule",
+    "xMidYMid meet", "VEC3", "SCALAR", "3dmol/build/3Dmol.es6-min.js", "Arrives in",
+    "HOH", "WAT", "DOD", "TIP", "TIP3", "SOL",
+    "{0} kcal/mol", "{0} kcal/mol, {1}", "{0} → {1} kcal/mol", "{0}°  {1} kcal/mol",
+    "Saved the original {0} file to {1}", "Saved {0} conformer{1} as {2} to {3}", "Cancelled", "those atoms are not in the 3D View",
 }
 KEYED_WHOLE = {
     "1 thing was lost or changed on import", "things were lost or changed on import", "opened with notes",
