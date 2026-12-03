@@ -12,7 +12,8 @@ import { docChem, kindDef, objectDeps, type ChemGeometry, type ObjectCtx } from 
 import { MarkLayer, type Geometry, type Mark } from './overlay';
 import { perceive, type Topology } from './rings';
 import { Keyed, setAttrs, svgEl, type NodeSpec } from './svg';
-import { stereoMarks } from './stereo';
+import { ChemMarks, type MarkFragment } from './marks-layer';
+import { marksView, type MarksView } from '../marks-options';
 import { implicitHydrogens } from './valence';
 
 interface AtomRec { ref: Atom; h: number; view: AtomView }
@@ -166,7 +167,7 @@ export function createRenderer(): FormChemRenderer {
   let stats: RenderStats = { fragments: 0, atoms: 0, bonds: 0, objects: 0, patched: 0, ms: 0 };
   let fontWatch: (() => void) | null = null;
   let display: RenderDisplay | undefined;
-  let stereoNodes: Keyed | null = null;
+  let chemMarks: ChemMarks | null = null;
   let stereoInputs: unknown[] = [];
 
   const styleFor = (d: FormChemDocument, obj: DocObject, prev: { styleRefs: unknown[]; style: Style; styleKey: string } | undefined): { styleRefs: unknown[]; style: Style; styleKey: string } => {
@@ -548,21 +549,17 @@ export function createRenderer(): FormChemRenderer {
   }
 
   function syncStereo(state: RenderState, d: FormChemDocument): void {
-    const inputs = [d, state.derived, state.display, measure.epoch];
-    if (!stereoNodes || sameList(inputs, stereoInputs)) return;
+    const disp = state.display;
+    const fallback = marksView();
+    const view: MarksView = { enhanced: disp?.enhancedStereo ?? fallback.enhanced, query: disp?.queryMarks ?? fallback.query, groupColours: disp?.groupColours ?? fallback.groupColours };
+    const inputs = [d, state.derived, disp, measure.epoch, view.enhanced, view.query, view.groupColours];
+    if (!chemMarks || sameList(inputs, stereoInputs)) return;
     stereoInputs = inputs;
-    const keep = new Set<string>();
+    const list: MarkFragment[] = [];
     for (const [fid, rec] of frags) {
-      const frag = rec.frag;
-      const cip = frag && rec.derivedFor === frag ? rec.derived?.cip : undefined;
-      if (!frag || !cip || rec.style.stereo_labels === 'none') continue;
-      const marks = stereoMarks(fid, frag, cip, rec.style, rec.colour, (aid) => rec.atoms.get(aid)?.view.box ?? null);
-      for (const m of marks) {
-        keep.add(m.key);
-        stereoNodes.patch(m.key, m.specs);
-      }
+      if (rec.frag) list.push({ id: fid, frag: rec.frag, style: rec.style, colour: rec.colour, cip: rec.derivedFor === rec.frag ? rec.derived?.cip : undefined });
     }
-    stereoNodes.keep(keep);
+    chemMarks.sync(d.objects, list, (f, a) => frags.get(f)?.atoms.get(a)?.view.box ?? null, view, measure.epoch);
   }
 
   function render(state: RenderState): void {
@@ -662,7 +659,7 @@ export function createRenderer(): FormChemRenderer {
       mediaWatch = mediaCache.subscribe(() => {
         if (last) render(last);
       });
-      stereoNodes = new Keyed(layers.stereo, (id) => svgEl('g', { class: 'fc-stereo-mark', 'data-id': id }));
+      chemMarks = new ChemMarks(layers.stereo);
       selection = new MarkLayer(layers.selection, 'fc-sel');
       hover = new MarkLayer(layers.hover, 'fc-hover');
       warnings = new MarkLayer(layers.warnings, 'fc-warn', 1.25);
@@ -718,7 +715,8 @@ export function createRenderer(): FormChemRenderer {
       order = [];
       overlayInputs = [];
       stereoInputs = [];
-      stereoNodes = null;
+      chemMarks?.clear();
+      chemMarks = null;
       svg = null;
       root = null;
       pageRect = null;
