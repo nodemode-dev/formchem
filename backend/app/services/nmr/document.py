@@ -71,12 +71,13 @@ def annotations(result: dict, fid: str, used: set[str], old: dict | None = None)
     if result["nucleus"] == "1H":
         out["multiplets"] = [{"id": ident(m["atoms"]["atoms"], "multiplets"), "from": m["from"], "to": m["to"], "shift": m["shift"], "kind": m["kind"],
                               "j": m["j"], "atoms": m["atoms"]} for m in marks]
-        out["integrals"] = [{"id": ident(m["atoms"]["atoms"], "integrals"), "from": m["from"], "to": m["to"], "value": m["count"], "atoms": m["atoms"]} for m in marks]
+        out["integrals"] = [{"id": ident(m["atoms"]["atoms"], "integrals"), "from": m["integral"][0], "to": m["integral"][1], "value": m["count"],
+                             "atoms": m["atoms"]} for m in marks]
     else:
         heights = simulate.spectrum(result)
         tops = {}
         for ln in heights["lines"]:
-            tops[ln["signal"]] = max(tops.get(ln["signal"], 0.0), ln["y"] * heights["scale"])
+            tops[ln["signal"]] = max(tops.get(ln["signal"], 0.0), ln["height"])
         out["peaks"] = [{"id": ident(m["atoms"]["atoms"], "peaks"), "x": m["shift"], "y": round(min(100.0, tops.get(m["id"], 0.0)), 2),
                          "label": f"{m['shift']:.1f}", "atoms": m["atoms"]} for m in marks]
     return out

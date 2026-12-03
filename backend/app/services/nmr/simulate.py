@@ -9,6 +9,7 @@ DEFAULT_RANGE = {"1H": (12.0, -0.5), "13C": (220.0, -5.0)}
 DEFAULT_POINTS = 4000
 MAX_POINTS = 20000
 LINES_CAP = 512
+INTEGRAL_PAD = 3.5
 
 
 @dataclass
@@ -79,7 +80,7 @@ def evaluate(found: list[Line], xs: np.ndarray) -> np.ndarray:
     y = np.zeros_like(xs)
     for ln in found:
         g = ln.width / 2
-        y += ln.intensity * g * g / ((xs - ln.x) ** 2 + g * g)
+        y += ln.intensity * (g / np.pi) / ((xs - ln.x) ** 2 + g * g)
     return y
 
 
@@ -99,7 +100,8 @@ def spectrum(result: dict, linewidth: float | None = None, x_from: float | None 
         "y": [round(float(v), 4) for v in ys],
         "range": {"from": hi_r, "to": lo_r},
         "full": {"x_min": lo, "x_max": hi, "y_min": 0.0, "y_max": 100.0},
-        "lines": [{"x": round(ln.x, 5), "y": round(ln.intensity, 4), "signal": ln.signal} for ln in found],
+        "lines": [{"x": round(ln.x, 5), "area": round(ln.intensity, 4), "height": round(float(h) / (top or 1.0) * 100.0, 3), "signal": ln.signal}
+                  for ln, h in zip(found, evaluate(found, np.array([ln.x for ln in found])) if found else [])],
         "linewidth_hz": float(linewidth) if linewidth else DEFAULT_LINEWIDTH.get(result["nucleus"], 1.0),
         "scale": 100.0 / (top or 1.0),
     }
@@ -117,6 +119,7 @@ def multiplets(result: dict, fragment: str, linewidth: float | None = None) -> l
             "id": sig["id"],
             "from": round(max(ln.x for ln in mine) + pad, 4),
             "to": round(min(ln.x for ln in mine) - pad, 4),
+            "integral": [round(max(ln.x for ln in mine) + pad * INTEGRAL_PAD, 4), round(min(ln.x for ln in mine) - pad * INTEGRAL_PAD, 4)],
             "shift": sig["shift"],
             "kind": sig["multiplicity"],
             "j": sig["j"],
