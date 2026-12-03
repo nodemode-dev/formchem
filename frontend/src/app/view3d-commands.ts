@@ -1,9 +1,10 @@
-import { fragmentsTouched, isEmpty } from '../canvas/selection';
+import { fragmentSelection, fragmentsTouched, isEmpty } from '../canvas/selection';
 import type { CanvasView } from '../canvas/view';
 import { commands, type CommandDef } from '../commands/registry';
 import { fragmentBounds, newId, type Id, type Model3dObject, type Model3dStyle } from '../engine/model';
 import { threeApi, untilRev, type StructureFormat } from '../engine/three-api';
 import { t } from '../i18n';
+import type { File3dFormat } from '../ui/structure3d-dialogs';
 import { toast } from '../ui/toast';
 import type { ExportKind, SurfaceChoice, View3dHost, View3dPanel, View3dTarget } from '../ui/view3d-panel';
 import { VERSION } from '../version';
@@ -13,15 +14,18 @@ import { safeFileName, saveFile } from './save-file';
 export interface View3dDeps { view: CanvasView; homeOpen(): boolean }
 
 export const VIEW3D_COMMAND_IDS: readonly string[] = [
-  'view-3d', 'build-3d', 'minimize-3d', 'conformers', 'insert-3d-view', 'open-3d-structure', 'dihedral-scan', 'measure-3d', 'export-3d-png', 'export-gltf',
+  'view-3d', 'build-3d', 'minimize-3d', 'conformers', 'insert-3d-view', 'open-3d-structure', 'extract-ligand', 'dihedral-scan', 'measure-3d', 'export-3d-png', 'export-gltf', 'export-3d-file',
   'surface-none', 'surface-vdw', 'surface-sas', 'surface-ses', 'surface-esp',
   'style-wire', 'style-stick', 'style-ballstick', 'style-spacefill', 'style-cartoon',
 ];
 
 export const VIEW3D_MENU: readonly (string | '-')[] = [
-  'view-3d', 'insert-3d-view', 'open-3d-structure', '-', 'build-3d', 'minimize-3d', 'conformers', 'dihedral-scan', 'measure-3d', '-',
-  'style-wire', 'style-stick', 'style-ballstick', 'style-spacefill', 'style-cartoon', '-', 'surface-none', 'surface-vdw', 'surface-sas', 'surface-ses', 'surface-esp', '-', 'export-3d-png', 'export-gltf',
+  'view-3d', 'insert-3d-view', 'open-3d-structure', 'extract-ligand', '-', 'build-3d', 'minimize-3d', 'conformers', 'dihedral-scan', 'measure-3d', '-',
+  'style-wire', 'style-stick', 'style-ballstick', 'style-spacefill', 'style-cartoon', '-', 'surface-none', 'surface-vdw', 'surface-sas', 'surface-ses', 'surface-esp', '-', 'export-3d-png', 'export-gltf', 'export-3d-file',
 ];
+
+const FILE_MIME: Record<File3dFormat, string> = { mol: 'chemical/x-mdl-molfile', sdf: 'chemical/x-mdl-sdfile', pdb: 'chemical/x-pdb', xyz: 'chemical/x-xyz' };
+const FILE_KIND: Record<File3dFormat, string> = { mol: 'MDL Molfile', sdf: 'SD File', pdb: 'PDB', xyz: 'XYZ' };
 
 const MODEL_PT = 180;
 const GAP_PT = 24;
@@ -181,6 +185,72 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
     return null;
   }
 
+  const fileModel = (): Id | null => {
+    if (!view.client) return null;
+    const id = selectedModel() ?? panel?.boundObject ?? null;
+    const o = id ? view.doc.objects[id] : null;
+    return o?.kind === 'model3d' && 'media' in o.source && (o.source.format === 'pdb' || o.source.format === 'cif') ? id : null;
+  };
+
+  async function extractLigand(given?: string): Promise<unknown> {
+    const client = view.client;
+    const id = fileModel();
+    const o = client && id ? client.doc.objects[id] : null;
+    if (!client || !id || o?.kind !== 'model3d') { toast(t('Select a 3D object opened from a PDB or mmCIF file.')); return null; }
+    try {
+      let ligand = given;
+      if (ligand === undefined) {
+        const all = (await threeApi.structure(client.id, id)).summary.ligands;
+        if (!all.length) { toast(t('This model has no ligands.')); return null; }
+        ligand = all.length === 1 ? all[0].key : (await (await import('../ui/structure3d-dialogs')).askLigand(all, o.focus?.residue)) ?? undefined;
+        if (!ligand) return null;
+      }
+      const a = await threeApi.extractLigand(client.id, id, { ligand, x: o.x + o.w + GAP_PT, y: o.y });
+      await untilRev(client, a.rev);
+      const f = a.fragment ? client.doc.objects[a.fragment] : null;
+      if (f?.kind === 'fragment' && view.client === client) view.setSelection(fragmentSelection(f));
+      const key = a.ligand?.key ?? ligand;
+      toast(`${t('Extracted')} ${key}: ${a.smiles}${a.bonds === 'perceived' ? ` (${t('bond orders inferred')})` : ''}`);
+      return { fragment: a.fragment, ligand: key, smiles: a.smiles, bonds: a.bonds, warnings: a.warnings.map((w) => w.text) };
+    } catch (e) {
+      toast(`${t('Could not extract the ligand')}: ${errText(e)}`, 'error');
+      throw e;
+    }
+  }
+
+  async function exportFile(params?: Record<string, unknown>): Promise<unknown> {
+    const client = view.client;
+    if (!client) return null;
+    const model = fileModel();
+    const m = model ? client.doc.objects[model] : null;
+    try {
+      if (m?.kind === 'model3d' && 'media' in m.source) {
+        const fmt = m.source.format === 'pdb' ? 'pdb' : 'cif';
+        const name = client.doc.media?.[m.source.media]?.name || `${safeFileName(client.doc.title, 'Structure')}.${fmt}`;
+        const text = await threeApi.mediaText(client.id, m.source.media);
+        const r = await saveFile({ name, mime: fmt === 'pdb' ? 'chemical/x-pdb' : 'chemical/x-mmcif', data: text, kind: fmt === 'pdb' ? 'PDB' : 'mmCIF' });
+        if (r.saved) toast(`${t('Exported')} ${r.name}`);
+        return r.saved ? `Saved the original ${fmt} file to ${r.path ?? r.name}` : 'Cancelled';
+      }
+      const fid = selectedFragment();
+      const frag = fid ? client.doc.objects[fid] : null;
+      if (!fid || frag?.kind !== 'fragment') { toast(t('Select a structure to show in 3D.')); return null; }
+      const count = frag.conformers?.length ?? 0;
+      if (!count) { toast(t('No 3D coordinates yet: Build 3D makes a conformer from the drawing.')); return null; }
+      const given = (['mol', 'sdf', 'pdb', 'xyz'] as const).find((f) => f === params?.format) ?? null;
+      const ask = given ?{ format: given, all: typeof params?.all === 'boolean' ? params.all : given === 'sdf' } : await (await import('../ui/structure3d-dialogs')).askFile3d(count);
+      if (!ask) return null;
+      const a = await threeApi.file(client.id, fid, ask.format, ask.all && ask.format !== 'mol' ? 'all' : undefined);
+      const name = a.filename || `${safeFileName(client.doc.title, 'Structure')}.${ask.format}`;
+      const r = await saveFile({ name, mime: FILE_MIME[ask.format], data: a.text, kind: FILE_KIND[ask.format] });
+      if (r.saved) toast(`${t('Exported')} ${r.name}`);
+      return r.saved ? `Saved ${a.count} conformer${a.count === 1 ? '' : 's'} as ${ask.format} to ${r.path ?? r.name}` : 'Cancelled';
+    } catch (e) {
+      toast(`${t('Export failed')}: ${errText(e)}`, 'error');
+      throw e;
+    }
+  }
+
   view.root.addEventListener('dblclick', (e) => {
     if (!open()) return;
     const at = view.toDoc(e.clientX, e.clientY);
@@ -248,6 +318,22 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
       id: 'open-3d-structure', label: () => t('3D Structure File...'), group: '3D', icon: 'folderOpen', mutates: true,
       description: 'Opens a PDB, mmCIF, SDF or MOL file as a 3D object on the page (proteins as cartoon with ligands as ball and stick, waters hidden, the ligand focused) and shows it in the 3D View.',
       run: () => openStructure(),
+    },
+    {
+      id: 'extract-ligand', label: () => t('Extract Ligand...'), group: '3D', icon: 'model3d', mutates: true,
+      description: 'Turns a ligand of the selected 3D object (opened from a PDB or mmCIF file) into a 2D structure beside it as one undo step: bond orders from a built-in template for common ligands, otherwise inferred from the geometry and reported; the file coordinates become its conformer. With ligand it takes that one; without it asks when the model has several.',
+      params: { ligand: { type: 'string', description: 'Ligand key chain:het:number, or a het code', example: 'A:ATP:301' } },
+      when: 'Select a 3D object opened from a PDB or mmCIF file', enabled: () => open() && !!fileModel(),
+      run: (params) => extractLigand(typeof params?.ligand === 'string' && params.ligand ? params.ligand : undefined),
+    },
+    {
+      id: 'export-3d-file', label: () => t('Export 3D Structure...'), group: '3D', icon: 'download',
+      description: 'Saves the 3D coordinates of the selected structure with every hydrogen: MDL molfile (the shown conformer), SD file (every conformer, with energy and method data fields), PDB or XYZ (the shown conformer, or every conformer as models or frames); a 3D object opened from a PDB or mmCIF file saves its original file. Without format it asks.',
+      params: {
+        format: { type: 'string', enum: ['mol', 'sdf', 'pdb', 'xyz'], description: 'File format' },
+        all: { type: 'boolean', description: 'Every conformer instead of the shown one (default true for sdf)' },
+      },
+      when: needDrawing, enabled: open, run: (params) => exportFile(params),
     },
     {
       id: 'dihedral-scan', label: () => t('Dihedral Scan...'), group: '3D', icon: 'chartLine',
