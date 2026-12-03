@@ -124,12 +124,13 @@ ESTER_SUFFIXES = ("oate", "ate", "carboxylate")
 
 
 class Parser:
-    def __init__(self, text: str, limit: int = 60000):
+    def __init__(self, text: str, limit: int = 20000, width: int = 200):
         self.s = text
         self.n = len(text)
         self.far = 0
         self.steps = 0
         self.limit = limit
+        self.width = width
         self.memo: dict = {}
 
     def _tick(self) -> None:
@@ -155,7 +156,13 @@ class Parser:
 
     def _cached(self, key, fn):
         if key not in self.memo:
-            self.memo[key] = list(fn())
+            out = []
+            for item in fn():
+                out.append(item)
+                self._tick()
+                if len(out) >= self.width:
+                    break
+            self.memo[key] = out
         return self.memo[key]
 
     def stereo(self, i: int):
