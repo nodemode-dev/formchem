@@ -341,6 +341,7 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
     if (event) {
       event.preventDefault();
       flavours = flavoursOfTransfer(event.clipboardData);
+      if (!flavours.length) flavours = (await readClipboard()).flavours;
     } else {
       const r = await readClipboard();
       if (!r.flavours.length) {
