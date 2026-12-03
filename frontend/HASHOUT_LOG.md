@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.8.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.9.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog, and from 0.9.0 Structure from Name, the Name section, Copy Name and pasting a name, the spectrum object kind with its data cache and page plot, atom links, the Spectrum editor, the spectrum and NMR prediction commands. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -53,6 +53,14 @@ src/app/                    also agent-window.ts (the render, selection and show
 src/ui/                     also agent-activity.ts (the Agent activity panel), agent-chip.ts (who is editing, with Stop) (0.8.0)
 src/canvas/agent-marks.ts   the keyed layer that flashes what an agent call changed (0.8.0)
 src/styles/                 also agent-activity.css (0.8.0)
+src/engine/                 also names-api.ts, nmr-api.ts, spectra-api.ts (the only callers of /api/names, /api/nmr and the spectra routes, 0.9.0)
+src/ui/                     also name-dialog.ts (Structure from Name, offerName), analysis-name.ts (the Name section),
+                            spectrum-panel.ts (the Spectrum editor) (0.9.0)
+src/app/                    also name-commands.ts, nmr-commands.ts, spectrum-commands.ts, spectrum-import.ts (0.9.0)
+src/canvas/render/          also spectrum.ts (the spectrum kind and plot specs), spectrum-axes.ts, spectrum-data.ts (the data cache) (0.9.0)
+src/canvas/spectrum-links.ts  the atom and peak link store and its overlay layer (0.9.0)
+src/chem/spectrum-ops.ts    op builders for peaks, links, view and y mode (0.9.0)
+src/styles/                 also names.css, spectrum.css (0.9.0)
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs, packaged.rs (0.7.0)
 src-tauri/                  tauri.conf.json, tauri.macos.conf.json (0.7.0), capabilities, Info.plist, entitlements.plist, flatpak/
 assets/                     formchem_mark.svg, icon_src/build.py, icon set
@@ -260,6 +268,27 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 198. Engine messages after a translated prefix are translated too · app.ts errText and the module errText helpers
 199. Analysis warnings and Standardise details translate one by one · ui/analysis-properties.ts, ui/standardise-dialog.ts
 200. The agent activity stylesheet and the strings of 0.8.0 · styles/agent-activity.css, index.html
+201. names-api is the only caller of the names routes · engine/names-api.ts namesApi
+202. Structure from Name previews live in a dialog of fixed height · ui/name-dialog.ts NameDialog, DEBOUNCE_MS, PX_PER_POINT
+203. The window inserts a name through its own client · ui/name-dialog.ts insertStructureFromName, insertName
+204. A pasted name is offered, not inserted · ui/name-dialog.ts offerName, app/clipboard.ts pasteName
+205. The Name section and Copy Name · ui/analysis-name.ts mountAnalysisName, app/name-commands.ts copyName
+206. A spectrum is an object kind that knows the zoom · canvas/render/objects.ts ObjectCtx.scale, scaled, watch; renderer.ts
+207. Spectrum data is cached by range and points, never stored · canvas/render/spectrum-data.ts SpectrumCache, pointsFor
+208. The plot is keyed groups, and the trace keeps its node · canvas/render/spectrum.ts plotSpecs, canvas/render/spectrum-axes.ts
+209. Peak labels follow the technique · canvas/render/spectrum.ts peakSpecs, multipletSpecs, msAutoLabels
+210. Atom links both ways, in an overlay layer · canvas/spectrum-links.ts SpectrumLinkLayer, spectrumLinks
+211. The Spectrum editor docks beside the canvas and patches its plot · ui/spectrum-panel.ts mountSpectrumPanel
+212. Linking a peak: the selection first, else clicks on atoms · ui/spectrum-panel.ts, chem/spectrum-ops.ts linkOps
+213. The engine picks and integrates; the window commits views and links · engine/spectra-api.ts, chem/spectrum-ops.ts, app/spectrum-commands.ts
+214. Spectrum files come in through Open and Insert · app/spectrum-import.ts, app/documents.ts OPEN_EXTENSIONS, ui/home.ts STRUCTURE_ACCEPT
+215. Exports and copies wait for spectrum data · app/picture.ts spectraReady, canvas/render/spectrum.ts preloadSpectrum
+216. Copy and paste carry spectra · app/clip-data.ts extractClip, pastePlan
+217. The NMR commands find the structure and wait for the new object · app/nmr-commands.ts, engine/nmr-api.ts
+218. Predicted spectra name their method on the page and in the editor · canvas/render/spectrum-axes.ts spectrumTitle, ui/spectrum-panel.ts
+219. Menus and the spectrum context menu · app/menus.ts, canvas/context.ts
+220. The dialog text rule stays off canvas text · styles/dialogs.css p.fc-text
+221. Stylesheets, icons and strings of 0.9.0 · styles/names.css, styles/spectrum.css, index.html, ui/icons.ts
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -1061,6 +1090,90 @@ A joined sentence of several warnings has no key, so it never translated. The An
 
 agent-activity.css (linked in index.html after standardise.css) styles the panel, the chip, the stage edge and the marks from tokens only (`--z-local-5` for the panel, accent mixes for the chip and the edge) with one `prefers-reduced-motion` block. No icon was missing: `agent`, `close`, `undo`, `stop` and `history` existed. The chip and panel strings use the named placeholders `{agent}`, `{tool}`, `{n}` and `{total}`, replaced after `t()`, so their keys keep the names as written; `./formchem i18n scan` does not see them and they are listed in the integration notes for the keys. The undo labels of agent calls (Draw from SMILES, Add atom and the rest) come from the engine and show in Edit > Undo.
 
+## 201. names-api is the only caller of the names routes · _v0.9.0 (engine/names-api.ts namesApi, NAMES, StructureFromName, NamesOfStructure, NameItem, confidence, notes)
+
+As with reactions-api and analysis-api, one module owns the shapes of `/api/names/to-structure`, `/to-name`, `/engines` and the insert route, and normalises what comes back (unknown confidence values read as `none`, missing notes as an empty list), so the dialog, the Name section, Copy Name and the paste path never parse engine JSON themselves. `insert` exists for completeness; the window's own inserts go through its client (entry 203).
+
+## 202. Structure from Name previews live in a dialog of fixed height · _v0.9.0 (ui/name-dialog.ts NameDialog, nameDialog, resolveName, confidenceLabel, methodLabel, engineLabel, DEBOUNCE_MS, PX_PER_POINT; styles/names.css)
+
+The dialog resolves the name 220 ms after typing pauses (requests that come back out of order are dropped) and shows the preview, the formula, the confidence, the method and "FormChem names 0.9.0", the notes (what was assumed) or the refusal with the unread part marked. The preview reuses the template library's SVG thumbnail renderer (`templateThumb`, `thumbBounds`) instead of mounting a canvas, scaled by the fragment's own bounds at 2.6 px per point and capped by the box, so a small molecule is not blown up and a large one fits. The message area is reserved, so the dialog stays 504 px tall through every state (measured): the empty prompt, a preview, a refusal and the medium-confidence note do not move the buttons. Method and confidence labels are translated through `t()`; the engine's note and refusal texts are passed through `t()` too, with their English as the key.
+
+## 203. The window inserts a name through its own client · _v0.9.0 (ui/name-dialog.ts insertStructureFromName, insertName; ui/template-dialog.ts placeTemplateOps, TemplateHooks)
+
+The resolved fragment is placed with `placeTemplateOps` and the same hooks object Insert Template uses, so selection and placement match Insert Template exactly, and the change is one undo step labelled "Insert Structure from Name: [name]". The engine's insert route (with the 0.8.0 agent placement in free space) is for agents and other clients; the window wants the person's view, not free space somewhere on the page.
+
+## 204. A pasted name is offered, not inserted · _v0.9.0 (ui/name-dialog.ts offerName; app/clipboard.ts ClipboardDeps.pasteName, pasteFlavours; app/clip-formats.ts looksLikeName; app.ts)
+
+Spec 16.3 asks for a one-line confirmation before a pasted name becomes a structure, because a pasted word that happens to be a name ("caffeine" in a sentence) should not silently turn into a drawing. `offerName` resolves the text first; when it reads, it opens Structure from Name pre-filled with the preview, confidence and method, and Enter draws it as one undo step; when it does not, it answers false and the text pastes as text with the short note. The 0.8.0 toast that said names were not read yet left the code; its locale entries can go.
+
+## 205. The Name section and Copy Name · _v0.9.0 (ui/analysis-name.ts mountAnalysisName, NameSection, nameSource, nameTitle, currentNameSection, DEBOUNCE_MS; ui/analysis-panel.ts; app/name-commands.ts registerNameCommands, nameCommandDefs, copyName, namedFragments)
+
+The section is mounted once above Properties and patched with `patchList` per name row (Common name, Systematic, each with its method label), debounced 160 ms behind the selection, with its pending state on the existing nodes, so opening the panel or changing the selection removes no node (checked with a MutationObserver). A structure the namer refuses shows the engine's reason instead of a blank. `copy-name` (Edit > Copy Name) copies the first name (`kind` trivial or systematic picks one), and every copied name was checked to read back to the same InChIKey for aspirin, isobutanol, benzoic acid and cholesterol. `insert-name` replaced the 0.9.0 placeholder in commands-shell.ts, since the registry throws on a duplicate id.
+
+## 206. A spectrum is an object kind that knows the zoom · _v0.9.0 (canvas/render/objects.ts ObjectCtx.scale, ObjectKindDef.scaled, watch; canvas/render/renderer.ts setViewport; canvas/render/spectrum.ts spectrumKind)
+
+Every other object kind draws the same at any zoom, so the renderer never told kinds the zoom. A spectrum must ask for finer data when the person zooms in, so the context gained `scale` (a power-of-two bucket, 2 to the power of round(log2(zoom x device pixel ratio))), kinds can declare `scaled` (re-render when the bucket changes, not on every wheel tick) and `watch` (a subscription the renderer holds for the kind and drops on destroy; spectra subscribe to their data cache). The bucket keeps wheel zoom to one re-request per doubling. `docCtx` (bounds and hit testing) has no scale, so those paths read the cache and never request.
+
+## 207. Spectrum data is cached by range and points, never stored · _v0.9.0 (canvas/render/spectrum-data.ts SpectrumCache, spectrumCache, pointsFor, sourceSig, shown, otherModes, MIN_POINTS, MAX_POINTS, MAX_ENTRIES)
+
+Points come from the engine's data route and are never written to the document (FORMAT.md). The cache key is the drawing, the object, a signature of its source, the y mode, the range and the points bucket (the plot width times the scale, 64 to 8192); 96 entries are kept. While a finer request is in flight the best cached resolution is drawn, and one `epoch` bump per settle (microtask-batched) re-renders. At integration a y-mode toggle or an edit of the structure behind a predicted spectrum still changed the key and drew "Loading spectrum" for a moment; the cache now keeps the last points per object and y mode as a fallback (`shown`) and fetches the other y mode ahead (`otherModes`), so neither adds a status node and the trace keeps its node.
+
+## 208. The plot is keyed groups, and the trace keeps its node · _v0.9.0 (canvas/render/spectrum.ts plotSpecs, pagePaint, wantFor, tracePath; canvas/render/spectrum-axes.ts frameOf, ticks, niceStep, decreasingX, defaultX, xTitle, yTitle)
+
+A spectrum renders as `g.fc-spec-axes`, a clip path, `g.fc-spec-traces` (overlays, then the main trace, one path each), `g.fc-spec-ann` and `g.fc-spec-status`, so when finer data arrives only the trace path's `d` changes (checked: the same node before and after a canvas zoom, `d` from 7586 to 60588 characters). `plotSpecs` is shared by the page and the editor, so both draw the same plot. Ticks are nice steps (1, 2, 2.5, 5 times a power of ten); the default direction per technique (IR, Raman and NMR decreasing, UV-Vis and MS increasing) is only a fallback, because the engine's `view.x_from` already says which value is at the left. Axis titles prefer the engine's labels and show cm-1 as cm⁻¹. The axes group is patched by position, not by key: a y-mode toggle re-creates the tick labels, tick path and title in one frame; not visible, but not keyed either (known).
+
+## 209. Peak labels follow the technique · _v0.9.0 (canvas/render/spectrum.ts peakSpecs, integralSpecs, integralCurve, multipletSpecs, msAutoLabels, rotated, MS_LABELS)
+
+NMR peak and multiplet labels sit in a top row with kinked leaders, as journals print them, because NMR lines crowd; IR labels in transmittance hang under the dips, since bands point down; an MS spectrum without picked peaks labels its 8 strongest sticks that do not collide. Integral curves are cumulative sums over the decimated points in the range, for display only; the values shown are the engine's. Labels use the class `fc-spec-text`, not `fc-text` (entry 220). At the default 360 by 187 pt size, 1H multiplet labels can touch (known).
+
+## 210. Atom links both ways, in an overlay layer · _v0.9.0 (canvas/spectrum-links.ts spectrumLinks, LinkStore, SpectrumLinkLayer, mountSpectrumLinks, focusForAtom, focusForMark, marksOf, pageSpectra, PAD_PT)
+
+Hovering an atom lights every peak, integral and multiplet linked to it in every spectrum on the page; hovering a mark's label on the page or a row in the editor rings its atoms. The highlights live in their own document layer (`fc-spec-links`), not in the object specs, so they never reach exports or the object renderer's keys, and the store holds only the focused marks and atoms and the atoms pending a link. A mark links to atoms of one structure (`{object, atoms}`), as FORMAT.md defines.
+
+## 211. The Spectrum editor docks beside the canvas and patches its plot · _v0.9.0 (ui/spectrum-panel.ts mountSpectrumPanel, openSpectrumEditor, closeSpectrumEditor, setSpectrumEditorMode, spectrumEditorTarget, spectrumEditorRange, MODES, PEAK_SNAP_PX, IDLE_MS; canvas/tools/select.ts OBJECT_OPEN_EVENT)
+
+The editor is a third workspace column built once, with its own plot from `plotSpecs` in `currentColor` so it follows the UI theme (the page plot follows the dark page filter like structures). Double-clicking a spectrum on the canvas dispatches `formchem:object-open`, which the editor listens for, so the select tool knows nothing about spectra. Modes: wheel zoom on x, drag to pan, Shift-drag or the box tool to zoom, double-click or Fit to reset, pick peaks over a dragged range, click to add a peak (snapping to the local extremum within 8 px) or a label to remove it, integrate a dragged range (NMR), type an integral's value. "Show this range on the page" commits `view.x_from` and `x_to`, or clears them at the full range. Opening it removes no node from the workspace (checked), and the plot's trace node is kept through zoom and pan.
+
+## 212. Linking a peak: the selection first, else clicks on atoms · _v0.9.0 (ui/spectrum-panel.ts link mode; chem/spectrum-ops.ts linkOps, removeMarkOps, marksLinkedTo, findMark)
+
+Link to Atoms links at once when the selected atoms lie in one structure, which is the quick path. Otherwise the editor waits for clicks on atoms in the drawing: they are captured before the active tool sees them, toggle with dashed rings, and Done or Enter commits one transaction ("Link Peak to Atoms"), Esc cancels. Capturing before the tool means a click to link never draws a bond by accident.
+
+## 213. The engine picks and integrates; the window commits views and links · _v0.9.0 (engine/spectra-api.ts spectraApi, readSpectrumData, sourceDoc, editOf; chem/spectrum-ops.ts addPeakOps, viewOps, yModeOps, setList; app/spectrum-commands.ts registerSpectrumCommands, SPECTRUM_COMMAND_IDS)
+
+Peak picking and integration need the full-resolution points, which only the engine holds, so `pick-peaks` and `integrate` call the routes and the engine applies the transaction (one undo step, sent with `client` so the window recognises its own change); a hand-placed peak, links, the view range and the y mode are plain document edits the window commits itself. During development a local stub (`engine/spectra-stub.ts`, behind a localStorage switch) stood in for the routes; at integration it was deleted with its branches in spectra-api.ts and the op builders only it used (`pickedPeakOps`, `integralScale`, `addIntegralOps`, `integralValueOps`). Every spectrum command takes `object` and otherwise uses the selected spectrum, then the one open in the editor, then the only spectrum on the page.
+
+## 214. Spectrum files come in through Open and Insert · _v0.9.0 (app/spectrum-import.ts importSpectrumFile, SPECTRUM_EXTENSIONS; app/documents.ts OPEN_EXTENSIONS; ui/home.ts STRUCTURE_ACCEPT)
+
+File > Open needs nothing new: the engine opens `.jdx`, `.dx` and `.jcamp` by extension. But the desktop Open dialog's filter listed no spectrum type at all and Home's accept list lacked `.jcamp`, so both gained them. Insert > Spectrum from File (`open-spectrum`) runs `/api/documents/import` (upload in the browser, a path from the desktop dialog) and then the clipboard's insert path, like File > Import, so the media data URL is uploaded and the paste plan remaps the ids.
+
+## 215. Exports and copies wait for spectrum data · _v0.9.0 (app/picture.ts spectraReady, pictureSvg; canvas/render/spectrum.ts preloadSpectrum; engine/spectra-api.ts sourceDoc)
+
+The off-screen export renderer draws synchronously, but spectrum points arrive asynchronously, so `spectraReady` preloads every spectrum at the export scale (with a time limit) and then sets the renderer's viewport at that scale, so the cache hit is exact and the exported SVG or PNG carries the trace. Copy as picture and selection exports render a subset document with its own id; `sourceDoc` asks `meta.embedded.from` or `meta.clipboard.from` first so the engine finds the object (object ids are unchanged in those subsets).
+
+## 216. Copy and paste carry spectra · _v0.9.0 (app/clip-data.ts extractClip, pastePlan)
+
+Copying a measured spectrum carries its media entry like an image. Pasting remaps `source.media`, a predicted source's fragment, and every peak, integral and multiplet atom link to the pasted ids, and gives the marks fresh `k` ids, because FORMAT.md puts them in the document's id space and pasting into the same drawing would otherwise duplicate them. The jcamp and specview branches made the same change; the integration kept one, the one with fresh mark ids.
+
+## 217. The NMR commands find the structure and wait for the new object · _v0.9.0 (app/nmr-commands.ts registerNmrCommands, structureOf, predictedOf, arrived, ARRIVE_MS; engine/nmr-api.ts nmrApi)
+
+`predict-nmr-1h`, `predict-nmr-13c` and `nmr-refresh` (Analysis menu; refresh also on a predicted spectrum's context menu) post to the engine's document routes, which apply the transaction. The structure is the `object` parameter, else the fragments of the selection (a selected predicted spectrum stands for its own fragment, so predicting 13C right after 1H still works), else the only fragment on the page; with two structures and none selected the commands are off. After the engine applies the change the command waits up to 3 s for the object to reach the mirror, then selects and reveals it, and toasts the method and version. Refresh says so when nothing changed.
+
+## 218. Predicted spectra name their method on the page and in the editor · _v0.9.0 (canvas/render/spectrum-axes.ts spectrumTitle, nucleusText; ui/spectrum-panel.ts)
+
+Every computed number the person sees shows its method and version (turn brief). The page title of a predicted spectrum reads "Predicted ¹H NMR, 400 MHz (FormChem increments 0.9.0)", and the editor header "1H NMR · Predicted · FormChem increments 0.9.0 · 400 MHz", also as its tooltip; a predicted overlay over a measured spectrum is drawn in its own colour with a legend row.
+
+## 219. Menus and the spectrum context menu · _v0.9.0 (app/menus.ts SPECTRUM; canvas/context.ts)
+
+Edit gains Copy Name after Copy As; Insert gains Structure from Name after Structure from SMILES and, last, Spectrum from File; Analysis gains Predict 1H NMR Spectrum, Predict 13C NMR Spectrum and Refresh Predicted Spectrum, and a Spectrum submenu (Edit Spectrum; Pick Peaks, Integrate; Link Peak to Atoms, Unlink Peak; Transmittance or Absorbance, Export Spectrum). Right-clicking a spectrum puts the commands that apply to it above the selection items: Integrate for NMR, the y-mode toggle for IR, Raman and UV-Vis, Refresh for a predicted one. No 0.9.0 placeholder is left in commands-shell.ts; the 0.10.0 ones stay.
+
+## 220. The dialog text rule stays off canvas text · _v0.9.0 (styles/dialogs.css p.fc-text)
+
+`.fc-text { font-size: var(--fc-13) }` in dialogs.css also matched SVG text with the class `fc-text` on the canvas (the default class of `label()`, TLC Rf and lane labels, captions) and overrode their font-size attribute on screen; exports were fine because classes are stripped there. Every HTML user is a `p.fc-text` (updates, the help dialogs), so the rule became `p.fc-text` (and `p.fc-text a`, `p.fc-text .fc-key`); `.fc-canvas .fc-text` in canvas.css is untouched.
+
+## 221. Stylesheets, icons and strings of 0.9.0 · _v0.9.0 (styles/names.css, styles/spectrum.css; index.html; ui/icons.ts spectrum, peakPick, integral, boxZoom)
+
+names.css (after templates.css) and spectrum.css (after stoich.css) use tokens only. Four icons were added, `spectrum`, `peakPick`, `integral` and `boxZoom`; the rest (hand, add, zoomFit, fitView, download, link, unlink, delete, close) existed. New window strings are listed per file in the integration notes for the keys; the axis titles, "Predicted", "Loading spectrum" and "Spectrum unavailable:" are drawn into the drawing and, like other drawing labels, are not translated. The engine's NMR and spectra warning and error texts are English sources passed through `t()`.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
@@ -1080,3 +1193,7 @@ No macOS build was made, so none of the macOS paths ran: the one-folder engine i
 ## Not verified at 0.8.0
 
 The desktop window was not run: the chip in the macOS overlay title bar, a `render` answered by a minimised or hidden WKWebView (the setTimeout path was chosen for it, untried), and WebKitGTK beyond `cargo check`. The agent UI strings were checked in English only; the errText path was checked in German with the 0.7.0 keys. Windows WebView2 was not run. Entries 187 to 200 were exercised in the built window in headless Chromium under 4x CPU throttling (the aspirin and acetic acid runs, Stop and Allow again, undo from the panel, the flashes into a new drawing), with no console errors and no live container rebuilt.
+
+## Not verified at 0.9.0
+
+The desktop window was not run: the Tauri file dialog of Insert > Spectrum from File and of File > Open with the spectrum filter, the native menus with Copy Name, Structure from Name, the predict commands and the Spectrum submenu, the export-spectrum download in WKWebView, and pasting a name from the system clipboard there. Copy as picture of a spectrum and Export Spectrum as a browser download were not exercised; multiplet labels were seen only on predicted spectra. The new strings were checked in English only; the translations land separately. Windows WebView2 and Firefox were not run. Entries 201 to 221 were exercised in the built window served by the engine in headless Chromium under 4x CPU throttling (ten names drawn and their InChIKeys compared, the Name section and Copy Name round trip, a pasted name, two IR files opened, predicted 1H and 13C of ethyl acetate with hover links both ways, a structure edit and Refresh, the y-mode toggle, the editor's zoom, peaks, integrals and links), with no console errors and a MutationObserver showing no live container rebuilt.
