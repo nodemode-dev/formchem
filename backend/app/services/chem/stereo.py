@@ -1,7 +1,9 @@
 from rdkit import Chem
+from rdkit.Chem import rdCIPLabeler
+from rdkit.Geometry import Point3D
 
-from app.services.chem import convert, ids, perceive
-from app.services.ops import object_path
+from app.services.chem import convert, ids, perceive, warning
+from app.services.ops import bond_path, object_path
 
 ST = Chem.StereoType
 SPEC = Chem.StereoSpecified
@@ -129,4 +131,120 @@ def preview(frag: dict, groups: list[dict] | None, chiral: str | None, set_chira
         "chiral": trial.get("chiral"),
         "cxsmiles": ids.cxsmiles(id_mol),
         "warnings": [w for w in conv.warnings if w.get("code") in STEREO_CODES],
+    }
+
+
+CT = Chem.ChiralType
+TETRA = (CT.CHI_TETRAHEDRAL_CW, CT.CHI_TETRAHEDRAL_CCW)
+BD = Chem.BondDir
+WEDGES = ("wedge", "hash", "hollow")
+
+
+def _cip_labels(mol: Chem.Mol) -> dict[int, str]:
+    probe = Chem.Mol(mol)
+    try:
+        rdCIPLabeler.AssignCIPLabels(probe, maxRecursiveIterations=perceive.CIP_MAX_ITERATIONS)
+    except Exception:
+        return {}
+    return {a.GetIdx(): a.GetProp("_CIPCode") for a in probe.GetAtoms() if a.HasProp("_CIPCode")}
+
+
+def _from_3d(conv: convert.Conversion, mol: Chem.RWMol, coords3d: dict) -> None:
+    if conv.expanded:
+        raise ValueError("expand the abbreviations before reading 3D coordinates")
+    missing = [a for a in conv.index if a not in coords3d]
+    if missing:
+        raise ValueError(f"coords3d has no position for {len(missing)} atom(s), such as {missing[0]}")
+    conf = Chem.Conformer(mol.GetNumAtoms())
+    for aid, i in conv.index.items():
+        x, y, z = (float(v) for v in coords3d[aid])
+        conf.SetAtomPosition(i, Point3D(x, y, z))
+    conf.Set3D(True)
+    cid = mol.AddConformer(conf, assignId=True)
+    for a in mol.GetAtoms():
+        a.SetChiralTag(CT.CHI_UNSPECIFIED)
+    Chem.AssignStereochemistryFrom3D(mol, confId=cid, replaceExistingTags=True)
+    mol.RemoveConformer(cid)
+
+
+def _aim(conv: convert.Conversion, mol: Chem.RWMol, wanted: dict[str, str], notes: list[dict]) -> None:
+    targets = {conv.index[a]: v for a, v in wanted.items() if a in conv.index and conv.drawn[conv.index[a]]}
+    for _ in range(4):
+        labels = _cip_labels(mol)
+        wrong = [i for i, v in targets.items() if labels.get(i) != v]
+        if not wrong:
+            return
+        for i in wrong:
+            atom = mol.GetAtomWithIdx(i)
+            atom.SetChiralTag(CT.CHI_TETRAHEDRAL_CCW if atom.GetChiralTag() == CT.CHI_TETRAHEDRAL_CW else CT.CHI_TETRAHEDRAL_CW)
+    labels = _cip_labels(mol)
+    left = [conv.owner[i] for i, v in targets.items() if labels.get(i) != v]
+    for i in [i for i, v in targets.items() if labels.get(i) != v]:
+        mol.GetAtomWithIdx(i).SetChiralTag(conv.mol.GetAtomWithIdx(i).GetChiralTag())
+    if left:
+        notes.append(warning("cip_unreachable", "These atoms cannot take the asked label (not a stereocentre, or the label depends on another centre).", left))
+
+
+def rewedge(frag: dict, expansions: dict | None = None, centres: list[str] | None = None, cip: dict[str, str] | None = None,
+            coords3d: dict | None = None) -> dict:
+    conv = perceive.prepare(frag, expansions)
+    mol = Chem.RWMol(conv.mol)
+    notes: list[dict] = []
+    if coords3d:
+        _from_3d(conv, mol, coords3d)
+    if cip:
+        _aim(conv, mol, {k: v for k, v in cip.items() if v in ("R", "S")}, notes)
+    chiral = {i for i in range(mol.GetNumAtoms()) if conv.drawn[i] and mol.GetAtomWithIdx(i).GetChiralTag() in TETRA}
+    chosen = {conv.owner[i] for i in chiral} if centres is None else {a for a in centres if a in conv.index} & {conv.owner[i] for i in chiral}
+    for b in mol.GetBonds():
+        if b.GetBondDir() in (BD.BEGINWEDGE, BD.BEGINDASH):
+            b.SetBondDir(BD.NONE)
+    try:
+        Chem.WedgeMolBonds(mol, mol.GetConformer())
+    except Exception as exc:
+        raise ValueError(f"wedges could not be placed: {exc}") from exc
+    bonds = frag.get("bonds") or {}
+    fid = frag["id"]
+    ops: list[dict] = []
+    changed: list[str] = []
+    after = {k: dict(v) for k, v in bonds.items()}
+    for b in mol.GetBonds():
+        bid = conv.bond_id(b.GetIdx())
+        if not bid or bid not in bonds:
+            continue
+        rec = bonds[bid]
+        old = rec.get("stereo") or "none"
+        if old in ("wavy", "either"):
+            continue
+        d = b.GetBondDir()
+        new = "wedge" if d == BD.BEGINWEDGE else "hash" if d == BD.BEGINDASH else "none"
+        begin = conv.owner[b.GetBeginAtomIdx()]
+        if new != "none" and begin not in chosen:
+            continue
+        if new == "none" and not (old in WEDGES and rec["a"] in chosen):
+            continue
+        if new != "none" and old in WEDGES and rec["a"] not in chosen:
+            continue
+        if new == "wedge" and old == "hollow":
+            new = "hollow"
+        flip = new != "none" and rec["a"] != begin
+        if new == old and not flip:
+            continue
+        if flip:
+            ops.append({"op": "set", "path": bond_path(fid, bid, "a"), "value": rec["b"]})
+            ops.append({"op": "set", "path": bond_path(fid, bid, "b"), "value": rec["a"]})
+            after[bid]["a"], after[bid]["b"] = rec["b"], rec["a"]
+        ops.append({"op": "set", "path": bond_path(fid, bid, "stereo"), **({"value": new} if new != "none" else {})})
+        after[bid]["stereo"] = new
+        changed.append(bid)
+    check = perceive.prepare({**frag, "bonds": after}, expansions)
+    off = [conv.owner[i] for i in chiral if conv.owner[i] in chosen and check.mol.GetAtomWithIdx(i).GetChiralTag() != mol.GetAtomWithIdx(i).GetChiralTag()]
+    if off:
+        notes.append(warning("wedge_mismatch", "The new wedges do not express the wanted configuration at these centres.", off))
+    labels = _cip_labels(check.mol)
+    return {
+        "tx": {"label": "Assign wedges", "ops": ops},
+        "changed": changed,
+        "cip": {conv.owner[i]: v for i, v in labels.items() if conv.drawn[i]},
+        "warnings": notes,
     }
