@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.9.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog, and from 0.9.0 Structure from Name, the Name section, Copy Name and pasting a name, the spectrum object kind with its data cache and page plot, atom links, the Spectrum editor, the spectrum and NMR prediction commands. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.10.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog, and from 0.9.0 Structure from Name, the Name section, Copy Name and pasting a name, the spectrum object kind with its data cache and page plot, atom links, the Spectrum editor, the spectrum and NMR prediction commands, and from 0.10.0 the 3D View panel over a lazily loaded 3Dmol.js, the model3d page object with its snapshots, measurements, surfaces with ESP, the Conformers and Dihedral Scan dialogs, the glTF writer, structure files in Open and Import, Extract Ligand and Export 3D Structure, and the stale-conformer rule mirrored in the client. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -61,6 +61,15 @@ src/canvas/render/          also spectrum.ts (the spectrum kind and plot specs),
 src/canvas/spectrum-links.ts  the atom and peak link store and its overlay layer (0.9.0)
 src/chem/spectrum-ops.ts    op builders for peaks, links, view and y mode (0.9.0)
 src/styles/                 also names.css, spectrum.css (0.9.0)
+src/engine/                 also three-api.ts (the only caller of the 3D routes), stale.ts (the stale-conformer rule) (0.10.0)
+src/ui/                     also view3d-lib.ts (lazy 3Dmol.js), view3d-viewer.ts, view3d-panel.ts (the 3D View),
+                            view3d-dialogs.ts, scan-plot.ts, structure3d-dialogs.ts (0.10.0)
+src/app/view3d-commands.ts  the 3D commands, Insert 3D View, structure files, Extract Ligand, exports (0.10.0)
+src/canvas/render/model3d.ts  the model3d page object (0.10.0)
+src/io/glb.ts               glTF 2.0 binary writer (0.10.0)
+src/chem/                   also elements3d.ts, geom3d.ts, conformer-mol.ts (0.10.0)
+src/types/3dmol.d.ts        the shorthand module for 3Dmol's ES build (0.10.0)
+src/styles/                 also view3d.css, imported by the panel so it loads with it (0.10.0)
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs, packaged.rs (0.7.0)
 src-tauri/                  tauri.conf.json, tauri.macos.conf.json (0.7.0), capabilities, Info.plist, entitlements.plist, flatpak/
 assets/                     formchem_mark.svg, icon_src/build.py, icon set
@@ -289,6 +298,29 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 219. Menus and the spectrum context menu · app/menus.ts, canvas/context.ts
 220. The dialog text rule stays off canvas text · styles/dialogs.css p.fc-text
 221. Stylesheets, icons and strings of 0.9.0 · styles/names.css, styles/spectrum.css, index.html, ui/icons.ts
+222. 3Dmol.js loads only when a 3D view opens · ui/view3d-lib.ts load3dmol, types/3dmol.d.ts
+223. One client for every 3D route · engine/three-api.ts threeApi, untilRev, methodLabel
+224. The viewer wraps 3Dmol and maps its camera · ui/view3d-viewer.ts Scene3dViewer, viewToCamera, cameraToView
+225. The molblock route first, a local molfile when it is missing · chem/conformer-mol.ts conformerMolblock
+226. The panel floats over the canvas and patches itself · ui/view3d-panel.ts View3dPanel, styles/view3d.css
+227. Display follows the source; waters stay hidden · ui/view3d-viewer.ts atomStyle
+228. Surfaces, and ESP that says what it is · ui/view3d-panel.ts setSurface, setEsp
+229. Measurements are computed from what is shown · chem/geom3d.ts, ui/view3d-panel.ts measureAtoms
+230. The Conformers and Dihedral Scan dialogs · ui/view3d-dialogs.ts, ui/scan-plot.ts ScanPlot
+231. model3d is a page object like an image · canvas/render/model3d.ts, canvas/tools
+232. A snapshot is written only after the person changes the view · ui/view3d-panel.ts model3dViewOps, WRITE_DELAY_MS
+233. The page keeps the old snapshot until the new one loads · canvas/render/model3d.ts snapshotHref, ui/view3d-panel.ts applyObject
+234. Spin respects reduced motion; the background follows the theme · ui/view3d-panel.ts, ui/view3d-viewer.ts
+235. FormChem writes glTF itself · io/glb.ts writeGlb, sceneMesh, chem/elements3d.ts
+236. PNG of the view, opaque or transparent · ui/view3d-panel.ts export, app/view3d-commands.ts exportView
+237. The 3D commands and menus · app/view3d-commands.ts, app/canvas.ts, app/commands-shell.ts, app/menus.ts
+238. Extract Ligand and Export 3D Structure · app/view3d-commands.ts, ui/structure3d-dialogs.ts
+239. Structure files in Open, Import and the 3D menu · app/documents.ts OPEN_EXTENSIONS, ui/home.ts STRUCTURE_ACCEPT
+240. The window applies the stale-conformer rule to its own edits · engine/stale.ts, engine/client.ts commit, confirm
+241. Copy, paste and Duplicate carry conformers and 3D objects · app/clip-data.ts
+242. Picture exports wait for 3D snapshots · app/picture.ts
+243. 3D strings go to t() as whole sentences · ui/view3d-panel.ts, i18n/keys/part14.json
+244. 3dmol is the one new dependency · package.json, package-lock.json
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -1174,6 +1206,98 @@ Edit gains Copy Name after Copy As; Insert gains Structure from Name after Struc
 
 names.css (after templates.css) and spectrum.css (after stoich.css) use tokens only. Four icons were added, `spectrum`, `peakPick`, `integral` and `boxZoom`; the rest (hand, add, zoomFit, fitView, download, link, unlink, delete, close) existed. New window strings are listed per file in the integration notes for the keys; the axis titles, "Predicted", "Loading spectrum" and "Spectrum unavailable:" are drawn into the drawing and, like other drawing labels, are not translated. The engine's NMR and spectra warning and error texts are English sources passed through `t()`.
 
+## 222. 3Dmol.js loads only when a 3D view opens · _v0.10.0 (ui/view3d-lib.ts load3dmol, webglAvailable, Lib3d, Viewer3d, Model3d, Atom3d; types/3dmol.d.ts)
+
+The startup budget does not allow 581 kB of viewer for people who never open 3D. `load3dmol` imports `3dmol/build/3Dmol.es6-min.js` dynamically, so Vite gives it its own chunk, and the panel with its stylesheet is a second lazy chunk; the startup chunk grew by about 26 kB (the commands, `three-api.ts`, the model3d renderer). The package ships types for its main entry, not for the ES path, so `types/3dmol.d.ts` declares that path as a shorthand module and `view3d-lib.ts` casts it to a small typed interface of what FormChem calls; tsc passes with and without the package installed. `webglAvailable` is checked before loading, and the panel says "3D needs WebGL" instead of failing. Vite warns about a direct `eval` inside 3Dmol (its string callbacks, which FormChem never passes); `csp` is null in tauri.conf.json, so nothing breaks.
+
+## 223. One client for every 3D route · _v0.10.0 (engine/three-api.ts threeApi, untilRev, methodLabel, FORCE_FIELDS, BuildAnswer, ConformersAnswer, MinimiseAnswer, ScanAnswer, ChargesAnswer, MolblockAnswer, StructureSummary, OpenAnswer, LigandAnswer, FileAnswer)
+
+As with names, NMR and spectra, one module calls the engine's 3D routes (build, conformers, active, minimise, scan, measure, charges, molblock, structure, parse, open, extract-ligand, the file export and media text), with typed answers. The engine commits its own transaction and answers with `rev`; `untilRev(client, rev)` waits until that revision reaches the window's mirror over the live channel (4 s at most), so the panel redraws from the document, never from the answer, and an undo right after a build undoes the build. `methodLabel` joins method and engine version for every number the panel shows.
+
+## 224. The viewer wraps 3Dmol and maps its camera · _v0.10.0 (ui/view3d-viewer.ts Scene3dViewer, Source3d, BlockRef, Surface3d, Mark3d, Camera3d, ViewerHooks, viewToCamera, cameraToView)
+
+`Scene3dViewer` is the only code that touches 3Dmol: models from a molblock (with the atom map) or from PDB and mmCIF text (3Dmol's own `pdb` and `mcif` parsers for display), styles, surfaces, labels, picking by atom index, PNG capture and the scene for glTF. FORMAT.md asks for the camera as a 4 by 4 matrix plus zoom. 3Dmol's view is `[p.x, p.y, p.z, rz, q.x, q.y, q.z, q.w]` (model translation, camera distance, rotation quaternion), so `camera.matrix` is R(q) times T(p) in column order and `camera.zoom` is `rz`, the camera distance in ångström (larger is further, not a scale factor). The round trip is lossless; the integration wrote that meaning into FORMAT.md.
+
+## 225. The molblock route first, a local molfile when it is missing · _v0.10.0 (chem/conformer-mol.ts conformerMolblock, activeConformer, LocalBlock; engine/three-api.ts molblock)
+
+The panel shows a structure from `GET .../3d/molblock?format=mol` with its atom map. When the route answers 404 or 405 or the network fails, `conformerMolblock` writes the same V2000 block from document.json (atom ids identical, hydrogens `a1:h0`), so a drawing opened by an older engine or a disconnected window still shows its stored conformers. Picking the shown conformer uses `POST .../3d/active` and falls back to a local `set` commit the same way.
+
+## 226. The panel floats over the canvas and patches itself · _v0.10.0 (ui/view3d-panel.ts View3dPanel, view3dPanel, isView3dOpen, View3dHost, View3dTarget, markup, open, close, bind, followSelection, queueSync, paintControls, paintConformers, paintMarks; styles/view3d.css)
+
+The panel renders into `#overlay-root` at `--z-companion`, with a draggable header and CSS resize, so it sits over the drawing without taking canvas width (the Spectrum editor docks instead, because it works on the page's own plot). The markup is built once; selection changes rebind the viewer and patch the controls, the conformer list (keyed rows) and the measurement list, and the stage reserves its size so loading the viewer never moves the panel. With nothing to show it says why ("No 3D coordinates yet: Build 3D makes a conformer from the drawing."). It follows the selection unless bound to a model3d object; double-clicking one binds to it. The status line names the method and version after each run.
+
+## 227. Display follows the source; waters stay hidden · _v0.10.0 (ui/view3d-viewer.ts atomStyle; ui/view3d-panel.ts setDisplay, DISPLAYS)
+
+PDB and mmCIF models default to cartoon for the polymer, with ligands (hetero residues that are not water) as ball and stick with green carbons, so the ligand stands out from the protein; waters (HOH, WAT, DOD, H2O, TIP, TIP3, SOL) are hidden in every style and left out of glTF, because a few hundred red dots hide the binding site. Cartoon is disabled for a small molecule, which has no backbone to draw. Element colours come from `elements3d.ts`, shared with the glTF writer.
+
+## 228. Surfaces, and ESP that says what it is · _v0.10.0 (ui/view3d-panel.ts setSurface, setEsp, SURFACES, SURFACE_OPACITY; engine/three-api.ts charges)
+
+Van der Waals, solvent accessible and solvent excluded surfaces are 3Dmol's, at 0.72 opacity. ESP asks the engine for Gasteiger charges, maps them onto the block atoms (hydrogens from `h`), and colours the surface red (negative) to blue (positive) symmetric about zero; the legend names the route's label ("approximate, from empirical charges"), the method, the engine version and the range. ESP is off for PDB and mmCIF sources, because the charges route takes fragments. In the ES build `$3Dmol.SurfaceWorker` is undefined, so surfaces are computed on the main thread: instant for small molecules, a pause on a large protein.
+
+## 229. Measurements are computed from what is shown · _v0.10.0 (chem/geom3d.ts distance, angle, dihedral, measure, formatMeasure, kindFor, MEASURE_ATOMS; ui/view3d-panel.ts pick, measureAtoms, marksNow, removeMark, setMeasure)
+
+Picking atoms measures in the window with the engine's formulas (distance 3 decimals, angle and IUPAC-signed dihedral 1 decimal), so no round trip is needed and the numbers match `measure_3d`. Atoms are stored by block id (fragment atom id, `a1:h0`) or PDB serial as a string, as FORMAT.md says. On a bound model3d the measurements persist as its `labels`; on an unbound fragment they live in the panel for the session, because a fragment has no place for them in the format.
+
+## 230. The Conformers and Dihedral Scan dialogs · _v0.10.0 (ui/view3d-dialogs.ts askConformers, openScan, scanKeepsConformers, ScanHost, ConformerAsk, ScanAsk; ui/scan-plot.ts ScanPlot)
+
+Conformers asks for the count, the energy window and the force field, with a note that the ensemble is ETKDG with RMSD pruning. Dihedral Scan uses the four picked atoms, else the last dihedral measurement, and takes from, to and step; "Keep each point as a conformer (one undo step)" sends `store: true`, and then clicking a plot point shows that conformer. `ScanPlot` is a keyed SVG: axes, the curve and the minimum marker are patched in place as points arrive, so the plot never blinks between runs.
+
+## 231. model3d is a page object like an image · _v0.10.0 (canvas/render/model3d.ts model3dKind, model3dView, model3dDeps, placeholder; canvas/render/objects.ts; canvas/tools/transform.ts, scale.ts, common.ts, handles.ts)
+
+On the page a model3d is its snapshot PNG, drawn as an `image` (class `fc-model3d-snapshot`), or a dashed box with a cube and "3D" while it has none. It moves, resizes and scales with the image code paths (corner handles, the scale tool), which is why the four tool files changed by a line or two each. The dark page "undarks" it as it does pictures, so the 3D colours read the same in both.
+
+## 232. A snapshot is written only after the person changes the view · _v0.10.0 (ui/view3d-panel.ts viewChanged, scheduleWrite, flushWrite, model3dViewOps, ViewState, WRITE_DELAY_MS)
+
+Write-back happens after the person turns or zooms the viewer (pointer or wheel on it), changes the display, surface or measurements, or when a bound object has no snapshot yet; never on a programmatic redraw, and never while spinning (stopping the spin writes once). After 700 ms of quiet the panel captures a transparent PNG trimmed to the drawn pixels with 6 percent padding, uploads it through `POST .../media`, preloads it, and commits one transaction setting `media[id]`, `snapshot`, `camera`, `display`, `surface` and `labels`, removing the previous snapshot's media entry unless another object uses it. `coalesce: model3d-view:<id>` folds a burst of turns into one undo step. Exports, print and thumbnails then need no 3D renderer.
+
+## 233. The page keeps the old snapshot until the new one loads · _v0.10.0 (canvas/render/model3d.ts snapshotHref, shown; ui/view3d-panel.ts applyObject)
+
+`snapshotHref` remembers the last href shown per object, and while the new media is still loading the old one stays, so the page never shows the placeholder between two pictures. At integration a menu style command reopened the panel and its queued sync re-applied the stored `display` before the write-back, so the written snapshot kept the old style; `applyObject` now leaves display and surface alone while a write is pending or running. The integration's MutationObserver then saw the one image's href change twice, straight from the old media URL to the new one, with no placeholder, no removed image and no empty href.
+
+## 234. Spin respects reduced motion; the background follows the theme · _v0.10.0 (ui/view3d-panel.ts setSpin, REDUCED; ui/view3d-viewer.ts)
+
+Spin is disabled with a title that says why when `prefers-reduced-motion: reduce`, and turning reduced motion on stops a running spin. The viewer's background is the panel stage's computed colour (the theme surface), updated by a MutationObserver on the root element when the theme changes. Computed colours from `color-mix` arrive as `color(srgb r g b)` with channels from 0 to 1, which the parser handles alongside `rgb()`.
+
+## 235. FormChem writes glTF itself · _v0.10.0 (io/glb.ts writeGlb, sceneMesh, srgbToLinear, Scene3d, SceneAtom, SceneBond, GlbOptions; chem/elements3d.ts colour3d, rgb3d, vdwRadius, ELEMENT_COLOURS_3D)
+
+3Dmol has no glTF export, and a converter library would be a dependency for 215 lines. `writeGlb` builds one mesh with one primitive (POSITION, NORMAL, COLOR_0 as linear float RGB from the sRGB palette, uint32 indices), an unlit-looking PBR material (metallic 0, roughness 0.55), centred on the atom centroid, 1 Å = 1 cm (scale 0.01 m), which suits slides and 3D printing. Radii follow the display (space filling: van der Waals; ball and stick: 0.24 of van der Waals and 0.1 bonds; stick 0.14; wire 0.05); double and triple bonds are thinner parallel cylinders in the plane of a neighbour. Surfaces and cartoons are not exported. The file passed the Khronos glTF Validator with 0 errors and 0 warnings.
+
+## 236. PNG of the view, opaque or transparent · _v0.10.0 (ui/view3d-panel.ts png, scene, title, toggleMenu; app/view3d-commands.ts exportView)
+
+Export the 3D View offers PNG, PNG with a transparent background, and glTF; the PNG is the viewer's canvas at its on-screen size. Files go through the shared `saveFile` (desktop save dialog or browser download), named after the structure.
+
+## 237. The 3D commands and menus · _v0.10.0 (app/view3d-commands.ts registerView3dCommands, VIEW3D_COMMAND_IDS, VIEW3D_MENU, show, insertView, openStructure; app/canvas.ts; app/commands-shell.ts; app/menus.ts DISPLAY_3D, SURFACE_3D)
+
+22 commands in group 3D: `view-3d` (`Mod+3`, checked while open), `insert-3d-view`, `open-3d-structure`, `extract-ligand`, `build-3d`, `minimize-3d`, `conformers` (params `n`, `window`, `method`; no params opens the dialog), `dihedral-scan`, `measure-3d` (param `atoms`), five `style-` and five `surface-` commands, `export-3d-png` (param `transparent`), `export-gltf` and `export-3d-file`. The four reserved placeholders (`view-3d`, `build-3d`, `minimize-3d`, `conformers`) were deleted from commands-shell.ts, since the shell registers after the canvas and a duplicate id throws; `registerView3dCommands` also unregisters a placeholder it finds, for the other order. Engine3d's proposed `scan-3d`, `open-3d-file` and `export-3d` were not used: `dihedral-scan`, `open-3d-structure` and `export-3d-file` cover them. The 3D menu holds them all with Display and Surface submenus; Insert gains Insert 3D View and 3D Structure File..., File > Export gains Export 3D Structure....
+
+## 238. Extract Ligand and Export 3D Structure · _v0.10.0 (app/view3d-commands.ts extractLigand, exportFile, fileModel, FILE_MIME, FILE_KIND; ui/structure3d-dialogs.ts askFile3d, askLigand, File3dAsk)
+
+Extract Ligand works on the selected model3d, else the one the panel is bound to, and only on PDB or mmCIF sources. Without a `ligand` param it reads `GET .../3d/structure`: one ligand is taken at once, several open the Ligand dialog with `focus.residue` preselected. The fragment lands right of the model (x + w + 24 pt) and is selected; the toast gives the SMILES and "bond orders inferred" when the engine perceived them. Export 3D Structure uses the molblock route with `as=json`, so the text goes through `saveFile` like every other export; without `format` it opens a dialog (SDF preselected with several conformers, with Every conformer for SD records, PDB models and XYZ frames). A selected structure wins over the panel's PDB model; a selected PDB or mmCIF model saves its original bytes.
+
+## 239. Structure files in Open, Import and the 3D menu · _v0.10.0 (app/documents.ts OPEN_EXTENSIONS; ui/home.ts STRUCTURE_ACCEPT; app/view3d-commands.ts openStructure)
+
+`.pdb`, `.ent`, `.cif` and `.mmcif` joined the Open dialogs and Home's accept list; the engine decides what a file becomes. 3D Structure File... asks for a PDB, mmCIF, SDF or MOL file and sends it to `POST .../3d/open` with `place`, then shows it in the panel. Import of a PDB inserts through the clipboard path with the bytes as a data URI, which needed the media route to take structure files (backend log). The desktop file associations (tauri.conf.json) were left alone: bundle config.
+
+## 240. The window applies the stale-conformer rule to its own edits · _v0.10.0 (engine/stale.ts graphSignature, watchConformers, staleConformerOps, isConformerDrop; engine/client.ts commit, confirm)
+
+The engine appends conformer drops to transactions that change a graph, but `confirm()` applied the window's own ops on the echo, so the mirror kept stale conformers until a resync. Two fixes, both in: `stale.ts` mirrors `three_d/stale.py` field for field, and `client.commit` appends the `conformers` and `conformer` unsets to the window's own transaction before sending, so the engine trusts it and both sides agree at once; and `confirm()` takes the engine's echoed transaction and applies a trailing tail of conformer drops it did not send (only when every extra op is such a drop), emitting a rebase so the canvas and the panel see it. Add Explicit Hydrogens after a build sends one live frame with the unsets; Undo restores the conformers and the panel shows the model again.
+
+## 241. Copy, paste and Duplicate carry conformers and 3D objects · _v0.10.0 (app/clip-data.ts extractClip, pastePlan)
+
+Paste and Duplicate give atoms new ids, so a conformer's `coords`, `h`, `expanded` and `scan` atoms are re-keyed to the new ids, and a model3d bound to a copied fragment is bound to the copy. A model3d over a PDB file carries its media, so it pastes into another drawing with its file.
+
+## 242. Picture exports wait for 3D snapshots · _v0.10.0 (app/picture.ts)
+
+The export preload, which waited for image media, now also waits for each model3d's `snapshot`, so a PNG, SVG or PDF of a page with a 3D object never has an empty frame.
+
+## 243. 3D strings go to t() as whole sentences · _v0.10.0 (ui/view3d-panel.ts, ui/view3d-dialogs.ts, ui/scan-plot.ts, ui/structure3d-dialogs.ts, app/view3d-commands.ts; i18n/keys/part14.json)
+
+The keying step turned status lines and hints built from pieces (`Picked`, `Click`, `of`, `red`, `to blue`, `Extracted`) into whole templates passed to `t()` (`Picked {0} / {1}: {2}`, `ESP ({0}): {1}, red {2} e to blue +{3} e`, `Distance {0}: {1}`, `{0} conformers kept of {1}`, `Extracted {0}: {1} (bond orders inferred)`), wrote the five style descriptions out instead of lower-casing the label, and passes every engine warning through `t()` before joining a status line with ` · `, so a pattern key with a leading `{0}` cannot swallow untranslated parts. part14 holds 142 window strings, part15 66 engine texts. No new icons: `model3d`, `magic`, `layers`, `chartLine`, `orbit`, `ruler`, `search`, `fitView` and `download` existed.
+
+## 244. 3dmol is the one new dependency · _v0.10.0 (package.json, package-lock.json)
+
+`3dmol` 3.0.0 (BSD-3-Clause) with `pako` 2.2.0 and 1.0.11 (MIT AND Zlib), `upng-js` 2.1.0, `iobuffer` 5.4.0 and `netcdfjs` 3.0.0 (MIT); only `build/3Dmol.es6-min.js` ships (581 kB, 170 kB gzip). Its engines field asks for Node 24 and npm prints EBADENGINE on Node 22, a warning only. 2.5.5 was the fallback and was not needed. Installing in a worktree replaced the shared `node_modules` symlink with a real folder; the integration copied the five new packages into the shared tree, removed the folder and restored the link, so `npm ci` after merging the lock gives the same tree.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
@@ -1197,3 +1321,7 @@ The desktop window was not run: the chip in the macOS overlay title bar, a `rend
 ## Not verified at 0.9.0
 
 The desktop window was not run: the Tauri file dialog of Insert > Spectrum from File and of File > Open with the spectrum filter, the native menus with Copy Name, Structure from Name, the predict commands and the Spectrum submenu, the export-spectrum download in WKWebView, and pasting a name from the system clipboard there. Copy as picture of a spectrum and Export Spectrum as a browser download were not exercised; multiplet labels were seen only on predicted spectra. The new strings were checked in English only; the translations land separately. Windows WebView2 and Firefox were not run. Entries 201 to 221 were exercised in the built window served by the engine in headless Chromium under 4x CPU throttling (ten names drawn and their InChIKeys compared, the Name section and Copy Name round trip, a pasted name, two IR files opened, predicted 1H and 13C of ethyl acetate with hover links both ways, a structure edit and Refresh, the y-mode toggle, the editor's zoom, peaks, integrals and links), with no console errors and a MutationObserver showing no live container rebuilt.
+
+## Not verified at 0.10.0
+
+The desktop window was not run: the save dialogs of Export 3D View as PNG and glTF and Export 3D Structure (only the browser download ran), WebGL in WKWebView and WebKitGTK, the native 3D menu, and Open of `.pdb` and `.cif` from the Finder (the file associations do not list them). WebGL ran only as Chromium's SwiftShader software renderer, so speed on a real GPU and driver quirks are unknown. mmCIF was not opened in the panel (3Dmol's `mcif` parser); large proteins (main-thread surfaces, cartoon of thousands of residues) were not timed; undo of a coalesced snapshot write while the panel is open was reasoned about, not exercised (the panel re-applies the object's camera only when the person has not moved the view). The new strings were checked in English, with a lookup check of 68 rendered samples against the keys; the translations land separately. Windows WebView2 and Firefox were not run. Entries 222 to 244 were exercised in the built window served by the engine in headless Chromium with SwiftShader WebGL under 4x CPU throttling (ethanol build, minimise and the C-O measurement, butanol conformers, the butane scan, the three surfaces and ESP, PNG and glTF exports, Insert 3D View with restyling and turning, a PDB through Import and through 3D Structure File..., Extract Ligand, Export 3D Structure, a 3D SD file, the stale rule with undo, light theme and reduced motion), with only SwiftShader driver messages in the console.
