@@ -5,23 +5,47 @@ from rdkit import Chem
 from app.services.chem import ids, mass, perceive, warning
 
 PT = Chem.GetPeriodicTable()
+E = mass.ELECTRON_MASS
 PROTON = 1.007276466812
-SODIUM_ION = 22.98976928 - mass.ELECTRON_MASS
 FINE = 1e-3
 KEEP = 1e-7
-THRESHOLD = 0.1
-MERGE = 0.01
+THRESHOLD = 0.01
+UNIT = "unit"
+UNIT_WIDTH = 0.5
+MIN_POWER = 100.0
+MAX_POWER = 10_000_000.0
 MAX_ATOMS = 20000
 
 Peaks = list[tuple[float, float]]
 
-ADDUCTS = (("[M+H]+", PROTON, 1), ("[M+Na]+", SODIUM_ION, 1), ("[M-H]-", -PROTON, -1))
+
+def _mono(*parts: tuple[int, int]) -> float:
+    return sum(PT.GetMostCommonIsotopeMass(z) * n for z, n in parts)
 
 
-def _merge(peaks: Peaks, width: float) -> Peaks:
+ADDUCTS = (
+    ("[M+H]+", PROTON, 1),
+    ("[M+Na]+", _mono((11, 1)) - E, 1),
+    ("[M+K]+", _mono((19, 1)) - E, 1),
+    ("[M+NH4]+", _mono((7, 1), (1, 4)) - E, 1),
+    ("[M-H]-", -PROTON, -1),
+    ("[M+Cl]-", _mono((17, 1)) + E, -1),
+    ("[M+HCOO]-", _mono((6, 1), (1, 1), (8, 2)) + E, -1),
+)
+
+
+def resolution_of(value) -> str | float:
+    if value is None or value == UNIT:
+        return UNIT
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not MIN_POWER <= value <= MAX_POWER:
+        raise ValueError(f"resolution must be \"unit\" or a resolving power from {MIN_POWER:.0f} to {MAX_POWER:.0f}")
+    return float(value)
+
+
+def _merge(peaks: Peaks, width: float, power: float | None = None) -> Peaks:
     out: Peaks = []
     for m, p in sorted(peaks):
-        if out and m - out[-1][0] <= width:
+        if out and m - out[-1][0] <= (out[-1][0] / power if power else width):
             m0, p0 = out[-1]
             total = p0 + p
             out[-1] = ((m0 * p0 + m * p) / total, total)
@@ -57,9 +81,15 @@ def _element(z: int, iso: int) -> Peaks:
     return [(m, p) for _, m, p in mass.isotopes(z)]
 
 
-def from_counts(counts: dict[tuple[int, int], int], charge: int = 0, threshold: float = THRESHOLD, merge: float = MERGE) -> dict:
+def _method(resolution: str | float, threshold: float) -> str:
+    merged = "peaks of one nominal mass merged (unit resolution)" if resolution == UNIT else f"peaks closer than m/{resolution:.0f} merged (resolving power {resolution:.0f})"
+    return f"convolution of RDKit isotope masses and abundances; {merged}; peaks under {threshold:g} % of the base peak dropped"
+
+
+def from_counts(counts: dict[tuple[int, int], int], charge: int = 0, threshold: float = THRESHOLD, resolution: str | float = UNIT) -> dict:
     if sum(counts.values()) > MAX_ATOMS:
         raise ValueError(f"the isotope pattern is limited to {MAX_ATOMS} atoms")
+    resolution = resolution_of(resolution)
     dist: Peaks = [(0.0, 1.0)]
     for (z, iso), n in sorted(counts.items()):
         if n > 0:
@@ -67,7 +97,7 @@ def from_counts(counts: dict[tuple[int, int], int], charge: int = 0, threshold: 
     total = sum(p for _, p in dist)
     shift = charge * mass.ELECTRON_MASS
     average = sum(m * p for m, p in dist) / total - shift if counts else 0.0
-    merged = _merge(dist, merge)
+    merged = _merge(dist, UNIT_WIDTH) if resolution == UNIT else _merge(dist, 0.0, resolution)
     top = max(p for _, p in merged)
     z_abs = abs(charge) or 1
     peaks = []
@@ -92,17 +122,17 @@ def from_counts(counts: dict[tuple[int, int], int], charge: int = 0, threshold: 
         "peaks": peaks,
         "adducts": adducts,
         "threshold": threshold,
-        "merge": merge,
-        "method": "convolution of RDKit isotope masses and abundances; peaks within 0.01 Da merged, peaks under 0.1 % of the base peak dropped",
+        "resolution": resolution,
+        "method": _method(resolution, threshold),
     }
 
 
-def pattern(frag: dict, expansions: dict | None = None, threshold: float = THRESHOLD, merge: float = MERGE) -> dict:
+def pattern(frag: dict, expansions: dict | None = None, threshold: float = THRESHOLD, resolution: str | float = UNIT) -> dict:
     conv = perceive.prepare(frag, expansions)
     counts, labels, charge = ids.formula_counts(conv.mol)
     if not counts:
         raise ValueError("the structure has no atoms with an element")
-    out = from_counts(counts, charge, threshold, merge)
+    out = from_counts(counts, charge, threshold, resolution)
     notes = []
     excluded = sorted({conv.owner[a.GetIdx()] for a in conv.mol.GetAtoms() if a.GetAtomicNum() == 0})
     if excluded or labels:
