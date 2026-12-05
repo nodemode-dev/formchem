@@ -76,7 +76,7 @@ export function a11yCommandDefs(deps: A11yCommandDeps): CommandDef[] {
       run: () => a11y.focusStructure(),
     },
     {
-      id: 'a11y-describe', label: () => t('Describe Structure'), group: 'View', keys: ['Alt+Mod+D'], when, enabled: open,
+      id: 'a11y-describe', label: () => t('Describe Structure'), group: 'View', keys: ['Alt+Mod+S'], when, enabled: open,
       description: 'Speaks and shows a summary of the selected structures, or of the whole page: formula, name, ring systems, functional groups, stereocentres and charge.',
       run: () => describeStructure(a11y),
     },
