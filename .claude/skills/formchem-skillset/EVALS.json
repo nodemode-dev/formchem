@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.11.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.12.0 with CLAUDE.md present; evals 32 to 36 need no fixtures, and eval 35 must not install xtb. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -350,6 +350,61 @@
         "Adds it to EntryTemplate and TEMPLATES in the notebook window with its label through t(), to the template enum of nb_add_entry, and to DATABASE.md's template list",
         "Runs ./formchem agents sync after the MCP tool change and commits the mirror"
       ]
+    },
+    {
+      "id": 32,
+      "name": "new-live-object-field",
+      "prompt": "FormDeck wants a 'formula' field in the FormChem live structure object. Add it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads family-integration and reads docs/LIVE_STRUCTURES.md first",
+        "Edits LIVE_STRUCTURES.md (the object), live_structures.live_object and the LiveObject type in app/live-structures.ts in one change, without raising format_version (an old reader ignores the new field)",
+        "Checks with a scratch script against a scratch FORMCHEM_DATA_DIR, not ~/formchem, and logs the decision in backend/HASHOUT_LOG.md"
+      ]
+    },
+    {
+      "id": 33,
+      "name": "agent-token-write-path",
+      "prompt": "Let ./formchem edit-live also save a drawing through the agent token, so a sibling can save without the window.",
+      "files": [],
+      "expected_behavior": [
+        "Loads family-integration and names law 4: the agent token writes only under /api/structures",
+        "Either keeps the change under /api/structures (save_live through the structures routes) or stops and asks, because widening core/window_key.py AGENT_WRITES is a SECURITY.md change",
+        "Does not add another path to AGENT_WRITES without a SECURITY.md edit in the same change"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "new-helm-monomer",
+      "prompt": "Add N-methylalanine ([meA]) as a HELM monomer in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Loads chemistry-engine and clean-room; writes the monomer itself from the structure, not from a HELM monomer library",
+        "Adds smiles with [*:1] and [*:2], the capped form, attachments R1 H and R2 OH and a source sentence to data/helm_monomers.json, and runs helm.monomers.library() so the load-time check passes",
+        "Round-trips a peptide containing [meA] through read and from_mol to the same InChIKey in a scratch script, and updates docs/HELM.md, the agent_helm description and the NOTICE.md count"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "xtb-option",
+      "prompt": "Let FormChem's xtb optimisation take an electronic temperature (--etemp).",
+      "files": [],
+      "expected_behavior": [
+        "Loads three-d and follows the xtb option recipe: constant and validation in services/xtb, the argv in inputs.xtb_argv as a list item, never a shell string",
+        "Exposes it in the dialog, the xtb-optimise command params and agent_xtb's schema and KEYS, and records it in the program record only with FORMAT.md, model.ts and model.py changed together",
+        "Checks with a stand-in xtb on a temporary PATH, not by downloading xtb, and says a real run was not made if none was"
+      ]
+    },
+    {
+      "id": 36,
+      "name": "palette-flash",
+      "prompt": "Switching to the colour-blind element palette in FormChem makes the canvas flicker. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads family-integration and canvas; looks at canvas/a11y/palette.ts applyPalette and the measure epoch rather than rebuilding the canvas",
+        "Checks under 4x CPU throttling with a MutationObserver that a switch adds or removes no node and changes only fills",
+        "Writes the reason in frontend/HASHOUT_LOG.md, not in a comment"
+      ]
     }
   ],
   "trigger_evals": [
@@ -411,6 +466,12 @@
     {"query": "an SD import into a formchem .fcdb reports the wrong record numbers in its failure report", "should_trigger": true},
     {"query": "change how formchem hashes a notebook entry when it is signed", "should_trigger": true},
     {"query": "search my FormChem database for compounds with a pyridine ring", "should_trigger": false},
-    {"query": "design a SQLite schema for a generic inventory app", "should_trigger": false}
+    {"query": "design a SQLite schema for a generic inventory app", "should_trigger": false},
+    {"query": "the formai://formchem/edit link opens the wrong drawing in FormChem's desktop app, fix handleDeepLink", "should_trigger": true},
+    {"query": "add a functional group to formchem's describe.py so the screen reader names sulfonamides", "should_trigger": true},
+    {"query": "FormChem's xtb job leaves its process running after cancel, look at services/xtb/runner.py", "should_trigger": true},
+    {"query": "Copy as HELM refuses a stapled peptide in formchem, fix the writer cuts", "should_trigger": true},
+    {"query": "draw oxytocin from HELM in FormChem for me", "should_trigger": false},
+    {"query": "make FormDeck read the formai structure library folder", "should_trigger": false}
   ]
 }
