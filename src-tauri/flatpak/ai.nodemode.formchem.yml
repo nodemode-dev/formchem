@@ -28,4 +28,6 @@ modules:
       - install -Dm644 usr/share/icons/hicolor/32x32/apps/formchem.png /app/share/icons/hicolor/32x32/apps/ai.nodemode.formchem.png
       - install -Dm644 usr/share/icons/hicolor/128x128/apps/formchem.png /app/share/icons/hicolor/128x128/apps/ai.nodemode.formchem.png
       - install -Dm644 usr/share/icons/hicolor/256x256@2/apps/formchem.png /app/share/icons/hicolor/256x256/apps/ai.nodemode.formchem.png
+      - install -Dm644 usr/share/mime/packages/ai.nodemode.formchem.xml /app/share/mime/packages/ai.nodemode.formchem.xml
+      - for n in 16 32 48 64 128 256 512; do for t in document database; do install -Dm644 usr/share/icons/hicolor/${n}x${n}/mimetypes/ai.nodemode.formchem.$t.png /app/share/icons/hicolor/${n}x${n}/mimetypes/ai.nodemode.formchem.$t.png; done; done
       - install -Dm644 ai.nodemode.formchem.metainfo.xml /app/share/metainfo/ai.nodemode.formchem.metainfo.xml
