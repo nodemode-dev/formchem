@@ -15,24 +15,24 @@ type Item =
   | { key: string; kind: 'folder'; path: string; name: string; depth: number; open: boolean; size: number }
   | { key: string; kind: 'query'; q: SavedQuery; depth: number };
 
-const OPEN_KEY = 'formchem.dbQueryFolders';
+const SHUT_KEY = 'formchem.dbQueryFoldersShut';
 
-function openFolders(): Set<string> {
-  try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]') as string[]); } catch { return new Set(); }
+function shutFolders(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(SHUT_KEY) ?? '[]') as string[]); } catch { return new Set(); }
 }
 
-function keepOpen(s: Set<string>): void {
-  try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch { return; }
+function keepShut(s: Set<string>): void {
+  try { localStorage.setItem(SHUT_KEY, JSON.stringify([...s])); } catch { return; }
 }
 
-export function flatten(list: SavedQuery[], open: Set<string>): Item[] {
+export function flatten(list: SavedQuery[], shut: Set<string>): Item[] {
   const folders = foldersOf(list);
   const out: Item[] = [];
   const byName = (a: SavedQuery, b: SavedQuery): number => a.name.localeCompare(b.name);
   const walk = (parent: string, depth: number): void => {
     const kids = folders.filter((f) => (parent ? f.startsWith(`${parent}/`) : true) && f.split('/').length === depth + 1);
     for (const f of kids) {
-      const isOpen = open.has(f);
+      const isOpen = !shut.has(f);
       const size = list.filter((s) => s.folder === f || s.folder.startsWith(`${f}/`)).length;
       out.push({ key: `f:${f}`, kind: 'folder', path: f, name: f.split('/').pop() ?? f, depth, open: isOpen, size });
       if (isOpen) walk(f, depth + 1);
@@ -60,7 +60,7 @@ export function mountQueries(host: HTMLElement, ctx: DbContext): DbPane {
 
   let info: Info | null = null;
   let list: SavedQuery[] = [];
-  const open = openFolders();
+  const shut = shutFolders();
   let seq = 0;
   let timer = 0;
 
@@ -93,7 +93,7 @@ export function mountQueries(host: HTMLElement, ctx: DbContext): DbPane {
   };
 
   const render = (): void => {
-    patchList(rows, flatten(list, open), { key: (i) => i.key, create, update });
+    patchList(rows, flatten(list, shut), { key: (i) => i.key, create, update });
     setHidden(empty, list.length > 0 || !info);
     if (!rows.querySelector('[tabindex="0"]')) rows.firstElementChild?.setAttribute('tabindex', '0');
   };
@@ -138,8 +138,8 @@ export function mountQueries(host: HTMLElement, ctx: DbContext): DbPane {
         if (next !== null && cleanFolder(next) !== s.folder) {
           const folder = cleanFolder(next);
           await databaseApi.updateQuery(db, s.id, { folder });
-          for (const part of folder.split('/').map((_, i, a) => a.slice(0, i + 1).join('/'))) if (part) open.add(part);
-          keepOpen(open);
+          for (const part of folder.split('/').map((_, i, a) => a.slice(0, i + 1).join('/'))) shut.delete(part);
+          keepShut(shut);
         }
       } else if (name === 'delete') {
         if (!(await confirmAction(t('Delete Query'), t(`Delete the saved query "${s.name}"?`), t('Delete'), true))) return;
@@ -151,11 +151,11 @@ export function mountQueries(host: HTMLElement, ctx: DbContext): DbPane {
     }
   };
 
-  const itemOf = (row: HTMLElement): Item | undefined => flatten(list, open).find((i) => i.key === row.dataset.key);
+  const itemOf = (row: HTMLElement): Item | undefined => flatten(list, shut).find((i) => i.key === row.dataset.key);
   const toggle = (path: string, to?: boolean): void => {
-    const on = to ?? !open.has(path);
-    if (on) open.add(path); else open.delete(path);
-    keepOpen(open);
+    const on = to ?? shut.has(path);
+    if (on) shut.delete(path); else shut.add(path);
+    keepShut(shut);
     render();
   };
 
