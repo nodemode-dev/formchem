@@ -11,6 +11,7 @@ from rdkit.Chem import rdDepictor
 
 from app.services.chem import io as chemio
 from app.services.chem import records as chemrecords
+from app.services.chem import stream
 from app.services.database import fields as fieldsmod
 from app.services.database import info, jobs, records, schema, store
 from app.services.database.store import DatabaseError
@@ -163,6 +164,8 @@ def _table_items(path: Path, fmt: str) -> Iterator[Item]:
                 yield Item(n, None, "", data, "not a readable InChI")
                 continue
             yield Item(n, {"molfile": _molblock_of(chemio.amide_form(mol))}, "", data)
+        elif Chem.MolFromSmiles(text) is None:
+            yield Item(n, None, "", data, stream.explain(lambda: Chem.MolFromSmiles(text)) or "not a valid SMILES")
         else:
             yield Item(n, {"smiles": text}, "", data)
 
