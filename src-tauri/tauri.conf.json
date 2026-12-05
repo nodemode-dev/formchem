@@ -74,6 +74,11 @@
     "updater": {
       "pubkey": "",
       "endpoints": ["https://dl.formai.studio/formchem/updates/latest.json"]
+    },
+    "deep-link": {
+      "desktop": {
+        "schemes": ["formai"]
+      }
     }
   }
 }
