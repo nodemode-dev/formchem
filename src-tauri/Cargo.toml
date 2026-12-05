@@ -1,6 +1,6 @@
 [package]
 name = "formchem"
-version = "0.10.0"
+version = "0.12.0"
 description = "FormChem desktop shell"
 authors = ["NodeAgentc, Inc."]
 license = "Apache-2.0"
@@ -15,7 +15,8 @@ tauri = { version = "2", features = ["macos-private-api"] }
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
-tauri-plugin-single-instance = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-deep-link = "2"
 regex = "1"
 serde_json = "1"
 fontdb = "0.24"

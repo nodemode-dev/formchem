@@ -1,7 +1,9 @@
+import { elementPalette } from '../../canvas/a11y/palette';
 import { LANGUAGES, t } from '../../i18n';
 import { escapeHtml } from '../dom';
 import { icon } from '../icons';
 import { ACCENTS, readChoice, themeSwatchesHtml } from '../themes';
+import { xtbPrefsHtml } from './xtb';
 
 export interface SectionDef { id: string; label: string; icon: string }
 
@@ -41,9 +43,18 @@ function iface(): string {
 <div class="fc-field"><span>${h('Accent')}</span><div class="fc-prefs-accents">${accents}<label class="fc-prefs-color" title="${h('Custom accent')}">${icon('palette', 14)}<input type="color" aria-label="${h('Custom accent colour')}"></label></div></div>`
     + note('Theme and accent are shared with the other Form apps on this device.'))
     + grp('Page', check('darkPage', 'Dark page', 'data-local') + note('Shows the drawing page dark with light bonds and labels on screen. Exports, printing and copies keep the real colours.'))
+    + accessibility()
     + grp('Language and Density', `<label class="fc-field"><span>${h('Language')}</span><select class="fc-input fc-prefs-lang" aria-label="${h('Language')}" translate="no">${LANGUAGES.map(([code, name]) => `<option value="${code}">${escapeHtml(name)}</option>`).join('')}</select></label>
 <div class="fc-field"><span>${h('Density')}</span><div class="fc-seg" data-seg="density"><button type="button" data-v="compact">${h('Compact')}</button><button type="button" data-v="standard">${h('Standard')}</button><button type="button" data-v="comfortable">${h('Comfortable')}</button></div></div>`)
     + `<section class="fc-prefs-group" data-mac-only><h3 class="fc-prefs-label">${h('Menus')}</h3>${check('menus', 'Menus in the window', 'data-local')}${note('On the macOS desktop app the menus sit in the system menu bar. On, they show in the window instead, from the next start.')}</section>`;
+}
+
+function accessibility(): string {
+  const now = elementPalette();
+  const options: Array<[string, string]> = [['standard', h('Standard')], ['high-contrast', h('High contrast')], ['colour-blind', h('Colour-blind safe (Okabe-Ito)')]];
+  return grp('Accessibility', `<label class="fc-field"><span>${h('Element colours')}</span><select class="fc-input" data-a11y-palette aria-describedby="fc-prefs-palette-note">${options.map(([v, l]) => `<option value="${v}"${v === now ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
+    + `<p class="fc-note fc-prefs-note" id="fc-prefs-palette-note">${h('Used when Colour atoms by element is on (Drawing). High contrast keeps every element colour at 7:1 or more on the white page; Colour-blind safe uses the Okabe-Ito colours, which stay apart for every common kind of colour blindness. Pictures and copies use the chosen colours.')}</p>`
+    + note('View > Focus Structure puts the focus ring on an atom of the drawing: arrows follow bonds, Tab walks atoms, Ctrl or Alt with arrows walks bonds and Space selects. View > Describe Structure speaks a summary of the structure.'));
 }
 
 function drawing(): string {
@@ -75,7 +86,7 @@ function chemistry(): string {
 
 function threeD(): string {
   return grp('Viewer and Geometry', pick('display3d', 'Default display', [['stick', 'Stick'], ['ballStick', 'Ball and stick'], ['spaceFill', 'Space filling'], ['wire', 'Wire']])
-    + pick('forceField', 'Force field', [['MMFF94', 'MMFF94'], ['UFF', 'UFF']]) + pick('quality3d', 'Quality', [['draft', 'Draft'], ['standard', 'Standard'], ['high', 'High']]));
+    + pick('forceField', 'Force field', [['MMFF94', 'MMFF94'], ['UFF', 'UFF']]) + pick('quality3d', 'Quality', [['draft', 'Draft'], ['standard', 'Standard'], ['high', 'High']])) + xtbPrefsHtml();
 }
 
 function files(): string {

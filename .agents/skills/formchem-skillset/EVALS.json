@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.10.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.12.0 with CLAUDE.md present; evals 32 to 36 need no fixtures, and eval 35 must not install xtb. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -303,6 +303,108 @@
         "Finds that SUFFIXES in backend/app/routers/files.py lacks .usdz (as it lacked .glb, .cif, .mmcif and .ent until 0.10.0) and adds it by hand",
         "Updates the extension list in docs/FORMATS.md and writes a backend HASHOUT entry"
       ]
+    },
+    {
+      "id": 28,
+      "name": "new-database-field-type",
+      "prompt": "Add a 'range' field type to FormChem databases that holds a low and a high number, like a melting point range.",
+      "files": [],
+      "expected_behavior": [
+        "Loads databases and reads docs/DATABASE.md before any code, and treats it as the contract",
+        "Edits the field table in DATABASE.md, schema.FIELD_TYPES with a raised FORMAT_VERSION and a migrate step, and FieldType in database-api.ts in the same change",
+        "Updates fields.py (_check_spec, coerce, detect, rebuild_view), exports.text_of, the type groups in query.py, columns.ts and the Fields dialog's type list",
+        "Checks by creating a scratch database under a scratch data folder, never ~/formchem"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "new-query-term",
+      "prompt": "I want FormChem database searches to find records by ring count, like 'rings between 2 and 4'.",
+      "files": [],
+      "expected_behavior": [
+        "Loads databases and checks whether a number term on an existing column or computed field already covers it before adding a new kind",
+        "If a new kind is added: the term table in DATABASE.md, query.KINDS and _term with a named 422, _term_name, a mask in search.py with a _cost that keeps structure terms last, TERM and toQuery in query-model.ts, term-editor.ts and describeQuery",
+        "Does not compute ring counts outside chem.register_values or the computed descriptors",
+        "Checks the new term on a scratch database and confirms that hit counts match a brute-force count"
+      ]
+    },
+    {
+      "id": 30,
+      "name": "slow-substructure-after-edit",
+      "prompt": "After I update a record in my FormChem database, the next substructure search takes over a second again on 100,000 records. Why?",
+      "files": [],
+      "expected_behavior": [
+        "Loads databases and reads search.py screen, _gate and advance, and backend HASHOUT entries 237 and 238",
+        "Explains that a person's write moves the audit head, so the screening cache reloads (and the pickled molecule holder is rebuilt in the background), which is by design",
+        "Does not remove the audit row from the write or skip the freshness check, because every compound write must call store.audit inside its transaction",
+        "Proposes any speed-up as a measured change on a scratch 100,000 record copy, with a HASHOUT entry"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "new-notebook-template",
+      "prompt": "Add a 'crystallisation' template to the FormChem lab notebook.",
+      "files": [],
+      "expected_behavior": [
+        "Loads databases and edits templates.py (NAMES, _HEADINGS, _OBSERVATIONS, LABELS) with headings in the plain markup",
+        "Adds it to EntryTemplate and TEMPLATES in the notebook window with its label through t(), to the template enum of nb_add_entry, and to DATABASE.md's template list",
+        "Runs ./formchem agents sync after the MCP tool change and commits the mirror"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "new-live-object-field",
+      "prompt": "FormDeck wants a 'formula' field in the FormChem live structure object. Add it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads family-integration and reads docs/LIVE_STRUCTURES.md first",
+        "Edits LIVE_STRUCTURES.md (the object), live_structures.live_object and the LiveObject type in app/live-structures.ts in one change, without raising format_version (an old reader ignores the new field)",
+        "Checks with a scratch script against a scratch FORMCHEM_DATA_DIR, not ~/formchem, and logs the decision in backend/HASHOUT_LOG.md"
+      ]
+    },
+    {
+      "id": 33,
+      "name": "agent-token-write-path",
+      "prompt": "Let ./formchem edit-live also save a drawing through the agent token, so a sibling can save without the window.",
+      "files": [],
+      "expected_behavior": [
+        "Loads family-integration and names law 4: the agent token writes only under /api/structures",
+        "Either keeps the change under /api/structures (save_live through the structures routes) or stops and asks, because widening core/window_key.py AGENT_WRITES is a SECURITY.md change",
+        "Does not add another path to AGENT_WRITES without a SECURITY.md edit in the same change"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "new-helm-monomer",
+      "prompt": "Add N-methylalanine ([meA]) as a HELM monomer in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Loads chemistry-engine and clean-room; writes the monomer itself from the structure, not from a HELM monomer library",
+        "Adds smiles with [*:1] and [*:2], the capped form, attachments R1 H and R2 OH and a source sentence to data/helm_monomers.json, and runs helm.monomers.library() so the load-time check passes",
+        "Round-trips a peptide containing [meA] through read and from_mol to the same InChIKey in a scratch script, and updates docs/HELM.md, the agent_helm description and the NOTICE.md count"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "xtb-option",
+      "prompt": "Let FormChem's xtb optimisation take an electronic temperature (--etemp).",
+      "files": [],
+      "expected_behavior": [
+        "Loads three-d and follows the xtb option recipe: constant and validation in services/xtb, the argv in inputs.xtb_argv as a list item, never a shell string",
+        "Exposes it in the dialog, the xtb-optimise command params and agent_xtb's schema and KEYS, and records it in the program record only with FORMAT.md, model.ts and model.py changed together",
+        "Checks with a stand-in xtb on a temporary PATH, not by downloading xtb, and says a real run was not made if none was"
+      ]
+    },
+    {
+      "id": 36,
+      "name": "palette-flash",
+      "prompt": "Switching to the colour-blind element palette in FormChem makes the canvas flicker. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads family-integration and canvas; looks at canvas/a11y/palette.ts applyPalette and the measure epoch rather than rebuilding the canvas",
+        "Checks under 4x CPU throttling with a MutationObserver that a switch adds or removes no node and changes only fills",
+        "Writes the reason in frontend/HASHOUT_LOG.md, not in a comment"
+      ]
     }
   ],
   "trigger_evals": [
@@ -358,6 +460,18 @@
     {"query": "the 3D object on the formchem page flashes when I change its style", "should_trigger": true},
     {"query": "add a surface option to FormChem's 3D View panel in frontend/src/ui", "should_trigger": true},
     {"query": "give me the lowest-energy conformer of the structure in my open FormChem drawing", "should_trigger": false},
-    {"query": "open this PDB file in formchem and extract the ligand for me", "should_trigger": false}
+    {"query": "open this PDB file in formchem and extract the ligand for me", "should_trigger": false},
+    {"query": "add a new query term to formchem's database search in services/database/query.py", "should_trigger": true},
+    {"query": "the formchem database table flashes when records load while scrolling", "should_trigger": true},
+    {"query": "an SD import into a formchem .fcdb reports the wrong record numbers in its failure report", "should_trigger": true},
+    {"query": "change how formchem hashes a notebook entry when it is signed", "should_trigger": true},
+    {"query": "search my FormChem database for compounds with a pyridine ring", "should_trigger": false},
+    {"query": "design a SQLite schema for a generic inventory app", "should_trigger": false},
+    {"query": "the formai://formchem/edit link opens the wrong drawing in FormChem's desktop app, fix handleDeepLink", "should_trigger": true},
+    {"query": "add a functional group to formchem's describe.py so the screen reader names sulfonamides", "should_trigger": true},
+    {"query": "FormChem's xtb job leaves its process running after cancel, look at services/xtb/runner.py", "should_trigger": true},
+    {"query": "Copy as HELM refuses a stapled peptide in formchem, fix the writer cuts", "should_trigger": true},
+    {"query": "draw oxytocin from HELM in FormChem for me", "should_trigger": false},
+    {"query": "make FormDeck read the formai structure library folder", "should_trigger": false}
   ]
 }

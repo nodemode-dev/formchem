@@ -7,7 +7,7 @@ check whether the problem is still there.
 
 | Version | Supported |
 | --- | --- |
-| 0.10.x (in development, not yet released) | Yes |
+| 0.12.x (in development, not yet released) | Yes |
 | Anything older | No |
 
 ## Reporting a vulnerability
@@ -62,6 +62,55 @@ something outside it could get in:
   SMILES, file paths and tool names. Anything that lets an agent act after
   Stop, undo or change someone else's work through the call log, or skip the
   log, counts.
+- **Databases and notebook entries** (from 0.11.0): records, field values,
+  files and notebook entries are private data, so every database route, reads
+  included, needs the window key; agents reach databases only through the MCP
+  tools, behind the agent token. Thumbnails and
+  attachments, which the window loads through image and link tags that
+  cannot send a header, also take a separate view key in the query; it is
+  random per engine start, opens only those two picture routes, and the
+  window key itself never goes into a URL or a log. Agents' database writes
+  ask the person like drawing changes do and are recorded under the agent's
+  name in the database's audit table. A browser window's uploads and one-time
+  downloads stay in the Databases folder and are deleted after a day (a
+  download as soon as it is sent), and only an `.fcdb` that was just uploaded
+  can be adopted into that folder. Anything that lets a request without the
+  window key (or an MCP call without the agent token) read records or entries, lets the view key open
+  any other route, or lets an upload, download or adopted file reach a path
+  outside the Databases folder, counts. A notebook signature is a SHA-256
+  hash of the entry's content with a name and time, recorded by FormChem;
+  it is not a cryptographic signature tied to a person's key.
+- **The structure library and the agent token's one write path** (from
+  0.12.0): the shared library is the folder `Library` in the data folder,
+  readable by any program running as the person, by design, so that sibling
+  Form apps can read it; it holds pictures, molfiles and SMILES, nothing
+  else. Its routes (`/api/structures` and the paths under it) take the window
+  key or the agent token, reads included, so that `./formchem edit-live` and
+  sibling apps can ask FormChem to open a structure. That is the only place
+  outside `/mcp` where the agent token may change anything; every other
+  changing route still needs the window key. The item picture route is the
+  exception that takes no key, because an image tag cannot send one, and like
+  every route it answers local origins only. Anything that lets the agent
+  token write outside `/api/structures`, or lets a library write leave the
+  `Library` folder, counts.
+- **The `formai://` link** (from 0.12.0): the desktop app registers the
+  `formai` scheme. A `formai://formchem/edit?id=...&from=...` link can only
+  ask the running FormChem to open a library item, which it already has,
+  as a live drawing in the main window; the `from` name is shown in the
+  title bar after it is cleaned to letters, digits, spaces, dots and dashes.
+  A link cannot open a file path, run a command, change a setting or save
+  anything, and other `formai` hosts are passed on, not acted on. Anything
+  that lets a link do more counts.
+- **xtb and CREST** (from 0.12.0): FormChem never ships or downloads them. It
+  runs the program at the path the person set in Preferences > 3D, or the
+  one it finds on PATH or in the usual install folders, as a separate
+  process with its own temporary folder, and only after the person asks for
+  a calculation (or allows an agent's). The path is a setting only the window
+  key can change. A program put at that path or on PATH by someone else runs
+  as the person, as any program on PATH would; that is outside what FormChem
+  can guard. Anything that makes FormChem run a program the person did not
+  choose, pass it arguments other than its own, or leave its process running
+  after a cancel, a time limit or the engine's exit, counts.
 - **Files**: opening or importing documents, structure files, media or archives in a
   way that writes outside where it should.
 

@@ -78,6 +78,12 @@ def window_ticket(request: Request) -> dict:
     return {"ticket": window_key.ticket()}
 
 
+@router.get("/window/view-key")
+def window_view_key(request: Request) -> dict:
+    window_key.require(request)
+    return {"key": window_key.VIEW, "param": window_key.VIEW_PARAM}
+
+
 @router.get("/health")
 def health() -> dict:
     return {"ok": True, "app": config.APP_NAME, "version": config.VERSION}

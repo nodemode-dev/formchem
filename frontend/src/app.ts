@@ -5,14 +5,21 @@ import { gridShown, onGridChange, setGridShown } from './canvas/grid';
 import { mirrorCatalogue } from './app/catalogue';
 import { mountClipboard } from './app/clipboard';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
+import { registerDatabaseCommands } from './app/database-commands';
 import { DocumentActions } from './app/documents';
 import { mountImport } from './app/import-files';
 import { registerSpectrumCommands } from './app/spectrum-commands';
 import { mountSpectrumLinks } from './canvas/spectrum-links';
+import { databaseApi, type Info } from './engine/database-api';
 import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
 import { registerNameCommands } from './app/name-commands';
+import { registerHelmCommands } from './app/helm-commands';
+import { handleDeepLink, liveActive, mountLiveStructures, saveLive, type LiveDeps } from './app/live-structures';
+import { mountA11y, prepareA11y } from './canvas/a11y';
+import { registerStructureLibrary } from './ui/library-dialog';
+import { mountFileChangedBar } from './ui/file-changed-bar';
 import { registerNmrCommands } from './app/nmr-commands';
 import { answerWindowTools } from './app/window-tools';
 import { commands } from './commands/registry';
@@ -26,12 +33,15 @@ import { isAnalysisOpen, mountAnalysisPanel, toggleAnalysis } from './ui/analysi
 import { brandMark, PRODUCT_NAME } from './ui/brand';
 import { mountPalette, openPalette, paletteOpen } from './ui/command-palette';
 import { openContextMenu } from './ui/context-menu';
+import { mountDatabaseWorkspace } from './ui/database/workspace';
+import { registerDatabaseFind, setFindDrawing } from './ui/database-find';
 import { anyDialogOpen } from './ui/dialogs';
 import { inTauri, isMac, mountOnce, q, revealApp, setClass } from './ui/dom';
 import { aboutDialog, helpDialog, openGitHub, reportIssueDialog, shortcutsDialog, systemInfoDialog, watchErrors, whatsNewDialog } from './ui/help-dialogs';
 import { Home, type Library, type LibraryItem, type ListKind } from './ui/home';
 import { MenuBar } from './ui/menu';
 import { offerName } from './ui/name-dialog';
+import { registerNotebook } from './ui/notebook/commands';
 import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
 import { preferencesDialog } from './ui/prefs';
 import { mountSpectrumPanel } from './ui/spectrum-panel';
@@ -116,6 +126,15 @@ async function openWindow(): Promise<void> {
 async function closeWindow(): Promise<void> {
   if (inTauri()) { await (await tauriWindow()).getCurrentWindow().close(); return; }
   window.close();
+}
+
+async function followDeepLinks(): Promise<void> {
+  const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+  if (getCurrentWebviewWindow().label !== 'main') return;
+  const [{ invoke }, { listen }] = await Promise.all([tauriCore(), import('@tauri-apps/api/event')]);
+  const take = (urls: unknown): void => { if (Array.isArray(urls)) for (const u of urls) if (typeof u === 'string') handleDeepLink(u); };
+  await listen<string[]>('deep-link://new-url', (e) => take(e.payload));
+  take(await invoke<string[] | null>('plugin:deep-link|get_current').catch(() => null));
 }
 
 async function nextWindow(): Promise<void> {
@@ -209,7 +228,10 @@ export function startApp(): ShellHosts {
   syncGrid(h.stage);
   onGridChange(() => syncGrid(h.stage));
   let home: Home | null = null;
+  const dbws = mountDatabaseWorkspace(h.homeHost);
+  prepareA11y();
   const canvas = mountCanvas(h, () => !!home?.isOpen());
+  commands.register(...mountA11y(canvas.view, { display: canvasDisplay, homeOpen: () => !!home?.isOpen() || dbws.visible() }).commands);
   const tplHooks: TemplateHooks = {
     placement: (c) => canvas.placement(c),
     inserted: (c, frags) => canvas.inserted(c, frags),
@@ -227,6 +249,11 @@ export function startApp(): ShellHosts {
   const rebuildNative = (): void => { if (native) void native.build().catch(() => undefined); };
   const leaveHome = (): void => { if (home?.isOpen()) home.close(); };
   registerNameCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
+  registerHelmCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
+  const liveDeps: LiveDeps = { view: canvas.view, clip, homeOpen: () => !!home?.isOpen(), display: canvasDisplay, docSlot: h.docSlot, leaveHome: () => leaveHome() };
+  mountLiveStructures(liveDeps);
+  registerStructureLibrary({ clip, leaveHome: () => leaveHome() });
+  mountFileChangedBar(h.stage);
 
   reserveDock();
   const dock: Dock<'antigravity'> = new Dock(formchemDock({
@@ -251,18 +278,27 @@ export function startApp(): ShellHosts {
     inserted: (c, frags) => canvas.inserted(c, frags),
     preset: () => canvas.preset(),
     style: () => canvas.style(),
+    openDatabase: (target) => openDatabase(target),
+    save: () => (liveActive() ? saveLive(liveDeps) : null),
   });
   const openItem = (item: LibraryItem): void => {
     if (item.path) void docs.openPath(item.path);
     else toast(t('This drawing has no file to open.'), 'error');
+  };
+  const showDatabase = (opened: Promise<Info>, name: string): void => {
+    void opened.then((info) => { leaveHome(); dbws.open(info); }).catch((e) => toast(t(`Could not open ${name}: ${errText(e)}`), 'error'));
+  };
+  const openDatabase = (target: string | File): void => {
+    if (typeof target === 'string') showDatabase(databaseApi.open(target), target.split(/[\\/]/).pop() ?? target);
+    else showDatabase(databaseApi.openUpload(target), target.name);
   };
 
   registerShellCommands({
     home: () => home?.open('start'),
     newDocument: () => void docs.newDocument(),
     openFile: (path?: string) => void (path ? docs.openPath(path) : docs.choose()),
-    saveDocument: () => void docs.save(),
-    saveAs: () => void docs.saveAs(),
+    saveDocument: () => void (liveActive() ? saveLive(liveDeps) : docs.save()),
+    saveAs: () => void (liveActive() ? docs.saveCopy() : docs.saveAs()),
     saveCopy: () => void docs.saveCopy(),
     closeDocument: () => void docs.close(),
     insertSmiles: (smiles?: string) => docs.insertSmiles(smiles),
@@ -332,6 +368,11 @@ export function startApp(): ShellHosts {
     rebuildNative();
   }
 
+  registerDatabaseCommands({ workspace: dbws, view: canvas.view, homeOpen: () => !!home?.isOpen(), leaveHome });
+  setFindDrawing(canvas.view);
+  registerDatabaseFind(dbws);
+  registerNotebook(dbws);
+
   home = new Home(h.homeHost, {
     newDocument: () => commands.run('new-document'),
     openFile: () => commands.run('open'),
@@ -345,6 +386,12 @@ export function startApp(): ShellHosts {
     runCommand: (id) => commands.run(id),
     openTemplate: (id) => { if (session.active) leaveHome(); void insertTemplate(id, tplHooks); },
     moreMenu: (kind, item, at) => cardMenu(kind, item, at, (ids) => home?.forget(ids), openItem),
+    openItem: (kind, item) => {
+      if (kind !== 'databases') return;
+      if (item.path && item.exists !== false) openDatabase(item.path);
+      else toast(t(`${item.name} is not where it was. Use Open Database to find it.`), 'error', { label: t('Open Database...'), run: () => commands.run('open-database') });
+    },
+    onVisible: (open) => { if (open) dbws.hide(); },
     onLibrary: (lib) => {
       recentOff();
       const next = recentCommands(lib, openItem);
@@ -364,6 +411,7 @@ export function startApp(): ShellHosts {
   live.onStatus((s) => { if (s === 'open' && home?.isOpen()) void home.refresh(); });
   session.onRecent(() => { void home?.refresh(); });
   live.connect();
+  if (inTauri()) void followDeepLinks().catch(() => undefined);
   revealApp();
   window.setTimeout(() => { void checkUpdatesAtStart(); }, 0);
   return h;

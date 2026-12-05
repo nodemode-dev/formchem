@@ -21,6 +21,15 @@ from app.routers import files as file_writes
 from app.routers import pictures
 from app.routers import agent_activity
 from app.routers import names
+from app.routers import databases as database_routes
+from app.routers import db_search
+from app.routers import notebook as notebook_routes
+from app.services.database import store as database_store
+from app.routers import structures
+from app.routers import describe as describe_routes
+from app.routers import helm as helm_routes
+from app.routers import xtb as xtb_routes
+from app.services import file_watch
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -50,10 +59,14 @@ async def lifespan(this: FastAPI):
     agent_token.value()
     claude_code.sweep()
     terminals.bind(asyncio.get_running_loop())
+    database_store.bind(asyncio.get_running_loop())
     history.start()
+    file_watch.ensure_started()
     yield
+    file_watch.stop()
     await chat_engine.stop_all()
     terminals.close_all()
+    database_store.close_all()
     claude_code.revoke_all()
     await history.stop()
     _clear_discovery()
@@ -83,6 +96,13 @@ app.include_router(file_writes.router)
 app.include_router(pictures.router)
 app.include_router(names.router)
 app.include_router(three_d.router)
+app.include_router(database_routes.router)
+app.include_router(db_search.router)
+app.include_router(notebook_routes.router)
+app.include_router(structures.router)
+app.include_router(describe_routes.router)
+app.include_router(helm_routes.router)
+app.include_router(xtb_routes.router)
 
 _dist = config.dist_dir()
 if _dist is not None:

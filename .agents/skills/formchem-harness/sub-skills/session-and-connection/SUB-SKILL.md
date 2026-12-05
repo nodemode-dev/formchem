@@ -52,5 +52,5 @@ Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tab
 ## Gate
 
 - [ ] `get_context` was the first call.
-- [ ] The plan uses only the 60 tools in the pack root's `references/tools.md` and the commands and extensions they report.
+- [ ] The plan uses only the 77 tools (the 71 in the pack root's `references/tools.md`, the library and HELM tools in `library-and-biopolymers` and the xtb tools in `three-d`) and the commands and extensions they report.
 - [ ] No change was attempted after a refusal or a stop, and the agent token never appeared in a reply or a note.

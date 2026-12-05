@@ -317,6 +317,7 @@ fn main() {
             traffic_lights::set_window_title,
             reveal::app_ready
         ])
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -335,6 +336,11 @@ fn main() {
         .manage(FoundUpdate(Mutex::new(None)))
         .manage(KeyScript(Mutex::new(String::new())))
         .setup(|app| {
+            #[cfg(target_os = "linux")]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let _ = app.deep_link().register_all();
+            }
             let handle = app.handle().clone();
             reveal::round_splash(&handle);
             let engine = match packaged::engine_folder() {

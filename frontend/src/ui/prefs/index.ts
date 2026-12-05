@@ -13,6 +13,7 @@ import { SETTINGS_EVENT, THEMES, applyDensity, readChoice, readDensity, setAccen
 import { toast } from '../toast';
 import { railIcon } from './icons';
 import { SECTIONS, sectionBodies } from './sections';
+import { mountXtbPrefs, type XtbPrefs } from './xtb';
 import {
   MENUS_IN_WINDOW_KEY, PREFS_EVENT, RAIL_KEY, agentsAllowed, claudeStatus, drawStyleNumbers, errText, isPrefKey, loadSettings, local, macDesktop,
   pref, resetAll, saveSettings, sealBroken, setAgentsAllowed, setLocal, settingsLoaded, settingsNow, str,
@@ -36,6 +37,7 @@ class PreferencesDialog extends Dialog {
   private readonly programFields: HTMLInputElement[];
   private readonly menus: HTMLInputElement;
   private readonly darkPage: HTMLInputElement;
+  private readonly xtb: XtbPrefs;
   private readonly grid: { shown: HTMLInputElement; snap: HTMLInputElement; type: HTMLSelectElement; bond: HTMLInputElement; spacing: HTMLInputElement; unit: HTMLSelectElement; major: HTMLInputElement; strength: HTMLSelectElement };
   private gridUnit: Units = 'pt';
   private readonly wire:{ rail: HTMLElement; port: HTMLElement; shade: SVGPathElement; line: SVGPathElement };
@@ -126,6 +128,7 @@ class PreferencesDialog extends Dialog {
     this.wirePrefs();
     this.wireGrid();
     this.wirePlugins();
+    this.xtb = mountXtbPrefs(box);
     q<HTMLButtonElement>(box, '[data-reset]').addEventListener('click', () => void this.reset());
     box.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-run]')?.dataset.run;
@@ -381,6 +384,7 @@ class PreferencesDialog extends Dialog {
     this.queueWire();
     void loadSettings(true).then(() => this.syncPrefs());
     this.syncClaude();
+    void this.xtb.refresh();
   }
 }
 

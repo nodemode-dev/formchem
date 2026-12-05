@@ -35,7 +35,7 @@ const RECENT_ON_START = 8;
 const FORMATS = ['FCHEM', 'MOL', 'SDF', 'RXN', 'SMILES', 'CDXML', 'CDX', 'CML', 'CIF', 'PDB', 'JDX'];
 const KINDS: ListKind[] = ['recent', 'templates', 'databases', 'trash'];
 
-export const STRUCTURE_ACCEPT = '.fchem,.mol,.mdl,.sdf,.sd,.rxn,.rdf,.rd,.smi,.smiles,.cxsmi,.cxsmiles,.sma,.smarts,.inchi,.cdxml,.cdx,.cml,.cif,.mmcif,.pdb,.ent,.jdx,.dx,.jcamp,.svg,.png,.pdf,.eps';
+export const STRUCTURE_ACCEPT = '.fchem,.fcdb,.mol,.mdl,.sdf,.sd,.rxn,.rdf,.rd,.smi,.smiles,.cxsmi,.cxsmiles,.sma,.smarts,.inchi,.cdxml,.cdx,.cml,.cif,.mmcif,.pdb,.ent,.jdx,.dx,.jcamp,.svg,.png,.pdf,.eps';
 
 export function chooseStructureFiles(multiple = true): Promise<File[]> {
   return new Promise((resolve) => {
@@ -57,8 +57,12 @@ function navItem(view: HomeView, ico: string, label: string, count = true): stri
   return `<button class="fc-home-nav-item${view === 'start' ? ' is-active' : ''}" type="button" data-v="${view}">${homeIcon(ico, 16)}<span>${x(label)}</span>${count ? `<span class="fc-badge is-count" data-count="${view}">0</span>` : ''}</button>`;
 }
 
-function grid(kind: ListKind, limit: number, empty: string): string {
-  return `<div class="fc-home-grid" data-list="${kind}"${limit ? ` data-limit="${limit}"` : ''}></div><p class="fc-home-empty is-loading" data-empty="${kind}">${x(empty)}</p>`;
+function grid(kind: ListKind, limit: number, empty: string, action = ''): string {
+  return `<div class="fc-home-grid" data-list="${kind}"${limit ? ` data-limit="${limit}"` : ''}></div><p class="fc-home-empty is-loading" data-empty="${kind}">${x(empty)}${action}</p>`;
+}
+
+function runButton(id: string, ico: string, label: string, cls = ''): string {
+  return `<button class="fc-btn${cls}" type="button" data-a="run" data-run="${id}">${icon(ico, 14)}${x(label)}</button>`;
 }
 
 function pageHead(title: string, sub: string, actions = ''): string {
@@ -112,11 +116,11 @@ ${navItem('trash', 'delete', 'Trash')}
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Recent drawings')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="recent">${x('See all')}</button></header>${grid('recent', RECENT_ON_START, EMPTY_RECENT)}</section>
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Demos')}</h2></header><p class="fc-home-empty">${x('Demos arrive with the drawing tools')}</p></section>
 <div class="fc-home-tl-host" data-tl-host="start"></div>
-<section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Databases')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="databases">${x('See all')}</button></header>${grid('databases', RECENT_ON_START, EMPTY_DATABASES)}</section>
+<section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Databases')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="databases">${x('See all')}</button></header>${grid('databases', RECENT_ON_START, EMPTY_DATABASES, runButton('new-database', 'plus', 'New Database...', ' fc-btn-sm fc-home-empty-act'))}</section>
 </div>
 <div class="fc-home-page" data-page="recent" hidden>${pageHead('Recent drawings', 'The drawings you opened or saved, newest first.', `${open}${fresh}`)}${grid('recent', 0, EMPTY_RECENT)}</div>
 <div class="fc-home-page" data-page="templates" hidden>${pageHead('Templates', 'Rings, building blocks, reaction schemes, glassware and journal styles to start from.')}<div class="fc-home-tl-host" data-tl-host="page"></div></div>
-<div class="fc-home-page" data-page="databases" hidden>${pageHead('Databases', 'Structure collections on this computer, searchable by structure and name.')}${grid('databases', 0, EMPTY_DATABASES)}</div>
+<div class="fc-home-page" data-page="databases" hidden>${pageHead('Databases', 'Structure collections on this computer, searchable by structure and name.', `${runButton('open-database', 'folderOpen', 'Open Database...')}${runButton('new-database', 'plus', 'New Database...', ' fc-btn-primary')}`)}${grid('databases', 0, EMPTY_DATABASES, runButton('new-database', 'plus', 'New Database...', ' fc-btn-sm fc-home-empty-act'))}</div>
 <div class="fc-home-page" data-page="trash" hidden>${pageHead('Trash', 'Deleted drawings wait here until you restore them or delete them permanently.')}${grid('trash', 0, 'Trash is empty.')}</div>
 </div>
 </section>`;
@@ -305,7 +309,7 @@ export class Home {
       const a = btn.dataset.a;
       if (a === 'new') this.hooks.newDocument();
       else if (a === 'open') this.hooks.openFile();
-      else if (a === 'paste' && btn.dataset.run) this.hooks.runCommand(btn.dataset.run);
+      else if ((a === 'paste' || a === 'run') && btn.dataset.run) this.hooks.runCommand(btn.dataset.run);
       else if (a === 'prefs') this.hooks.preferences();
       else if (a === 'agents') this.hooks.agents();
       else if (a === 'local') toast(t('Your drawings, templates and databases stay in your FormChem folder on this computer.'));

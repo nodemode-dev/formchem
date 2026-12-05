@@ -2,6 +2,122 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.12.0 · 2026-12-05
+
+Family integration: a structure you copy out of FormChem into another Form app stays a FormChem drawing, and comes back editable. Copy as Live Structure puts the structure on the clipboard with its drawing inside and keeps it in a shared structure library that every Form app can read; a sibling app asks FormChem to edit it again with a `formai://formchem/edit` link or `./formchem edit-live`, and saving writes the new picture back for the sibling. FormChem can now be used from the keyboard alone, speaks every atom and bond it focuses, describes a whole structure in words, and offers high-contrast and colour-blind safe element colours. Peptides and nucleic acids written in HELM become structures and go back to HELM, and xtb and CREST run as programs you install yourself. Agents reach the library, HELM and xtb through six new MCP tools.
+
+### New
+
+- Edit > Copy As > Copy as Live Structure copies the selection (or the page) as a live structure: the clipboard holds the picture as SVG and PNG with the FormChem drawing inside, an HTML picture carrying the live structure object, the SMILES and FormChem's own drawing, and the structure joins the shared structure library with the Live and Recent kinds. Pasting it back into FormChem gives the editable structure.
+- The shared structure library is a plain folder, `Library/` in FormChem's data folder (by default `~/formchem/Library/`), with `library.json`, an SVG, a PNG and a molfile per item, so other Form apps read it without FormChem running. Its layout, the live structure object and the clipboard flavour are written down for sibling app authors in `docs/LIVE_STRUCTURES.md`.
+- Window > Structure Library... shows the library in four tabs (Favourites, Recent, Templates and Live) with a search box. Insert places an item on the page, Open opens it in its own drawing, and Unstar, Delete and Copy as Live Structure work on the item. Structure > Star Structure adds the selection to Favourites, and File > Save as Template to Library... adds it to Templates; a structure already in the library gains the new kind instead of a second copy. Recent keeps the newest 50.
+- Editing a live structure: a sibling app opens it with the link `formai://formchem/edit?id=...` (the desktop app registers the `formai` scheme), with `./formchem edit-live ID`, or by opening the item's SVG. FormChem opens it in a drawing marked "Live structure from" the sibling beside the title. Save (`Mod+S`) asks for no path: it writes the item's picture and molfile and raises its revision, so the sibling can show the new picture. Save As makes an ordinary copy, and closing an unsaved live drawing saves the item. A live structure from another computer is added to the library with its own id and revision.
+- Dropping a FormChem picture or a live structure onto the canvas inserts it at the drop point; with Alt held, or with no drawing open, it opens as a drawing of its own.
+- When the file of an open drawing changes on disk outside FormChem, a bar over the canvas says so and offers Reload (one undoable step) or Keep Mine (the next save writes over the outside change). FormChem's own saves never show it, and the canvas does not move when it appears.
+- Keyboard navigation: View > Focus Structure (`Alt+Mod+A`) puts the keyboard focus on the drawing. Tab and Shift+Tab walk the atoms in reading order, an arrow key moves along the bond nearest its direction, Ctrl, Cmd or Alt with an arrow walks bonds, Space selects, and Enter followed by an arrow draws a new bond, so a structure can be built without a mouse. View > Next Atom and Previous Atom (`Alt+Mod+]` and `Alt+Mod+[`) do the same from the menu. A ring around the focused atom or bond stays readable at any zoom.
+- Every move is spoken through the screen reader: the element by name, its charge, hydrogens, isotope, bonds and neighbours, ring size, its R or S label and its place, for example "Oxygen. 1 hydrogen. Single bond to Carbon. Not in a ring. Atom 3 of 3."
+- View > Describe Structure (`Alt+Mod+S`) speaks and shows a summary of the drawing: formula, name, charge, ring systems by name (benzene, pyridine, piperidine, purine and 47 others), functional groups from FormChem's own table of 42, and stereocentres with their R or S labels, each with the method that found it. Copy copies the summary.
+- Element colours: Standard, High contrast (every element at 7.38:1 or more against white) and Colour-blind safe (Okabe-Ito blue, vermillion, bluish green and reddish purple), chosen in Preferences > Interface or under View > Element Colours. The choice applies before the first drawing appears and to pictures and the clipboard, and switching repaints only the atom colours.
+- Insert > Biopolymer from HELM... reads HELM version 2 as you type, marks the character where reading stopped, and shows the structure, the number of monomers, the formula and the average and monoisotopic masses with their method; Insert places it as one undo step. Simple polymers, RNA branches such as `R(A)P`, whole repeat counts, inline SMILES monomers and connections (disulfides, lactam bridges, head-to-tail rings) are read. Oxytocin reads and is laid out in about a tenth of a second.
+- Edit > Copy As > Copy as HELM writes peptides and nucleic acids drawn as atoms back to HELM, with their disulfide, lactam and ring connections. HELM is copied only when it reads back to the same structure; anything FormChem cannot match is refused with the reason and the piece's formula.
+- HELM monomers are FormChem's own data, written from textbook structures: the 20 amino acids and 19 D forms, Aib, Nle, Orn, Sar, Hyp and pyroglutamate, the acetyl and amide caps, ribose, deoxyribose, phosphate and the five bases (55 in all).
+- 3D > Optimise with xtb... and 3D > Conformer Search with CREST... run xtb and CREST on the selected structure when you have installed them: GFN2-xTB or GFN-FF, charge, unpaired electrons, an ALPB implicit solvent from 24, the optimisation level or the energy window, threads and a time limit, with progress, Cancel Job and the program's last lines when a run fails. Results become the structure's conformers as one undo step, with the energy in hartree and kcal/mol, the HOMO-LUMO gap and a label naming the program, its version, the method and the solvent; CREST conformers that lost the drawn stereo are dropped and counted.
+- Preferences > 3D > Tight-Binding Programs sets where xtb and CREST are and how many threads they use, and shows what FormChem found: the version and path, a path that does not work, or where to get the program.
+- `./formchem edit-live ID`, `--object FILE` and `--from APP` open a live structure in the running FormChem from a terminal or a sibling app. See `docs/CLI.md`.
+- The MCP server has 77 tools, 6 of them new: `library_list`, `library_add` and `live_structure_object` for the shared library, `draw_from_helm` for biopolymers, and `xtb_optimise` and `crest_conformers` for tight-binding results. See `docs/AGENTS.md`.
+
+### Exit criteria
+
+Checked in the built window under 4x CPU throttling:
+
+- Aspirin, Copy as Live Structure: the library item (C9H8O4, 180.159) was on disk 0.59 s after the command, with the SVG and PNG flavours, the HTML picture and the live structure object on the clipboard. Pasted into a new drawing it came back as the same 13-atom structure, also when only the live structure flavour was on the clipboard. Opened from the Live tab it showed the Live structure badge; water added and `Mod+S` raised the revision from 1 to 2 in 0.47 s. Pass for FormChem's side; no sibling app was run (see Known issues).
+- Keyboard only: ethanol built with Focus Structure, Enter and the arrow keys, every atom spoken, and Describe Structure read "Formula C2H6O. Name: ethanol. Neutral overall. No rings. Functional groups: alcohol. No stereocentres." Pass with the spoken text read from the window; no real screen reader was run.
+- Oxytocin from HELM: C43H66N12O12S2, 1007.207 average and 1006.436458 monoisotopic, and Copy as HELM gave back the identical string with its disulfide. Eleven further HELM strings round-tripped to the same InChIKey.
+- Zero flash: switching element colours changed only fills (no node added or removed, layout shift 0); the file changed bar left the canvas where it was (layout shift 0); the xtb dialog kept its height and its log in place on every progress update.
+
+### Changed
+
+- The Edit > Copy As submenu gains Copy as HELM and Copy as Live Structure; Insert gains Biopolymer from HELM...; File gains Save as Template to Library...; Structure gains Star Structure; Window gains Structure Library...; 3D gains the xtb and CREST rows; View gains Focus Structure, Describe Structure, Next Atom, Previous Atom and an Element Colours submenu.
+- Dialog colour swatches and the custom accent button are 24 pixels, and every dialog control shows a 2 pixel focus outline from the keyboard.
+- The engine watches the files of open drawings once a second from the moment it starts.
+- The MCP instructions and the workflow describe the library, HELM and xtb tools.
+
+### Known issues
+
+- No sibling app was run: the clipboard, the library folder and the live structure object were checked against `docs/LIVE_STRUCTURES.md` only. Browsers write the live structure flavour under a `web ` prefix and drop the molfile flavour, so other apps read the HTML picture and the images; the desktop app's native clipboard was not tried.
+- The `formai://` link was not opened on a real desktop: the deep link plugin was fetched and its code lines checked against its source, but the desktop shell was not compiled on this machine.
+- Not verified with a real screen reader (VoiceOver, NVDA or Orca): only the spoken text was read back from the window. Alt with the square brackets may not be typeable where Ctrl+Alt is AltGr; the commands are also in View and the command palette.
+- xtb and CREST were not run for real here: FormChem neither includes nor downloads them, and the dialogs, jobs and results were checked with stand-in programs writing the documented files. The Windows process stop and the Windows install folders were not tried.
+- HELM: mixtures, BLOBs, hydrogen-bond pairs, repeat ranges and unknown attachment points are refused; inline SMILES in RNA and linker pieces are not written back; inputs near the 2,000 monomer and 20,000 atom limits were not timed.
+- Not verified: dropping from Finder or another app onto the desktop window; reaction items in the library; the native menus for the new rows.
+
+### Under the hood
+
+- New engine services: `live_structures` (the library folder, items, pictures, live drawings and `edit-live`), `file_watch`, `describe` (with its ring and functional group tables), the `helm` package (parser, monomers, assembly, writer) and the `xtb` package (discovery, inputs, runner, jobs, output readers, write-back), with routes in `routers/structures.py`, `describe.py`, `helm.py` and `xtb.py`. The agent token may write to `/api/structures` and nothing else.
+- The window gains the live structure client and drops, the Structure Library dialog, the file changed bar, the accessibility modules under `canvas/a11y/` with the shared announcer and the Structure Summary, the HELM dialog and commands, and the xtb and CREST dialogs and Preferences section.
+- `docs/FORMAT.md` records the program that made an xtb or CREST conformer. New desktop dependency `tauri-plugin-deep-link` 2.6.3 (Apache-2.0 OR MIT) with the crates it brings, listed in `NOTICE.md` and `THIRD-PARTY-NOTICES.txt`.
+- Translations of the new strings into all 25 languages. A translated pattern with more fixed words now wins over a more general one (`Could not read the HELM: ...` over `Could not read ...: ...`).
+- `./formchem agents sync` reads the agent modules' tools by importing them with the engine's Python, so the generated tool reference and `agents/manifest.json` list all 77 tools.
+
+## 0.11.0 · 2026-12-05
+
+Databases and the lab notebook: FormChem keeps your compounds in structure databases you can search by structure, formula, mass and your own fields, and keeps your experiments in a notebook beside them. A database is one `.fcdb` file (a SQLite file any SQLite browser opens), so moving the file moves everything. Import 10,000 SD records, find the benzene rings among them in a fraction of a second, plot two fields against each other, and export the hits back to SD. Notebook entries hold a reaction scheme with its stoichiometry, the procedure, products linked to their records and files, and can be signed. Agents reach all of it through eleven new MCP tools. FormChem also has a new app icon.
+
+### New
+
+- File > New Database and Open Database, and Home's Databases list, open a full-window database workspace (File > Databases or `Shift+Mod+D` shows and hides it). The left column lists the open databases, the hit lists and the saved queries; the toolbar holds the search bar and the views.
+- Views: Table, Gallery, Form, Plot and Notebook, all showing the same records and the same selection. The table pages records in as you scroll, so a 10,000 record database scrolls without waiting; sort by any column, resize, hide and freeze columns, and edit a field value in place (double-click, Enter or Tab saves, Escape cancels). The gallery shows structure tiles with two captions you choose. The form view shows one record at a time on a form laid out for you (Generate Form: single column, two columns or cards).
+- Fields are your own columns: text, rich text, whole and real numbers with a unit and significant figures, dates, yes or no, choices, structures, reactions, pictures, files, links to another record, and computed descriptors (cLogP, TPSA, hydrogen bond donors and acceptors, rotatable bonds, rings, fraction sp3 and others) that follow the structure and name their method. Database > Fields... adds, renames, orders, hides and deletes them.
+- Structure > Add to Database registers the selected structure (or the page). Duplicates are found by the database's rules (stereo matched or ignored, salts stripped or kept): a dialog shows the matching records and lets you open one, add a new batch of it or register the structure anyway. Registration numbers are never reused.
+- Search: type in the search bar for names, ids, formulas and SMILES, or use Structure to search with what you drew: exact (with stereo, salts, charges and tautomers matched or ignored), substructure, or similarity with a Tanimoto threshold (0.7 by default) and a score for every hit. Formula search reads ranges such as `C6-8H*N1O0-2`; mass, number, text, date, choice and empty searches work on every field. Advanced Search builds queries with All of, Any of and None of groups and can search within the current hit list.
+- Hit lists: every search becomes a hit list in the left column, named from its query ("Substructure c1ccccc1 and mw <= 300"). Keep the ones you want (the newest 20 others are kept), rename them, export them, and combine two by union, intersection or difference. Saved queries live in folders, show their last count and run again with one click.
+- Database > Import Records... reads SD (V2000 and V3000), RD, SMILES, CSV and TSV files (a SMILES or InChI column, found by its header or its contents) and `.fchem` drawings. You see the columns with their detected types, map each to a field or a new field, run a check that counts what would be added, updated and failed, then import as new records, appended records or a merge that updates matching records. A bad record never stops an import: the report lists each one with its number and a plain reason, and Copy Report copies it. Stop ends an import part way.
+- Database > Export Records... writes the hit list, the selection or the whole database to SD (V2000 or V3000, every field as a data item), SMILES or CSV (structures as SMILES or InChI). An SD file exported and imported into a new database keeps every InChIKey and every field value.
+- The Plot view draws a histogram of one field or a scatter of two, with a least-squares line and its R squared, colour by a third field, and a rectangle or lasso selection that becomes a hit list.
+- Record details (Enter or a double-click) show the picture, the identifiers with copy buttons, every field and the record's files: attach files up to 50 MB, or link larger ones by path in the desktop app. Open in Drawing opens the record as a new drawing.
+- Database > Database Settings... sets the title, the description and the duplicate rules.
+- The lab notebook (Database > Notebook, or the Notebook view) lists entries with text search (title, procedure, observations, tags and sample ids) and substructure search over each entry's scheme. New Notebook Entry... starts from a blank, reaction, analysis or purification template.
+- An entry holds a reaction scheme (New Scheme from Drawing, or Edit Scheme to change it on the canvas and Save to Entry), the stoichiometry computed from the scheme with its method, the procedure and observations in a simple markup (paragraphs, bullets, bold, italic) with a preview, products with their sample, mass, yield and purity and a link to the product's record, tags and files.
+- Sign Notebook Entry... records the signer, the time and a SHA-256 hash of the entry's content. A change after signing marks the entry "Modified after signing" and keeps the signed version, which opens read-only from the versions list.
+- Export Notebook Entry... writes a self-contained HTML file (scheme as a picture, stoichiometry, files listed with their hashes, ready to print) or JSON with the content, the hash and every version, so the hashes can be checked later.
+- Databases open by File > Open (desktop and browser) or by dropping an `.fcdb` file on Home. A database another FormChem already has open opens read-only and says why.
+- `./formchem db create`, `info`, `import`, `search` and `export` work on databases from the command line, with `--errors` writing the failed records of an import to a CSV file. See `docs/CLI.md`.
+- The MCP server has 71 tools, 11 of them new: `db_list`, `db_create`, `db_open`, `db_import`, `db_search`, `db_get_record`, `db_add_record`, `db_update_record` and `db_export` for databases, and `nb_add_entry` and `nb_search` for the notebook. Every write by an agent is recorded with the agent's name, and agents never sign entries. See `docs/AGENTS.md` and `docs/DATABASES.md`.
+
+### Exit criteria
+
+Checked in the built window under 4x CPU throttling:
+
+- 10,000 SD records (3 of them deliberately broken) imported through Import Records... in 34.4 s: 9,997 added, records 1500, 5000 and 8500 reported with plain reasons. Pass.
+- A benzene substructure search found 2,218 of the 9,997 records in 145 ms. Pass.
+- The hit list exported to SD wrote 2,218 records, and imported into a new database gave 2,218 records. Pass.
+- Zero flash: scrolling the table 16,000 pixels reused 25 pooled rows (layout shift 0.0001, from loading rows filling in), the gallery and a 9,997 point scatter plot showed no layout shift. Pass.
+- On a 100,000 record database (measured in the engine): benzene substructure in 0.45 to 0.54 s once the structure cache is built (30,769 hits), a similarity search in 0.12 to 0.15 s, a formula range in 6 ms.
+
+### Changed
+
+- New app icon: the macOS, Windows and Linux icons, the title bar mark, Home, About, the favicon and the splash screen all show the new FormChem card.
+- The File > Open dialogs and Home's Open list `.fcdb`. File gains New Database, Open Database and Databases; Structure gains Add to Database; a new Database menu holds search, import, export, the views, the notebook, fields and settings. Home's Databases page offers New and Open.
+- The MCP instructions and the workflow describe the database and notebook tools.
+
+### Known issues
+
+- Record values, hit list names, saved query names and entry titles are shown as typed, never translated; the engine's value-format errors and RDKit's own messages stay in English.
+- The notebook does not hold spectra or a grid yet; an entry carries spectra as attached files.
+- Variable attachment and link nodes, moved to this phase, are not drawn yet.
+- While the database workspace is open it covers the in-window menu bar; its toolbar and gear menu carry the commands instead.
+- Two databases with the same title look alike in the Open Database list; the path shows in its tooltip.
+- Not verified: the desktop app's folder and file choosers, Link File and dropping an `.fcdb` on the desktop window (the desktop app has no drop handler; Home's drop area in the browser works); the consent prompt for `db_add_record` and `nb_add_entry` with a window open; live updates between two windows; a read-only database held by a second engine, in the window; scrolling 100,000 records in the window; printing the HTML entry export.
+- Search speeds were measured on a small shared machine and not on the reference laptop.
+
+### Under the hood
+
+- New engine packages `services/database/` (schema, store with one transaction per write, registration and keys, fields, forms, records, attachments, thumbnails, jobs, import, export, query, search, hit lists, saved queries, plot, command line) and `services/notebook/` (templates, content hash, scheme, products, entries, attachments, markup, export), with routes in `routers/databases.py`, `routers/db_search.py` and `routers/notebook.py`.
+- The window gains the database workspace (`ui/database/`), search, hit lists, import, export and plot (`ui/database-find/`), the notebook (`ui/notebook/`) and one client for the database routes (`engine/database-api.ts`).
+- Every database read needs the window key; pictures and files load with a separate view key that opens only those two routes.
+- `docs/DATABASE.md` is the contract for the `.fcdb` file, the query language and the routes. The new icon set is sized from the owner's masters in `assets/icon_src/masters`, so `cairosvg` is no longer used. No new dependency.
+- Translations of the new strings into all 25 languages. `./formchem agents sync` now lists the tools of the agent modules too, so the generated tool reference has 71 tools.
+
 ## 0.10.0 · 2026-12-03
 
 3D: a structure you drew becomes a molecule you can turn. Build 3D from 2D keeps every wedge and double bond as drawn, the 3D View shows it in five styles with surfaces and measurements, conformer searches, minimisation and dihedral scans report energies with their force field and version, and a 3D view placed on the page keeps its angle and style in the drawing. PDB and mmCIF files open as proteins in cartoon with the ligand in focus, and a ligand comes out as an editable structure. Agents reach all of it through eight new MCP tools.

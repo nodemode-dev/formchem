@@ -8,7 +8,9 @@ USAGE = """./formchem convert IN OUT [--from FMT] [--to FMT] [--standardise [STE
 ./formchem batch DIR --to FMT [--out DIR] [--jobs N] [--standardise [STEPS]] [--recursive] [--errors report.csv]
 ./formchem descriptors IN --csv OUT [--props LIST] [--standardise [STEPS]] [--jobs N] [--errors report.csv]
 ./formchem render IN --out DIR [--format svg|png] [--size W[xH]] [--transparent] [--standardise [STEPS]] [--jobs N]
-./formchem convert --formats | --steps        ./formchem descriptors --list"""
+./formchem convert --formats | --steps        ./formchem descriptors --list
+./formchem db create|info|import|search|export ...   (./formchem db --help)
+./formchem edit-live ID | --object FILE [--from APP]"""
 SHOWN = 20
 
 
@@ -71,6 +73,12 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--size", metavar="W[xH]", help="fit each drawing into this many pixels (default: the journal scale, 14.4 pt bonds; PNG at 300 dpi)")
     r.add_argument("--transparent", action="store_true", help="no white background")
     _common(r)
+    e = sub.add_parser("edit-live", usage=USAGE.splitlines()[6], help="open a live structure from the shared library for editing")
+    e.add_argument("id", nargs="?")
+    e.add_argument("--object", metavar="FILE", help="a live structure object (JSON) saved by a sibling app")
+    e.add_argument("--from", dest="sibling", metavar="APP", help="the sibling app asking, shown in the title bar")
+    from app.services.database import dbcli
+    dbcli.add_parser(sub)
     return top
 
 
@@ -151,6 +159,12 @@ def _list_columns() -> int:
 
 
 def run(args) -> int:
+    if args.command == "db":
+        from app.services.database import dbcli
+        return dbcli.run(args)
+    if args.command == "edit-live":
+        from app.services.live_structures import edit_live
+        return edit_live(_path(args.object) if args.object else (args.id or ""), args.sibling)
     from app.services import batch
     from app.services.chem import depict
     quiet = args.quiet

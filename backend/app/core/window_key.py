@@ -6,6 +6,8 @@ import time
 
 from fastapi import HTTPException, Request
 
+from app.core import agent_token
+
 HEADER = "x-formchem-window-key"
 STDOUT_ENV = "FORMCHEM_WINDOW_KEY_STDOUT"
 LINE = "formchem-window-key: "
@@ -14,6 +16,8 @@ TICKET_LIFE = 30.0
 READS = ("GET", "HEAD", "OPTIONS")
 OPEN = ("/mcp", "/api/window/key")
 KEY = secrets.token_urlsafe(32)
+VIEW = secrets.token_urlsafe(24)
+VIEW_PARAM = "k"
 STATE = {"claimed": False, "secondClaim": False}
 TICKETS: dict[str, float] = {}
 
@@ -31,8 +35,27 @@ def require(request: Request) -> None:
         raise HTTPException(403, REFUSED)
 
 
+def require_view(request: Request) -> None:
+    if valid(request.headers.get(HEADER)):
+        return
+    given = request.query_params.get(VIEW_PARAM, "")
+    if not (given and hmac.compare_digest(given.encode("utf-8"), VIEW.encode("utf-8"))):
+        raise HTTPException(403, REFUSED)
+
+
 def is_open(path: str) -> bool:
     return path in OPEN
+
+
+AGENT_WRITES = "/api/structures"
+
+
+def agent_may_write(scope) -> bool:
+    path = str(scope.get("path", ""))
+    if path != AGENT_WRITES and not path.startswith(AGENT_WRITES + "/"):
+        return False
+    bearer = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k.decode("latin-1").lower() == "authorization"), None)
+    return agent_token.valid(bearer)
 
 
 def claim() -> str | None:
@@ -68,7 +91,7 @@ class WindowKeyGuard:
             await self.app(scope, receive, send)
             return
         given = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k.decode("latin-1").lower() == HEADER), None)
-        if valid(given):
+        if valid(given) or agent_may_write(scope):
             await self.app(scope, receive, send)
             return
         body = json.dumps({"detail": REFUSED}).encode("utf-8")

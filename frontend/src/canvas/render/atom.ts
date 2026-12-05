@@ -12,13 +12,34 @@ export interface AtomView {
   pairs: V[];
 }
 
-const CPK: Readonly<Record<string, string>> = {
-  N: '#2f4fd8', O: '#d01c1c', S: '#a88400', P: '#d06a00', F: '#3a9a2a', Cl: '#1f9a1f',
-  Br: '#8a2a1a', I: '#6a1f8a', B: '#c06a5a', Si: '#8a7a5a', Se: '#a06a00',
+export type ElementPalette = 'standard' | 'high-contrast' | 'colour-blind';
+
+export const ELEMENT_PALETTES: Readonly<Record<ElementPalette, Readonly<Record<string, string>>>> = {
+  standard: {
+    N: '#2f4fd8', O: '#d01c1c', S: '#a88400', P: '#d06a00', F: '#3a9a2a', Cl: '#1f9a1f',
+    Br: '#8a2a1a', I: '#6a1f8a', B: '#c06a5a', Si: '#8a7a5a', Se: '#a06a00',
+  },
+  'high-contrast': {
+    N: '#0026b3', O: '#b00000', S: '#5c4700', P: '#8a3300', F: '#005c13', Cl: '#005c13',
+    Br: '#6e1400', I: '#4f0f80', B: '#7a2e1f', Si: '#4a4030', Se: '#5c3a00',
+  },
+  'colour-blind': {
+    N: '#0072b2', O: '#d55e00', P: '#cc79a7', F: '#009e73', Cl: '#009e73', Br: '#009e73', I: '#009e73',
+  },
 };
 
+let palette: ElementPalette = 'standard';
+
+export const elementPalette = (): ElementPalette => palette;
+
+export function setElementPalette(next: ElementPalette): boolean {
+  if (!(next in ELEMENT_PALETTES) || next === palette) return false;
+  palette = next;
+  return true;
+}
+
 export function atomColour(atom: Atom, style: Style, objColour: string | undefined): string {
-  return atom.color ?? objColour ?? (style.color_by_element ? CPK[atom.element] : undefined) ?? style.foreground;
+  return atom.color ?? objColour ?? (style.color_by_element ? ELEMENT_PALETTES[palette][atom.element] : undefined) ?? style.foreground;
 }
 
 function dots(c: V, along: V, n: number, sep: number, r: number, fill: string): NodeSpec[] {
