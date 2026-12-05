@@ -36,6 +36,8 @@ This file is the human list, with the reason each work is there. The full licenc
 | fontTools 4.69.1 (fonttools) | MIT | engine, embeds subsets of the label fonts in exported SVG and draws label outlines in PDF and EPS |
 | Other Python packages frozen into the engine | listed with their licences in `THIRD-PARTY-NOTICES.txt` | read from the installed metadata of `backend/requirements.txt` |
 | @tauri-apps/api 2.12.1; tauri, tauri-plugin-shell, tauri-plugin-dialog, tauri-plugin-updater, tauri-plugin-single-instance, serde, serde_json, regex | MIT or Apache-2.0 | desktop shell |
+| tauri-plugin-deep-link 2.6.3 (from 0.12.0) | Apache-2.0 OR MIT | desktop shell, registers the `formai://` scheme so sibling apps open a live structure with `formai://formchem/edit` |
+| rust-ini 0.21.3, ordered-multimap 0.7.3, crunchy 0.2.4; dlv-list 0.5.2, const-random 0.1.20, const-random-macro 0.1.18, hashbrown 0.14.5 | MIT; MIT OR Apache-2.0 | desktop shell, brought by tauri-plugin-deep-link through rust-ini, its INI file reader |
 | fontdb 0.24 | MIT | desktop shell, lists installed font families |
 | objc2-foundation 0.3 (macOS shell) | MIT | desktop shell, window geometry for the traffic-light placement |
 | Arimo (Copyright 2020-2026 The Arimo Project Authors; googlefonts/arimo 4a6255f, through google/fonts 659809e), variable weight, roman and italic | SIL OFL-1.1 | app, atom labels and captions standing in for Arial and Helvetica so output measures the same everywhere; `frontend/public/fonts/Arimo-*.ttf` with `Arimo-OFL.txt` beside them |
@@ -61,6 +63,7 @@ Tauri links these crates unedited (no `[patch]` and no vendored copy):
 | ring | Apache-2.0 AND ISC | TLS for the updater (rustls) |
 | webpki-root-certs | CDLA-Permissive-2.0 | root certificates for the updater's TLS |
 | r-efi | MIT OR Apache-2.0 OR LGPL-2.1-or-later | used under MIT |
+| tiny-keccak 2.0.2 | CC0-1.0 | hashing at build time for const-random, through tauri-plugin-deep-link (from 0.12.0) |
 
 The Linux AppImage also carries the build machine's WebKitGTK, GTK and GLib (LGPL-2.1-or-later) as separate shared libraries. This notice, `THIRD-PARTY-NOTICES.txt` and LICENSE ship inside every installer.
 
@@ -72,12 +75,26 @@ The Linux AppImage also carries the build machine's WebKitGTK, GTK and GLib (LGP
 | Pillow (run by `assets/icon_src/build.py` in a throwaway environment to size the icon set from the owner's masters in `assets/icon_src/masters`; the icons are shipped, the tool is not) | MIT-CMU |
 | PyInstaller | GPL-2.0 with the bootloader exception, which permits distributing the frozen engine; the bootloader is inside the engine, so its licence text is in `THIRD-PARTY-NOTICES.txt` |
 
+## Programs FormChem runs but never ships
+
+From 0.12.0 FormChem can run these programs when the person has installed them and set their path (or put them on PATH). They are separate programs under their own licences: FormChem does not include them, does not download them, does not link to them, and only starts them as separate processes and reads the files they write.
+
+| Program | License | What FormChem uses it for |
+| --- | --- | --- |
+| xtb (https://github.com/grimme-lab/xtb) | LGPL-3.0 | 3D > Optimise with xtb and the `xtb_optimise` agent tool: GFN2-xTB and GFN-FF optimisations and single points with ALPB implicit solvent |
+| CREST (https://github.com/crest-lab/crest) | LGPL-3.0 | 3D > Conformer Search with CREST and the `crest_conformers` agent tool |
+
+The list of 24 ALPB solvent names in `backend/app/services/xtb/solvents.py` names the solvents xtb documents; no xtb code or parameter file is in FormChem.
+
 ## FormChem's own data
 
 These ship with the engine and are FormChem's own work under Apache-2.0; no third-party database or list was copied to make them:
 
 - The names dictionary in `backend/app/data/names/` (common names with SMILES written for FormChem and InChIKeys computed with RDKit), read by the offline name engine.
 - The NMR increments in `backend/app/services/nmr/` (rounded base values and substituent terms of textbook additive methods), and the reference shifts in `backend/app/services/nmr/reference.py`, approximate typical values used only to measure the predictor's error. NMRShiftDB2 data is not used.
+- The HELM monomer data in `backend/app/data/helm_monomers.json` (from 0.12.0): 55 monomers (the 20 amino acids, 19 D forms, six non-standard residues, two caps, two sugars, phosphate and five bases) written for FormChem from textbook structures. No HELM monomer library (including the Pistoia Alliance's) was consulted or copied; the file says so in its `source` fields.
+- The functional group table (42 SMARTS patterns) and the ring system names (51 ring skeletons) in `backend/app/services/describe.py` (from 0.12.0), written for FormChem for the spoken Structure Summary.
+- The high-contrast and colour-blind safe element palettes in `frontend/src/canvas/render/atom.ts` (from 0.12.0). The colour-blind palette uses four colour values of the Okabe-Ito palette (Okabe and Ito, Color Universal Design), a published colour recommendation; no code or file was copied.
 
 ## Trademarks
 
