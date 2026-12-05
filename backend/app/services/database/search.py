@@ -191,3 +191,21 @@ def _substructure(s: Screen, t: dict, universe: np.ndarray, stats: dict) -> np.n
     if len(hits):
         found[np.fromiter(hits, dtype=np.int64)] = True
     return found
+
+
+SIMILARITY_METHOD = f"Tanimoto on {chem.FP_METHOD}, {ENGINE}"
+
+
+def _similarity(s: Screen, t: dict, universe: np.ndarray, stats: dict) -> tuple[np.ndarray, np.ndarray]:
+    q = query_mol(t["structure"])
+    qwords = _words(chem.to_bytes(chem.similarity_fp(q)))
+    qbits = int(np.bitwise_count(qwords).sum())
+    stats["screened"] = stats.get("screened", 0) + int(universe.sum())
+    scores = np.zeros(len(s), dtype=np.float64)
+    if len(s) == 0:
+        return universe.copy(), scores
+    both = _popcount(s.fp & qwords)
+    either = s.fp_bits + qbits - both
+    np.divide(both, either, out=scores, where=either > 0)
+    scores = np.round(scores, 6)
+    return universe & (scores >= t["threshold"] - 1e-9), scores
