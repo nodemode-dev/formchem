@@ -1,6 +1,6 @@
 # Commands that touch a drawing
 
-The window's command registry, as far as it concerns drawings, for FormChem 0.11.0 (the commands of 0.7.0, plus `agent-activity` from 0.8.0, which opens Window > Agent Activity for the person, plus the name, spectrum and NMR commands of 0.9.0, the 3D commands of 0.10.0, and the database and notebook commands of 0.11.0). From 0.8.0 the agent's own tools draw, edit, read back, render and convert; this page covers what the window's commands add. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
+The window's command registry, as far as it concerns drawings, for FormChem 0.12.0 (the commands of 0.7.0, plus `agent-activity` from 0.8.0, which opens Window > Agent Activity for the person, plus the name, spectrum and NMR commands of 0.9.0, the 3D commands of 0.10.0, the database and notebook commands of 0.11.0, and the library, live structure, HELM, xtb and accessibility commands of 0.12.0). From 0.8.0 the agent's own tools draw, edit, read back, render and convert; this page covers what the window's commands add. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
 
 ## Contents
 
@@ -14,6 +14,8 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.11
 - Standardise and size on the sheet
 - Names, spectra and NMR prediction
 - 3D
+- Databases and the notebook
+- Library, live structures, HELM, xtb and accessibility
 - The canvas, the view and the grid
 - Registered but off until a later version
 - What no command does yet
@@ -190,6 +192,25 @@ From 0.11.0, groups `Database` and `Notebook`. Creating, opening, importing, sea
 | `nb-export-entry` | `format` (`html` default, or `json`) | saves the shown entry for the person |
 | `nb-save-scheme` | | saves the drawing opened with Edit Scheme back into its entry (on only while that drawing is active) |
 
+## Library, live structures, HELM, xtb and accessibility
+
+From 0.12.0. Adding to the library, the live structure object, drawing from HELM and the xtb and CREST runs also have MCP tools (`library-and-biopolymers`, `three-d`); prefer them, because they answer with ids, formulas and energies. The commands add the clipboard, the Structure Library dialog, opening a live drawing, HELM text out, and the person's accessibility views.
+
+| Command | Params | What it does |
+| --- | --- | --- |
+| `copy-live-structure` | | copies the selection (or the page) as a live structure: the picture with the drawing inside, the object, SMILES and molfile on the clipboard, and adds it to the library as live and recent. For an agent, `library_add {kinds: ["live"]}` and `live_structure_object` |
+| `star-structure` | | adds the selection (or the drawing) to the library as a favourite. For an agent, `library_add` |
+| `library-save-template` | `name` (asked when left out) | saves the selection (or the drawing) to the library as a template |
+| `structure-library` | `tab` (`favourite`, `recent`, `template`, `live`) | opens the Structure Library dialog for the person |
+| `open-live-structure` | `id` (required), `from` | opens a library item as a live drawing (the title shows the sibling); the person's Save then raises its rev. Answers "Opened live structure [id] rev [n] as drawing [doc]" |
+| `insert-helm` | `helm` (optional) | with `helm`, inserts it as atoms, one undo step; without, opens the Biopolymer from HELM dialog. For an agent, `draw_from_helm` answers with the numbers |
+| `copy-helm` | | copies the selected peptide or nucleic acid as HELM, only when it reads back to the same structure; with params from an agent it throws the reason instead of a toast |
+| `xtb-optimise` | `method`, `single_point`, `charge`, `uhf`, `solvent`, `level`, `limit` | with params, runs xtb on the selected structure without the dialog and waits; without, the dialog. For an agent, `xtb_optimise` |
+| `crest-conformers` | `method`, `charge`, `uhf`, `solvent`, `ewin`, `keep`, `limit` | the same for CREST. For an agent, `crest_conformers` |
+| `a11y-focus-structure`, `a11y-next-atom`, `a11y-previous-atom` | | put the keyboard focus ring on the drawing and walk atoms, for the person (Alt+Mod+A, Alt+Mod+], Alt+Mod+[) |
+| `a11y-describe` | | speaks and shows the Structure Summary (formula, name, rings, groups, stereo) for the person (Alt+Mod+S) |
+| `element-palette-standard`, `element-palette-high-contrast`, `element-palette-colour-blind` | | the element colours on this device (checked items under View > Element Colours) |
+
 ## The canvas, the view and the grid
 
 | Command | What it does |
@@ -215,4 +236,4 @@ From 0.11.0, groups `Database` and `Notebook`. Creating, opening, importing, sea
 
 ## What no command does yet
 
-Selecting particular atoms or objects, typing stoichiometry amounts, and filling the person's dialogs (atom list, R-group, abbreviation label). Drawing atoms, bonds, arrows and text at given positions, reading the structure back, rendering and converting are not commands: the 0.8.0 tools do them (`drawing`, `edit-by-id`, `visual-qa`). Reading a spectrum's points, its peaks or the predicted shifts as data is not a command either: the 0.9.0 tools do it (`names-and-spectra`). Nor is reading conformer energies, a scan profile or a 3D measurement as data, or 3D coordinates as text: the 0.10.0 tools do it (`three-d`). Nor is reading database records, hit list rows or notebook entries as data: the 0.11.0 tools do it (`databases`). Picking atoms in the 3D View, choosing the shown conformer and running a scan from the dialog belong to the person. An installed extension with the `document` permission can also read and change the drawing (`extension-drawings`).
+Selecting particular atoms or objects, typing stoichiometry amounts, and filling the person's dialogs (atom list, R-group, abbreviation label). Drawing atoms, bonds, arrows and text at given positions, reading the structure back, rendering and converting are not commands: the 0.8.0 tools do them (`drawing`, `edit-by-id`, `visual-qa`). Reading a spectrum's points, its peaks or the predicted shifts as data is not a command either: the 0.9.0 tools do it (`names-and-spectra`). Nor is reading conformer energies, a scan profile or a 3D measurement as data, or 3D coordinates as text: the 0.10.0 tools do it (`three-d`). Nor is reading database records, hit list rows or notebook entries as data: the 0.11.0 tools do it (`databases`). Nor is reading library items, live structure objects or xtb energies as data: the 0.12.0 tools do it (`library-and-biopolymers`, `three-d`). Picking atoms in the 3D View, choosing the shown conformer and running a scan from the dialog belong to the person. An installed extension with the `document` permission can also read and change the drawing (`extension-drawings`).
