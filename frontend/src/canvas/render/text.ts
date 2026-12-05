@@ -25,6 +25,18 @@ function formulaSplit(run: Run): Seg[] {
 
 export interface TextView { specs: NodeSpec[]; box: Box }
 
+function justifyGap(line: Placed[], boxW: number, widthOf: (s: Seg, t: string) => number): number {
+  let breaks = 0;
+  let width = 0;
+  line.forEach((p, i) => {
+    const text = i === line.length - 1 ? p.seg.t.replace(/ +$/, '') : p.seg.t;
+    width += i === line.length - 1 ? widthOf(p.seg, text) : p.w;
+    breaks += text.split(/(?<= )/).filter((w) => w.endsWith(' ')).length;
+  });
+  const spare = boxW - width;
+  return breaks && spare > 0 ? spare / breaks : 0;
+}
+
 export function textView(obj: TextFields, style: Style, colour: string): TextView {
   const font = style.caption_font;
   const baseSize = font.size;
@@ -47,6 +59,7 @@ export function textView(obj: TextFields, style: Style, colour: string): TextVie
   }
 
   const wrapped: Placed[][] = [];
+  const soft = new Set<number>();
   const maxW = obj.w && obj.w > 0 ? obj.w : Infinity;
   for (const line of lines) {
     let cur: Placed[] = [];
@@ -56,6 +69,7 @@ export function textView(obj: TextFields, style: Style, colour: string): TextVie
       for (const word of words) {
         const w = widthOf(seg, word);
         if (x + w > maxW && cur.length && word.trim()) {
+          soft.add(wrapped.length);
           wrapped.push(cur);
           cur = [];
           x = 0;
@@ -83,16 +97,31 @@ export function textView(obj: TextFields, style: Style, colour: string): TextVie
     const align = obj.align ?? 'l';
     const x0 = obj.x + (align === 'c' ? (boxW - lw) / 2 : align === 'r' ? boxW - lw : 0);
     const base = obj.y + face.ascent * baseSize + li * lineH;
-    for (const p of line) {
+    const emit = (p: Placed, text: string, x: number): void => {
       const fullSize = p.seg.run.size ?? baseSize;
       const y = base + (p.seg.sub ? fullSize * SUB_SHIFT : p.seg.sup ? -fullSize * SUP_SHIFT : 0);
-      const a: Record<string, string> = { x: fmt(x0 + p.x), y: fmt(y), 'font-size': fmt(p.size) };
+      const a: Record<string, string> = { x: fmt(x), y: fmt(y), 'font-size': fmt(p.size) };
       if (p.seg.run.font && bundledFamily(p.seg.run.font) !== bundledFamily(font.family)) a['font-family'] = cssFamily(p.seg.run.font);
       if (p.seg.run.b !== undefined) a['font-weight'] = p.seg.run.b ? 'bold' : 'normal';
       if (p.seg.run.i !== undefined) a['font-style'] = p.seg.run.i ? 'italic' : 'normal';
       if (p.seg.run.u) a['text-decoration'] = 'underline';
       if (p.seg.run.color) a.fill = p.seg.run.color;
-      spans.push({ a, text: p.seg.t });
+      spans.push({ a, text });
+    };
+    const gaps = align === 'j' && soft.has(li) && Number.isFinite(maxW) ? justifyGap(line, boxW, widthOf) : 0;
+    if (!gaps) {
+      for (const p of line) emit(p, p.seg.t, x0 + p.x);
+      return;
+    }
+    let shift = 0;
+    for (const p of line) {
+      let x = x0 + p.x + shift;
+      for (const word of p.seg.t.split(/(?<= )/)) {
+        if (!word) continue;
+        emit(p, word, x);
+        x += widthOf(p.seg, word);
+        if (word.endsWith(' ')) { x += gaps; shift += gaps; }
+      }
     }
   });
 
