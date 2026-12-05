@@ -38,10 +38,22 @@ export interface MinimiseReport {
 
 export interface BuildAnswer extends Changed3d { conformer: ConformerInfo | null; minimise: MinimiseReport | null; method: string; engine: string; warnings: Warning3d[] }
 export interface ConformersAnswer extends Changed3d { conformers: ConformerInfo[]; active: Id | null; embedded: number | null; kept: number | null; method: string; engine: string; warnings: Warning3d[] }
-export interface MinimiseAnswer extends Changed3d { conformer: ConformerInfo | null; report: MinimiseReport | null; engine: string; warnings: Warning3d[] }
+export interface EnergyTerm { key: string; label: string; energy: number }
+export interface EnergyTerms { method: string; engine: string; unit: string; total: number | null; sum: number | null; terms: EnergyTerm[]; note: string | null }
+export interface Constraint3d { kind: 'distance' | 'angle' | 'dihedral'; atoms: string[]; value: number; measured?: number }
+export interface MinimiseAnswer extends Changed3d { conformer: ConformerInfo | null; report: MinimiseReport | null; engine: string; warnings: Warning3d[]; terms: EnergyTerms | null; constraints: Constraint3d[]; frozen: number }
+export interface MinimiseOpts { conformer?: Id; method?: ForceField; only?: string[]; fixed?: string[]; constraints?: Constraint3d[]; max_iters?: number; gradient?: number }
 
 export interface ScanPoint { angle: number; measured: number | null; energy: number; relative: number; converged: boolean | null }
-export interface ScanAnswer extends Changed3d { points: ScanPoint[]; minimum: { angle: number; energy: number } | null; maximum: { angle: number; energy: number } | null; method: string; engine: string; warnings: Warning3d[] }
+export interface ScanAnswer extends Changed3d { points: ScanPoint[]; minimum: { angle: number; energy: number } | null; maximum: { angle: number; energy: number } | null; method: string; engine: string; warnings: Warning3d[]; relaxed: boolean; csv: string }
+
+export interface SurfaceMetric { area: number; volume: number }
+export interface SurfaceMetrics { vdw: SurfaceMetric; sas: SurfaceMetric; ses: SurfaceMetric; probe: number; resolution: string; solvent: string | null; radii: string; method: string; engine: string }
+export interface Solvent { key: string; name: string; probe: number }
+export interface RectifyAnswer extends Changed3d { before: number; after: number; rmsd: number; method: string; engine: string; warnings: Warning3d[] }
+export interface RotateAnswer extends Changed3d { turned: number; dihedral: number | null; energy: number | null; moved: number; method: string; engine: string }
+export interface CrystalAnswer { text: string; cells: number[]; molecules: number; z: number | null; group: string; operations: number; parts: number[]; disordered: number; method: string; warnings: Warning3d[] }
+export interface VariantAnswer { text: string; altlocs: string[]; altloc: string | null; assemblies: { id: string; chains: string[]; copies: number }[]; assembly: string; models: number }
 
 export interface MeasureAnswer { kind: 'distance' | 'angle' | 'dihedral'; value: number; unit: string; atoms: string[]; conformer: Id | null; method: string }
 
@@ -110,6 +122,14 @@ function minimiseReport(v: unknown): MinimiseReport | null {
   };
 }
 
+function energyTerms(v: Rec): EnergyTerms {
+  return {
+    method: str(v.method), engine: str(v.engine), unit: str(v.unit, 'kcal/mol'), total: num(v.total), sum: num(v.sum),
+    terms: list(v.terms).filter(isRec).map((x) => ({ key: str(x.key), label: str(x.label), energy: num(x.energy) ?? 0 })),
+    note: typeof v.note === 'string' ? v.note : null,
+  };
+}
+
 function summary(v: unknown): StructureSummary {
   const s = isRec(v) ? v : {};
   return {
@@ -130,7 +150,7 @@ export const threeApi = {
     return { ...changed(r), conformer: conformer(r.conformer), minimise: minimiseReport(rep.minimise), method: str(rep.method, str(r.method)), engine: str(rep.engine, str(r.engine)), warnings: warnings(rep.warnings) };
   },
 
-  async conformers(doc: Id, object: Id, opts: { n?: number; window?: number; keep?: number; rmsd?: number; method?: ForceField } = {}): Promise<ConformersAnswer> {
+  async conformers(doc: Id, object: Id, opts: { n?: number; window?: number; keep?: number; rmsd?: number; method?: ForceField; seed?: number; threads?: number; job?: string } = {}): Promise<ConformersAnswer> {
     const r = await post<Rec>(base(doc, 'conformers'), withClient({ object, ...opts }));
     const rep = isRec(r.report) ? r.report : {};
     return {
@@ -149,13 +169,82 @@ export const threeApi = {
     return changed(await post<Rec>(base(doc, 'active'), withClient({ object, conformer: id })));
   },
 
-  async minimise(doc: Id, object: Id, opts: { conformer?: Id; method?: ForceField } = {}): Promise<MinimiseAnswer> {
+  async minimise(doc: Id, object: Id, opts: MinimiseOpts = {}): Promise<MinimiseAnswer> {
     const r = await post<Rec>(base(doc, 'minimise'), withClient({ object, ...opts }));
     const rep = isRec(r.report) ? r.report : {};
-    return { ...changed(r), conformer: conformer(r.conformer), report: minimiseReport(rep), engine: str(rep.engine), warnings: warnings(rep.warnings) };
+    const held = list(rep.constraints).filter(isRec).map((c): Constraint3d => ({ kind: c.kind === 'angle' || c.kind === 'dihedral' ? c.kind : 'distance', atoms: list(c.atoms).map(String), value: num(c.value) ?? 0, measured: num(c.measured) ?? undefined }));
+    return { ...changed(r), conformer: conformer(r.conformer), report: minimiseReport(rep), engine: str(rep.engine), warnings: warnings(rep.warnings), terms: isRec(rep.terms) ? energyTerms(rep.terms) : null, constraints: held, frozen: num(rep.frozen) ?? 0 };
   },
 
-  async scan(doc: Id, object: Id, atoms: string[], opts: { start: number; end: number; step: number; method?: ForceField; conformer?: Id; store?: boolean }, signal?: AbortSignal): Promise<ScanAnswer> {
+  async energy(doc: Id, object: Id, opts: { conformer?: Id; method?: ForceField } = {}): Promise<EnergyTerms> {
+    const q = [`object=${seg(object)}`];
+    if (opts.conformer) q.push(`conformer=${seg(opts.conformer)}`);
+    if (opts.method) q.push(`method=${seg(opts.method)}`);
+    return energyTerms(await get<Rec>(`${base(doc, 'energy')}?${q.join('&')}`));
+  },
+
+  async surface(doc: Id, object: Id, opts: { conformer?: Id; probe?: number; solvent?: string; resolution?: string } = {}, signal?: AbortSignal): Promise<SurfaceMetrics> {
+    const q = [`object=${seg(object)}`, `resolution=${seg(opts.resolution ?? 'medium')}`];
+    if (opts.conformer) q.push(`conformer=${seg(opts.conformer)}`);
+    if (opts.solvent) q.push(`solvent=${seg(opts.solvent)}`);
+    else if (opts.probe !== undefined) q.push(`probe=${opts.probe}`);
+    const r = await get<Rec>(`${base(doc, 'surface')}?${q.join('&')}`, signal);
+    const m = (v: unknown): SurfaceMetric => (isRec(v) ? { area: num(v.area) ?? 0, volume: num(v.volume) ?? 0 } : { area: 0, volume: 0 });
+    return { vdw: m(r.vdw), sas: m(r.sas), ses: m(r.ses), probe: num(r.probe) ?? 1.4, resolution: str(r.resolution), solvent: typeof r.solvent === 'string' ? r.solvent : null, radii: str(r.radii), method: str(r.volume_method), engine: str(r.engine) };
+  },
+
+  async solvents(): Promise<Solvent[]> {
+    const r = await get<Rec>('/api/3d/solvents');
+    return list(r.solvents).filter(isRec).map((s) => ({ key: str(s.key), name: str(s.name), probe: num(s.probe) ?? 1.4 }));
+  },
+
+  async rectify(doc: Id, object: Id, opts: { conformer?: Id; method?: ForceField } = {}): Promise<RectifyAnswer> {
+    const r = await post<Rec>(base(doc, 'rectify'), withClient({ object, ...opts }));
+    const rep = isRec(r.report) ? r.report : {};
+    return { ...changed(r), before: num(rep.hydrogens_before) ?? 0, after: num(rep.hydrogens_after) ?? 0, rmsd: num(rep.heavy_rmsd) ?? 0, method: str(rep.method), engine: str(rep.engine), warnings: warnings(rep.warnings) };
+  },
+
+  async rotate(doc: Id, object: Id, atoms: string[], opts: { angle?: number; value?: number; side?: 'smaller' | 'other'; conformer?: Id; method?: ForceField }): Promise<RotateAnswer> {
+    const r = await post<Rec>(base(doc, 'rotate'), withClient({ object, atoms, ...opts }));
+    const rep = isRec(r.report) ? r.report : {};
+    return { ...changed(r), turned: num(rep.turned) ?? 0, dihedral: num(rep.dihedral), energy: num(rep.energy), moved: num(rep.moved) ?? 0, method: str(rep.method), engine: str(rep.engine) };
+  },
+
+  async cancel(job: string): Promise<boolean> {
+    const r = await post<Rec>('/api/3d/cancel', { job });
+    return r.cancelled === true;
+  },
+
+  async crystal(doc: Id, object: Id, cells: [number, number, number], hide: number[] = []): Promise<CrystalAnswer> {
+    const r = await get<Rec>(`${base(doc, 'crystal')}?object=${seg(object)}&cells=${cells.join(',')}${hide.length ? `&hide=${hide.join(',')}` : ''}`);
+    return {
+      text: str(r.text), cells: list(r.cells).map((v) => num(v) ?? 1), molecules: num(r.molecules_in_cell) ?? 0, z: num(r.z), group: str(r.space_group),
+      operations: num(r.operations) ?? 1, parts: list(r.parts).map((v) => num(v) ?? 0), disordered: num(r.disordered_sites) ?? 0, method: str(r.method), warnings: warnings(r.warnings),
+    };
+  },
+
+  async variant(doc: Id, object: Id, opts: { altloc?: string; assembly?: string } = {}): Promise<VariantAnswer> {
+    const q = [`object=${seg(object)}`];
+    if (opts.altloc) q.push(`altloc=${seg(opts.altloc)}`);
+    if (opts.assembly) q.push(`assembly=${seg(opts.assembly)}`);
+    const r = await get<Rec>(`${base(doc, 'variant')}?${q.join('&')}`);
+    return {
+      text: str(r.text), altlocs: list(r.altlocs).map(String), altloc: typeof r.altloc === 'string' ? r.altloc : null,
+      assemblies: list(r.assemblies).filter(isRec).map((a) => ({ id: str(a.id), chains: list(a.chains).map(String), copies: num(a.copies) ?? 1 })),
+      assembly: str(r.assembly, 'asym'), models: num(r.models) ?? 1,
+    };
+  },
+
+  async fetchPdb(doc: Id, id: string, place: { page: Id; x: number; y: number }, format: 'cif' | 'pdb' = 'cif'): Promise<OpenAnswer & { url: string }> {
+    const r = await post<Rec>(base(doc, 'fetch'), withClient({ id, format, consent: true, place: true, ...place }));
+    const src = isRec(r.source) ? r.source : {};
+    return {
+      ...changed(r), media: typeof r.id === 'string' ? r.id : null, format: str(r.format), summary: isRec(r.summary) ? summary(r.summary) : null,
+      object: isRec(r.object) ? (r.object as unknown as Model3dObject) : null, url: str(src.url),
+    };
+  },
+
+  async scan(doc: Id, object: Id, atoms: string[], opts: { start: number; end: number; step: number; method?: ForceField; conformer?: Id; store?: boolean; relaxed?: boolean }, signal?: AbortSignal): Promise<ScanAnswer> {
     const r = await post<Rec>(base(doc, 'scan'), withClient({ object, atoms, ...opts }), signal);
     const pt = (v: unknown): { angle: number; energy: number } | null => (isRec(v) && num(v.angle) !== null && num(v.energy) !== null ? { angle: num(v.angle) as number, energy: num(v.energy) as number } : null);
     return {
@@ -166,6 +255,8 @@ export const threeApi = {
       method: str(r.method),
       engine: str(r.engine),
       warnings: warnings(r.warnings),
+      relaxed: r.relaxed !== false,
+      csv: str(r.csv),
     };
   },
 
