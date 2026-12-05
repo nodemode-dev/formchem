@@ -17,7 +17,7 @@ import type { Readout, ViewToolContext } from '../view';
 
 export const HANDLE_SLOP_PX = 8;
 export const DOUBLE_CLICK_MS = 400;
-export const NUDGE = { plain: 1, shift: 10, alt: 0.1 };
+export const NUDGE = { plain: 1, alt: 10, shift: 0.1 };
 const MARQUEE_ID = 'o_preview_marquee';
 export const OBJECT_OPEN_EVENT = 'formchem:object-open';
 export interface ObjectOpenDetail { object: Id; kind: string }
@@ -308,7 +308,7 @@ export class SelectTool implements Tool {
     const sel = ctx.selection();
     const arrows: Record<string, Point> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (arrows[e.key] && !selectionEmpty(sel) && !e.ctrlKey && !e.metaKey) {
-      const step = e.shiftKey ? NUDGE.shift : e.altKey ? NUDGE.alt : NUDGE.plain;
+      const step = e.altKey ? NUDGE.alt : e.shiftKey ? NUDGE.shift : NUDGE.plain;
       e.preventDefault?.();
       nudge(ctx, arrows[e.key][0] * step, arrows[e.key][1] * step);
       return true;
