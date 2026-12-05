@@ -183,7 +183,7 @@ The engine opening a database for writing creates `[file].lock` beside it holdin
 
 ## Routes
 
-All routes need the window key or the agent token, like every other route, reads included because records hold private data. The two picture routes (thumbnails and attachments), which the window loads through image and link tags that cannot send a header, also take the view key as the query parameter `k`: `GET /api/window/view-key` (window key required) answers `{key, param}`, and that key opens only those two routes. `{db}` is the open database's handle (`g` plus 8 characters), returned by create and open. Writes answer the changed record, entry or hit list.
+All routes need the window key, reads included because records hold private data; agents reach databases through the MCP tools (below), which need the agent token, not through these routes. The two picture routes (thumbnails and attachments), which the window loads through image and link tags that cannot send a header, also take the view key as the query parameter `k`: `GET /api/window/view-key` (window key required) answers `{key, param}`, and that key opens only those two routes. `{db}` is the open database's handle (`g` plus 8 characters), returned by create and open. Writes answer the changed record, entry or hit list.
 
 | Method and path | Body or query | Answer |
 | --- | --- | --- |
