@@ -14,6 +14,7 @@ CUTS = (
     ("peptide", "[NX3][CX4][CX3](=[OX1])-[NX3]", 2, 4, "OH", "H"),
     ("acetyl", "[CH3][CX3](=[OX1])-[NX3]", 1, 3, "OH", "H"),
     ("disulfide", "[CX4][SX2]-[SX2][CX4]", 1, 2, "H", "H"),
+    ("isopeptide", "[CH2][CX3](=[OX1])-[NX3H1][CH2][CH2]", 1, 3, "OH", "H"),
     ("phosphate", "[CX4][OX2]-[PX4](=[OX1])", 1, 2, "H", "OH"),
     ("glycosidic", "[OX2;r5][CX4;r5]-[#7;a]", 1, 2, "OH", "H"),
 )
