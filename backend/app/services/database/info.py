@@ -34,6 +34,32 @@ def remember(db: store.Database, opened: bool = True) -> None:
         pass
 
 
+def _ready(db: store.Database) -> store.Database:
+    fieldsmod.ensure_view(db)
+    remember(db)
+    return db
+
+
+def create_database(title: str, path: str | None = None) -> store.Database:
+    return _ready(store.create(title, path))
+
+
+def open_database(path: str) -> store.Database:
+    if not isinstance(path, str) or not path.strip():
+        raise DatabaseError("Give the path of the database to open.", 422)
+    return _ready(store.open_path(path.strip()))
+
+
+def close_database(handle: str) -> None:
+    db = store.get(handle)
+    remember(db, opened=False)
+    store.close(handle)
+
+
+def known() -> list[dict]:
+    return library.databases()
+
+
 def _rules(given: object, current: dict) -> dict:
     if not isinstance(given, dict):
         raise DatabaseError("rules must be an object.", 422)
