@@ -228,9 +228,10 @@ export function startApp(): ShellHosts {
   syncGrid(h.stage);
   onGridChange(() => syncGrid(h.stage));
   let home: Home | null = null;
+  const dbws = mountDatabaseWorkspace(h.homeHost);
   prepareA11y();
   const canvas = mountCanvas(h, () => !!home?.isOpen());
-  commands.register(...mountA11y(canvas.view, { display: canvasDisplay, homeOpen: () => !!home?.isOpen() }).commands);
+  commands.register(...mountA11y(canvas.view, { display: canvasDisplay, homeOpen: () => !!home?.isOpen() || dbws.visible() }).commands);
   const tplHooks: TemplateHooks = {
     placement: (c) => canvas.placement(c),
     inserted: (c, frags) => canvas.inserted(c, frags),
@@ -284,7 +285,6 @@ export function startApp(): ShellHosts {
     if (item.path) void docs.openPath(item.path);
     else toast(t('This drawing has no file to open.'), 'error');
   };
-  const dbws = mountDatabaseWorkspace(h.homeHost);
   const showDatabase = (opened: Promise<Info>, name: string): void => {
     void opened.then((info) => { leaveHome(); dbws.open(info); }).catch((e) => toast(t(`Could not open ${name}: ${errText(e)}`), 'error'));
   };
