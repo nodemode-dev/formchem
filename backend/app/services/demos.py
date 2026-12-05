@@ -106,7 +106,8 @@ CPK = {"C": "#8c8c8c", "H": "#e6e6e6", "O": "#e0473a", "N": "#3f63d8", "S": "#d9
 FONT = 10.0
 SPACING = 2.6
 KNOCK = 4.6
-SPECTRUM_LINES = {"s": 1, "d": 2, "t": 3, "q": 4, "quint": 5, "sext": 6, "sept": 7}
+INK = ' fill="currentColor" stroke="none"'
+SPECTRUM_LINES ={"s": 1, "d": 2, "t": 3, "q": 4, "quint": 5, "sext": 6, "sept": 7}
 
 
 def _n(v: float) -> str:
@@ -215,7 +216,7 @@ def _fragment_svg(frag: dict, box: _Box) -> str:
         stereo, order = b.get("stereo", "none"), b.get("order", 1)
         px, py = -uy * 1.6, ux * 1.6
         if stereo in ("wedge", "hollow"):
-            fill = ' class="is-fill"' if stereo == "wedge" else ""
+            fill = INK if stereo == "wedge" else ""
             out.append(f'<path{fill} d="M{_n(x1)} {_n(y1)}L{_n(x2 + px)} {_n(y2 + py)}L{_n(x2 - px)} {_n(y2 - py)}Z"/>')
         elif stereo == "hash":
             steps = max(3, round(length / 2.5))
@@ -243,12 +244,12 @@ def _fragment_svg(frag: dict, box: _Box) -> str:
             dash = ' stroke-dasharray="2 1.5"' if b.get("dashed") or not _num(order) else ""
             out.append(_line(x1, y1, x2, y2, dash))
     text = "".join(_label_svg(frag, aid, f) for aid, f in labels.items())
-    return f'<g>{"".join(out)}</g><g class="is-text">{text}</g>'
+    return f'<g>{"".join(out)}</g><g{INK}>{text}</g>'
 
 
 def _head(x: float, y: float, ux: float, uy: float) -> str:
     bx, by = x - ux * 5, y - uy * 5
-    return f'<path class="is-fill" d="M{_n(x)} {_n(y)}L{_n(bx - uy * 2)} {_n(by + ux * 2)}L{_n(bx + uy * 2)} {_n(by - ux * 2)}Z"/>'
+    return f'<path{INK} d="M{_n(x)} {_n(y)}L{_n(bx - uy * 2)} {_n(by + ux * 2)}L{_n(bx + uy * 2)} {_n(by - ux * 2)}Z"/>'
 
 
 def _arrow_svg(o: dict, box: _Box) -> str:
@@ -323,7 +324,7 @@ def _text_svg(o: dict, box: _Box) -> str:
         box.take(left, base - FONT)
         box.take(left + width, base + 2)
         out.append(f'<text x="{_n(ax)}" y="{_n(base)}" text-anchor="{anchor}">{"".join(spans)}</text>')
-    return f'<g class="is-text">{"".join(out)}</g>'
+    return f'<g{INK}>{"".join(out)}</g>'
 
 
 def _frame(o: dict, box: _Box) -> tuple[float, float, float, float] | None:
@@ -480,7 +481,7 @@ def thumbnail(doc: dict, aspect: float = 4 / 3) -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" class="fc-demo-th" viewBox="{_n(vx)} {_n(vy)} {_n(w)} {_n(h)}" '
             f'preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" font-family="Arimo, Arial, sans-serif" '
             f'font-size="{_n(FONT)}" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" '
-            f'stroke-linejoin="round"><style>.is-fill{{fill:currentColor}}.is-text text{{fill:currentColor;stroke:none}}</style>{body}</svg>')
+            f'stroke-linejoin="round">{body}</svg>')
 
 
 _thumbs: dict[tuple, str] = {}
