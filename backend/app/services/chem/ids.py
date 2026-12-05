@@ -71,6 +71,38 @@ def inchi(mol: Chem.Mol) -> tuple[str, str, list[dict]]:
     return text, key, notes
 
 
+def inchi_enhanced(mol: Chem.Mol) -> dict:
+    centres = {a.GetIdx() for a in mol.GetAtoms() if a.GetChiralTag() in (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW)}
+    groups = [(g.GetGroupType(), {a.GetIdx() for a in g.GetAtoms()}) for g in mol.GetStereoGroups()]
+    relative = [atoms for kind, atoms in groups if kind != Chem.StereoGroupType.STEREO_ABSOLUTE]
+    standard, key, notes = inchi(mol)
+    base = {"standard": standard, "standard_key": key, "warnings": notes}
+    if not relative:
+        return {**base, "inchi": standard, "inchikey": key, "option": None,
+                "label": "Standard InChI: the structure has no AND or OR stereo groups, so nothing more is encoded"}
+    kinds = {kind for kind, atoms in groups if kind != Chem.StereoGroupType.STEREO_ABSOLUTE}
+    if len(relative) != 1 or len(kinds) != 1 or relative[0] != centres:
+        return {**base, "inchi": "", "inchikey": "", "option": None,
+                "label": "Not expressible: InChI marks the whole structure relative or racemic, and these groups cover only part of it or mix kinds"}
+    option = "-SRel" if Chem.StereoGroupType.STEREO_OR in kinds else "-SRac"
+    try:
+        text, code, message, _log, _aux = rdinchi.MolToInchi(mol, option)
+    except Exception as exc:
+        return {**base, "inchi": "", "inchikey": "", "option": option, "label": f"InChI failed: {exc}"}
+    if not text or code not in (0, 1):
+        return {**base, "inchi": "", "inchikey": "", "option": option, "label": f"InChI failed: {message or 'no output'}"}
+    what = "relative (OR group)" if option == "-SRel" else "racemic (AND group)"
+    return {**base, "inchi": text, "inchikey": Chem.InchiToInchiKey(text) or "", "option": option,
+            "label": f"Non-standard InChI {inchi_version()} with {option}: stereo marked {what}; not comparable with standard InChIKeys"}
+
+
+def inchi_version() -> str:
+    try:
+        return rdinchi.GetInchiVersion()
+    except Exception:
+        return ""
+
+
 def _symbol(z: int, iso: int) -> str:
     sym = Chem.GetPeriodicTable().GetElementSymbol(z)
     if not iso:
