@@ -12,6 +12,9 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 - [Reactions](#reactions)
 - [Stereochemistry and queries](#stereochemistry-and-queries)
 - [Analysis](#analysis)
+- [Formats](#formats)
+- [Export and printing](#export-and-printing)
+- [The clipboard](#the-clipboard)
 
 ## Install and first launch
 
@@ -138,3 +141,35 @@ The Analysis panel (the Analysis button in the title bar, View > Analysis Panel 
 - **Isotope pattern**: the pattern as sticks, the monoisotopic mass and the m/z of [M+H]+, [M+Na]+ and [M-H]-.
 
 The panel's Copy buttons, and Analysis > Copy Analysis, put the values with their methods on the clipboard as text. Structure > Check Structure opens a panel of errors, warnings and notes with a code each; click a row to select its atoms, or Fix to repair wedges and abbreviations. Structure > Standardise... cleans salts, charges, functional groups and tautomers with a preview. The rows and methods are listed on the wiki's [Analysis](../.docs/wiki/Analysis.md) page.
+
+## Formats
+
+File > Open (`.fchem` and the files below) opens a file as a new drawing; dropping a file on Home does the same. File > Import... adds a file's contents to the drawing you have open instead, in free space beside what is there.
+
+| Kind | Files |
+| --- | --- |
+| Structures | MDL molfile V2000 and V3000 (`.mol`), SD (`.sdf`, up to 1000 records on opening), SMILES and CXSMILES (`.smi`), SMARTS, InChI, CML, CDXML and CDX |
+| Reactions | RXN, RD (`.rdf`), reaction SMILES, CML schemes; a reaction opens as a drawn scheme |
+| Pictures | SVG, PNG, PDF and EPS files that FormChem exported open again as the drawing inside them |
+| 3D | PDB and mmCIF open as a 3D object; SD and molfiles with 3D coordinates keep them as a conformer ([3D](#3d)) |
+| Spectra | JCAMP-DX (`.jdx`, `.dx`, `.jcamp`) opens as a spectrum object ([NMR and spectra](#nmr-and-spectra)) |
+
+A file from another program opens as a new, unsaved drawing. When something was lost or changed on the way in (fonts approximated, a record that could not be read, stereo of unknown configuration), a note says so with Details. The file on disk never changes. Every format, what it keeps and what it loses is in [FORMATS.md](FORMATS.md).
+
+## Export and printing
+
+File > Export (also the Export button in the title bar) writes pictures and chemistry files:
+
+- **Pictures**: PNG (72 to 600 dpi), SVG (labels as text, with embedded subsets of the Arimo and Tinos label fonts), PDF and EPS, for the whole page, the selection or each structure as its own file, with a transparent or white background, at a scale and margin you choose. Export Picture... opens the dialog with every choice; Preferences > Files sets the default resolution and background.
+- **The drawing inside**: with "Keep the editable drawing inside the file" on (the default), the picture carries the drawing, so File > Open or Paste on the picture gives you the drawing back to edit.
+- **Chemistry files**: Export as CDXML..., Molfile... and SMILES..., and every format above through the reaction and 3D menus, agents and the command line. Each export says what the format could not keep, for example enhanced stereo in SMILES or text in a molfile.
+
+Pictures are drawn from the drawing, never from the screen: the dark page, the grid and the selection never show in them. In the desktop app every export shows the system's save dialog; in a browser the file downloads.
+
+File > Print... (`Mod+P`) prints the page at real size on paper the size of the page, or only the selection when there is one. More on the wiki's [Formats and Export](../.docs/wiki/Formats-and-Export.md) page.
+
+## The clipboard
+
+Edit > Copy (`Mod+C`) puts the selection (or the whole page when nothing is selected) on the clipboard as a FormChem drawing, SMILES or reaction SMILES text and PNG and SVG pictures that carry the drawing, as far as the system allows, so a word processor gets a picture, a text editor gets SMILES and FormChem gets the drawing back. Edit > Copy As picks one form: SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, SVG, PNG or CDXML. Edit > Copy Name copies the structure's name.
+
+Edit > Paste (`Mod+V`) reads all of these back, and molfile, SDF, RXN, InChI, CDXML and CML text, a chemical name, or a picture; plain text that is none of these becomes a text object. Paste Special... (`Shift+Mod+V`) lets you choose the form. Cut (`Mod+X`) copies and deletes in one undo step. What each system's clipboard can carry is on the wiki's [Clipboard](../.docs/wiki/Clipboard.md) page.
