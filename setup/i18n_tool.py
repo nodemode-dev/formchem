@@ -56,6 +56,10 @@ NOT_TEXT = {
     "rdMolDescriptors.CalcNumLipinskiHBA (every N and O)", "rdMolDescriptors.CalcNumRings (smallest set of smallest rings)",
     "Chem.GetFormalCharge", "ordinary least squares, R squared = 1 - SSres / SStot", "Sturges bins, k = ceil(log2 n) + 1, at most 60",
     "database view already registered: {0}", "database sidebar section already registered: {0}", "database toolbar item already registered: {0}",
+    "HELM", "FormChem HELM", "PEPTIDE1{G.G}$$$$V2.0", "CREST", "GFN2-xTB", "GFN-FF", "PATCH", "Picture.png", "Picture.svg",
+    "Wrote", "Could not read the HELM at character {0}: {1}", "Opened live structure {0} rev {1} as drawing {2}", "{0}, {1}; masses: {2}",
+    'Inserted {0} (average mass {1}, monoisotopic {2}; {3}) from HELM into "{4}" ({5}) as one undo step',
+    "{0} {1} at {2}", "{0}. {1} Eh", "+{0} kcal/mol, {1}%",
 }
 KEYED_WHOLE = {
     "1 thing was lost or changed on import", "things were lost or changed on import", "opened with notes",
