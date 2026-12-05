@@ -7,7 +7,7 @@ check whether the problem is still there.
 
 | Version | Supported |
 | --- | --- |
-| 0.10.x (in development, not yet released) | Yes |
+| 0.11.x (in development, not yet released) | Yes |
 | Anything older | No |
 
 ## Reporting a vulnerability
@@ -62,6 +62,23 @@ something outside it could get in:
   SMILES, file paths and tool names. Anything that lets an agent act after
   Stop, undo or change someone else's work through the call log, or skip the
   log, counts.
+- **Databases and notebook entries** (from 0.11.0): records, field values,
+  files and notebook entries are private data, so every database route, reads
+  included, needs the window key or the agent token. Thumbnails and
+  attachments, which the window loads through image and link tags that
+  cannot send a header, also take a separate view key in the query; it is
+  random per engine start, opens only those two picture routes, and the
+  window key itself never goes into a URL or a log. Agents' database writes
+  ask the person like drawing changes do and are recorded under the agent's
+  name in the database's audit table. A browser window's uploads and one-time
+  downloads stay in the Databases folder and are deleted after a day (a
+  download as soon as it is sent), and only an `.fcdb` that was just uploaded
+  can be adopted into that folder. Anything that lets a request without the
+  window key or agent token read records or entries, lets the view key open
+  any other route, or lets an upload, download or adopted file reach a path
+  outside the Databases folder, counts. A notebook signature is a SHA-256
+  hash of the entry's content with a name and time, recorded by FormChem;
+  it is not a cryptographic signature tied to a person's key.
 - **Files**: opening or importing documents, structure files, media or archives in a
   way that writes outside where it should.
 
