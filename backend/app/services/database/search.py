@@ -18,6 +18,7 @@ ENGINE = f"RDKit {rdkit.__version__}"
 FP_WORDS = chem.FP_BITS // 64
 BACKFILL_BATCH = 400
 BINARY_FROM = 5000
+LOAD_PAGE = 5000
 
 _CACHES: dict[str, "Screen"] = {}
 _CACHES_LOCK = threading.Lock()
@@ -139,8 +140,15 @@ def _backfill(db: Database, missing: list[tuple[int, str, str]]) -> dict[int, tu
 
 
 def _load(db: Database, stamp: tuple) -> Screen:
-    with db.lock:
-        rows = db.conn.execute("SELECT id, number, batch, smiles, counts, fp, sfp, molfile IS NULL FROM compounds ORDER BY id").fetchall()
+    rows: list = []
+    after = -1
+    while True:
+        with db.lock:
+            part = db.conn.execute("SELECT id, number, batch, smiles, counts, fp, sfp FROM compounds WHERE id > ? ORDER BY id LIMIT ?", (after, LOAD_PAGE)).fetchall()
+        rows.extend(part)
+        if len(part) < LOAD_PAGE:
+            break
+        after = part[-1][0]
     n = len(rows)
     ids = np.empty(n, dtype=np.int64)
     numbers = np.empty(n, dtype=np.int64)
