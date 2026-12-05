@@ -266,3 +266,80 @@ def normalise(node, fields: dict[str, str] | None = None) -> dict:
         return _term(n, fields or {})
 
     return walk(node, 0)
+
+
+NAME_LIMIT = 80
+_CMP_WORDS = {"<": "<", "<=": "<=", "=": "=", ">=": ">=", ">": ">"}
+
+
+def _short(text: str, n: int) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= n else text[: n - 3] + "..."
+
+
+def structure_text(structure: dict) -> str:
+    if structure.get("smarts"):
+        return structure["smarts"]
+    if structure.get("smiles"):
+        return structure["smiles"]
+    try:
+        from rdkit import Chem
+        from app.services.database import chem
+        return Chem.MolToSmiles(Chem.RemoveHs(chem.mol_from(structure)))
+    except Exception:
+        return "drawn structure"
+
+
+def _figure(v: float | None) -> str:
+    if v is None:
+        return ""
+    return str(int(v)) if float(v).is_integer() else f"{v:g}"
+
+
+def _day(v: float | None) -> str:
+    return datetime.fromtimestamp(v, tz=timezone.utc).strftime("%Y-%m-%d") if v is not None else ""
+
+
+def _term_name(t: dict) -> str:
+    kind = t["kind"]
+    if kind == "exact":
+        return f"Exact {_short(structure_text(t['structure']), 48)}"
+    if kind == "substructure":
+        return f"Substructure {_short(structure_text(t['structure']), 48)}"
+    if kind == "similarity":
+        return f"Similarity {t['threshold']:.2f} to {_short(structure_text(t['structure']), 40)}"
+    if kind == "formula":
+        return f"Formula {t['formula']}" + (" exactly" if t["mode"] == "exact" else "")
+    if kind == "mass":
+        lo, hi = _figure(t["min"]), _figure(t["max"])
+        if lo and hi:
+            return f"{t['field']} {lo} to {hi}"
+        return f"{t['field']} >= {lo}" if lo else f"{t['field']} <= {hi}"
+    if kind == "text":
+        word = {"contains": "contains", "starts": "starts with", "word": "has the word", "equals": "is", "regex": "matches"}[t["match"]]
+        return f"{t['field']} {word} {_short(t['value'], 32)}"
+    if kind == "number":
+        if t["cmp"] == "between":
+            return f"{t['field']} {_figure(t['value'])} to {_figure(t['value2'])}"
+        return f"{t['field']} {_CMP_WORDS[t['cmp']]} {_figure(t['value'])}"
+    if kind == "date":
+        if t["from"] is not None and t["to"] is not None:
+            return f"{t['field']} {_day(t['from'])} to {_day(t['to'])}"
+        return f"{t['field']} from {_day(t['from'])}" if t["from"] is not None else f"{t['field']} until {_day(t['to'])}"
+    if kind == "choice":
+        return f"{t['field']} any of {_short(', '.join(t['any']), 40)}"
+    if kind == "empty":
+        return f"{t['field']} empty" if t["empty"] else f"{t['field']} not empty"
+    return f"Hit list {t['id']}"
+
+
+def name_of(node: dict) -> str:
+    def walk(n: dict, top: bool) -> str:
+        if "op" not in n:
+            return _term_name(n)
+        if n["op"] == "not":
+            return f"not ({walk(n['terms'][0], False)})"
+        inner = f" {n['op']} ".join(walk(t, False) for t in n["terms"])
+        return inner if top else f"({inner})"
+
+    return _short(walk(node, True), NAME_LIMIT)
