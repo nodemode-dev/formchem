@@ -36,7 +36,7 @@ export function clickBond(d: Draft, frag: Id, bid: Id, kind: BondKindId): string
     d.setBond(frag, bid, { double: next === 'auto' ? undefined : next });
     return 'Place double bond';
   }
-  if ((kind === 'wedge' || kind === 'hash') && current === kind) {
+  if ((kind === 'wedge' || kind === 'hash' || kind === 'hollow') && current === kind) {
     d.reverseBond(frag, bid);
     return 'Reverse wedge';
   }

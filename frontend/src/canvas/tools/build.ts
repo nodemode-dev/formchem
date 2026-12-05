@@ -20,19 +20,23 @@ import type { AtomRef, Draft } from './draft';
 export const MERGE_FRACTION = 0.25;
 export const MAX_NEIGHBOURS = 6;
 
-export type BondKindId = 'single' | 'double' | 'triple' | 'wedge' | 'hash' | 'wavy' | 'bold' | 'dashed' | 'dative' | 'aromatic';
+export type BondKindId = 'single' | 'double' | 'triple' | 'quadruple' | 'wedge' | 'hash' | 'hollow' | 'hashed' | 'wavy' | 'bold' | 'dashed' | 'dative' | 'aromatic' | 'crossed';
 
 export const BOND_KINDS: Readonly<Record<BondKindId, Partial<Bond>>> = {
   single: { order: 1 },
   double: { order: 2 },
   triple: { order: 3 },
+  quadruple: { order: 4 },
   wedge: { order: 1, stereo: 'wedge' },
   hash: { order: 1, stereo: 'hash' },
+  hollow: { order: 1, stereo: 'hollow' },
+  hashed: { order: 1, hashed: true },
   wavy: { order: 1, stereo: 'wavy' },
   bold: { order: 1, bold: true },
   dashed: { order: 1, dashed: true },
   dative: { order: 'dative' },
   aromatic: { order: 1.5 },
+  crossed: { order: 2, stereo: 'either' },
 };
 
 export const PLAIN_BOND: Readonly<Record<string, undefined>> = { stereo: undefined, bold: undefined, dashed: undefined, hashed: undefined, double: undefined };
@@ -44,15 +48,19 @@ export function bondKindPatch(kind: BondKindId): Record<string, unknown> {
 export function kindOf(b: Bond): BondKindId | null {
   if (b.stereo === 'wedge') return 'wedge';
   if (b.stereo === 'hash') return 'hash';
+  if (b.stereo === 'hollow') return 'hollow';
   if (b.stereo === 'wavy') return 'wavy';
+  if (b.stereo === 'either' && b.order === 2) return 'crossed';
   if (b.bold) return 'bold';
   if (b.dashed) return 'dashed';
+  if (b.hashed) return 'hashed';
   const o = b.order ?? 1;
   if (o === 'dative') return 'dative';
   if (o === 1.5) return 'aromatic';
   if (o === 1) return 'single';
   if (o === 2) return 'double';
   if (o === 3) return 'triple';
+  if (o === 4) return 'quadruple';
   return null;
 }
 
