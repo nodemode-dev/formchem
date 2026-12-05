@@ -48,6 +48,7 @@ export class TableView implements BuiltinPane {
   private shown = false;
   private readonly offs: Array<() => void> = [];
   private readonly colIds = new Map<string, string>();
+  private pending: { i: number; extend: boolean } | null = null;
   private editing: { uid: string; col: Column; cell: HTMLElement; input: HTMLInputElement | HTMLSelectElement; start: string } | null = null;
   private readonly pickBtn: HTMLButtonElement;
   private readonly picker: ColumnPicker;
@@ -176,6 +177,52 @@ export class TableView implements BuiltinPane {
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);
     handle.addEventListener('pointercancel', up);
+  }
+
+  key(e: KeyboardEvent): boolean {
+    if (e.altKey) return false;
+    const mod = e.metaKey || e.ctrlKey;
+    if (e.key === 'F2' && !mod) return this.editFocused();
+    const src = this.ctx.source;
+    if (!src.ready || !src.total) return false;
+    const page = Math.max(1, Math.floor(this.scroller.clientHeight / ROW_H) - 1);
+    const at = this.ctx.sel.focus ? src.indexOf(this.ctx.sel.focus) : -1;
+    let next: number;
+    switch (e.key) {
+      case 'ArrowDown': next = at < 0 ? 0 : at + 1; break;
+      case 'ArrowUp': next = at < 0 ? 0 : at - 1; break;
+      case 'PageDown': next = at + page; break;
+      case 'PageUp': next = at - page; break;
+      case 'Home': next = 0; break;
+      case 'End': next = src.total - 1; break;
+      default: return false;
+    }
+    if (mod && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) next = e.key === 'ArrowDown' ? src.total - 1 : 0;
+    this.moveTo(Math.max(0, Math.min(src.total - 1, next)), e.shiftKey);
+    return true;
+  }
+
+  private moveTo(i: number, extend: boolean): void {
+    this.revealIndex(i);
+    const uid = this.ctx.source.uidAt(i);
+    if (!uid) { this.pending = { i, extend }; return; }
+    this.pending = null;
+    const sel = this.ctx.sel;
+    if (extend && sel.anchor) this.selectRange(sel.anchor, uid, false);
+    else sel.only(uid);
+  }
+
+  private revealIndex(i: number): void {
+    const top = i * ROW_H;
+    const h = this.scroller.clientHeight - 34;
+    const cur = this.scroller.scrollTop;
+    if (top < cur) this.scroller.scrollTop = top;
+    else if (top + ROW_H > cur + h) this.scroller.scrollTop = top + ROW_H - h;
+  }
+
+  reveal(uid: string): void {
+    const i = this.ctx.source.indexOf(uid);
+    if (i >= 0) this.revealIndex(i);
   }
 
   startEdit(uid: string, col: Column): void {
@@ -385,6 +432,9 @@ export class TableView implements BuiltinPane {
   private sourceChanged(e: SourceEvent): void {
     if (e.reset) this.scroller.scrollTop = 0;
     if (this.info && this.cols.some((c) => c.key === 'score') !== this.ctx.source.scored) this.columns();
+    if (e.reset) this.pending = null;
+    const p = this.pending;
+    if (p && this.ctx.source.uidAt(p.i)) this.moveTo(p.i, p.extend);
     this.schedule();
   }
 
