@@ -374,7 +374,7 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
     if (!db || !selected.size) return;
     const picked = uids.filter((u) => selected.has(u));
     setDisabled(make, true);
-    void databaseApi.fromSelection(db, picked, t(`Plot selection of ${picked.length}`)).then((hl) => {
+    void databaseApi.fromSelection(db, picked, t(`Plot selection of ${picked.length.toLocaleString()}`)).then((hl) => {
       toast(t(`Made the hit list "${hl.name}" with ${count(hl.count)} records`));
       selected = new Set();
       ctx.showHitlist(hl.id);
