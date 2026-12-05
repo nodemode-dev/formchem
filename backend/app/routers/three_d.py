@@ -288,6 +288,19 @@ async def energy_3d(doc_id: str, object: str, conformer: str | None = None, meth
     return await _run(terms.conformer_terms, frag, molecule.expansions_of(doc), conformer, _method({"method": method}))
 
 
+@router.get("/api/elements")
+def elements() -> dict:
+    from rdkit import Chem
+    table = Chem.GetPeriodicTable()
+    out = []
+    for z in range(1, 119):
+        iso = [{"mass_number": m, "mass": round(table.GetMassForIsotope(z, m), 7), "abundance": table.GetAbundanceForIsotope(z, m)}
+               for m in range(z, 3 * z + 12) if table.GetAbundanceForIsotope(z, m) > 0]
+        out.append({"z": z, "symbol": table.GetElementSymbol(z), "weight": table.GetAtomicWeight(z), "covalent": table.GetRcovalent(z),
+                    "vdw": table.GetRvdw(z), "isotopes": iso})
+    return {"elements": out, "engine": ENGINE, "source": "RDKit periodic table"}
+
+
 @router.get("/api/3d/solvents")
 def solvents_3d() -> dict:
     return {"solvents": surface.solvents(), "method": surface.SOLVENT_METHOD, "resolutions": list(surface.RESOLUTIONS)}
