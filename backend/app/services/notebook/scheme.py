@@ -1,6 +1,7 @@
 import copy
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 
 from rdkit import Chem
 
@@ -56,14 +57,14 @@ def molecules(doc: dict | None) -> list[Chem.Mol]:
     return out
 
 
-def cached_molecules(key: tuple, scheme_text: str | None) -> list[Chem.Mol]:
+def cached_molecules(key: tuple, load: Callable[[], str | None]) -> list[Chem.Mol]:
     with _lock:
         hit = _cache.get(key)
         if hit is not None:
             _cache.move_to_end(key)
             return hit
     from app.services.notebook.content import loads
-    found = molecules(loads(scheme_text, None))
+    found = molecules(loads(load(), None))
     with _lock:
         _cache[key] = found
         while len(_cache) > CACHE_SIZE:
