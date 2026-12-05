@@ -1,0 +1,22 @@
+{
+  "category": "polycyclic-aromatics",
+  "name": "Polycyclic aromatics",
+  "order": 30,
+  "templates": [
+    { "id": "naphthalene", "name": "Naphthalene", "tags": ["bicyclic", "aromatic", "PAH"], "inchikey": "UFWIBTONFRDIAS-UHFFFAOYSA-N", "smiles": "c1ccc2ccccc2c1" },
+    { "id": "anthracene", "name": "Anthracene", "tags": ["tricyclic", "acene", "PAH"], "inchikey": "MWPLVEDNUUSJAV-UHFFFAOYSA-N", "smiles": "c1ccc2cc3ccccc3cc2c1" },
+    { "id": "phenanthrene", "name": "Phenanthrene", "tags": ["tricyclic", "aromatic", "PAH"], "inchikey": "YNPNZTXNASCQKK-UHFFFAOYSA-N", "smiles": "c1ccc2c(c1)ccc1ccccc12" },
+    { "id": "tetracene", "name": "Tetracene", "tags": ["naphthacene", "acene", "PAH"], "inchikey": "IFLREYGFSNHWGE-UHFFFAOYSA-N", "smiles": "c1ccc2cc3cc4ccccc4cc3cc2c1" },
+    { "id": "pyrene", "name": "Pyrene", "tags": ["tetracyclic", "aromatic", "PAH"], "inchikey": "BBEAQIROQSPTKN-UHFFFAOYSA-N", "smiles": "c1cc2ccc3cccc4ccc(c1)c2c34" },
+    { "id": "chrysene", "name": "Chrysene", "tags": ["tetracyclic", "aromatic", "PAH"], "inchikey": "WDECIBYCCFPHNR-UHFFFAOYSA-N", "smiles": "c1ccc2c(c1)ccc1c3ccccc3ccc21" },
+    { "id": "triphenylene", "name": "Triphenylene", "tags": ["tetracyclic", "aromatic", "PAH"], "inchikey": "SLGBZMMZGDRARJ-UHFFFAOYSA-N", "smiles": "c1ccc2c(c1)c1ccccc1c1ccccc21" },
+    { "id": "fluoranthene", "name": "Fluoranthene", "tags": ["tetracyclic", "aromatic", "PAH"], "inchikey": "GVEPBJHOBDJJJI-UHFFFAOYSA-N", "smiles": "c1ccc2c(c1)-c1cccc3cccc-2c13" },
+    { "id": "acenaphthylene", "name": "Acenaphthylene", "tags": ["tricyclic", "PAH"], "inchikey": "HXGDTGSAIMULJN-UHFFFAOYSA-N", "smiles": "C1=Cc2cccc3cccc1c23" },
+    { "id": "azulene", "name": "Azulene", "tags": ["nonbenzenoid", "aromatic", "blue"], "inchikey": "CUFNKYGDVFVPHO-UHFFFAOYSA-N", "smiles": "c1ccc2cccc2cc1" },
+    { "id": "biphenyl", "name": "Biphenyl", "tags": ["diaryl", "aromatic"], "inchikey": "ZUOUZKKEUPVFJK-UHFFFAOYSA-N", "smiles": "c1ccc(cc1)-c1ccccc1" },
+    { "id": "fluorene", "name": "Fluorene", "tags": ["tricyclic", "aromatic"], "inchikey": "NIHNNTQXNPWCJQ-UHFFFAOYSA-N", "smiles": "C1c2ccccc2-c2ccccc12" },
+    { "id": "indene", "name": "Indene", "tags": ["bicyclic"], "inchikey": "YBYIRNPNPLQARY-UHFFFAOYSA-N", "smiles": "C1C=Cc2ccccc12" },
+    { "id": "indane", "name": "Indane", "tags": ["bicyclic", "dihydroindene"], "inchikey": "PQNFLJBBNBOBRQ-UHFFFAOYSA-N", "smiles": "C1Cc2ccccc2C1" },
+    { "id": "tetralin", "name": "Tetralin", "tags": ["tetrahydronaphthalene", "bicyclic"], "inchikey": "CXWXQJXEFPUFDZ-UHFFFAOYSA-N", "smiles": "C1CCc2ccccc2C1" }
+  ]
+}
