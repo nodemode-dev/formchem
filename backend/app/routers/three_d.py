@@ -178,13 +178,24 @@ async def active_3d(doc_id: str, body: dict = Body(...)) -> dict:
     return await commit(doc_id, "Show conformer", [{"op": "set", "path": ["objects", frag["id"], "conformer"], "value": cid}], body, s.rev)
 
 
+def _atom_list(body: dict, key: str) -> list[str] | None:
+    value = body.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, list) or not all(isinstance(a, str) and a for a in value):
+        raise HTTPException(422, f"{key} must be a list of atom ids")
+    return value
+
+
 @router.post("/api/documents/{doc_id}/3d/minimise", dependencies=GUARD)
 async def minimise_3d(doc_id: str, body: dict = Body(...)) -> dict:
     s, doc = _snapshot(doc_id)
     frag = _fragment(doc, body.get("object"))
     cid = body.get("conformer") if isinstance(body.get("conformer"), str) else None
+    only, fixed = _atom_list(body, "only"), _atom_list(body, "fixed")
     out = await _run(minimise.minimise_conformer, frag, molecule.expansions_of(doc), cid, _method(body),
-                     _number(body, "max_iters", MAX_ITERS, 1, 100000, True), _number(body, "gradient", GRADIENT, 1e-6, 10))
+                     _number(body, "max_iters", MAX_ITERS, 1, 100000, True), _number(body, "gradient", GRADIENT, 1e-6, 10),
+                     only, fixed, body.get("constraints"))
     rec = out["conformer"]
     if out["replace"]:
         ops = [{"op": "set", "path": ["objects", frag["id"], "conformers", {"id": rec["id"]}], "value": rec}]
