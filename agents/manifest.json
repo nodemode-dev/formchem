@@ -63,7 +63,18 @@
       "measure_3d",
       "open_3d_structure",
       "extract_ligand",
-      "export_3d"
+      "export_3d",
+      "db_list",
+      "db_create",
+      "db_open",
+      "db_import",
+      "db_search",
+      "db_get_record",
+      "db_add_record",
+      "db_update_record",
+      "db_export",
+      "nb_add_entry",
+      "nb_search"
     ],
     "read_only": [
       "get_context",
@@ -86,7 +97,11 @@
       "stereo",
       "substructure",
       "get_atoms",
-      "measure_3d"
+      "measure_3d",
+      "db_list",
+      "db_search",
+      "db_get_record",
+      "nb_search"
     ],
     "approval_gated": [
       "draw_from_smiles",
@@ -127,7 +142,14 @@
       "scan_dihedral",
       "open_3d_structure",
       "extract_ligand",
-      "export_3d"
+      "export_3d",
+      "db_create",
+      "db_open",
+      "db_import",
+      "db_add_record",
+      "db_update_record",
+      "db_export",
+      "nb_add_entry"
     ],
     "transports": [
       "stdio",
