@@ -5,8 +5,8 @@ import { copyButtonHtml, copyText, Dialog, flashCopied, segOn, segSet } from '..
 import { el, q, setAttr, setClass, setDisabled, setHidden, setStyleVar, setText } from '../dom';
 import { icon } from '../icons';
 import { toast } from '../toast';
-import { baseName, desktop, pickBrowserFile, pickImportPath } from './files';
-import { count, errText, fillSelect } from './shared';
+import { desktop, pickBrowserFile, pickImportPath } from './files';
+import { baseName, count, errText, fillSelect } from './shared';
 
 const POLL_MS = 250;
 

@@ -5,8 +5,8 @@ import type { DbContext } from '../database/workspace-types';
 import { Dialog, segOn, segSet } from '../dialogs';
 import { el, q, setChecked, setClass, setDisabled, setText } from '../dom';
 import { toast } from '../toast';
-import { baseName, desktop, downloadOnce, pickExportPath } from './files';
-import { count, errText } from './shared';
+import { desktop, downloadOnce, pickExportPath } from './files';
+import { baseName, count, errText } from './shared';
 
 type Scope = 'hitlist' | 'selection' | 'all';
 
