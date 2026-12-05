@@ -138,7 +138,7 @@ export async function openLiveStructure(target: { id?: string; object?: unknown;
     libraryChanged();
     return link;
   } catch (e) {
-    toast(`${t('Could not open the live structure')}: ${errText(e)}`, 'error');
+    toast(t(`Could not open the live structure: ${errText(e)}`), 'error');
     return null;
   }
 }
@@ -239,11 +239,11 @@ export async function copyLiveStructure(deps: LiveDeps): Promise<boolean> {
   try {
     const done = await item;
     libraryChanged();
-    if (!res.ok) { toast(`${t('Could not copy to the clipboard')}${res.error ? `: ${res.error}` : ''}`, 'error'); return false; }
+    if (!res.ok) { toast(res.error ? t(`Could not copy to the clipboard: ${t(res.error)}`) : t('Could not copy to the clipboard'), 'error'); return false; }
     flashHint(t(`Copied ${done.name} as a live structure`));
     return true;
   } catch (e) {
-    toast(`${t('Could not make the live structure')}: ${errText(e)}`, 'error');
+    toast(t(`Could not make the live structure: ${errText(e)}`), 'error');
     return false;
   }
 }
@@ -257,7 +257,7 @@ export async function addToLibrary(deps: LiveDeps, kinds: LibraryKind[], name?: 
     libraryChanged();
     return item;
   } catch (e) {
-    toast(`${t('Could not add the structure to the library')}: ${errText(e)}`, 'error');
+    toast(t(`Could not add the structure to the library: ${errText(e)}`), 'error');
     return null;
   }
 }
@@ -307,7 +307,7 @@ export async function saveLive(deps: LiveDeps): Promise<boolean> {
     flashHint(t(`Saved ${item.name} as live structure revision ${item.rev}`));
     return true;
   } catch (e) {
-    toast(`${t('Could not save the live structure')}: ${errText(e)}`, 'error');
+    toast(t(`Could not save the live structure: ${errText(e)}`), 'error');
     return false;
   }
 }
@@ -377,7 +377,7 @@ export function mountLiveDrops(deps: LiveDeps): () => void {
       session.activate(client.id);
       deps.leaveHome?.();
     } catch (e) {
-      toast(`${t('Could not open')} ${file.name}: ${errText(e)}`, 'error');
+      toast(t(`Could not open ${file.name}: ${errText(e)}`), 'error');
     }
   };
   const wanted = (dt: DataTransfer | null): boolean =>
