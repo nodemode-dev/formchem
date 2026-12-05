@@ -1,0 +1,224 @@
+{
+ "format": "formchem",
+ "format_version": 1,
+ "id": "dvf3tb7wi",
+ "title": "Aspirin",
+ "created": "2026-12-05T23:13:18.891Z",
+ "modified": "2026-12-05T23:13:18.891Z",
+ "style": {
+  "preset": "journal-1996",
+  "chain_angle": 120,
+  "bond_length": 14.4,
+  "line_width": 0.6,
+  "bold_width": 2.0,
+  "bond_spacing": 18,
+  "hash_spacing": 2.5,
+  "margin_width": 1.6,
+  "label_font": {
+   "family": "Arimo",
+   "size": 10,
+   "bold": false,
+   "italic": false
+  },
+  "caption_font": {
+   "family": "Arimo",
+   "size": 10,
+   "bold": false,
+   "italic": false
+  },
+  "foreground": "#000000",
+  "background": "#ffffff",
+  "units": "pt",
+  "show_hetero_h": true,
+  "terminal_carbon": "line",
+  "aromatic_circle": false,
+  "charge_circle": false,
+  "lone_pair": "dots",
+  "color_by_element": false,
+  "stereo_labels": "none"
+ },
+ "pages": [
+  {
+   "id": "pfqjjc05e",
+   "size": {
+    "w": 612,
+    "h": 792
+   },
+   "margins": 36,
+   "order": [
+    "fq660amn7"
+   ]
+  }
+ ],
+ "objects": {
+  "fq660amn7": {
+   "id": "fq660amn7",
+   "kind": "fragment",
+   "atoms": {
+    "aie72o8gb": {
+     "id": "aie72o8gb",
+     "element": "C",
+     "x": 220.0,
+     "y": 197.525
+    },
+    "adotmseuh": {
+     "id": "adotmseuh",
+     "element": "C",
+     "x": 232.456,
+     "y": 204.751
+    },
+    "ailsd2fhi": {
+     "id": "ailsd2fhi",
+     "element": "O",
+     "x": 232.424,
+     "y": 219.15
+    },
+    "afcz1pjww": {
+     "id": "afcz1pjww",
+     "element": "O",
+     "x": 244.94,
+     "y": 197.574
+    },
+    "aayeyx7tk": {
+     "id": "aayeyx7tk",
+     "element": "C",
+     "x": 257.393,
+     "y": 204.8
+    },
+    "a7oxynj97": {
+     "id": "a7oxynj97",
+     "element": "C",
+     "x": 257.367,
+     "y": 219.199
+    },
+    "aqlw4yfmn": {
+     "id": "aqlw4yfmn",
+     "element": "C",
+     "x": 269.823,
+     "y": 226.425
+    },
+    "ap0p4xa3s": {
+     "id": "ap0p4xa3s",
+     "element": "C",
+     "x": 282.308,
+     "y": 219.248
+    },
+    "aac7gmizk": {
+     "id": "aac7gmizk",
+     "element": "C",
+     "x": 282.337,
+     "y": 204.849
+    },
+    "at5uujxv2": {
+     "id": "at5uujxv2",
+     "element": "C",
+     "x": 269.881,
+     "y": 197.623
+    },
+    "ajbvq046k": {
+     "id": "ajbvq046k",
+     "element": "C",
+     "x": 269.91,
+     "y": 183.226
+    },
+    "asahpvqbq": {
+     "id": "asahpvqbq",
+     "element": "O",
+     "x": 257.454,
+     "y": 176.0
+    },
+    "a8xd0axh1": {
+     "id": "a8xd0axh1",
+     "element": "O",
+     "x": 282.394,
+     "y": 176.052
+    }
+   },
+   "bonds": {
+    "b03jj5jg3": {
+     "id": "b03jj5jg3",
+     "a": "aie72o8gb",
+     "b": "adotmseuh",
+     "order": 1
+    },
+    "bfl2tebw4": {
+     "id": "bfl2tebw4",
+     "a": "adotmseuh",
+     "b": "ailsd2fhi",
+     "order": 2
+    },
+    "bt1xrtnof": {
+     "id": "bt1xrtnof",
+     "a": "adotmseuh",
+     "b": "afcz1pjww",
+     "order": 1
+    },
+    "bfdcxppm8": {
+     "id": "bfdcxppm8",
+     "a": "afcz1pjww",
+     "b": "aayeyx7tk",
+     "order": 1
+    },
+    "bhc4977xk": {
+     "id": "bhc4977xk",
+     "a": "aayeyx7tk",
+     "b": "a7oxynj97",
+     "order": 2
+    },
+    "bijwvmbxm": {
+     "id": "bijwvmbxm",
+     "a": "a7oxynj97",
+     "b": "aqlw4yfmn",
+     "order": 1
+    },
+    "b29kw3mlg": {
+     "id": "b29kw3mlg",
+     "a": "aqlw4yfmn",
+     "b": "ap0p4xa3s",
+     "order": 2
+    },
+    "b851l5g4h": {
+     "id": "b851l5g4h",
+     "a": "ap0p4xa3s",
+     "b": "aac7gmizk",
+     "order": 1
+    },
+    "b4rqf31qi": {
+     "id": "b4rqf31qi",
+     "a": "aac7gmizk",
+     "b": "at5uujxv2",
+     "order": 2
+    },
+    "beqdi69fj": {
+     "id": "beqdi69fj",
+     "a": "at5uujxv2",
+     "b": "ajbvq046k",
+     "order": 1
+    },
+    "bueiupf66": {
+     "id": "bueiupf66",
+     "a": "ajbvq046k",
+     "b": "asahpvqbq",
+     "order": 2
+    },
+    "bndmtbn8p": {
+     "id": "bndmtbn8p",
+     "a": "ajbvq046k",
+     "b": "a8xd0axh1",
+     "order": 1
+    },
+    "bcpfq6tzt": {
+     "id": "bcpfq6tzt",
+     "a": "at5uujxv2",
+     "b": "aayeyx7tk",
+     "order": 1
+    }
+   },
+   "name": "Aspirin"
+  }
+ },
+ "meta": {
+  "locale": "en-US",
+  "app": "formchem 0.12.0"
+ }
+}
