@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request, Response
 from app.core import config
 from app.routers import live
 from app.routers.live import local_origin
-from app.services import agent_db, agent_notebook, bridge
+from app.services import agent_db, agent_helm, agent_library, agent_notebook, agent_xtb, bridge
 from app.services.hub import HUB, Client
 
 router = APIRouter()
@@ -40,6 +40,9 @@ INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, r
                 "Structure databases (.fcdb files): db_list, db_create, db_open, db_import, db_search (substructure, similarity, exact, formula or a query node; answers the hit list and its first rows), "
                 "db_get_record, db_add_record, db_update_record and db_export. "
                 "Lab notebook entries live in the same database: nb_add_entry adds an open (unsigned) entry with a scheme from reaction SMILES or a drawing, nb_search finds entries by words or substructure. "
+                "draw_from_helm {helm} draws a peptide or nucleic acid written in HELM 2 (PEPTIDE1{A.G.C}, RNA1{R(A)P.R(U)}, connections for disulfides) as atoms, one undo step. "
+                "The shared structure library every Form app reads: library_list, library_add (favourite, template, recent or live) and live_structure_object (the JSON a sibling app stores). "
+                "xtb_optimise and crest_conformers run xtb and CREST when the person installed them, and store the result as the structure's conformers. "
                 "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
 WORKFLOW = [
     "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
@@ -52,6 +55,8 @@ WORKFLOW = [
     "7. 3D: build_3d {object} -> a conformer with energy and the stereo check; conformers_3d, minimise_3d, scan_dihedral, measure_3d; open_3d_structure {path}, extract_ligand, export_3d",
     "7a. databases: db_list -> open and known .fcdb files; db_open {path} or db_create {title}; db_search {db, smiles, mode} -> hit list and rows; db_get_record, db_add_record, db_update_record, db_import, db_export",
     "7b. notebook: nb_add_entry {db, title, template, reaction or doc, products} -> entry number, hash and stoichiometry (never signed); nb_search {db, query, substructure} -> entries newest first",
+    "7c. biopolymers: draw_from_helm {helm} -> new ids, formula, masses with method, InChIKey; library: library_list {kind}, library_add {doc or smiles, kinds}, live_structure_object {id}",
+    "7d. xtb: xtb_optimise {object, method, solvent, single_point} -> energy in Eh and kcal/mol, gap, converged; crest_conformers {object, ewin, keep} -> ensemble with populations (both need the programs installed)",
     "8. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
     "9. handoff {state: ready, note} when you are done; state question when you need the person's input",
 ]
@@ -433,7 +438,7 @@ TOOLS = [
            "conformer": {"type": "string", "description": "Conformer id, or all; default all for sdf, else the shown one"},
            "output": {"type": "string", "description": "Absolute path of a new file to write; left out, the text comes back"}}),
 ]
-AGENT_MODULES = (agent_db, agent_notebook)
+AGENT_MODULES = (agent_db, agent_notebook, agent_library, agent_helm, agent_xtb)
 for _module in AGENT_MODULES:
     TOOLS += _module.TOOLS
 NAMES = {t["name"] for t in TOOLS}
