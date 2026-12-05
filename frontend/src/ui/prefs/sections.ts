@@ -3,6 +3,7 @@ import { LANGUAGES, t } from '../../i18n';
 import { escapeHtml } from '../dom';
 import { icon } from '../icons';
 import { ACCENTS, readChoice, themeSwatchesHtml } from '../themes';
+import { xtbPrefsHtml } from './xtb';
 
 export interface SectionDef { id: string; label: string; icon: string }
 
@@ -85,7 +86,7 @@ function chemistry(): string {
 
 function threeD(): string {
   return grp('Viewer and Geometry', pick('display3d', 'Default display', [['stick', 'Stick'], ['ballStick', 'Ball and stick'], ['spaceFill', 'Space filling'], ['wire', 'Wire']])
-    + pick('forceField', 'Force field', [['MMFF94', 'MMFF94'], ['UFF', 'UFF']]) + pick('quality3d', 'Quality', [['draft', 'Draft'], ['standard', 'Standard'], ['high', 'High']]));
+    + pick('forceField', 'Force field', [['MMFF94', 'MMFF94'], ['UFF', 'UFF']]) + pick('quality3d', 'Quality', [['draft', 'Draft'], ['standard', 'Standard'], ['high', 'High']])) + xtbPrefsHtml();
 }
 
 function files(): string {
