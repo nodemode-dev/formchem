@@ -11,6 +11,8 @@ import { describeAtom, describeBond, selectedText } from './speech';
 
 export type KeyResult = 'handled' | 'leave' | 'pass';
 
+const canvasLive = (view: CanvasView): HTMLElement | null => view.root.querySelector<HTMLElement>(':scope > .fc-canvas-live');
+
 const keyOf = (h: FocusHit | null): string => (!h ? '' : h.kind === 'atom' ? `a:${h.frag}/${h.atom}` : `b:${h.frag}/${h.bond}`);
 
 export class CanvasA11y {
@@ -30,7 +32,24 @@ export class CanvasA11y {
     this.off.push(view.on('viewport', () => this.ring.place()));
     this.off.push(view.on('hover', () => this.sync()));
     this.off.push(view.on('client', () => this.watch(view.client)));
+    this.relayCanvasPrompts();
     this.watch(view.client);
+  }
+
+  private relayCanvasPrompts(): void {
+    const region = canvasLive(this.view);
+    if (!region) return;
+    const prompts = new Set([
+      t('Press an arrow key to add a bond in that direction.'),
+      t('No room for a bond in that direction.'),
+      t('No bond in that direction. Press Enter, then an arrow key, to add one.'),
+    ]);
+    const mo = new MutationObserver(() => {
+      const text = region.textContent ?? '';
+      if (prompts.has(text)) this.announcer.announce(text);
+    });
+    mo.observe(region, { childList: true, characterData: true, subtree: true });
+    this.off.push(() => mo.disconnect());
   }
 
   private watch(client: DocumentClient | null): void {
