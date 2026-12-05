@@ -27,7 +27,7 @@ NOT_TEXT = {
     "web {0}", "no {0}", "image/svg+xml, {0}", "HTTP {0}", "claude mcp add --transport http formchem {0}",
     "IEND", "IHDR", "Software", "Software\\0FormChem", "/Subtype /application#2Fx-formchem+json", "font-weight:400 700",
     "duplicate command: {0}", "missing element: {0}", "no fragment {0}", "no atom {0}", "unhandled: {0}", "(none given)",
-    "SMILES: {0}", "not {0}", "occ {0}", "if R{0} then R{1}",
+    "SMILES: {0}", "occ {0}", "if R{0} then R{1}",
     "FormChem {0}", "FormChem {0}{1}", "FormChem {0} {1} {2}{3}", "Claude Code {0} {1} {2}{3}", "(desktop app)",
     "Engine {0} · Python {1} · {2}", "RDKit {0} · Indigo {1}", "{0} {1} · Python {2} · RDKit {3} · Indigo {4}",
     "OS {0}", "Browser {0}", "Language {0}", "Theme {0} · accent {1} · density {2}", "{0}\\n\\nSession errors:\\n{1}",
@@ -50,6 +50,12 @@ NOT_TEXT = {
     "HOH", "WAT", "DOD", "TIP", "TIP3", "SOL",
     "{0} kcal/mol", "{0} kcal/mol, {1}", "{0} → {1} kcal/mol", "{0}°  {1} kcal/mol",
     "Saved the original {0} file to {1}", "Saved {0} conformer{1} as {2} to {3}", "Cancelled", "those atoms are not in the 3D View",
+    "uid", "NFKD", "BUTTON", "thead th", "tr:last-child input", "Entry {0} {1}.{2}", "RDKit {0}", "SHA-256 {0}", "{0} g/mol",
+    "Crippen.MolLogP, Wildman and Crippen 1999 atom contributions", "Crippen.MolMR, Wildman and Crippen 1999 atom contributions",
+    "rdMolDescriptors.CalcTPSA, Ertl 2000 fragment contributions", "rdMolDescriptors.CalcNumLipinskiHBD (N-H and O-H)",
+    "rdMolDescriptors.CalcNumLipinskiHBA (every N and O)", "rdMolDescriptors.CalcNumRings (smallest set of smallest rings)",
+    "Chem.GetFormalCharge", "ordinary least squares, R squared = 1 - SSres / SStot", "Sturges bins, k = ceil(log2 n) + 1, at most 60",
+    "database view already registered: {0}", "database sidebar section already registered: {0}", "database toolbar item already registered: {0}",
 }
 KEYED_WHOLE = {
     "1 thing was lost or changed on import", "things were lost or changed on import", "opened with notes",
