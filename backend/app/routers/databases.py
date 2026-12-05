@@ -1,12 +1,17 @@
 import asyncio
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Iterator
+from urllib.parse import quote
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.datastructures import UploadFile as StarletteUpload
 
 from app.core import window_key
+from app.services.database import attachments
 from app.services.database import fields as fieldsmod
-from app.services.database import info, records, store
+from app.services.database import info, records, store, thumbs
 from app.services.database.store import DatabaseError
 
 BASE = "/api/databases"
@@ -106,3 +111,101 @@ def change_field(db: str, name: str, body: dict = Body(...)) -> dict:
 def delete_field(db: str, name: str) -> dict:
     with _errors():
         return {"deleted": fieldsmod.delete(_db(db), name)}
+
+
+def _int(value: str | None, what: str, default: int | None = None) -> int | None:
+    if value is None or value == "":
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        raise HTTPException(422, f"{what} must be a whole number.")
+
+
+@router.get(BASE + "/{db}/records")
+def list_records(db: str, request: Request) -> dict:
+    q = request.query_params
+    with _errors():
+        return records.page(_db(db), _int(q.get("hitlist"), "hitlist"), _int(q.get("offset"), "offset", 0), _int(q.get("limit"), "limit", 100),
+                            q.get("sort") or None, q.get("desc") in ("1", "true", "yes"))
+
+
+@router.get(BASE + "/{db}/records/{uid}")
+def get_record(db: str, uid: str) -> dict:
+    with _errors():
+        return records.get(_db(db), uid)
+
+
+def _duplicates(exc: records.DuplicateError) -> JSONResponse:
+    return JSONResponse({"detail": str(exc), "duplicates": exc.duplicates}, status_code=409)
+
+
+@router.post(BASE + "/{db}/records", dependencies=GUARD)
+def add_record(db: str, body: dict = Body(...)):
+    body = _body(body)
+    try:
+        with _errors():
+            return records.add(_db(db), body.get("structure"), body.get("values"), body.get("on_duplicate"))
+    except records.DuplicateError as exc:
+        return _duplicates(exc)
+
+
+@router.patch(BASE + "/{db}/records/{uid}", dependencies=GUARD)
+def update_record(db: str, uid: str, body: dict = Body(...)) -> dict:
+    body = _body(body)
+    with _errors():
+        return records.update(_db(db), uid, body.get("structure"), body.get("values"))
+
+
+@router.post(BASE + "/{db}/records/delete", dependencies=GUARD)
+def delete_records(db: str, body: dict = Body(...)) -> dict:
+    with _errors():
+        return {"deleted": records.delete(_db(db), _body(body).get("uids"))}
+
+
+@router.get(BASE + "/{db}/records/{uid}/thumb.svg")
+def thumb(db: str, uid: str, request: Request) -> Response:
+    q = request.query_params
+    size = _int(q.get("size"), "size", 128)
+    if not thumbs.MIN_SIZE <= size <= thumbs.MAX_SIZE:
+        raise HTTPException(422, f"size must be from {thumbs.MIN_SIZE} to {thumbs.MAX_SIZE}.")
+    theme = q.get("theme") or "dark"
+    if theme not in thumbs.THEMES:
+        raise HTTPException(422, "theme must be dark or light.")
+    with _errors():
+        svg = thumbs.svg(_db(db), uid, size, theme)
+    cache = "private, max-age=86400" if q.get("v") else "no-cache"
+    return Response(svg, media_type="image/svg+xml", headers={"cache-control": cache, "x-formchem-method": thumbs.METHOD})
+
+
+@router.post(BASE + "/{db}/records/{uid}/attachments", dependencies=GUARD)
+async def add_attachment(db: str, uid: str, request: Request) -> dict:
+    target = _db(db)
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        form = await request.form()
+        found = [v for key in ("file", "files") for v in form.getlist(key) if isinstance(v, StarletteUpload)]
+        if not found:
+            raise HTTPException(422, "Send the file as a multipart field named file.")
+        upload = found[0]
+        data = await upload.read(attachments.LIMIT + 1)
+        with _errors():
+            return await asyncio.to_thread(attachments.store_bytes, target, uid, upload.filename or "attachment", data, upload.content_type)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(422, "Send a file, or {path, link: true}.")
+    body = _body(body)
+    if body.get("link") is not True:
+        raise HTTPException(422, "Send a file, or {path, link: true} to link a file by its path.")
+    with _errors():
+        return await asyncio.to_thread(attachments.link, target, uid, body.get("path"))
+
+
+@router.get(BASE + "/{db}/attachments/{attachment}")
+def get_attachment(db: str, attachment: int) -> Response:
+    with _errors():
+        found, data = attachments.read(_db(db), attachment)
+    disposition = f"inline; filename*=UTF-8''{quote(found['name'])}"
+    if isinstance(data, Path):
+        return FileResponse(data, media_type=found["mime"] or "application/octet-stream", headers={"content-disposition": disposition})
+    return Response(data, media_type=found["mime"] or "application/octet-stream", headers={"content-disposition": disposition})
