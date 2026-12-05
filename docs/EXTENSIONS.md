@@ -13,7 +13,7 @@ FormChem is a host for the Form Extension Contract, API 1 (the `formai-package` 
 - API: `"1"` (`host.hello` answers `{ product: "formchem", app: "formchem", appVersion, api: "1", ... }`)
 - `minimum_app`: the first FormChem with the host is 0.2.0
 
-A manifest for FormChem says `"product": "formchem"` and `"api": "1"`, and should say `"minimum_app": "0.2.0"` or newer.
+A manifest for FormChem says `"product": "formchem"` and `"api": "1"`, and should say `"minimum_app": "0.2.0"` or newer: `"0.3.0"` for one that reads or changes drawings, and the release that brought a command it runs through `app.run` (for example `"0.9.0"` for `insert-name`, `"0.11.0"` for `db-search`, `"0.12.0"` for `insert-helm`).
 
 ## The document
 
@@ -110,10 +110,9 @@ FormChem sends `ext.event` to every open extension frame (panels and running hea
 | `name` | `data` | When |
 | --- | --- | --- |
 | `document.changed` | `{ id, title, rev, dirty }` | the active drawing changed (a person, an agent, undo or redo), at most every 120 ms |
-| `selection.changed` | the selected atoms, bonds and objects | the selection changed, at most every 120 ms |
 | `document.opened` | `{ id, title, rev, dirty }` | a drawing became the active one in the window |
 
-`document.changed` names the revision only; call `document.read` for the drawing itself. `selection.changed` fires from 0.4.0, when the drawing canvas has a selection.
+`document.changed` names the revision only; call `document.read` for the drawing itself. The contract's `selection.changed` (the selected atoms, bonds and objects, at most every 120 ms) is in the host's list of events but 0.12.0's window never sends it, so an extension that follows the selection has to poll `document.read`.
 
 `ext.theme` follows the appearance (theme, accent, light or dark, and other Form apps when they share the theme): `mode` is `dark` or `light`, and `tokens` holds:
 
@@ -144,7 +143,8 @@ FormChem sends `ext.event` to every open extension frame (panels and running hea
 - **Extensions panel**: the panel on the right of the window, beside the Analysis panel. One row per extension with its name, version, source (Catalogue, File, Development), permission chips and state (Ready, Needs Permission, Refused with the reason), Open buttons for its panels and, for a development extension, its folder. Reload Extensions and Manage in FormPortal sit at the bottom.
 - **Contributed panels**: a `dock` panel opens as a tab in the Extensions panel, beside the Extensions tab, titled with the extension's name and the panel title; a `dialog` panel opens as a FormChem dialog.
 - **Command palette** (Find a Command, Shift+Mod+P) lists every contributed command, as do `./formchem cli list` and the MCP tool `list_commands`, with ids `ext:<id>:<command>`.
-- **Agents**: the MCP tools `extensions_list` and `extension_command { id, command, args }`, and the CLI `./formchem cli extensions` and `./formchem cli extension <id> <command> [key=value ...]`. Consent is asked in the window, as for a click.
+- **Agents**: the MCP tools `extensions_list` and `extension_command { id, command, args }`, and the CLI `./formchem cli extensions` and `./formchem cli extension <id> <command> [key=value ...]`. Consent is asked in the window, as for a click. Without a window, `extensions_list` answers from the engine's own reading of the two files (`live: false`), and `extension_command` says that a window must be open, because extensions run only in the window.
+- **Preferences > Plugins**: Manage Extensions opens FormPortal, as Extensions > Manage in FormPortal does.
 
 Before an extension may read or change anything, FormChem asks once in a dialog that lists its permissions. The answer is kept per extension id, version and permission set, so a new version that asks for more is asked again.
 
@@ -154,7 +154,7 @@ FormChem reads FormPortal's root and, under it, `extensions/formchem/enabled.jso
 
 | OS | FormPortal root |
 | --- | --- |
-| macOS | `~/Library/Application Support/studio.formai.portal` |
+| macOS | `~/Library/Application Support/studio.formai.portal` (or the older `dev.formai.portal` when only that one exists) |
 | Windows | `%LOCALAPPDATA%\FormPortal` |
 | Linux | `$XDG_DATA_HOME/formportal`, or `~/.local/share/formportal` |
 
@@ -176,3 +176,17 @@ The folder holds `manifest.json` with `"format": "formai-package"`, `"format_ver
 **From FormPortal.** FormPortal installs a `.formpkg`, unpacks it and lists it in `enabled.json`; FormChem picks it up within 2 s. Extensions > Manage in FormPortal opens `formai://extensions?product=formchem`.
 
 The files are served from `GET /api/extensions/files/{id}/{version}/{path}` on FormChem's own address, with the contract's headers (CSP, `nosniff`, `no-store`, CORS). `GET /api/extensions` lists what FormChem found, and `GET /api/extensions/stamp` answers the two files' times so the window reads the list again only when one changed.
+
+## Why an extension is refused
+
+The Extensions panel shows a refused extension with its reason (`check` in `formext_host.py`). FormChem refuses one whose:
+
+- `manifest.json` is missing, is not valid JSON, or is not `"format": "formai-package"` with `"format_version": 1`
+- `id` differs from the id FormPortal or `dev.json` gave it, or `product` is not `formchem`
+- `version` differs from FormPortal's (a development extension takes the manifest's) or is not `x.y.z`
+- `api` is not `"1"`, or that declares `native` (native extensions are not supported)
+- `permissions` name one outside `document`, `files-read`, `files-write`, `network`, `models` and `native-code`
+- `minimum_app` is newer than the running FormChem
+- `entry.ui` is missing while it contributes panels or commands, or points outside the package
+
+Panels and commands with an id that is not lower-case letters, digits and hyphens (up to 32), or with no title, are left out without refusing the extension. A panel's `location` is `dock` (a tab in the Extensions panel) unless it says `dialog`.
