@@ -129,6 +129,46 @@ def history_bytes(s: Session) -> int:
         return sum(_entry_bytes(s, e) for e in s.undo) + sum(_entry_bytes(s, e) for e in s.redo)
 
 
+def _journal(s: Session) -> dict | None:
+    meta = s.doc.get("meta") if isinstance(s.doc.get("meta"), dict) else {}
+    if meta.get(SAVE_HISTORY_KEY) is not True or not s.undo:
+        return None
+    kept: list = []
+    total = 0
+    for entry in reversed(s.undo):
+        size = _entry_bytes(s, entry)
+        if total + size > JOURNAL_BYTES:
+            break
+        total += size
+        kept.append({k: entry[k] for k in ("id", "label", "origin", "ops", "inverse", "at", "agent") if k in entry})
+    kept.reverse()
+    return {"version": 1, "steps": copy.deepcopy(kept)}
+
+
+def _take_journal(doc: dict) -> list:
+    meta = doc.get("meta")
+    found = meta.pop(JOURNAL_KEY, None) if isinstance(meta, dict) else None
+    if not isinstance(found, dict) or found.get("version") != 1 or not isinstance(found.get("steps"), list):
+        return []
+    steps = []
+    for e in found["steps"]:
+        if not (isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("ops"), list) and isinstance(e.get("inverse"), list)):
+            return []
+        if e.get("origin") not in ("user", "agent", "system"):
+            e["origin"] = "user"
+        e.setdefault("label", "Edit")
+        e.setdefault("at", model.now_iso())
+        steps.append(e)
+    probe = copy.deepcopy(doc)
+    try:
+        for e in reversed(steps):
+            opsmod.apply_transaction(probe, {**opsmod.undo_of(e), "step": e["id"]})
+    except opsmod.OpError:
+        log.warning("the saved undo history does not fit the drawing; it was left out")
+        return []
+    return steps[-HISTORY_LIMIT:]
+
+
 def _remember(path: Path | None) -> None:
     if path is None:
         return
@@ -297,7 +337,12 @@ class Store:
             doc, media = await asyncio.to_thread(package.read, p)
         except package.PackageError as exc:
             raise StoreError(str(exc)) from exc
+        steps = _take_journal(doc)
         s = self.add(doc, media, p)
+        if steps:
+            with s.lock:
+                s.undo = steps
+                _trim_history(s)
         _remember(p)
         await self._announce("opened", s)
         return self.info(s)
@@ -387,6 +432,9 @@ class Store:
             s.doc["modified"] = model.now_iso()
             doc = copy.deepcopy(s.doc)
             media = dict(s.media)
+            journal = _journal(s)
+        if journal is not None:
+            doc.setdefault("meta", {})[JOURNAL_KEY] = journal
         try:
             written, data = await asyncio.to_thread(package.write, target, doc, media)
         except OSError as exc:
