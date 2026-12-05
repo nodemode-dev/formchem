@@ -303,19 +303,21 @@ class Workspace implements DbWorkspaceHandle {
       setHidden(m.node, !on);
       if (on && this.visible()) m.pane?.show();
     }
+    const fill = (n: HTMLElement, o: Info): void => {
+      setText(n.querySelector('.fc-db-open-name'), o.title);
+      setText(n.querySelector('.is-count'), o.count.toLocaleString());
+      const b = q(n, '.fc-db-nav-item');
+      setClass(b, 'is-active', o.db === info?.db);
+      setTitle(b, o.readonly ? t(`${o.path} (read-only)`) : o.path);
+    };
     patchList(this.openList, this.opened, {
       key: (o) => o.db,
       create: (o) => {
         const n = el(`<div class="fc-db-open-item" role="listitem"><button class="fc-db-nav-item" type="button" data-db="${escapeHtml(o.db)}">${icon('database', 16)}<span class="fc-db-open-name"></span><span class="fc-badge is-count"></span></button><button class="fc-db-open-close" type="button" data-close-db="${escapeHtml(o.db)}" title="${x('Close this database')}" aria-label="${x('Close this database')}">${icon('close', 12)}</button></div>`);
+        fill(n, o);
         return n;
       },
-      update: (n, o) => {
-        setText(n.querySelector('.fc-db-open-name'), o.title);
-        setText(n.querySelector('.is-count'), o.count.toLocaleString());
-        const b = q(n, '.fc-db-nav-item');
-        setClass(b, 'is-active', o.db === info?.db);
-        setTitle(b, o.readonly ? t(`${o.path} (read-only)`) : o.path);
-      },
+      update: fill,
     });
     setHidden(q(this.root, '.fc-db-open-empty'), this.opened.length > 0);
     this.patchScope();
