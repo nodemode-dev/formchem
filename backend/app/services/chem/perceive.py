@@ -120,11 +120,28 @@ def _valence(p: Perception, ignored: set[str]) -> None:
         p.valence_errors.append({"atom": aid, "valence": valence, "allowed": allowed})
 
 
+def aromatic_rings(mol: Chem.Mol) -> list[tuple[int, ...]]:
+    ri = mol.GetRingInfo()
+    rings = list(zip(ri.AtomRings(), ri.BondRings()))
+    all_aromatic = [all(mol.GetAtomWithIdx(i).GetIsAromatic() for i in atoms) for atoms, _ in rings]
+    owners: dict[int, int] = {}
+    for k, (_, bonds) in enumerate(rings):
+        if all_aromatic[k]:
+            for b in bonds:
+                owners[b] = owners.get(b, 0) + 1
+    fused_ok = {b for b, n in owners.items() if n > 1}
+    out = []
+    for k, (atoms, bonds) in enumerate(rings):
+        if all_aromatic[k] and all(mol.GetBondWithIdx(b).GetIsAromatic() or b in fused_ok for b in bonds):
+            out.append(atoms)
+    return out
+
+
 def _rings(p: Perception) -> None:
     conv = p.conv
     ri = conv.mol.GetRingInfo()
-    for atoms, bonds in zip(ri.AtomRings(), ri.BondRings()):
-        if all(conv.mol.GetBondWithIdx(b).GetIsAromatic() for b in bonds) and all(conv.drawn[i] for i in atoms):
+    for atoms in aromatic_rings(conv.mol):
+        if all(conv.drawn[i] for i in atoms):
             p.aromatic_rings.append([conv.owner[i] for i in atoms])
     for b in conv.mol.GetBonds():
         if b.GetBondType() == Chem.BondType.AROMATIC and not ri.NumBondRings(b.GetIdx()) and conv.bond_id(b.GetIdx()):

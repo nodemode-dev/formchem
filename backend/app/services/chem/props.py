@@ -18,7 +18,7 @@ ROWS = (
     ("rotatable_bonds", "Rotatable bonds", "", "rdMolDescriptors.CalcNumRotatableBonds", "strict: no amide C-N, no bonds to triple-bonded atoms"),
     ("heavy_atoms", "Heavy atoms", "", "Mol.GetNumHeavyAtoms", "atoms other than hydrogen"),
     ("rings", "Rings", "", "rdMolDescriptors.CalcNumRings", "smallest set of smallest rings"),
-    ("aromatic_rings", "Aromatic rings", "", "rdMolDescriptors.CalcNumAromaticRings", "RDKit aromaticity model"),
+    ("aromatic_rings", "Aromatic rings", "", "perceive.aromatic_rings", "RDKit default aromaticity model; rings of a fused aromatic system such as azulene count"),
     ("fraction_csp3", "Fraction Csp3", "", "rdMolDescriptors.CalcFractionCSP3", "sp3 carbons over all carbons"),
     ("formal_charge", "Formal charge", "", "Chem.GetFormalCharge", "sum of formal charges"),
     ("stereocentres", "Stereocentres", "", "Chem.FindPotentialStereo", "tetrahedral centres, defined and undefined"),
@@ -69,7 +69,7 @@ def measure(whole: Chem.Mol, conv=None) -> tuple[dict, list[dict]]:
         "hba_refined": lambda: rdMolDescriptors.CalcNumHBA(mol),
         "rotatable_bonds": lambda: rdMolDescriptors.CalcNumRotatableBonds(mol, rdMolDescriptors.NumRotatableBondsOptions.Strict),
         "rings": lambda: rdMolDescriptors.CalcNumRings(mol),
-        "aromatic_rings": lambda: rdMolDescriptors.CalcNumAromaticRings(mol),
+        "aromatic_rings": lambda: len(perceive.aromatic_rings(mol)),
         "fraction_csp3": lambda: rdMolDescriptors.CalcFractionCSP3(mol),
     }
     for key, fn in calls.items():
