@@ -36,8 +36,12 @@ TOOLS = [
            "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": f"Rows to return (default {SHOWN})"}},
           ["db"], read=True),
 ]
-MUTATING = {"nb_add_entry"}
-NAMES = {t["name"] for t in TOOLS}
+MUTATING = frozenset({"nb_add_entry"})
+NAMES = frozenset(t["name"] for t in TOOLS)
+
+
+def mutating(name: str, args: dict) -> bool:
+    return name in MUTATING
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
