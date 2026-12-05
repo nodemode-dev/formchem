@@ -1,6 +1,6 @@
 # Command Line
 
-From 0.7.0 four commands work on whole files of structures without the window (and from 0.11.0 `./formchem db` works on databases, below): convert between formats, convert a folder, write properties to a CSV file and draw every record as a picture. They run from the source tree with the engine's Python; the full reference with timings is [`docs/CLI.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/CLI.md).
+From 0.7.0 four commands work on whole files of structures without the window (and from 0.11.0 `./formchem db` works on databases, and from 0.12.0 `./formchem edit-live` opens a live structure in the running FormChem, both below): convert between formats, convert a folder, write properties to a CSV file and draw every record as a picture. They run from the source tree with the engine's Python; the full reference with timings is [`docs/CLI.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/CLI.md).
 
 ## The four commands
 
@@ -55,6 +55,23 @@ From 0.11.0 `./formchem db` works on structure databases ([Databases](Databases)
 ```
 
 Every subcommand takes `--json`. The command ends with 0 on success, 1 when an import did not finish and 2 when it was refused. A database open in the app opens read-only here, and the other way round.
+
+## Editing a live structure
+
+From 0.12.0 `./formchem edit-live` asks the FormChem that is running to open a structure from the shared structure library for editing ([Live Structures](Live-Structures)). Sibling Form apps use it; so can a script.
+
+| Command | What it does |
+| --- | --- |
+| `./formchem edit-live ID` | opens library item `ID` (or the path of its `Library/items/ID.svg`) as a live drawing |
+| `./formchem edit-live --object FILE` | opens the live structure object saved in `FILE`, adding it to the library first when it is new or newer |
+| `--from APP` | names the app asking; the title bar shows "Live structure from APP" |
+
+```
+$ ./formchem edit-live s7jkf0w3t10 --from FormTxt
+Opened Phenol for editing in FormChem (live structure s7jkf0w3t10, rev 1).
+```
+
+It ends with 0 when the structure opened, 1 when FormChem is not running or refused, and 2 when the argument could not be read.
 
 ## Pictures from the command line
 
