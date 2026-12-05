@@ -1,0 +1,25 @@
+{
+  "category": "nucleosides",
+  "name": "Nucleobases and nucleosides",
+  "order": 60,
+  "templates": [
+    { "id": "adenine", "name": "Adenine", "tags": ["A", "purine", "nucleobase"], "inchikey": "GFFGJBXGBJISGV-UHFFFAOYSA-N", "smiles": "Nc1ncnc2[nH]cnc12" },
+    { "id": "guanine", "name": "Guanine", "tags": ["G", "purine", "nucleobase"], "inchikey": "UYTPUPDQBNUYGX-UHFFFAOYSA-N", "smiles": "Nc1nc2[nH]cnc2c(=O)[nH]1" },
+    { "id": "cytosine", "name": "Cytosine", "tags": ["C", "pyrimidine", "nucleobase"], "inchikey": "OPTASPLRGRRNAP-UHFFFAOYSA-N", "smiles": "Nc1cc[nH]c(=O)n1" },
+    { "id": "thymine", "name": "Thymine", "tags": ["T", "pyrimidine", "nucleobase", "DNA"], "inchikey": "RWQNBRDOKXIBIV-UHFFFAOYSA-N", "smiles": "Cc1c[nH]c(=O)[nH]c1=O" },
+    { "id": "uracil", "name": "Uracil", "tags": ["U", "pyrimidine", "nucleobase", "RNA"], "inchikey": "ISAKRJDGNUQOIC-UHFFFAOYSA-N", "smiles": "O=c1cc[nH]c(=O)[nH]1" },
+    { "id": "hypoxanthine", "name": "Hypoxanthine", "tags": ["purine", "inosine base"], "inchikey": "FDGQSTZJBFJUBT-UHFFFAOYSA-N", "smiles": "O=c1[nH]cnc2nc[nH]c12" },
+    { "id": "adenosine", "name": "Adenosine", "tags": ["nucleoside", "ribose", "A"], "inchikey": "OIRDTQYFTABQOQ-KQYNXXCUSA-N", "smiles": "Nc1ncnc2c1ncn2[C@@H]1O[C@H](CO)[C@@H](O)[C@H]1O" },
+    { "id": "guanosine", "name": "Guanosine", "tags": ["nucleoside", "ribose", "G"], "inchikey": "NYHBQMYGNKIUIF-UUOKFMHZSA-N", "smiles": "Nc1nc2n(cnc2c(=O)[nH]1)[C@@H]1O[C@H](CO)[C@@H](O)[C@H]1O" },
+    { "id": "cytidine", "name": "Cytidine", "tags": ["nucleoside", "ribose", "C"], "inchikey": "UHDGCWIWMRVCDJ-XVFCMESISA-N", "smiles": "Nc1ccn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)n1" },
+    { "id": "uridine", "name": "Uridine", "tags": ["nucleoside", "ribose", "U"], "inchikey": "DRTQHJPVMGBUCF-XVFCMESISA-N", "smiles": "O=c1ccn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)[nH]1" },
+    { "id": "inosine", "name": "Inosine", "tags": ["nucleoside", "ribose", "I"], "inchikey": "UGQMRVRMYYASKQ-KQYNXXCUSA-N", "smiles": "O=c1[nH]cnc2c1ncn2[C@@H]1O[C@H](CO)[C@@H](O)[C@H]1O" },
+    { "id": "deoxyadenosine", "name": "2'-Deoxyadenosine", "tags": ["nucleoside", "deoxyribose", "dA", "DNA"], "inchikey": "OLXZPDWKRNYJJZ-RRKCRQDMSA-N", "smiles": "Nc1ncnc2c1ncn2[C@H]1C[C@H](O)[C@@H](CO)O1" },
+    { "id": "deoxyguanosine", "name": "2'-Deoxyguanosine", "tags": ["nucleoside", "deoxyribose", "dG", "DNA"], "inchikey": "YKBGVTZYEHREMT-KVQBGUIXSA-N", "smiles": "Nc1nc2n(cnc2c(=O)[nH]1)[C@H]1C[C@H](O)[C@@H](CO)O1" },
+    { "id": "deoxycytidine", "name": "2'-Deoxycytidine", "tags": ["nucleoside", "deoxyribose", "dC", "DNA"], "inchikey": "CKTSBUTUHBMZGZ-SHYZEUOFSA-N", "smiles": "Nc1ccn([C@H]2C[C@H](O)[C@@H](CO)O2)c(=O)n1" },
+    { "id": "thymidine", "name": "Thymidine", "tags": ["nucleoside", "deoxyribose", "dT", "DNA"], "inchikey": "IQFYYKKMVGJFEH-XLPZGREQSA-N", "smiles": "Cc1cn([C@H]2C[C@H](O)[C@@H](CO)O2)c(=O)[nH]c1=O" },
+    { "id": "amp", "name": "Adenosine monophosphate (AMP)", "tags": ["nucleotide", "phosphate", "AMP"], "inchikey": "UDMBCSSLTHHNCD-KQYNXXCUSA-N", "smiles": "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)O)[C@@H](O)[C@H]1O" },
+    { "id": "atp", "name": "Adenosine triphosphate (ATP)", "tags": ["nucleotide", "triphosphate", "ATP", "energy"], "inchikey": "ZKHQWZAMYRWXGA-KQYNXXCUSA-N", "smiles": "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O" },
+    { "id": "camp", "name": "Cyclic AMP (cAMP)", "tags": ["nucleotide", "second messenger", "cyclic phosphate"], "inchikey": "IVOMOUWHDPKRLL-KQYNXXCUSA-N", "smiles": "Nc1ncnc2c1ncn2[C@@H]1O[C@@H]2COP(=O)(O)O[C@H]2[C@H]1O" }
+  ]
+}
