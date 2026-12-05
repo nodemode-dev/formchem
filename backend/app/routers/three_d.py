@@ -14,8 +14,8 @@ from app.core import window_key
 from app.services import model as docmodel
 from app.services import ops as opsmod
 from app.services.store import STORE, StoreError
-from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, crystal, export, ligand, measure, method_of,
-                                  minimise, molecule, readers, rectify, rotate, scan, stale, structure, surface, terms)
+from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, crystal, export, fetch, ligand, measure,
+                                  method_of, minimise, molecule, readers, rectify, rotate, scan, stale, structure, surface, terms, variants)
 
 router = APIRouter()
 UPLOAD_LIMIT = 50 * 1024 * 1024
@@ -471,6 +471,32 @@ async def structure_3d(doc_id: str, object: str) -> dict:
     data, name, fmt, _ = _media_source(doc_id, doc, object, None)
     out = await _run(readers.read, data, name, fmt)
     return {**_public(out), "media": obj["source"]["media"]}
+
+
+@router.get("/api/documents/{doc_id}/3d/variant")
+async def variant_3d(doc_id: str, object: str, altloc: str | None = None, assembly: str | None = None) -> dict:
+    _, doc = _snapshot(doc_id)
+    data, name, fmt, _ = _media_source(doc_id, doc, object, None)
+    fmt = fmt or structure.detect(data, name)
+    if fmt not in ("pdb", "cif"):
+        raise HTTPException(422, "Alternate locations and assemblies apply to PDB and mmCIF models.")
+    return await _run(variants.variant, structure.decode(data), fmt, altloc or None, assembly or None)
+
+
+@router.post("/api/documents/{doc_id}/3d/fetch", dependencies=GUARD)
+async def fetch_3d(doc_id: str, body: dict = Body(...)) -> dict:
+    _snapshot(doc_id)
+    if body.get("consent") is not True:
+        raise HTTPException(428, f"Downloading sends the identifier to {fetch.ARCHIVE}; ask the person and send consent true.")
+    fmt = body.get("format") if body.get("format") in fetch.FORMATS else "cif"
+    try:
+        code = fetch.check_code(body.get("id"))
+    except ThreeDError as exc:
+        raise _failed(exc)
+    data, name, url = await _run(fetch.download, code, fmt)
+    fields = {k: body[k] for k in ("x", "y", "page", "client", "origin", "_agent") if k in body}
+    out = await open_bytes(doc_id, data, name, {**fields, "place": body.get("place", True), "format": fmt, "as": "model"})
+    return {**out, "source": {"archive": fetch.ARCHIVE, "url": url, "id": code}}
 
 
 def _cells(text: str | None) -> tuple[int, int, int]:
