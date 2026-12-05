@@ -348,6 +348,17 @@ export interface Conformer {
   method?: string;
   converged?: boolean;
   scan?: { atoms: string[]; angle: number };
+  program?: ConformerProgram;
+}
+export interface ConformerProgram {
+  name: 'xtb' | 'CREST';
+  version: string;
+  method: 'GFN2-xTB' | 'GFN-FF';
+  solvent: string;
+  charge: number;
+  uhf: number;
+  energy_eh: number | null;
+  gap_ev?: number;
 }
 export type Model3dStyle = 'wire' | 'stick' | 'ballstick' | 'spacefill' | 'cartoon';
 export interface Model3dLabel { id: Id; kind: 'distance' | 'angle' | 'dihedral'; atoms: string[]; value?: number }

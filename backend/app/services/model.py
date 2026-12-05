@@ -113,6 +113,17 @@ class ScanPoint(TypedDict):
     angle: float
 
 
+class ConformerProgram(TypedDict):
+    name: Literal["xtb", "CREST"]
+    version: str
+    method: Literal["GFN2-xTB", "GFN-FF"]
+    solvent: str
+    charge: int
+    uhf: int
+    energy_eh: float | None
+    gap_ev: NotRequired[float]
+
+
 class Conformer(TypedDict):
     id: str
     coords: dict[str, list[float]]
@@ -122,6 +133,7 @@ class Conformer(TypedDict):
     method: NotRequired[str]
     converged: NotRequired[bool]
     scan: NotRequired[ScanPoint]
+    program: NotRequired[ConformerProgram]
 
 
 class Fragment(TypedDict):
