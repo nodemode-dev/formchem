@@ -31,7 +31,7 @@ export async function copyHelm(host: ChemHost, fromAgent = false): Promise<strin
   try {
     found = await helmApi.fromStructure(src);
   } catch (e) {
-    return refuse(`${t('HELM could not be written')}: ${errText(e)}`);
+    return refuse(t(`HELM could not be written: ${errText(e)}`));
   }
   if (!found.ok || !found.helm) return refuse(found.reason ? t(found.reason) : t('FormChem could not write this structure as HELM.'));
   const ok = await copyText(found.helm);

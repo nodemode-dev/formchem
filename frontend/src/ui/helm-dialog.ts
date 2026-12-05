@@ -140,11 +140,11 @@ export async function insertHelmRead(found: HelmRead, hooks: TemplateHooks = {},
     if (fromAgent) throw new Error(text);
     return undefined;
   };
-  if (!found.ok || !found.fragment) return refuse(`${t('Could not read the HELM')}: ${t(found.error?.text ?? 'it holds no structure')}`);
+  if (!found.ok || !found.fragment) return refuse(t(`Could not read the HELM: ${t(found.error?.text ?? 'it holds no structure')}`));
   const had = session.active;
   let created = '';
   const c: EngineDocumentClient | null = had ?? await session.create(hooks.createOptions?.() ?? {}).catch((e: unknown) => { created = errText(e); return null; });
-  if (!c) return refuse(`${t('Could not create a drawing')}: ${created}`);
+  if (!c) return refuse(t(`Could not create a drawing: ${created}`));
   let frag: Fragment = found.fragment;
   const length = resolveStyle(c.doc).bond_length;
   if (!had && Math.abs(length - 14.4) > 1e-6) {
@@ -163,7 +163,7 @@ export async function insertHelmRead(found: HelmRead, hooks: TemplateHooks = {},
   const off = c.on((e) => { if (e.type === 'rejected') errors = e.errors; });
   const tx = c.commit(t('Insert Biopolymer from HELM'), placed.ops);
   off();
-  if (!tx) return refuse(`${t('Could not insert the structure')}: ${errors[0] ?? ''}`);
+  if (!tx) return refuse(t(`Could not insert the structure: ${t(errors[0] ?? '')}`));
   hooks.inserted?.(c, placed.fragments);
   const m = found.method;
   const how = m ? `${m.reader}, ${m.monomers}; masses: ${m.mass}` : 'FormChem HELM';
@@ -175,7 +175,7 @@ export async function insertHelm(text: string, hooks: TemplateHooks = {}, fromAg
   try {
     found = await helmApi.parse(text.trim(), { bondLength: bondLength() });
   } catch (e) {
-    const msg = `${t('Could not read the HELM')}: ${errText(e)}`;
+    const msg = t(`Could not read the HELM: ${errText(e)}`);
     toast(msg, 'error');
     if (fromAgent) throw new Error(msg);
     return undefined;
