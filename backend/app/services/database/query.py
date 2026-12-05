@@ -228,17 +228,6 @@ def parse_formula(text: str) -> list[tuple[str, int, int | None]]:
     return out
 
 
-def formula_matches(spec: list[tuple[str, int, int | None]], counts: dict[str, int], exact: bool) -> bool:
-    for sym, lo, hi in spec:
-        n = counts.get(sym, 0)
-        if n < lo or (hi is not None and n > hi):
-            return False
-    if exact:
-        named = {s for s, _, _ in spec}
-        return all(n == 0 or sym in named for sym, n in counts.items())
-    return True
-
-
 def normalise(node, fields: dict[str, str] | None = None) -> dict:
     count = [0]
 

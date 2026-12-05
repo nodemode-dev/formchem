@@ -40,6 +40,7 @@ class Screen:
     library: object | None = None
     gate: tuple | None = None
     binary: bool = False
+    elements: dict = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def __len__(self) -> int:
@@ -331,12 +332,30 @@ def _counts(s: Screen) -> list[dict]:
 
 def _formula(s: Screen, t: dict, universe: np.ndarray) -> np.ndarray:
     spec = query.parse_formula(t["formula"])
-    exact = t.get("mode") == "exact"
-    counts = _counts(s)
-    out = np.zeros(len(s), dtype=bool)
-    for i in np.flatnonzero(universe):
-        out[i] = query.formula_matches(spec, counts[i], exact)
+    out = universe.copy()
+    named = np.zeros(len(s), dtype=np.int64)
+    for sym, lo, hi in spec:
+        n = _element(s, sym)
+        named += n
+        out &= n >= lo
+        if hi is not None:
+            out &= n <= hi
+    if t.get("mode") == "exact":
+        out &= named == _element(s, "*")
     return out
+
+
+def _element(s: Screen, sym: str) -> np.ndarray:
+    counts = _counts(s)
+    with s.lock:
+        found = s.elements.get(sym)
+        if found is None:
+            if sym == "*":
+                found = np.fromiter((sum(c.values()) for c in counts), dtype=np.int64, count=len(counts))
+            else:
+                found = np.fromiter((c.get(sym, 0) for c in counts), dtype=np.int64, count=len(counts))
+            s.elements[sym] = found
+        return found
 
 
 def _mass(db: Database, s: Screen, t: dict, universe: np.ndarray) -> np.ndarray:
