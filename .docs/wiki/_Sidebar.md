@@ -12,6 +12,7 @@
 - [Spectra and NMR](Spectra-and-NMR)
 - [3D](3D)
 - [Databases](Databases)
+- [Lab Notebook](Lab-Notebook)
 - [Formats and Export](Formats-and-Export)
 - [Clipboard](Clipboard)
 - [Command Line](Command-Line)
