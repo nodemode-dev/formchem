@@ -13,6 +13,7 @@
 - [3D](3D)
 - [Databases](Databases)
 - [Lab Notebook](Lab-Notebook)
+- [Biopolymers](Biopolymers)
 - [Live Structures](Live-Structures)
 - [Accessibility](Accessibility)
 - [Formats and Export](Formats-and-Export)
