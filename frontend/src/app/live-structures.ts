@@ -1,8 +1,20 @@
+import { isEmpty } from '../canvas/selection';
+import type { RenderDisplay } from '../canvas/types';
+import type { CanvasView } from '../canvas/view';
+import { commands, type CommandDef } from '../commands/registry';
+import type { DocumentClient } from '../engine/client-api';
+import { isFragment, type FormChemDocument } from '../engine/model';
 import { session } from '../engine/session';
 import { t } from '../i18n';
 import { del, get, post, request } from '../io/api';
 import { live } from '../io/live';
+import { flashHint } from '../ui/status';
 import { toast } from '../ui/toast';
+import type { ClipboardApi } from './clipboard';
+import { htmlFlavour, toBase64Text, writeClipboard, type RichFlavours } from './clip-system';
+import { sourceText, subsetDocument } from './embedded-source';
+import { picturePng, pictureSvg } from './picture';
+import { toBase64 } from './save-file';
 
 export type LibraryKind = 'favourite' | 'recent' | 'template' | 'live';
 export const LIBRARY_KINDS: readonly LibraryKind[] = ['favourite', 'recent', 'template', 'live'];
@@ -144,6 +156,103 @@ export function handleDeepLink(url: string): boolean {
   if (!target) return false;
   void openLiveStructure(target);
   return true;
+}
+
+export interface LiveDeps {
+  view: CanvasView;
+  clip: ClipboardApi;
+  homeOpen(): boolean;
+  display?(): RenderDisplay;
+  docSlot?: HTMLElement;
+  leaveHome?(): void;
+}
+
+export interface Snapshot { client: DocumentClient; doc: FormChemDocument }
+
+const PNG_WIDTH = 512;
+const NEED_STRUCTURE = 'Draw or select a structure first';
+
+export function hasStructure(doc: FormChemDocument): boolean {
+  return Object.values(doc.objects).some((o) => isFragment(o) && Object.keys(o.atoms).length > 0);
+}
+
+export function snapshotOf(view: CanvasView, homeOpen: () => boolean, whole = false): Snapshot | null {
+  const client = view.client;
+  const page = view.page();
+  if (!client || !page || homeOpen()) return null;
+  const sel = view.selection();
+  const pick = whole || isEmpty(sel) ? null : sel;
+  const doc = subsetDocument(client.doc, page.id, pick, pick ? 'selection' : 'page');
+  return hasStructure(doc) ? { client, doc } : null;
+}
+
+export async function picturesOf(snap: Snapshot, display?: RenderDisplay): Promise<ItemPictures> {
+  const derived = snap.client.derived;
+  const base = { scale: 1, margin: 4, background: 'transparent' as const, embedSource: true, ...(display ? { display } : {}) };
+  const pic = await pictureSvg(snap.doc, derived, { ...base, fonts: 'subset' });
+  let png: string | undefined;
+  try {
+    const full = await pictureSvg(snap.doc, derived, { ...base, fonts: 'full' });
+    png = toBase64(await picturePng(full, (PNG_WIDTH / Math.max(1, full.width)) * 72, 'transparent', snap.doc));
+  } catch {
+    png = undefined;
+  }
+  return { svg: pic.svg, width: +pic.width.toFixed(1), height: +pic.height.toFixed(1), ...(png ? { png } : {}) };
+}
+
+export function liveHtml(obj: LiveObject, native: string): string {
+  const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
+  const img = `<img ${LIVE_HTML_ATTR}="${toBase64Text(JSON.stringify(obj))}" src="data:image/svg+xml;base64,${toBase64Text(obj.svg)}" width="${Math.round(obj.width * 4 / 3)}" height="${Math.round(obj.height * 4 / 3)}" alt="${esc(obj.name || obj.smiles)}">`;
+  const outer = htmlFlavour(native, obj.name || obj.smiles);
+  return outer.replace(/<span>[^<]*<\/span>/, img);
+}
+
+export async function copyLiveStructure(deps: LiveDeps): Promise<boolean> {
+  const snap = snapshotOf(deps.view, deps.homeOpen);
+  if (!snap) { toast(t(NEED_STRUCTURE)); return false; }
+  const native = sourceText(snap.doc);
+  const pics = picturesOf(snap, deps.display?.());
+  const item = pics.then((p) => structuresApi.add({ source: JSON.parse(native) as unknown, kinds: ['live', 'recent'], ...p }));
+  const obj = item.then((it) => structuresApi.object(it.id));
+  const pngBlob = pics.then((p) => {
+    if (!p.png) return null;
+    const bin = atob(p.png);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/png' });
+  });
+  const rich: RichFlavours = {
+    [WEB_LIVE_MIME]: obj.then((o) => JSON.stringify(o)),
+    'image/svg+xml': obj.then((o) => o.svg),
+    'image/png': pngBlob,
+    'text/html': obj.then((o) => liveHtml(o, native)),
+    'text/plain': obj.then((o) => o.smiles || null),
+    'chemical/x-mdl-molfile': obj.then((o) => o.molfile || null),
+  };
+  const title = snap.client.doc.title || t('Untitled');
+  const res = await writeClipboard({ html: htmlFlavour(native, title), native }, rich);
+  try {
+    const done = await item;
+    libraryChanged();
+    if (!res.ok) { toast(`${t('Could not copy to the clipboard')}${res.error ? `: ${res.error}` : ''}`, 'error'); return false; }
+    flashHint(t(`Copied ${done.name} as a live structure`));
+    return true;
+  } catch (e) {
+    toast(`${t('Could not make the live structure')}: ${errText(e)}`, 'error');
+    return false;
+  }
+}
+
+export function mountLiveStructures(deps: LiveDeps): { dispose(): void } {
+  const open = (): boolean => !!deps.view.client && !deps.homeOpen();
+  const defs: CommandDef[] = [
+    { id: 'copy-live-structure', label: () => t('Copy As Live Structure'), group: 'Edit', icon: 'link', when: NEED_STRUCTURE,
+      description: 'Copies the selection, or the whole page, as a live structure for FormDeck, FormTxt, form.md and other Form apps: the picture with the drawing inside, the molfile and SMILES, and adds it to the structure library with the live kind.',
+      enabled: open, run: () => copyLiveStructure(deps) },
+  ];
+  const offCommands = commands.register(...defs);
+  const offLinks = followLiveLinks(() => deps.leaveHome?.());
+  return { dispose: () => { offCommands(); offLinks(); } };
 }
 
 export function followLiveLinks(onOpened?: () => void): () => void {
