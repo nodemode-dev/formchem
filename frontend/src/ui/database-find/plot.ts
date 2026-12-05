@@ -114,7 +114,7 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
   const gridY = new Pool(gGrid, () => svg('line', 'fc-dbf-plot-gridline'));
   const xTicks = new Pool(gXT, () => svg('text', 'fc-dbf-plot-tick'));
   const yTicks = new Pool(gYT, () => svg('text', 'fc-dbf-plot-tick'));
-  const bars = new Pool(gBars, () => svg('rect', 'fc-dbf-plot-bar'));
+  const bars = new Pool(gBars, () => svg('rect', 'fc-dbf-plot-col'));
   const dots = new Map<string, SVGCircleElement>();
 
   let info: Info | null = null;
