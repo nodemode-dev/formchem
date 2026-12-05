@@ -10,6 +10,7 @@ How FormChem reads and writes chemistry files and pictures, what each format kee
 - Pictures and the drawing inside them
 - 3D files (0.10.0)
 - Databases (0.11.0)
+- HELM and live structures (0.12.0)
 - Reports
 - HTTP API
 - The window
@@ -137,6 +138,27 @@ Database import and export use their own code (`backend/app/services/database/im
 Column types are detected for the mapping (text, integer, real, datetime). A bad record is skipped and listed in the import report with its number in the file (1-based) and a plain reason, RDKit's own words in brackets, for example "an atom has more bonds than its valence allows (RDKit: Explicit valence for atom # 0 C, 5, is greater than permitted)"; there are no report codes, because the report is per record, not per drawing. An SD export imported into a new database keeps every InChIKey and every scalar field value; structure, reaction, image and file fields are not exported.
 
 A notebook entry exports as one HTML file (self-contained: the scheme as inline SVG, pictures as data URIs, print rules) or as JSON with `"format": "formchem-entry"`, `"format_version": 1`, the content, its SHA-256 hash and every version, so each hash can be recomputed; see [DATABASE.md](DATABASE.md).
+
+## HELM and live structures (0.12.0)
+
+HELM is not in the format table: it is read and written through its own dialog, command and routes, because it describes monomers rather than atoms and a structure goes back to HELM only when it reads back the same ([HELM.md](HELM.md)).
+
+| Direction | How | What it takes or gives |
+| --- | --- | --- |
+| HELM in | Insert > Biopolymer from HELM..., `POST /api/helm/parse`, the agent tool `draw_from_helm` | HELM version 2 text: PEPTIDE, RNA and CHEM simple polymers, inline SMILES monomers, connections; the result is an ordinary fragment of atoms, laid out by FormChem's scored 2D layout |
+| HELM out | Edit > Copy As > Copy as HELM, `POST /api/helm/from-structure` | HELM text for peptides and nucleic acids FormChem's 55 monomers cover, with their connections; copied only when it reads back to the same InChIKey, otherwise refused with the reason |
+
+A live structure is a structure that other Form apps keep as a picture with the FormChem drawing inside ([LIVE-STRUCTURES.md](LIVE-STRUCTURES.md); the contract is [LIVE_STRUCTURES.md](LIVE_STRUCTURES.md)). Its pieces use the formats on this page:
+
+| Piece | Format |
+| --- | --- |
+| `Library/items/[id].svg` | an SVG picture with the drawing inside, as in "Pictures and the drawing inside them" above (FormChem's subset fonts when the window drew it; an RDKit picture with the same `formchem-source` metadata when an agent added the item without a window) |
+| `Library/items/[id].png` | a PNG 512 pixels wide with the drawing in its iTXt chunk |
+| `Library/items/[id].mol` | a molfile (V2000, V3000 when needed), or an RXN file for a reaction |
+| the live structure object | JSON with `"format": "formai-structure"`, `"format_version": 1`, the id, revision, name, SMILES, InChIKey, the SVG text, the molfile and the size in points |
+| the clipboard | Copy as Live Structure: the object as `web application/x-formai-structure+json` (browsers allow custom types only with the `web ` prefix), `image/svg+xml`, `image/png`, `text/html` (an `img` with the SVG as a data URL and the object's base64 in `data-formai-structure`), `text/plain` (SMILES) and FormChem's own drawing |
+
+Because the item SVG and PNG are pictures with the drawing inside, File > Open reads them and dropping them on the canvas inserts their drawing, like any FormChem picture. A drawing opened as a live structure saves to its library item; Save As writes an ordinary `.fchem`.
 
 ## Reports
 
@@ -299,6 +321,6 @@ Timings on a two-core Linux machine: the whole corpus to every format and back i
 
 - CDXML and CDX go through Indigo, which does not carry colours, fonts (it writes Arial and Times), the bond length (it writes 30), line breaks in text (read back as spaces), curved arrows (written straight), shapes, brackets, tables, TLC plates and images, structure names and data, or R-group members on reading. Query structures cannot be written as CDX. Only files written by Indigo were tested, not files from the program that made the format.
 - Enhanced stereo is lost in CML, SMILES, InChI and SMARTS, conditions in SMILES, and every step after the first in RXN: these are limits of the formats. Abbreviations are written as their full structures in every format but `.fchem`.
-- From 0.9.0 a chemical name pasted as text opens Structure from Name with its structure (see [NAMES.md](NAMES.md)); a name the engine cannot read still becomes a text object. JCAMP-DX spectra (`.jdx`, `.dx`, `.jcamp`) open and import as spectrum objects, not structures; they are described in [SPECTRA.md](SPECTRA.md). From 0.10.0 PDB and mmCIF files open as 3D objects and 3D SD and MOL files keep their coordinates as conformers (above, and [3D.md](3D.md)); XYZ and glTF are written, not read, and mmCIF is written back only as the original file. From 0.11.0 `.fcdb` files open as databases, and database import and export (above) read and write records with fields, not drawings.
+- From 0.9.0 a chemical name pasted as text opens Structure from Name with its structure (see [NAMES.md](NAMES.md)); a name the engine cannot read still becomes a text object. JCAMP-DX spectra (`.jdx`, `.dx`, `.jcamp`) open and import as spectrum objects, not structures; they are described in [SPECTRA.md](SPECTRA.md). From 0.10.0 PDB and mmCIF files open as 3D objects and 3D SD and MOL files keep their coordinates as conformers (above, and [3D.md](3D.md)); XYZ and glTF are written, not read, and mmCIF is written back only as the original file. From 0.11.0 `.fcdb` files open as databases, and database import and export (above) read and write records with fields, not drawings. From 0.12.0 HELM is read and written only through its dialog, Copy as HELM and its routes (there is no `.helm` file type and no HELM in `./formchem convert`), and the molfile flavour of Copy as Live Structure is dropped by browsers.
 - EPS was checked by reopening its drawing, not by drawing it in a PostScript viewer.
 - In the desktop app the engine writes where the window says the person chose; it cannot prove a save dialog produced the path, and relies on the window key and its list of extensions.
