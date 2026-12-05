@@ -1,6 +1,6 @@
 # FormChem for agents
 
-From 0.8.0 an agent draws in FormChem directly. The engine's MCP server has 71 tools: it opens and makes drawings, draws structures and reaction schemes from SMILES, molfiles or (from 0.9.0) chemical names, builds and edits them atom by atom by id, reads every structure back in machine form and names it, checks its own work with a picture drawn by the window's own renderer, predicts 1H and 13C NMR spectra, opens JCAMP-DX spectra and picks their peaks and integrals, (from 0.10.0) builds 3D conformers, minimises, scans and measures them, opens PDB, mmCIF and 3D SD files, extracts ligands and exports 3D files, (from 0.11.0) creates, imports into, searches and exports structure databases and keeps lab notebook entries in them, and converts files with the same code as the command line. The person watches every change land in the FormChem window, can undo any agent call in one step, and can stop an agent at any time.
+From 0.8.0 an agent draws in FormChem directly. The engine's MCP server has 77 tools: it opens and makes drawings, draws structures and reaction schemes from SMILES, molfiles or (from 0.9.0) chemical names, builds and edits them atom by atom by id, reads every structure back in machine form and names it, checks its own work with a picture drawn by the window's own renderer, predicts 1H and 13C NMR spectra, opens JCAMP-DX spectra and picks their peaks and integrals, (from 0.10.0) builds 3D conformers, minimises, scans and measures them, opens PDB, mmCIF and 3D SD files, extracts ligands and exports 3D files, (from 0.11.0) creates, imports into, searches and exports structure databases and keeps lab notebook entries in them, (from 0.12.0) keeps structures in the shared structure library every Form app reads, hands out live structure objects, draws peptides and nucleic acids from HELM and runs xtb and CREST when the person has installed them, and converts files with the same code as the command line. The person watches every change land in the FormChem window, can undo any agent call in one step, and can stop an agent at any time.
 
 This page is the reference for agent authors and for anyone wiring a client. The generated list of every argument is `.claude/skills/formchem-harness/references/tools.md` (`./formchem agents sync` writes it from the server); how to set a client up step by step is in the wiki's Agents page.
 
@@ -20,6 +20,7 @@ This page is the reference for agent authors and for anyone wiring a client. The
 - Example: a name, its names and its NMR (0.9.0)
 - Example: ethanol in 3D, and a ligand from a PDB file (0.10.0)
 - Example: a database search and a notebook entry (0.11.0)
+- Example: the library, HELM and xtb (0.12.0)
 - Where the code lives
 - Known limits
 
@@ -72,6 +73,8 @@ Reading never asks. The first change an outside agent makes asks the person in t
 | `db_create`, `db_open`, `db_add_record`, `db_update_record`, `nb_add_entry` | the first time |
 | `db_import` | unless `dry_run` is true |
 | `db_export` | only with a `path` outside the system's temporary folder |
+| `library_list`, `live_structure_object` | never |
+| `library_add`, `draw_from_helm`, `xtb_optimise`, `crest_conformers` | the first time |
 
 While an agent changes the drawing the person is looking at, the title bar shows "[agent] is editing" with a Stop button. Stop refuses every further call of that agent name, reads included, with a sentence that tells the agent to ask the person to allow it again; it also withdraws Always allow, so every outside agent is asked again on its next change. A call already running when Stop is pressed finishes. The person lets the agent in again from Agent activity (Allow again); its next change asks first. Stops last until the engine restarts. Agents are known by the MCP `clientInfo` name (or the in-app tab's name), so two sessions with one name stop together.
 
@@ -102,7 +105,7 @@ The values come from the engine's derived cache after the transaction, never ech
 
 ## Which drawing a tool uses
 
-`doc` when given; else the only open drawing; else the drawing the FormChem window shows; else the tool asks for `doc` (an id from `list_open_documents`). `draw_from_smiles`, `draw_from_molfile`, `draw_from_name`, `add_atom` and `add_reaction` make a new drawing when none is open, show it in the window, and close it again when their input cannot be read (`draw_from_name` refuses an unread name before any drawing is made). `open_spectrum` always opens a new drawing. `open_3d_structure` opens into the drawing chosen by the rule above, makes one when none is open, and closes that new drawing again when the file cannot be read. The 0.9.0 NMR and spectrum tools and the 0.10.0 3D tools follow the same rule as the 0.8.0 tools. The 0.5.0 and 0.6.0 tools (the reaction and analysis tools) still need `doc` when several drawings are open. The database tools of 0.11.0 work on a database, not a drawing: `db` is a handle from `db_list`, `db_create` or `db_open` and may be left out when exactly one database is open; `nb_add_entry` and `nb_search` always need it.
+`doc` when given; else the only open drawing; else the drawing the FormChem window shows; else the tool asks for `doc` (an id from `list_open_documents`). `draw_from_smiles`, `draw_from_molfile`, `draw_from_name`, `add_atom` and `add_reaction` make a new drawing when none is open, show it in the window, and close it again when their input cannot be read (`draw_from_name` refuses an unread name before any drawing is made). `open_spectrum` always opens a new drawing. `open_3d_structure` opens into the drawing chosen by the rule above, makes one when none is open, and closes that new drawing again when the file cannot be read. The 0.9.0 NMR and spectrum tools and the 0.10.0 3D tools follow the same rule as the 0.8.0 tools. The 0.5.0 and 0.6.0 tools (the reaction and analysis tools) still need `doc` when several drawings are open. The database tools of 0.11.0 work on a database, not a drawing: `db` is a handle from `db_list`, `db_create` or `db_open` and may be left out when exactly one database is open; `nb_add_entry` and `nb_search` always need it. Of the 0.12.0 tools, `draw_from_helm`, `xtb_optimise` and `crest_conformers` follow the drawing rule above, and `draw_from_helm` makes a drawing when none is open. `library_add` takes `smiles`, or `doc`, which may be left out only when exactly one drawing is open. `library_list` and `live_structure_object` need no drawing.
 
 Coordinates are points, x to the right and y down, on the page; the default bond length is 14.4 points. Ids are the ones the tools return (`fragment`, `atom`, `bond`, `arrow` and so on); they never change while the object exists.
 
@@ -239,6 +242,21 @@ A database is one `.fcdb` file (see [DATABASES.md](DATABASES.md) and the contrac
 | `nb_search` | `db`, `query?` (every word must appear in the title, procedure, observations, tags or sample ids), `substructure?` (SMILES or SMARTS against every structure of each entry's scheme), `limit?` (default 20, at most 200) | `total` and rows (`number`, `uid`, `title`, `date`, `status`, `tags`), newest first; `method` with a substructure |
 
 Every write is recorded in the database's `audit` table as `agent:[client name]` and in Agent activity. Every search, also an agent's, becomes a hit list the person sees (the newest 20 unkept are kept), which is why `db_search` reads but leaves a trace. Agents never sign entries: an agent's entry stays open for a person to read and sign. `nb_add_entry` checks the products and their record uids before it writes, so a refused call adds nothing. A read-only database refuses every write with the reason. Bad records never stop `db_import`; read the report and fix or skip those records. Before relying on a similarity hit, read its `score`; before relying on an exact search, know the database's rules (stereo and salts) from `db_open` or `db_list`.
+
+### The structure library, HELM and xtb (0.12.0)
+
+The shared structure library is the folder every Form app reads ([LIVE_STRUCTURES.md](LIVE_STRUCTURES.md) is its contract, [LIVE-STRUCTURES.md](LIVE-STRUCTURES.md) the person's page). Items are known by `id` (`s` plus 10 lower-case letters or digits). HELM is described in [HELM.md](HELM.md), xtb and CREST in [3D.md](3D.md).
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `library_list` | `kind?` (`favourite`, `recent`, `template`, `live`) | `folder` and `items` (each `id`, `name`, `kinds`, `kind`, `smiles`, `inchikey`, `formula`, `mw`, `rev`, `svg`, `mol`, `png`, `modified`), `method`; the text lists the first 40. Reads only |
+| `library_add` | `smiles`, or `doc?` with `ids?` (objects of the drawing's page; default the whole first page), `name?`, `kinds?` (default `["favourite"]`) | `item`; the engine draws the pictures with the FormChem drawing inside. A structure already in the library gains the new kind instead of a copy; a `live` add is always a new item |
+| `live_structure_object` | `id` | the object a sibling app stores: `format` (`formai-structure`), `format_version`, `id`, `rev`, `app`, `name`, `kind`, `smiles`, `inchikey`, `svg` (with the drawing inside), `molfile`, `width`, `height`. Reads only |
+| `draw_from_helm` | `helm`, `doc?`, `x?`, `y?` (default free space), `name?` (default the HELM, shortened) | the new structure as one undo step ("Draw from HELM"), with its ids, SMILES, InChIKey, formula, average and monoisotopic mass with their method and version, and a picture. Bad HELM is refused with the character where reading stopped |
+| `xtb_optimise` | `doc?`, `object?`, `method?` (`gfn2` default or `gfnff`), `charge?`, `uhf?`, `solvent?` (`none` or one of the 24 ALPB keys such as `water`, `dmso`, `ch2cl2`), `single_point?`, `scope?` (`shown` or `all`), `level?` (`crude` to `extreme`, default `normal`), `conformer?`, `threads?`, `limit?` (seconds, default 600) | waits for xtb, then stores the result as the structure's conformers as one undo step ("xtb optimisation" or "xtb single point"): total energy in hartree and kcal/mol, HOMO-LUMO gap, whether it converged, and the program, version, method and solvent |
+| `crest_conformers` | `doc?`, `object?`, `method?`, `charge?`, `uhf?`, `solvent?`, `ewin?` (kcal/mol, default 6), `keep?` (1 to 200, default 20), `threads?`, `limit?` (seconds, default 3600) | waits for CREST, then replaces the conformers with the ensemble, the lowest shown, as one undo step ("CREST conformers"): relative energies, Boltzmann populations at 298.15 K, and the program, version, method and solvent |
+
+`library_add`, `draw_from_helm`, `xtb_optimise` and `crest_conformers` ask the person the first time; `library_list` and `live_structure_object` never ask. xtb and CREST are LGPL programs FormChem does not include or download: when the person has not installed them, the two tools say where to get them and change nothing. A charge and unpaired-electron count that cannot match the electrons is refused before anything runs. CREST can run for minutes to hours; set `limit` to what you can wait for. An edit to the structure while a job runs ends the job and leaves the drawing as it was. No MCP tool opens a live structure for editing; `run_command` with `open-live-structure` and `{id, from}` does it in the window, as the deep link and `./formchem edit-live` do.
 
 ### Window commands, extensions and handoffs
 
@@ -394,6 +412,31 @@ From the integration run over HTTP with the agent token, on a database of 9,997 
 
 `db_add_record` is a writing tool, so an outside agent's first call asks the person in the window; with no window open it was refused, as designed. In the scratch runs before integration, `db_import` of a 5 record SD file with one broken record answered "added 4, failed 1" with the record's number and reason, a duplicate `db_add_record` listed the existing record and, called again with `on_duplicate: "batch"`, added batch 2, and `nb_add_entry` from `OC(=O)c1ccccc1.NC>>CNC(=O)c1ccccc1` answered the stoichiometry with MW 122.123, 31.058 and 135.166.
 
+## Example: the library, HELM and xtb (0.12.0)
+
+From the integration run over HTTP with the agent token, the window open and agents allowed; xtb and CREST were stand-in programs that write the documented output files, not the real programs. Values are as recorded; the text follows the handlers' format with ids shortened to `...`, and the parts not recorded are `...`:
+
+```
+> tools/list
+< 77 tools
+> library_add {"smiles": "Oc1ccccc1", "name": "Phenol"}
+< Added to the structure library for ...: s... Phenol [favourite] C6H6O, 94.113 g/mol rev 1. Average mass by FormChem perceive and mass.average_mass with RDKit 2025.09.3.
+> live_structure_object {"id": "s..."}
+< Live structure object s... rev 1 (Phenol): 6,566 characters of SVG with the drawing inside and a 19-line molfile.
+> draw_from_helm {"helm": "PEPTIDE1{G.G}$$$$"}
+< ... InChIKey YMAWOPBAYDPSLA-UHFFFAOYSA-N ...
+> draw_from_helm {"helm": "PEPTIDE1{A.X}$$$$"}
+< (refused at character 12: X is not a PEPTIDE monomer FormChem knows.)
+> xtb_optimise {"solvent": "water"}
+< ... -11.39210563 Eh (-7148.65 kcal/mol), HOMO-LUMO gap 12.846 eV ... xtb 6.7.1, GFN2-xTB, ALPB (Water)
+> crest_conformers {"keep": 2}
+< ... 2 of 3 conformers kept ... 62.5 % ...
+> xtb_optimise {"uhf": 1}
+< (refused: the unpaired electrons do not match the electron count)
+```
+
+The refusals are paraphrased. Without a window open, the four asking tools refuse with the message that asks the person to open FormChem, as designed.
+
 ## Where the code lives
 
 | Path | What it holds |
@@ -405,6 +448,8 @@ From the integration run over HTTP with the agent token, on a database of 9,997 
 | `backend/app/services/three_d/`, `routers/three_d.py` | building, conformers, minimisation, scans, measurements, structure files, ligands and 3D export behind the 3D tools |
 | `backend/app/services/agent_db.py`, `agent_notebook.py` | the eleven database and notebook tools; `mcp.py` walks them through `AGENT_MODULES` |
 | `backend/app/services/database/`, `services/notebook/` | the database and notebook services the tools and the routes share |
+| `backend/app/services/agent_library.py`, `agent_helm.py`, `agent_xtb.py` | the six 0.12.0 tools, also walked through `AGENT_MODULES` |
+| `backend/app/services/live_structures.py`, `services/helm/`, `services/xtb/` | the library, HELM and xtb services behind them |
 | `backend/app/services/agent_out.py` | the write result, `render` through the window and its engine fallback, free space |
 | `backend/app/services/agent_draw.py` | structures and reaction schemes from text as one set of ops |
 | `backend/app/services/agent_edits.py` | the edit tools as pure builders `fn(doc, args) -> (ops, info)` |
@@ -415,7 +460,7 @@ From the integration run over HTTP with the agent token, on a database of 9,997 
 | `frontend/src/app/agent-activity.ts`, `ui/agent-activity.ts`, `ui/agent-chip.ts`, `canvas/agent-marks.ts` | Agent activity, the editing chip and the marks |
 | `setup/mcp_stdio.py`, `setup/agents.py` | the stdio relay, `./formchem agents install`, `sync` and `token` |
 
-The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to 164 for the 0.8.0 tools, 165 to 198 for names, NMR and spectra, 199 to 222 for 3D, 223 to 255 for databases and the notebook, with the tools in 248 and 254) and `frontend/HASHOUT_LOG.md` (187 to 200, 201 to 221, 222 to 244, and 245 to 276).
+The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to 164 for the 0.8.0 tools, 165 to 198 for names, NMR and spectra, 199 to 222 for 3D, 223 to 255 for databases and the notebook, with the tools in 248 and 254, 256 to 278 for the library, HELM and xtb, with the tools in 276) and `frontend/HASHOUT_LOG.md` (187 to 200, 201 to 221, 222 to 244, 245 to 276, and 277 to 300).
 
 ## Known limits
 
@@ -428,6 +473,9 @@ The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to
 - `perceive_reactions` lists the conditions below an arrow before those above it.
 - Not run for 0.8.0: the macOS desktop app, and real Claude Code or Codex clients (the tools were checked with the stdio transport, curl and a browser window). The ten 0.9.0 tools and the eight 0.10.0 tools were checked in process only, as an in-app agent.
 - There is no tool to choose the shown conformer, add a surface or style a 3D object; `run_command` with `style-ballstick`, `surface-vdw` and the other 3D commands does it while the 3D View is open. `export_3d` writes chemistry files; the PNG and glTF exports of the view are window commands that hand their file to the person.
-- No tight-binding method (xtb, CREST): every energy is a force-field energy.
+- xtb and CREST run only when the person has installed them, and `xtb_optimise` and `crest_conformers` were checked with stand-in programs, not the real ones.
 - The database tools have no way to add or change fields, save or combine hit lists, run saved queries, plot, or attach files, and the notebook tools cannot change, sign or export an entry; the window does these (and `run_command` reaches its database commands, such as `db-search` with `text`). `db_import` and `db_export` take paths, not uploads.
 - Not run for 0.11.0: the consent prompt of `db_add_record` and `nb_add_entry` with a window open, and the tools through `./formchem mcp` (they ran over HTTP with curl and in scratch runs).
+- There is no tool to describe a structure in words (the window's Describe Structure), to delete or rename library items, or to write a drawing back to HELM; `run_command` with `copy-helm` does the last and puts the HELM on the clipboard.
+- The generated tools reference (`references/tools.md`) and `agents/manifest.json` still list 71 tools: `./formchem agents sync` cannot yet read the 0.12.0 modules' tool lists. This page and `tools/list` are right.
+- Not run for 0.12.0: real xtb and CREST, a sibling app reading what `live_structure_object` returns, and the tools through `./formchem mcp` (they ran over HTTP with curl).
