@@ -501,6 +501,7 @@ async def open_live(item_id: str | None = None, obj: object = None, sibling: obj
         raise LibraryError("Send the id of a library item or a live structure object.", 422)
     for link in links():
         if link["id"] == item["id"]:
+            await HUB.broadcast_all({"t": "live-open", **link})
             return link
     src = embedded_source.from_svg(await asyncio.to_thread(item_path(item["svg"]).read_bytes))
     if src is None:
