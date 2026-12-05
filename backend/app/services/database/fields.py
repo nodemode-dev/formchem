@@ -105,8 +105,12 @@ def rebuild_view(conn: sqlite3.Connection) -> None:
         if label.lower() in used:
             label = f"{label} ({f['name']})"
         used.add(label.lower())
-        col = "txt" if stores_text(f["type"]) else "num"
-        cols.append(f"(SELECT v.{col} FROM field_values v WHERE v.compound = c.id AND v.field = {int(f['id'])}) AS {_quoted(label)}")
+        col = "v.txt" if stores_text(f["type"]) else "v.num"
+        if f["type"] == "datetime":
+            col = "datetime(v.num, 'unixepoch')"
+        elif f["type"] in ("integer", "boolean", "image", "file"):
+            col = "CAST(v.num AS INTEGER)"
+        cols.append(f"(SELECT {col} FROM field_values v WHERE v.compound = c.id AND v.field = {int(f['id'])}) AS {_quoted(label)}")
     conn.execute("DROP VIEW IF EXISTS records")
     conn.execute(f"CREATE VIEW records AS SELECT {', '.join(cols)} FROM compounds c ORDER BY c.number, c.batch")
 
