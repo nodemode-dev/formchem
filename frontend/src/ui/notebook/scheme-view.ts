@@ -81,8 +81,8 @@ export class SchemeView {
     this.empty = q(this.root, '.fc-nb-scheme-empty');
     this.editBtn = q<HTMLButtonElement>(this.root, '[data-act="edit"]');
     this.newBtn = q<HTMLButtonElement>(this.root, '[data-act="new"]');
-    setText(q(this.editBtn, 'span'), t('Edit Scheme'));
-    setText(q(this.newBtn, 'span'), t('New Scheme from Drawing'));
+    setText(q(this.editBtn, 'span:not(.icon)'), t('Edit Scheme'));
+    setText(q(this.newBtn, 'span:not(.icon)'), t('New Scheme from Drawing'));
     this.paper.setAttribute('aria-label', t('Reaction scheme'));
     setText(this.empty, t('No scheme yet. Draw the reaction, then choose New Scheme from Drawing.'));
     this.editBtn.addEventListener('click', () => void this.edit());

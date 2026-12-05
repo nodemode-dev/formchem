@@ -44,7 +44,7 @@ export class ProductsTable {
     this.empty = q(this.root, '.fc-nb-products-empty');
     this.addBtn = q<HTMLButtonElement>(this.root, '[data-act="add"]');
     qa(this.root, 'thead th').forEach((th, i) => { if (COLS[i]) setText(th, headText(COLS[i])); });
-    setText(q(this.addBtn, 'span'), t('Add Product'));
+    setText(q(this.addBtn, 'span:not(.icon)'), t('Add Product'));
     setText(this.empty, t('No products recorded.'));
     this.addBtn.addEventListener('click', () => {
       this.items = [...this.items, blank()];

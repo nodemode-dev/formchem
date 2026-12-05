@@ -47,8 +47,8 @@ export class AttachmentsList {
     this.file = q<HTMLInputElement>(this.root, 'input[type="file"]');
     this.addBtn = q<HTMLButtonElement>(this.root, '[data-act="add"]');
     this.linkBtn = q<HTMLButtonElement>(this.root, '[data-act="link"]');
-    setText(q(this.addBtn, 'span'), t('Add File'));
-    setText(q(this.linkBtn, 'span'), t('Link File'));
+    setText(q(this.addBtn, 'span:not(.icon)'), t('Add File'));
+    setText(q(this.linkBtn, 'span:not(.icon)'), t('Link File'));
     setAttr(this.linkBtn, 'title', t('Keep only the path and hash of a large file'));
     setText(this.empty, t('No attachments.'));
     setHidden(this.linkBtn, !inTauri());

@@ -157,9 +157,9 @@ export class EntryEditor {
 
   private labels(): void {
     setText(q(this.root, '.fc-nb-none p'), t('Select an entry, or start one with New Entry.'));
-    setText(q(this.signBtn, 'span'), t('Sign'));
-    setText(q(this.root, '[data-act="html"] span'), t('Export HTML'));
-    setText(q(this.root, '[data-act="json"] span'), t('Export JSON'));
+    setText(q(this.signBtn, 'span:not(.icon)'), t('Sign'));
+    setText(q(this.root, '[data-act="html"] span:not(.icon)'), t('Export HTML'));
+    setText(q(this.root, '[data-act="json"] span:not(.icon)'), t('Export JSON'));
     setAttr(this.title, 'aria-label', t('Title'));
     this.title.placeholder = t('Title');
     setText(q(this.root, '[data-l="date"]'), t('Date'));
@@ -172,7 +172,7 @@ export class EntryEditor {
     };
     for (const [k, v] of Object.entries(heads)) setText(q(this.root, `[data-sec="${k}"] h3`), v);
     setText(this.versionsNone, t('Not signed yet. Signing keeps the content and its hash here.'));
-    setText(q(this.banner, 'span'), t('Modified after signing. The signed content is kept in Signed versions, and the hash of the entry now differs from the signed hash.'));
+    setText(q(this.banner, 'span:not(.icon)'), t('Modified after signing. The signed content is kept in Signed versions, and the hash of the entry now differs from the signed hash.'));
   }
 
   private textPart(part: TextPart): { area: HTMLTextAreaElement; preview: HTMLElement; seg: HTMLElement } {
@@ -226,7 +226,7 @@ export class EntryEditor {
     setText(this.signed, e.signed_hash ? t(`Signed by ${e.signed_by ?? ''} on ${timeText(e.signed_at)}, hash ${e.signed_hash.slice(0, 12)}`) : '');
     setAttr(this.signed, 'title', e.signed_hash ? t(`Signed hash ${e.signed_hash}`) : null);
     setHidden(this.banner, e.status !== 'modified');
-    setText(q(this.signBtn, 'span'), e.status === 'open' ? t('Sign') : t('Sign Again'));
+    setText(q(this.signBtn, 'span:not(.icon)'), e.status === 'open' ? t('Sign') : t('Sign Again'));
     setDisabled(this.signBtn, locked);
     for (const input of [this.title, this.date, this.author, this.tags]) setDisabled(input, locked);
     setValue(this.title, e.title);
