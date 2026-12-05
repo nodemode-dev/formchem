@@ -4,9 +4,13 @@ The desktop app is a thin Tauri 2 shell around the same window, with the engine 
 
 | Source path | What lives there |
 | --- | --- |
-| `src-tauri/src/main.rs` | Engine start, splash and reveal, single instance, the Windows job object that ends the engine with the app, the macOS overlay title bar with the traffic lights inset, clipboard access for the windows |
+| `src-tauri/src/main.rs` | Engine start, single instance, files handed over from the system, the windows (overlay title bar on macOS, clipboard access), the updater commands, printing, the `formai://` deep link, stopping the engine on exit |
+| `src-tauri/src/engine_start.rs` | The waits for the engine (90 s for its address, 10 s for the window key), the start-up failure sentences, the data folder and the engine log path |
+| `src-tauri/src/reveal.rs` | The splash: its rounded corners and the reveal of the main window once the page is ready |
+| `src-tauri/src/traffic_lights.rs` | The macOS overlay title bar with the traffic lights inset, kept in place on resize, focus and theme changes |
+| `src-tauri/src/win_job.rs` | The Windows job object that ends the engine with the app |
 | `src-tauri/src/packaged.rs` | Finds the engine folder: `../Resources/engine/formchem-engine` in the app bundle, or `engine/formchem-engine` beside the program under `tauri dev`; without it the shell starts the sidecar |
-| `src-tauri/tauri.conf.json` | Identity `ai.nodemode.formchem`, windows, bundle targets, `externalBin`, the updater endpoint |
+| `src-tauri/tauri.conf.json` | Identity `ai.nodemode.formchem`, the splash window, bundle targets, `externalBin`, the file associations, the updater endpoint and the `formai` deep link scheme |
 | `src-tauri/tauri.macos.conf.json` | macOS only: no `externalBin`, and the engine folder `src-tauri/engine` shipped as the resource `engine` |
 | `src-tauri/capabilities/` | Window permissions |
 | `src-tauri/flatpak/` | The Flatpak manifest and `ai.nodemode.formchem.metainfo.xml` |
@@ -58,4 +62,11 @@ Run it from source with `./formchem desktop dev`; `./formchem desktop build` mak
 - **Clipboard.** The windows may read and write the clipboard from the page (WebKitGTK on Linux and WebView2 on Windows need this for Edit > Paste). On macOS, Cut, Copy, Paste and Select All in the system Edit menu are the system's own items, so they reach the drawing as well as text fields.
 - **Menus.** The macOS menu bar is built from the same menu definitions as the in-window menus, so Scale, Grid, Dark Page, Export, Copy As and Paste Special appear there too. In the window, menus that do not fit beside the title fold into More menus.
 
-None of these paths, nor the startup time, has been run in a macOS build of 0.7.0 yet.
+## Files, links and failures
+
+- **File associations.** `.fchem` is FormChem's own document (role Editor); `.mol`, `.sdf`, `.rxn`, `.cdxml`, `.cdx` and `.smi` are offered as Open With (role Viewer, rank Alternate), so FormChem never takes them from the program that owns them. A file passed on the command line, handed over by macOS (`RunEvent::Opened`) or sent to a second copy of the app (the single-instance plugin) goes to the running window; only those seven extensions are accepted.
+- **Deep links.** The shell registers `formai://` (on Linux at each start), which the other Form apps use to send a live structure back for editing ([Live Structures](Live-Structures)).
+- **When the engine does not start.** The shell waits 90 s for the engine's address and 10 s more for the window key, then shows a dialog with one sentence for the reason (the engine program is missing, another engine holds the data folder (exit code 2), it stopped with a code, or a wait ran out), the engine's last 12 lines and the path of its log, `[data folder]/Logs/formchem-engine.log`. An engine whose error output goes nowhere (the windowed Windows build) writes it to `formchem-engine-errors.log` beside the log instead.
+- **Updates.** Help > Check for Updates... asks `dl.formai.studio`; Preferences > Network can make it ask at every start. A local build has an empty updater key and says it cannot check.
+
+The owner's `./build_app` built the app on macOS (Apple silicon) for 0.6.0; running the built app (the dialogs, native menus, overlay title bar, file associations, deep links and the start time) has not been reported on for any release up to 0.12.0.
