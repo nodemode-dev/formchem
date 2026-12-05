@@ -202,6 +202,8 @@ You need Python 3.12+, Node 20.19+ and Rust everywhere, plus Xcode's Command Lin
 | `setup/` | Install, boot, build, freeze, convert and agent setup scripts |
 | `src-tauri/` | Desktop shell; it starts the engine folder on macOS and the engine sidecar elsewhere, and registers the `formai://` link |
 
+Its size, in non-blank lines: about 46,600 of TypeScript, 2,400 of CSS, 38,000 of Python, 801 of Rust (product code, tests excluded, counted by `./formchem counts`; `./formchem counts --check` fails when this line drifts from the code).
+
 Manual: [`docs/MANUAL.md`](docs/MANUAL.md) · Docs: [`.docs/wiki`](.docs/wiki) · Extensions: [`docs/EXTENSIONS.md`](docs/EXTENSIONS.md) · Formats: [`docs/FORMATS.md`](docs/FORMATS.md) · Names: [`docs/NAMES.md`](docs/NAMES.md) · Spectra and NMR: [`docs/SPECTRA.md`](docs/SPECTRA.md) · 3D: [`docs/3D.md`](docs/3D.md) · Databases: [`docs/DATABASES.md`](docs/DATABASES.md) and the contract [`docs/DATABASE.md`](docs/DATABASE.md) · Live structures: [`docs/LIVE-STRUCTURES.md`](docs/LIVE-STRUCTURES.md) and the contract [`docs/LIVE_STRUCTURES.md`](docs/LIVE_STRUCTURES.md) · Accessibility: [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) · HELM: [`docs/HELM.md`](docs/HELM.md) · Command line: [`docs/CLI.md`](docs/CLI.md) · Agent tools: [`docs/AGENTS.md`](docs/AGENTS.md) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) · Contributing: [`.docs/BRANCHING.md`](.docs/BRANCHING.md)
 
 <br>
