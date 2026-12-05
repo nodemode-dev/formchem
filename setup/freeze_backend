@@ -24,6 +24,7 @@ pyinstaller --noconfirm --clean "$mode" --name formchem-engine \
   --add-data "$FORMCHEM_ROOT/frontend/dist${sep}frontend_dist" \
   --add-data "$FORMCHEM_ROOT/THIRD-PARTY-NOTICES.txt${sep}." \
   --add-data "$FORMCHEM_ROOT/backend/app/data/templates${sep}templates" \
+  --add-data "$FORMCHEM_ROOT/backend/app/data${sep}app/data" \
   --collect-submodules app --collect-submodules uvicorn \
   --collect-all rdkit --collect-all indigo --collect-submodules fontTools \
   ${extra[@]+"${extra[@]}"} \
