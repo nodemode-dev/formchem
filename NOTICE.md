@@ -69,7 +69,7 @@ The Linux AppImage also carries the build machine's WebKitGTK, GTK and GLib (LGP
 | Tool | License |
 | --- | --- |
 | TypeScript 7.0.2, Vite 8.3.5, @tauri-apps/cli | Apache-2.0, MIT, MIT or Apache-2.0 |
-| cairosvg, Pillow (run by `assets/icon_src/build.py` in a throwaway environment to draw the icon set; the icons are shipped, the tools are not) | LGPL-3.0-or-later, MIT-CMU |
+| Pillow (run by `assets/icon_src/build.py` in a throwaway environment to size the icon set from the owner's masters in `assets/icon_src/masters`; the icons are shipped, the tool is not) | MIT-CMU |
 | PyInstaller | GPL-2.0 with the bootloader exception, which permits distributing the frozen engine; the bootloader is inside the engine, so its licence text is in `THIRD-PARTY-NOTICES.txt` |
 
 ## FormChem's own data
