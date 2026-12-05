@@ -61,7 +61,7 @@ def report(frag: dict, expansions: dict | None = None) -> dict:
             row = {"bond": bid, "label": p.cip.get(bid), "state": SPECIFIED.get(si.specified, "undefined")}
             (axes if si.type == ST.Bond_Atropisomer else double_bonds).append(row)
     listed = {row["bond"] for row in axes}
-    for ax in perceive.axes(conv):
+    for ax in perceive.axes(conv, frag):
         if ax["bond"] and ax["bond"] not in listed:
             axes.append({"bond": ax["bond"], "label": ax["label"], "state": "defined", "kind": ax["kind"], "atoms": ax["atoms"]})
     atoms = {k: v for k, v in p.cip.items() if k in (frag.get("atoms") or {})}

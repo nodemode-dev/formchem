@@ -321,19 +321,23 @@ def _cumulated_end(mol: Chem.Mol, start: int) -> tuple[int, list[int]] | None:
     return cur, chain
 
 
-def axes(conv: convert.Conversion) -> list[dict]:
+def axes(conv: convert.Conversion, frag: dict) -> list[dict]:
     mol = conv.mol
     if not mol.GetNumConformers() or not conv.wedged:
         return []
     conf = mol.GetConformer()
     km = _kekule(mol)
+    drawn = frag.get("bonds") or {}
     found: dict[tuple[int, int], dict] = {}
     for bi in conv.wedged:
         wb = mol.GetBondWithIdx(bi)
-        end = wb.GetBeginAtomIdx()
-        if mol.GetAtomWithIdx(end).GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED or not conv.bond_ids[bi]:
+        rec_b = drawn.get(conv.bond_ids[bi] or "")
+        if not rec_b or rec_b.get("stereo") not in ("wedge", "hollow", "hash") or rec_b["a"] not in conv.index:
             continue
-        sign = 1.0 if wb.GetBondDir() == Chem.BondDir.BEGINWEDGE else -1.0
+        end = conv.index[rec_b["a"]]
+        if mol.GetAtomWithIdx(end).GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED:
+            continue
+        sign = -1.0 if rec_b["stereo"] == "hash" else 1.0
         atom = mol.GetAtomWithIdx(end)
         axis = None
         if wb.IsInRing() and atom.IsInRing():
@@ -355,7 +359,7 @@ def axes(conv: convert.Conversion) -> list[dict]:
         rec = found.setdefault((min(a_end, b_end), max(a_end, b_end)), {"kind": kind, "a": a_end, "b": b_end, "a_in": a_in, "b_in": b_in,
                                                                         "key": key_bond, "z": {}, "wedges": []})
         rec["wedges"].append(conv.bond_ids[bi])
-        partner = wb.GetEndAtomIdx()
+        partner = wb.GetOtherAtomIdx(end)
         rec["z"][(end, partner)] = sign
     out = []
     for rec in found.values():
@@ -384,8 +388,8 @@ def axes(conv: convert.Conversion) -> list[dict]:
     return out
 
 
-def _axial(p: Perception) -> None:
-    found = axes(p.conv)
+def _axial(p: Perception, frag: dict) -> None:
+    found = axes(p.conv, frag)
     if not found:
         return
     used = {w for ax in found for w in ax["wedges"]}
@@ -458,7 +462,7 @@ def perceive(frag: dict, expansions: dict | None = None, conv: convert.Conversio
     _valence(p, ignored)
     _rings(p)
     _cip(p)
-    _axial(p)
+    _axial(p, frag)
     _geometry(p, frag)
     _misc(p)
     p.warnings = conv.warnings + p.warnings
