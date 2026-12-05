@@ -2,6 +2,8 @@ import { anchorPoint, CURVED_BEND, curvedArrow, defaultSide, type ArrowEnd } fro
 import { isFragment, newId, resolveStyle, type Anchor, type FormChemDocument, type Fragment, type Id } from '../../../frontend/src/engine/model';
 import { applyOps, objectPath, pagePath, type Op } from '../../../frontend/src/engine/ops';
 
+const SHORT_BEND = 220;
+
 function inSteps(doc: FormChemDocument): Set<Id> {
   const out = new Set<Id>();
   for (const page of doc.pages) {
@@ -48,9 +50,9 @@ export function withMechanism(doc: FormChemDocument): FormChemDocument {
   ];
   const push = [end(doc, { object: anhydride.id, bond: pi }), end(doc, { object: anhydride.id, atom: carbonyl })];
   const ops: Op[] = [];
-  for (const [tail, head] of [attack, push]) {
+  for (const [[tail, head], bend] of [[attack, CURVED_BEND], [push, SHORT_BEND]] as const) {
     if (!tail || !head) continue;
-    const arrow = curvedArrow(newId('o'), 'full', tail, head, CURVED_BEND * defaultSide(doc, tail, head, bond), bond);
+    const arrow = curvedArrow(newId('o'), 'full', tail, head, bend * defaultSide(doc, tail, head, bond), bond);
     ops.push({ op: 'set', path: objectPath(arrow.id), value: arrow }, { op: 'ins', path: pagePath(page.id, 'order'), value: arrow.id });
   }
   return ops.length ? applyOps(doc, ops).doc : doc;
