@@ -52,7 +52,7 @@ def read(text: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[floa
                 "heavy_atoms": mol.GetNumAtoms(), "warnings": list(asm.notes)})
     if draw:
         score = layout.depict(mol)
-        out["layout"] = score.parts.get("method") if score is not None else "coordgen"
+        out["layout"] = f"scored, best candidate {score.parts.get('method')}" if score is not None else f"coordgen, unscored over {layout.CANDIDATE_LIMIT} atoms"
         out["molfile"] = molfile(mol)
         out["fragment"] = convert.from_mol(mol, bond_length, origin)
     out["seconds"] = round(time.perf_counter() - started, 3)
