@@ -2,6 +2,62 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.12.0 · 2026-12-05
+
+Family integration: a structure you copy out of FormChem into another Form app stays a FormChem drawing, and comes back editable. Copy as Live Structure puts the structure on the clipboard with its drawing inside and keeps it in a shared structure library that every Form app can read; a sibling app asks FormChem to edit it again with a `formai://formchem/edit` link or `./formchem edit-live`, and saving writes the new picture back for the sibling. FormChem can now be used from the keyboard alone, speaks every atom and bond it focuses, describes a whole structure in words, and offers high-contrast and colour-blind safe element colours. Peptides and nucleic acids written in HELM become structures and go back to HELM, and xtb and CREST run as programs you install yourself. Agents reach the library, HELM and xtb through six new MCP tools.
+
+### New
+
+- Edit > Copy As > Copy as Live Structure copies the selection (or the page) as a live structure: the clipboard holds the picture as SVG and PNG with the FormChem drawing inside, an HTML picture carrying the live structure object, the SMILES and FormChem's own drawing, and the structure joins the shared structure library with the Live and Recent kinds. Pasting it back into FormChem gives the editable structure.
+- The shared structure library is a plain folder, `Library/` in FormChem's data folder (by default `~/formchem/Library/`), with `library.json`, an SVG, a PNG and a molfile per item, so other Form apps read it without FormChem running. Its layout, the live structure object and the clipboard flavour are written down for sibling app authors in `docs/LIVE_STRUCTURES.md`.
+- Window > Structure Library... shows the library in four tabs (Favourites, Recent, Templates and Live) with a search box. Insert places an item on the page, Open opens it in its own drawing, and Unstar, Delete and Copy as Live Structure work on the item. Structure > Star Structure adds the selection to Favourites, and File > Save as Template to Library... adds it to Templates; a structure already in the library gains the new kind instead of a second copy. Recent keeps the newest 50.
+- Editing a live structure: a sibling app opens it with the link `formai://formchem/edit?id=...` (the desktop app registers the `formai` scheme), with `./formchem edit-live ID`, or by opening the item's SVG. FormChem opens it in a drawing marked "Live structure from" the sibling beside the title. Save (`Mod+S`) asks for no path: it writes the item's picture and molfile and raises its revision, so the sibling can show the new picture. Save As makes an ordinary copy, and closing an unsaved live drawing saves the item. A live structure from another computer is added to the library with its own id and revision.
+- Dropping a FormChem picture or a live structure onto the canvas inserts it at the drop point; with Alt held, or with no drawing open, it opens as a drawing of its own.
+- When the file of an open drawing changes on disk outside FormChem, a bar over the canvas says so and offers Reload (one undoable step) or Keep Mine (the next save writes over the outside change). FormChem's own saves never show it, and the canvas does not move when it appears.
+- Keyboard navigation: View > Focus Structure (`Alt+Mod+A`) puts the keyboard focus on the drawing. Tab and Shift+Tab walk the atoms in reading order, an arrow key moves along the bond nearest its direction, Ctrl, Cmd or Alt with an arrow walks bonds, Space selects, and Enter followed by an arrow draws a new bond, so a structure can be built without a mouse. View > Next Atom and Previous Atom (`Alt+Mod+]` and `Alt+Mod+[`) do the same from the menu. A ring around the focused atom or bond stays readable at any zoom.
+- Every move is spoken through the screen reader: the element by name, its charge, hydrogens, isotope, bonds and neighbours, ring size, its R or S label and its place, for example "Oxygen. 1 hydrogen. Single bond to Carbon. Not in a ring. Atom 3 of 3."
+- View > Describe Structure (`Alt+Mod+S`) speaks and shows a summary of the drawing: formula, name, charge, ring systems by name (benzene, pyridine, piperidine, purine and 47 others), functional groups from FormChem's own table of 42, and stereocentres with their R or S labels, each with the method that found it. Copy copies the summary.
+- Element colours: Standard, High contrast (every element at 7.38:1 or more against white) and Colour-blind safe (Okabe-Ito blue, vermillion, bluish green and reddish purple), chosen in Preferences > Interface or under View > Element Colours. The choice applies before the first drawing appears and to pictures and the clipboard, and switching repaints only the atom colours.
+- Insert > Biopolymer from HELM... reads HELM version 2 as you type, marks the character where reading stopped, and shows the structure, the number of monomers, the formula and the average and monoisotopic masses with their method; Insert places it as one undo step. Simple polymers, RNA branches such as `R(A)P`, whole repeat counts, inline SMILES monomers and connections (disulfides, lactam bridges, head-to-tail rings) are read. Oxytocin reads and is laid out in about a tenth of a second.
+- Edit > Copy As > Copy as HELM writes peptides and nucleic acids drawn as atoms back to HELM, with their disulfide, lactam and ring connections. HELM is copied only when it reads back to the same structure; anything FormChem cannot match is refused with the reason and the piece's formula.
+- HELM monomers are FormChem's own data, written from textbook structures: the 20 amino acids and 19 D forms, Aib, Nle, Orn, Sar, Hyp and pyroglutamate, the acetyl and amide caps, ribose, deoxyribose, phosphate and the five bases (55 in all).
+- 3D > Optimise with xtb... and 3D > Conformer Search with CREST... run xtb and CREST on the selected structure when you have installed them: GFN2-xTB or GFN-FF, charge, unpaired electrons, an ALPB implicit solvent from 24, the optimisation level or the energy window, threads and a time limit, with progress, Cancel Job and the program's last lines when a run fails. Results become the structure's conformers as one undo step, with the energy in hartree and kcal/mol, the HOMO-LUMO gap and a label naming the program, its version, the method and the solvent; CREST conformers that lost the drawn stereo are dropped and counted.
+- Preferences > 3D > Tight-Binding Programs sets where xtb and CREST are and how many threads they use, and shows what FormChem found: the version and path, a path that does not work, or where to get the program.
+- `./formchem edit-live ID`, `--object FILE` and `--from APP` open a live structure in the running FormChem from a terminal or a sibling app. See `docs/CLI.md`.
+- The MCP server has 77 tools, 6 of them new: `library_list`, `library_add` and `live_structure_object` for the shared library, `draw_from_helm` for biopolymers, and `xtb_optimise` and `crest_conformers` for tight-binding results. See `docs/AGENTS.md`.
+
+### Exit criteria
+
+Checked in the built window under 4x CPU throttling:
+
+- Aspirin, Copy as Live Structure: the library item (C9H8O4, 180.159) was on disk 0.59 s after the command, with the SVG and PNG flavours, the HTML picture and the live structure object on the clipboard. Pasted into a new drawing it came back as the same 13-atom structure, also when only the live structure flavour was on the clipboard. Opened from the Live tab it showed the Live structure badge; water added and `Mod+S` raised the revision from 1 to 2 in 0.47 s. Pass for FormChem's side; no sibling app was run (see Known issues).
+- Keyboard only: ethanol built with Focus Structure, Enter and the arrow keys, every atom spoken, and Describe Structure read "Formula C2H6O. Name: ethanol. Neutral overall. No rings. Functional groups: alcohol. No stereocentres." Pass with the spoken text read from the window; no real screen reader was run.
+- Oxytocin from HELM: C43H66N12O12S2, 1007.207 average and 1006.436458 monoisotopic, and Copy as HELM gave back the identical string with its disulfide. Eleven further HELM strings round-tripped to the same InChIKey.
+- Zero flash: switching element colours changed only fills (no node added or removed, layout shift 0); the file changed bar left the canvas where it was (layout shift 0); the xtb dialog kept its height and its log in place on every progress update.
+
+### Changed
+
+- The Edit > Copy As submenu gains Copy as HELM and Copy as Live Structure; Insert gains Biopolymer from HELM...; File gains Save as Template to Library...; Structure gains Star Structure; Window gains Structure Library...; 3D gains the xtb and CREST rows; View gains Focus Structure, Describe Structure, Next Atom, Previous Atom and an Element Colours submenu.
+- Dialog colour swatches and the custom accent button are 24 pixels, and every dialog control shows a 2 pixel focus outline from the keyboard.
+- The engine watches the files of open drawings once a second from the moment it starts.
+- The MCP instructions and the workflow describe the library, HELM and xtb tools.
+
+### Known issues
+
+- No sibling app was run: the clipboard, the library folder and the live structure object were checked against `docs/LIVE_STRUCTURES.md` only. Browsers write the live structure flavour under a `web ` prefix and drop the molfile flavour, so other apps read the HTML picture and the images; the desktop app's native clipboard was not tried.
+- The `formai://` link was not opened on a real desktop: the deep link plugin was fetched and its code lines checked against its source, but the desktop shell was not compiled on this machine.
+- Not verified with a real screen reader (VoiceOver, NVDA or Orca): only the spoken text was read back from the window. Alt with the square brackets may not be typeable where Ctrl+Alt is AltGr; the commands are also in View and the command palette.
+- xtb and CREST were not run for real here: FormChem neither includes nor downloads them, and the dialogs, jobs and results were checked with stand-in programs writing the documented files. The Windows process stop and the Windows install folders were not tried.
+- HELM: mixtures, BLOBs, hydrogen-bond pairs, repeat ranges and unknown attachment points are refused; inline SMILES in RNA and linker pieces are not written back; inputs near the 2,000 monomer and 20,000 atom limits were not timed.
+- Not verified: dropping from Finder or another app onto the desktop window; reaction items in the library; the native menus for the new rows.
+
+### Under the hood
+
+- New engine services: `live_structures` (the library folder, items, pictures, live drawings and `edit-live`), `file_watch`, `describe` (with its ring and functional group tables), the `helm` package (parser, monomers, assembly, writer) and the `xtb` package (discovery, inputs, runner, jobs, output readers, write-back), with routes in `routers/structures.py`, `describe.py`, `helm.py` and `xtb.py`. The agent token may write to `/api/structures` and nothing else.
+- The window gains the live structure client and drops, the Structure Library dialog, the file changed bar, the accessibility modules under `canvas/a11y/` with the shared announcer and the Structure Summary, the HELM dialog and commands, and the xtb and CREST dialogs and Preferences section.
+- `docs/FORMAT.md` records the program that made an xtb or CREST conformer. New desktop dependency `tauri-plugin-deep-link` 2.6.3 (Apache-2.0 OR MIT) with the crates it brings, listed in `NOTICE.md` and `THIRD-PARTY-NOTICES.txt`.
+- Translations of the new strings into all 25 languages.
+
 ## 0.11.0 · 2026-12-05
 
 Databases and the lab notebook: FormChem keeps your compounds in structure databases you can search by structure, formula, mass and your own fields, and keeps your experiments in a notebook beside them. A database is one `.fcdb` file (a SQLite file any SQLite browser opens), so moving the file moves everything. Import 10,000 SD records, find the benzene rings among them in a fraction of a second, plot two fields against each other, and export the hits back to SD. Notebook entries hold a reaction scheme with its stoichiometry, the procedure, products linked to their records and files, and can be signed. Agents reach all of it through eleven new MCP tools. FormChem also has a new app icon.
