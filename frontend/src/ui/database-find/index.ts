@@ -20,20 +20,12 @@ export { setFindDrawing } from './drawing';
 
 const NEED_DB = 'Open a database first';
 
-type ViewSwitch = { showView?(id: string): void; setView?(id: string): void };
-
 export function registerDatabaseFind(ws: DatabaseWorkspace): void {
   let bar: SearchBar | null = null;
   const ctx = () => ws.context();
   const open = (): boolean => !!ws.current();
   const writable = (): boolean => open() && !ws.current()?.readonly;
   const front = (): void => { if (!ws.visible()) ws.show(); };
-  const view = (id: string): void => {
-    front();
-    const w = ws as unknown as ViewSwitch;
-    if (w.showView) w.showView(id);
-    else w.setView?.(id);
-  };
 
   ws.registerToolbar({ id: 'search', order: 10, mount: (host, c) => (bar = mountSearchBar(host, c, () => openQueryBuilder(c))) });
   ws.registerSidebar({ id: 'hitlists', label: t('Hit Lists'), order: 20, mount: mountHitlists });
@@ -81,7 +73,7 @@ export function registerDatabaseFind(ws: DatabaseWorkspace): void {
     {
       id: 'db-view-plot', label: () => t('Plot'), group: 'Database', icon: 'chart', when: NEED_DB, enabled: open,
       description: 'Shows the plot view: a histogram of one field or a scatter of two with an optional least squares line and R squared, colour by a field, and rectangle or lasso selection that becomes a hit list.',
-      run: () => view('plot'),
+      run: () => ws.showView('plot'),
     },
     {
       id: 'db-combine-hitlists', label: () => t('Combine Hit Lists...'), group: 'Database', icon: 'layers', when: NEED_DB, enabled: open,

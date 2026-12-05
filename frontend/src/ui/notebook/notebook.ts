@@ -182,10 +182,7 @@ export function notebookPane(): NotebookPane | null { return pane; }
 export function showNotebook(): void {
   const ws = workspace;
   if (!ws) return;
-  ws.show();
-  const sw = ws as DatabaseWorkspace & Partial<{ showView(id: string): void; setView(id: string): void }>;
-  if (sw.showView) sw.showView(NOTEBOOK_VIEW);
-  else sw.setView?.(NOTEBOOK_VIEW);
+  ws.showView(NOTEBOOK_VIEW);
 }
 
 export function registerNotebookView(ws: DatabaseWorkspace): void {

@@ -45,6 +45,7 @@ export interface DatabaseWorkspace {
   show(): void;
   hide(): void;
   visible(): boolean;
+  showView(id: string): void;
   current(): Info | null;
   context(): DbContext;
   registerView(spec: DbViewSpec): void;

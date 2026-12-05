@@ -243,6 +243,11 @@ class Workspace implements DbWorkspaceHandle {
     this.focusPane();
   }
 
+  showView(id: string): void {
+    this.show();
+    this.setView(id);
+  }
+
   private place<S extends { order: number }>(host: HTMLElement, map: Map<string, Mounted<S>>): void {
     const sorted = [...map.values()].sort((a, b) => a.spec.order - b.spec.order);
     let cursor: Element | null = host.firstElementChild;
