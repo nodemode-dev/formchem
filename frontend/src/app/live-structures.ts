@@ -9,6 +9,8 @@ import { t } from '../i18n';
 import { del, get, post, request } from '../io/api';
 import { live } from '../io/live';
 import { promptName } from '../ui/dialogs';
+import { setHidden, setText, setTitle } from '../ui/dom';
+import { icon } from '../ui/icons';
 import { flashHint } from '../ui/status';
 import { toast } from '../ui/toast';
 import type { ClipboardApi } from './clipboard';
@@ -284,6 +286,48 @@ export async function saveTemplateToLibrary(deps: LiveDeps, given?: string): Pro
   return !!item;
 }
 
+export function liveActive(): LiveLink | null {
+  return liveLinkOf(session.active?.id);
+}
+
+export async function saveLive(deps: LiveDeps): Promise<boolean> {
+  const client = session.active;
+  const link = liveLinkOf(client?.id);
+  if (!client || !link) return false;
+  const page = (deps.view.client === client ? deps.view.page() : null) ?? client.doc.pages[0];
+  if (!page) return false;
+  const snap: Snapshot = { client, doc: subsetDocument(client.doc, page.id, null, 'page') };
+  if (!hasStructure(snap.doc)) { toast(t('A live structure needs a structure on the page.'), 'error'); return false; }
+  try {
+    const item = await structuresApi.save(link.id, { doc: client.id, ...(await picturesOf(snap, deps.display?.())) });
+    setLink({ ...link, rev: item.rev, name: item.name });
+    libraryChanged();
+    flashHint(t(`Saved ${item.name} as live structure revision ${item.rev}`));
+    return true;
+  } catch (e) {
+    toast(`${t('Could not save the live structure')}: ${errText(e)}`, 'error');
+    return false;
+  }
+}
+
+function mountLiveBadge(slot: HTMLElement): () => void {
+  const badge = document.createElement('span');
+  badge.className = 'fc-live-badge';
+  badge.hidden = true;
+  badge.innerHTML = `${icon('link', 12)}<span class="fc-live-badge-text"></span>`;
+  const text = badge.querySelector<HTMLElement>('.fc-live-badge-text')!;
+  slot.appendChild(badge);
+  const sync = (): void => {
+    const link = liveActive();
+    setHidden(badge, !link);
+    if (!link) return;
+    setText(text, link.from ? t(`Live structure from ${link.from}`) : t('Live structure'));
+    setTitle(badge, t(`Saving writes library item ${link.id}, now at revision ${link.rev}; Save As makes an ordinary copy.`));
+  };
+  const offs = [session.onActive(sync), onLiveLinks(sync)];
+  return () => { for (const off of offs) off(); badge.remove(); };
+}
+
 export function mountLiveStructures(deps: LiveDeps): { dispose(): void } {
   const open = (): boolean => !!deps.view.client && !deps.homeOpen();
   const defs: CommandDef[] = [
@@ -297,10 +341,19 @@ export function mountLiveStructures(deps: LiveDeps): { dispose(): void } {
       params: { name: { type: 'string', description: 'Template name; asked when left out' } },
       description: 'Saves the selection, or the whole drawing, to the shared structure library as a template.',
       enabled: open, run: (p) => saveTemplateToLibrary(deps, typeof p?.name === 'string' ? p.name : undefined) },
+    { id: 'open-live-structure', label: () => t('Edit Live Structure'), group: 'File', mutates: false,
+      params: { id: { type: 'string', required: true, description: 'Library item id, s and 10 letters or digits' }, from: { type: 'string', description: 'The sibling app asking' } },
+      description: 'Opens a library item as a live structure drawing; saving it updates the picture in every Form app that holds it.',
+      run: (p) => {
+        const id = typeof p?.id === 'string' ? p.id : '';
+        if (!id) return undefined;
+        return openLiveStructure({ id, ...(typeof p?.from === 'string' && p.from ? { from: p.from } : {}) }).then((l) => (l ? `Opened live structure ${l.id} rev ${l.rev} as drawing ${l.doc}` : undefined));
+      } },
   ];
   const offCommands = commands.register(...defs);
   const offLinks = followLiveLinks(() => deps.leaveHome?.());
-  return { dispose: () => { offCommands(); offLinks(); } };
+  const offBadge = deps.docSlot ? mountLiveBadge(deps.docSlot) : () => undefined;
+  return { dispose: () => { offCommands(); offLinks(); offBadge(); } };
 }
 
 export function followLiveLinks(onOpened?: () => void): () => void {
