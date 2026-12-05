@@ -4,7 +4,7 @@ import { el, escapeHtml, patchList, q, setAttr, setClass, setHidden, setStyleVar
 import { icon } from '../icons';
 import { toast } from '../toast';
 import { columnPicker, type ColumnPicker, type PickItem } from './column-picker';
-import { builtinKeys, builtinLabel, cellText, clampWidth, columnsFor, fieldLabel, methodOf, readPrefs, savePrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
+import { builtinKeys, builtinLabel, cellText, clampWidth, columnsFor, editText, fieldLabel, fieldText, methodOf, parseValue, readPrefs, savePrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
 import { errText, type BuiltinPane, type DbInternal } from './internal';
 import { popMenu } from './menu';
 import type { SourceEvent } from './record-source';
@@ -48,6 +48,7 @@ export class TableView implements BuiltinPane {
   private shown = false;
   private readonly offs: Array<() => void> = [];
   private readonly colIds = new Map<string, string>();
+  private editing: { uid: string; col: Column; cell: HTMLElement; input: HTMLInputElement | HTMLSelectElement; start: string } | null = null;
   private readonly pickBtn: HTMLButtonElement;
   private readonly picker: ColumnPicker;
 
@@ -81,8 +82,13 @@ export class TableView implements BuiltinPane {
     this.body.addEventListener('pointerdown', (e) => this.pointer(e));
     this.body.addEventListener('dblclick', (e) => {
       const uid = this.uidAt(e.target);
-      if (uid) this.ctx.openRecord(uid);
+      if (!uid || (e.target as HTMLElement).closest('.fc-db-editor')) return;
+      const key = (e.target as HTMLElement).closest<HTMLElement>('.fc-db-cell')?.dataset.key ?? '';
+      const col = this.cols.find((c) => c.key === key);
+      if (col?.editable) this.startEdit(uid, col);
+      else this.ctx.openRecord(uid);
     });
+    this.scroller.addEventListener('scroll', () => { if (this.editing) this.finishEdit(true); }, { passive: true });
   }
 
   show(): void {
@@ -170,6 +176,84 @@ export class TableView implements BuiltinPane {
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);
     handle.addEventListener('pointercancel', up);
+  }
+
+  startEdit(uid: string, col: Column): void {
+    const f = col.field;
+    const r = this.active.get(uid);
+    const cell = r?.cells.get(col.key);
+    if (!f || !r?.row || !cell || this.ctx.readonly()) return;
+    this.finishEdit(true);
+    const value = r.row.values?.[f.name];
+    if (f.type === 'boolean') {
+      void this.ctx.editValue(uid, f.name, !(value === true || value === 1));
+      return;
+    }
+    let input: HTMLInputElement | HTMLSelectElement;
+    if (f.type === 'choice') {
+      const sel = document.createElement('select');
+      sel.appendChild(new Option('', ''));
+      for (const c of f.choices ?? []) sel.appendChild(new Option(c, c));
+      sel.value = typeof value === 'string' ? value : '';
+      input = sel;
+    } else {
+      const inp = document.createElement('input');
+      inp.type = f.type === 'datetime' ? 'datetime-local' : 'text';
+      inp.spellcheck = false;
+      inp.value = editText(f, value);
+      input = inp;
+    }
+    input.className = 'fc-db-editor';
+    setAttr(input, 'aria-label', t(`Edit ${f.label}`));
+    cell.appendChild(input);
+    setClass(cell, 'is-editing', true);
+    this.editing = { uid, col, cell, input, start: input.value };
+    (input as HTMLElement).addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); this.finishEdit(true); this.root.focus({ preventScroll: true }); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.finishEdit(false); this.root.focus({ preventScroll: true }); }
+      else if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); this.nextEdit(e.shiftKey ? -1 : 1); }
+      else e.stopPropagation();
+    });
+    input.addEventListener('blur', () => { if (this.editing?.input === input) this.finishEdit(true); });
+    input.focus({ preventScroll: true });
+    if (input instanceof HTMLInputElement && input.type === 'text') input.select();
+  }
+
+  private nextEdit(step: number): void {
+    const ed = this.editing;
+    if (!ed) return;
+    const editable = this.cols.filter((c) => c.editable && c.field?.type !== 'boolean');
+    const next = editable[editable.indexOf(ed.col) + step];
+    this.finishEdit(true);
+    if (next) this.startEdit(ed.uid, next);
+    else this.root.focus({ preventScroll: true });
+  }
+
+  finishEdit(commit: boolean): void {
+    const ed = this.editing;
+    if (!ed) return;
+    this.editing = null;
+    const text = ed.input.value;
+    ed.input.remove();
+    setClass(ed.cell, 'is-editing', false);
+    const f = ed.col.field!;
+    if (!commit || text === ed.start) return;
+    const parsed = parseValue(f, text);
+    if (!parsed.ok) { toast(parsed.reason, 'error'); return; }
+    setText(ed.cell.firstElementChild, fieldText(f, parsed.value));
+    void this.ctx.editValue(ed.uid, f.name, parsed.value).then((ok) => {
+      if (ok) return;
+      const r = this.active.get(ed.uid);
+      if (r) { r.row = null; this.paint(); }
+    });
+  }
+
+  editFocused(): boolean {
+    const uid = this.ctx.sel.focus;
+    const col = this.cols.find((c) => c.editable);
+    if (!uid || !col || !this.active.has(uid)) return false;
+    this.startEdit(uid, col);
+    return true;
   }
 
   private pickItems(): PickItem[] {
@@ -451,7 +535,7 @@ export class TableView implements BuiltinPane {
   protected rowEl(uid: string): RowEl | undefined { return this.active.get(uid); }
 
   private pointer(e: PointerEvent): void {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest('.fc-db-editor')) return;
     const uid = this.uidAt(e.target);
     if (!uid) return;
     const sel = this.ctx.sel;
