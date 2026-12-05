@@ -52,9 +52,12 @@
     },
     "linux": {
       "deb": {
-        "section": "science"
+        "section": "science",
+        "desktopTemplate": "linux/formchem.desktop"
       },
-      "rpm": {},
+      "rpm": {
+        "desktopTemplate": "linux/formchem.desktop"
+      },
       "appimage": {
         "bundleMediaFramework": false
       }
