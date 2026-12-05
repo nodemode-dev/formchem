@@ -7,7 +7,7 @@ check whether the problem is still there.
 
 | Version | Supported |
 | --- | --- |
-| 0.11.x (in development, not yet released) | Yes |
+| 0.12.x (in development, not yet released) | Yes |
 | Anything older | No |
 
 ## Reporting a vulnerability
@@ -80,6 +80,37 @@ something outside it could get in:
   outside the Databases folder, counts. A notebook signature is a SHA-256
   hash of the entry's content with a name and time, recorded by FormChem;
   it is not a cryptographic signature tied to a person's key.
+- **The structure library and the agent token's one write path** (from
+  0.12.0): the shared library is the folder `Library` in the data folder,
+  readable by any program running as the person, by design, so that sibling
+  Form apps can read it; it holds pictures, molfiles and SMILES, nothing
+  else. Its routes (`/api/structures` and the paths under it) take the window
+  key or the agent token, reads included, so that `./formchem edit-live` and
+  sibling apps can ask FormChem to open a structure. That is the only place
+  outside `/mcp` where the agent token may change anything; every other
+  changing route still needs the window key. The item picture route is the
+  exception that takes no key, because an image tag cannot send one, and like
+  every route it answers local origins only. Anything that lets the agent
+  token write outside `/api/structures`, or lets a library write leave the
+  `Library` folder, counts.
+- **The `formai://` link** (from 0.12.0): the desktop app registers the
+  `formai` scheme. A `formai://formchem/edit?id=...&from=...` link can only
+  ask the running FormChem to open a library item, which it already has,
+  as a live drawing in the main window; the `from` name is shown in the
+  title bar after it is cleaned to letters, digits, spaces, dots and dashes.
+  A link cannot open a file path, run a command, change a setting or save
+  anything, and other `formai` hosts are passed on, not acted on. Anything
+  that lets a link do more counts.
+- **xtb and CREST** (from 0.12.0): FormChem never ships or downloads them. It
+  runs the program at the path the person set in Preferences > 3D, or the
+  one it finds on PATH or in the usual install folders, as a separate
+  process with its own temporary folder, and only after the person asks for
+  a calculation (or allows an agent's). The path is a setting only the window
+  key can change. A program put at that path or on PATH by someone else runs
+  as the person, as any program on PATH would; that is outside what FormChem
+  can guard. Anything that makes FormChem run a program the person did not
+  choose, pass it arguments other than its own, or leave its process running
+  after a cancel, a time limit or the engine's exit, counts.
 - **Files**: opening or importing documents, structure files, media or archives in a
   way that writes outside where it should.
 
