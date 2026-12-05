@@ -1,3 +1,4 @@
+import '../styles/library.css';
 import type { ClipboardApi } from '../app/clipboard';
 import { writeClipboard } from '../app/clip-system';
 import { extractFromSvg, sourceText } from '../app/embedded-source';

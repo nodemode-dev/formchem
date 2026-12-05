@@ -1,3 +1,4 @@
+import '../styles/library.css';
 import { isEmpty } from '../canvas/selection';
 import type { RenderDisplay } from '../canvas/types';
 import type { CanvasView } from '../canvas/view';
