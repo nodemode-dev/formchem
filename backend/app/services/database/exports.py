@@ -175,7 +175,7 @@ def export(db: store.Database, fmt: str, path: str | None = None, hitlist: int |
             raise DatabaseError(f"The folder {target.parent} does not exist.", 404)
     else:
         sweep()
-        safe = re.sub(r"[^A-Za-z0-9 _-]+", "_", title).strip() or "Database"
+        safe = re.sub(r"[^A-Za-z0-9_-]+", "_", title).strip("_") or "Database"
         name = f"{safe}-{secrets.token_hex(4)}{FORMATS[fmt]}"
         target = exports_dir() / name
         url = f"/api/databases/downloads/{name}"
@@ -196,7 +196,7 @@ def export(db: store.Database, fmt: str, path: str | None = None, hitlist: int |
 
 
 def download(name: str) -> Path:
-    if not re.fullmatch(r"[A-Za-z0-9 _.-]+", name or "") or name.startswith("."):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", name or "") or name.startswith("."):
         raise DatabaseError("There is no such download.", 404)
     target = exports_dir() / name
     if not target.is_file():
