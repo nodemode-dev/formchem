@@ -15,7 +15,7 @@ from app.services import model as docmodel
 from app.services import ops as opsmod
 from app.services.store import STORE, StoreError
 from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, export, ligand, measure, method_of,
-                                  minimise, molecule, readers, rectify, scan, stale, structure, terms)
+                                  minimise, molecule, readers, rectify, scan, stale, structure, surface, terms)
 
 router = APIRouter()
 UPLOAD_LIMIT = 50 * 1024 * 1024
@@ -270,6 +270,19 @@ async def energy_3d(doc_id: str, object: str, conformer: str | None = None, meth
     _, doc = _snapshot(doc_id)
     frag = _fragment(doc, object)
     return await _run(terms.conformer_terms, frag, molecule.expansions_of(doc), conformer, _method({"method": method}))
+
+
+@router.get("/api/3d/solvents")
+def solvents_3d() -> dict:
+    return {"solvents": surface.solvents(), "method": surface.SOLVENT_METHOD, "resolutions": list(surface.RESOLUTIONS)}
+
+
+@router.get("/api/documents/{doc_id}/3d/surface")
+async def surface_3d(doc_id: str, object: str, conformer: str | None = None, probe: float | None = None, resolution: str = "medium",
+                     solvent: str | None = None) -> dict:
+    _, doc = _snapshot(doc_id)
+    frag = _fragment(doc, object)
+    return await _run(surface.metrics, frag, molecule.expansions_of(doc), conformer, probe, resolution, solvent or None)
 
 
 @router.get("/api/documents/{doc_id}/3d/charges")
