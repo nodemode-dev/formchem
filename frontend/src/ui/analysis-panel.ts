@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { mountAnalysisName, type NameSection } from './analysis-name';
 import { mountAnalysisProperties, type PropertiesSection } from './analysis-properties';
 import { setStatusFormula } from './status';
-import { mountOnce, q, setAttr, setClass, setHidden, setText } from './dom';
+import { el, mountOnce, patchList, q, setAttr, setClass, setHidden, setText, setTitle, setValue } from './dom';
 import { icon } from './icons';
 
 export const ANALYSIS_OPEN_KEY = 'formchem.analysisOpen';
@@ -22,6 +22,75 @@ const ROWS: Array<[AnalysisRow, string]> = [
 ];
 
 const DASH = '–';
+const EA_LIMIT = 0.4;
+
+interface FoundSection {
+  readonly root: HTMLElement;
+  update(calc: Record<string, number> | null, formula: string): void;
+}
+
+const parsePercent = (s: string): number | null => {
+  const v = Number(s.trim().replace(',', '.').replace(/%$/, ''));
+  return s.trim() && Number.isFinite(v) ? v : null;
+};
+
+function mountFound(): FoundSection {
+  const root = el(`<section class="fc-apx fc-ap-ea" hidden>
+<div class="fc-apx-head"><span class="fc-apx-title"></span></div>
+<dl class="fc-apx-rows"></dl>
+<p class="fc-apx-note fc-note"></p>
+</section>`);
+  setText(q(root, '.fc-apx-title'), t('Elemental analysis: found'));
+  setText(q(root, '.fc-apx-note'), t('Type the found percentages; a difference over 0.4 from the calculated value is flagged, the usual journal limit.'));
+  const list = q(root, '.fc-apx-rows');
+  const typed = new Map<string, Map<string, string>>();
+  let formula = '';
+  let calc: Record<string, number> = {};
+
+  const paint = (row: HTMLElement, sym: string): void => {
+    const c = calc[sym] ?? 0;
+    const text = typed.get(formula)?.get(sym) ?? '';
+    const input = q<HTMLInputElement>(row, 'input');
+    setText(q(row, 'dt'), t(`${sym} calculated ${c.toFixed(2)}%`));
+    setValue(input, text);
+    setAttr(input, 'aria-label', t(`Found percentage of ${sym}`));
+    const f = parsePercent(text);
+    const diff = f === null ? null : f - c;
+    setText(q(row, '.fc-ap-ea-diff'), diff === null ? DASH : `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}`);
+    const bad = diff !== null && Math.abs(diff) > EA_LIMIT + 1e-9;
+    setClass(row, 'is-fail', bad);
+    setClass(row, 'is-pass', diff !== null && !bad);
+    setTitle(row, diff === null ? '' : bad ? t(`Found differs from calculated by more than ${EA_LIMIT}`) : t(`Found is within ${EA_LIMIT} of calculated`));
+  };
+
+  const create = (sym: string): HTMLElement => {
+    const row = el(`<div class="fc-apx-row"><dt translate="no"></dt><dd class="fc-apx-val"><input class="fc-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"><span class="fc-ap-ea-diff" translate="no"></span></dd></div>`);
+    const input = q<HTMLInputElement>(row, 'input');
+    Object.assign(input.style, { width: '7ch', height: '24px', padding: '0 6px', textAlign: 'right', verticalAlign: 'baseline' });
+    Object.assign(q(row, '.fc-ap-ea-diff').style, { display: 'inline-block', minWidth: '6ch', marginLeft: '8px' });
+    input.addEventListener('input', () => {
+      let m = typed.get(formula);
+      if (!m) { m = new Map(); typed.set(formula, m); }
+      m.set(sym, input.value);
+      paint(row, sym);
+    });
+    paint(row, sym);
+    return row;
+  };
+
+  return {
+    root,
+    update(next, nextFormula) {
+      calc = next ?? {};
+      formula = nextFormula;
+      const symbols = Object.keys(calc);
+      setHidden(root, !symbols.length);
+      patchList(list, symbols, { key: (s) => s, create, update: (row, sym) => paint(row, sym) });
+    },
+  };
+}
+
+let eaFound: FoundSection | null = null;
 
 let panel: HTMLElement | null = null;
 let props: PropertiesSection | null = null;
@@ -56,7 +125,10 @@ export function mountAnalysisPanel(host: HTMLElement): void {
 </div>
 </div>`);
   panel = host;
+  const ea = mountFound();
+  eaFound = ea;
   nameSection = mountAnalysisName(q(host, '.fc-ap-body'));
+  q(host, '.fc-ap-body').appendChild(ea.root);
   props = mountAnalysisProperties(q(host, '.fc-ap-body'));
   open = readOpen();
   apply();
@@ -134,21 +206,26 @@ function pageFragments(doc: FormChemDocument): Fragment[] {
 
 const fixed = (n: number | undefined, digits: number): string => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(digits) : '');
 
-function combinedAnalysis(frags: DerivedFragment[], formula: string, charge: number): Partial<Record<AnalysisRow, string>> {
+function combinedEa(frags: DerivedFragment[]): Record<string, number> {
   const mw = frags.reduce((s, f) => s + (f.mw ?? 0), 0);
-  const exact = frags.reduce((s, f) => s + (f.exact_mass ?? 0), 0);
-  const mz = frags.length === 1 ? frags[0].mz : charge ? exact / Math.abs(charge) : undefined;
   const ea: Record<string, number> = {};
   for (const f of frags) {
     const part = f.elemental_analysis ?? {};
-    for (const [el, pct] of Object.entries(part)) ea[el] = (ea[el] ?? 0) + (pct * (f.mw ?? 0)) / (mw || 1);
+    for (const [sym, pct] of Object.entries(part)) ea[sym] = (ea[sym] ?? 0) + (pct * (f.mw ?? 0)) / (mw || 1);
   }
+  return ea;
+}
+
+function combinedAnalysis(frags: DerivedFragment[], formula: string, charge: number, ea: Record<string, number>): Partial<Record<AnalysisRow, string>> {
+  const mw = frags.reduce((s, f) => s + (f.mw ?? 0), 0);
+  const exact = frags.reduce((s, f) => s + (f.exact_mass ?? 0), 0);
+  const mz = frags.length === 1 ? frags[0].mz : charge ? exact / Math.abs(charge) : undefined;
   return {
     formula,
     'exact-mass': fixed(exact, 4),
     'molecular-weight': fixed(mw, 2),
     mz: fixed(mz, 4),
-    elemental: Object.entries(ea).map(([el, pct]) => `${el} ${pct.toFixed(2)}%`).join(', '),
+    elemental: Object.entries(ea).map(([sym, pct]) => `${sym} ${pct.toFixed(2)}%`).join(', '),
   };
 }
 
@@ -156,9 +233,11 @@ export function refreshAnalysis(): void {
   const s = source;
   const frags = s ? pageFragments(s.doc) : [];
   if (open) nameSection?.update(s?.doc ?? null, frags);
-  if (open) props?.update(s?.doc ?? null, frags);
+  const one = s && frags.length === 1 && s.derived && s.derived.rev === s.rev ? s.derived.fragments[frags[0].id] : undefined;
+  if (open) props?.update(s?.doc ?? null, frags, one ? one.inchikey ?? '' : undefined);
   if (!s || !frags.length) {
     setAnalysis(null);
+    eaFound?.update(null, '');
     setStatusFormula('');
     return;
   }
@@ -172,7 +251,9 @@ export function refreshAnalysis(): void {
     return;
   }
   const formula = found.length === 1 && found[0].formula ? found[0].formula : hillFormula(counts);
-  setAnalysis(combinedAnalysis(found, formula, counts.charge));
+  const ea = combinedEa(found);
+  setAnalysis(combinedAnalysis(found, formula, counts.charge, ea));
+  if (open) eaFound?.update(ea, formula);
   setStatusFormula(formula, false);
 }
 
