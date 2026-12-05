@@ -12,7 +12,7 @@ FormChem builds nothing in its own repository. After the version bump lands on m
 
 ## Versions
 
-A version is `X.Y.Z` with dots. The last number runs 0 to 9, then the middle number rises. Each development phase is one minor version: 0.1.0 is the family skeleton, 0.2.0 the family shell.
+A version is `X.Y.Z` with dots. The last number runs 0 to 9, then the middle number rises. Each development phase is one minor version, from 0.1.0 (the family skeleton) and 0.2.0 (the family shell) to 0.12.0 (family integration); 0.13.0 is desktop, release and docs, and 0.14.0, the parity pass, is the last phase of the plan. The phases and what each brought are on [Home](Home) and in `CHANGELOG.md`.
 
 ## The registry
 
