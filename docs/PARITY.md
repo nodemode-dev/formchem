@@ -474,3 +474,97 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | B-AC7.1 | Ethanol in any order gives LFQSCWFLJHTTHZ-UHFFFAOYSA-N | v1 | Full | checked | |
 | B-AC7.2 | Canonical SMILES stable over 1000 permutations of 10000 molecules | v1 | Partial | checked on 10 molecules x 100 random atom orders: 0 mismatches | not run at the specified size |
 | B-AC7.3 | Enhanced stereo groups do not change standard InChI | v1 | Full | checked: ABS and OR1 alanine give the same InChI | |
+
+### B8 Structure to name and name to structure
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-8.1.1 | Name to structure: systematic, functional class, trivial dictionary, CAS inverted, stereo, isotopes, salts | v1 | Partial | the offline engine `be/services/names/` (629-entry dictionary, systematic parser), Insert > Structure from Name, `draw_from_name` (0.9.0) | no hydro prefixes, von Baeyer, spiro or fused nomenclature beyond 49 ring parents; inverted CAS names are refused; dictionary of hundreds, not thousands |
+| B-8.1.2 | Failure names a position and a reason; partial parse shown | v1 | Partial | refusals carry `position` and text (checked: "benzoic acdi" refused) | the position is often the first character, not the misspelt word |
+| B-8.1.3 | Pasted names placed with clean layout | v1 | Full | pasting a name opens Structure from Name filled in (0.9.0) | |
+| B-8.2.1 | Structure to name for drug-like organics, IUPAC 2013 style, traditional option | v1 | Partial | the rule-based namer in the Analysis panel's Name section, `name_structure` (0.9.0) | names about 56 percent of the dictionary; refuses bridged, spiro, unlisted fused rings, salts, S and N oxides, P and metals; no traditional-name option beyond the dictionary |
+| B-8.2.2 | Round-trip guard on every generated name | v1 | Full | a systematic name is shown only when it parses back to the same InChIKey (`names/offline.py` `round_trip`, 0.9.0) | |
+| B-8.2.3 | Unsupported structures return "no name" with a reason | v1 | Full | the Name section says why there is no name (0.9.0) | |
+| B-8.2.4 | 99 percent round trip and 90 percent coverage on 5000 drug-like molecules | v1 | Partial | 352 of 629 dictionary structures named with 100 percent round trip (BUILD_NOTES 0.9.0) | coverage is far below 90 percent and the 5000-molecule set was never run |
+| B-AC8.1 | "2-acetyloxybenzoic acid", "aspirin" and "acetylsalicylic acid" share one InChIKey | v1 | Full | checked: all three give BSYNRYMUTXBXSQ-UHFFFAOYSA-N | |
+| B-AC8.2 | "(2S)-2-aminopropanoic acid" gives L-alanine (S) | v1 | Full | checked: QNAYBMKLOCPYGJ-REOHCLBHSA-N | |
+| B-AC8.3 | Every emitted name passes the round trip or is marked | v1 | Full | names are emitted only after the round trip (0.9.0) | |
+| B-AC8.4 | A misspelt name returns a failure position, never a wrong structure | v1 | Full | checked: "benzoic acdi" refused with position 0 and no structure | |
+
+### B9 Analysis panel
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-9.1 | Live panel per fragment with a summed block, dot-separated salt formula | v1 | Full | Analysis panel (`fe/ui/analysis-panel.ts`, 0.3.0, 0.6.0); `ids.component_formulas` | |
+| B-9.2 | Exact mass from the most abundant isotopes, electron mass for ions, 4 decimals | v1 | Full | `mass._mono` uses `GetMostCommonIsotopeMass`, `exact_mass` subtracts the electron mass (0.3.0) | |
+| B-9.3 | Molecular weight from CIAAW conventional values, table year shown, 2 decimals | v1 | Partial | `mass.average_mass` with RDKit's periodic table, method "RDKit periodic table" (0.6.0) | no table year; values are RDKit's, which differ in places (glucose O 53.28, see B-AC9.4) |
+| B-9.4 | m/z with adducts [M+H]+, [M+Na]+, [M+K]+, [M+NH4]+, [M-H]-, [M+Cl]-, [M+HCOO]- | v1 | Partial | m/z for ions; [M+H]+, [M+Na]+ and [M-H]- (0.6.0, 0.7.0) | four adducts missing |
+| B-9.5 | Isotope pattern by convolution, 0.01 percent pruning, resolution setting, stick chart, copyable | v1 | Partial | `be/services/chem/isotopes.py` stick plot in the panel, Copy Analysis (0.6.0) | pruned at 0.1 percent (`THRESHOLD`), merged at 0.01 Da with no resolution setting |
+| B-9.6 | Elemental analysis with found values and 0.4 percent flags | v1 | Partial | mass percentages to 2 decimals (0.3.0) | no found values and no difference flags |
+| B-9.7 | Abbreviations and isotopes counted; unknown labels mark the panel incomplete | v1 | Full | expansions used for chemistry; `incomplete` and `unknown_label` warnings (0.6.0) | |
+| B-AC9.1 | Caffeine: exact mass 194.0804, MW 194.19 | v1 | Full | checked: 194.080376 and 194.194 (shown 194.0804 and 194.19) | |
+| B-AC9.2 | Bromobenzene: 156 and 158 at about 100 and 97 | v1 | Full | checked: 100.0 and 97.45 | |
+| B-AC9.3 | CDCl3 with deuterium mass | v1 | Full | checked: CDCl3, 120.3841, exact 118.92066 | |
+| B-AC9.4 | Glucose: C 40.00, H 6.71, O 53.29 within 0.01 | v1 | Partial | checked: C 40.00, H 6.71, O 53.28 | O is 0.01 low with RDKit's oxygen weight |
+
+### B10 Calculated properties
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-10.1 | logP by atom contribution with a confidence note; MR | v1 | Full | Crippen cLogP and MR rows with method and note (`be/services/chem/props.py`, 0.6.0) | |
+| B-10.2 | TPSA with optional S and P | v1 | Full | `tpsa` and `tpsa_sp` rows (0.6.0) | |
+| B-10.3 | Donors and acceptors, simple and refined | v1 | Full | `hbd`, `hba`, `hbd_refined`, `hba_refined` (0.6.0) | |
+| B-10.4 | Rotatable bonds | v1 | Full | `rotatable_bonds` (0.6.0) | |
+| B-10.5 | Lipinski, Veber and Ghose filters | v1 | Partial | `lipinski`, `veber` (0.6.0) | no Ghose filter |
+| B-10.6 | pKa shipped disabled until a licensed model exists | v1 | Full | no pKa estimate ships, as the spec asks | |
+| B-10.7 | logS and physical constants (optional, low priority) | v1 | None | | not built |
+| B-10.8 | Counts: heavy atoms, rings, aromatic rings, stereocentres, Fsp3, charge, fragments | v1 | Full | checked: aspirin rows `heavy_atoms` 13, `rings`, `aromatic_rings`, `stereocentres`, `undefined_stereocentres`, `fraction_csp3`, `formal_charge`, `pieces` | |
+| B-AC10.1 | Aspirin TPSA 63.60 | v1 | Full | checked: 63.6 | |
+| B-AC10.2 | Aspirin donors 1, acceptors 4, MW 180.16, no violations | v1 | Full | checked: 1, 4, 180.16 | |
+| B-AC10.3 | Every row has a method label and is reproducible across platforms | v1 | Partial | every row has `method` and `note` (checked) | not compared across platforms |
+
+### B11 Reactions
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-11.1 | Steps, roles from geometry or set by hand, arrow semantics, plus signs without roles | v1 | Full | `be/services/chem/reactions.py` perception, `set-reaction-roles`, FORMAT.md Reactions on a page (0.5.0, 0.6.0) | |
+| B-11.2.1 | Map numbers editable by hand | v1 | Partial | `atom.map` drawn; Clear Atom Mapping (0.5.0) | no window control sets one map number |
+| B-11.2.2 | Automatic mapping by minimum chemical distance with tie rules | v1 | Full | Map Atoms with Indigo and an order search (`be/services/chem/mapping.py`, 0.5.0) | |
+| B-11.2.3 | Reaction centres computed, editable, stored in RXN and V3000 | v1 | Partial | `bond.reacting` from the mapping (0.5.0) | reacting marks are not drawn and cannot be edited by hand |
+| B-11.2.4 | Mapping quality indicator | v1 | Partial | the mapping report counts mapped atoms (`map_ops`) | no "complete" or "partial" indicator on the scheme |
+| B-11.3 | Element and charge balance, smallest integer coefficients, co-product suggestions, coefficients shown | v1 | Partial | Check Balance... and Balance Reaction (`be/services/chem/balance.py`, 0.5.0) | coefficients are stored but not drawn before the species; agents are not counted |
+| B-11.4.1 | Grid columns, relations, limiting reagent, theoretical and percent yield, units, 3 significant figures | v1 | Full | Stoichiometry panel and Insert Stoichiometry Table (`be/services/chem/stoich.py`, `fe/ui/stoich-panel.ts`, 0.5.0) | |
+| B-11.4.2 | Density and MW lookup for common solvents and reagents | v1 | None | | no built-in density table |
+| B-11.4.3 | Grid export as text and CSV | v1 | Partial | the grid as a table on the page (0.5.0) | no CSV or text export of the grid |
+| B-AC11.1 | 1.00 g benzoic acid and 1.2 eq SOCl2 give 8.19 mmol, 9.83 mmol, 0.713 mL | v1 | Full | integ5 verified 8.19, 9.83 and 0.713 | |
+| B-AC11.2 | Percent yield to one decimal | v1 | Full | integ5 verified 86.9 percent | |
+| B-AC11.3 | Esterification maps the carbonyl carbon and marks the C-O bond formed | v1 | Full | integ5 verified one C-O bond formed | |
+| B-AC11.4 | A resonance arrow between different formulas warns | v1 | Full | `balance.resonance`, `resonance_formula` (integ5) | |
+| B-AC11.5 | RXN export and import keep roles and map numbers | v1 | Full | RXN V2000 and V3000 with agents and conditions on line 4 (integ5) | |
+
+### B12 Spectra prediction
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-12.1.1 | 1H and 13C prediction labelled predicted with a method tag and per-peak source | v1 | Full | FormChem increments 0.9.0, every signal with `method`, `version`, `confidence`, `rule` (`be/services/nmr/predict.py`, 0.9.0) | |
+| B-12.1.2 | Environment-code lookup over an open shift database, increments as fallback | v1 | Decision | increments only, behind a predictor registry that can take a data-backed predictor (0.9.0) | plan question Q8 is unanswered, so no shift database ships |
+| B-12.1.3 | Equivalence, first-order multiplets, default J values, exchangeable protons | v1 | Full | `be/services/nmr/coupling.py`, `environment.py`; notes for exchangeable and diastereotopic protons (0.9.0) | |
+| B-12.1.4 | Simulated spectrum, journal-style peak table, atom links both ways, decoupled 13C, optional DEPT | v1 | Partial | predicted spectrum object with linked multiplets (0.9.0) | no DEPT; no peak table in the Analysis panel (0.9.0 known issue) |
+| B-12.1.5 | Solvent changes only residual peaks | v1 | None | | no solvent choice |
+| B-12.2 | MS fragment prediction with neutral losses | v1 | Partial | isotope patterns of the molecular ion and adducts (0.6.0) | no fragment ion prediction |
+| B-12.3 | IR characteristic band list | v1 | None | | not built |
+| B-12.4 | Shipped models carry their data licence | v1 | Full | the increments are FormChem's own data, recorded in NOTICE.md (0.9.0) | |
+| B-AC12.1 | Ethyl acetate: s near 2.0 (3H), q near 4.1 (2H, J 7), t near 1.25 (3H) | v1 | Full | checked: 4.10 q 2H J 7.0, 2.05 s 3H, 1.25 t 3H J 7.0 | |
+| B-AC12.2 | Para-disubstituted benzene shows two 2H doublets | v1 | Full | checked: 4-chlorotoluene 7.25 d 2H and 7.10 d 2H | |
+| B-AC12.3 | Every predicted peak links to its atoms both ways | v1 | Full | every signal carries `atoms`; hover links both ways (0.9.0) | |
+| B-AC12.4 | The About dialog lists training or lookup data and licences | v1 | Partial | About points to NOTICE.md, which has the names and NMR data section (`fe/ui/help-dialogs.ts`) | the About dialog itself lists no data source |
+
+### B13 Structure checking and clean-up
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-13.1 | Check rules with codes, severities and fixes (valence, labels, stereo, geometry, aromaticity, reaction, abbreviations, isotopes) | v1 | Full | 40 codes in three severities, `SEVERITY` and `FIX` in `be/services/chem/check.py`, Check Structure panel (0.6.0) | |
+| B-13.2 | Clean structure, normalise, neutralise, strip salts, canonical tautomer, each one undoable step with a report | v1 | Full | Structure > Clean Up Structure (0.4.0), Structure > Standardise... with a preview (`be/services/chem/standardise.py`, 0.7.0) | |
+| B-AC13.1 | Every check code is listed with atom references and highlighted | v1 | Full | rows select their atoms (0.6.0) | |
+| B-AC13.2 | Normalising N(=O)=O gives N+(=O)O- and clears the warning | v1 | Full | checked: `standardise_mol(['normalise'])` gives `C[N+](=O)[O-]` | |
+| B-AC13.3 | Clean structure keeps CIP labels and canonical SMILES | v1 | Full | checked on L-alanine | |
