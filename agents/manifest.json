@@ -138,6 +138,7 @@
     {
       "name": "formchem-harness",
       "sub_skills": [
+        "databases",
         "drawing",
         "edit-by-id",
         "extension-drawings",
