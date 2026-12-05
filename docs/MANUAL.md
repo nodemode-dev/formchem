@@ -38,7 +38,7 @@ FormChem runs two ways: as a desktop app, or from its source folder in your brow
 
 ### The desktop app
 
-Released builds come from [formai.tools](https://formai.tools/download/). Until the first release is published there, build the app yourself as the README's "Build it yourself" section describes; the result is the same app, unsigned.
+Released builds come from [formai.tools](https://formai.tools/download/). Until the first release is published there, build the app yourself as the README's [Build it yourself](../README.md#build-it-yourself) section describes (`./build_app` on macOS and Linux, `build_app.bat` on Windows); the result is the same app, unsigned.
 
 | System | What you get | Install |
 | --- | --- | --- |
@@ -343,7 +343,7 @@ Everything FormChem keeps is in one data folder: `~/formchem` (on Windows `%USER
 | `Databases/` | new `.fcdb` databases (and a `.lock` beside each open one) |
 | `Library/` | the shared structure library: `library.json` and `items/` with an SVG, PNG and molfile per item |
 | `templates/` | templates you saved |
-| `Logs/` | `formchem-engine.log` (rotated at 1 MB, three kept) and, for the desktop app, `formchem-engine-errors.log` |
+| `Logs/` | `formchem-engine.log` (rotated at 1 MB, three kept) and, when the engine runs without a console (the Windows app), `formchem-engine-errors.log` |
 | `Agent log/` | every agent call, for Agent Activity |
 | `Agent/`, `Chat/` | the folder Claude Code starts in, and the chat panel's conversations |
 | `settings.json` | the engine's preferences |
