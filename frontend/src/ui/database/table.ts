@@ -1,9 +1,10 @@
-import type { Info, Row } from '../../engine/database-api';
+import { databaseApi, type Info, type Row } from '../../engine/database-api';
 import { t } from '../../i18n';
 import { el, patchList, q, setAttr, setClass, setHidden, setStyleVar, setText, setTitle } from '../dom';
 import { icon } from '../icons';
-import { cellText, columnsFor, methodOf, readPrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
-import type { BuiltinPane, DbInternal } from './internal';
+import { toast } from '../toast';
+import { cellText, clampWidth, columnsFor, methodOf, readPrefs, savePrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
+import { errText, type BuiltinPane, type DbInternal } from './internal';
 import type { SourceEvent } from './record-source';
 import { onThumbTheme, setThumb, thumbBox, thumbSrc } from './thumbs';
 
@@ -59,6 +60,11 @@ export class TableView implements BuiltinPane {
     this.offs.push(ctx.source.onChange((e) => this.sourceChanged(e)));
     this.offs.push(ctx.sel.onChange((changed) => this.selectionChanged(changed)));
     this.offs.push(onThumbTheme(() => this.repaintThumbs()));
+    this.head.addEventListener('pointerdown', (e) => {
+      const handle = (e.target as HTMLElement).closest<HTMLElement>('.fc-db-resize');
+      const key = handle?.closest<HTMLElement>('.fc-db-hcell')?.dataset.key;
+      if (key) this.resize(e, key);
+    });
     this.head.addEventListener('click', (e) => {
       const cell = (e.target as HTMLElement).closest<HTMLElement>('.fc-db-hcell');
       if (cell?.dataset.key && !(e.target as HTMLElement).closest('.fc-db-resize')) this.toggleSort(cell.dataset.key);
@@ -125,9 +131,52 @@ export class TableView implements BuiltinPane {
   }
 
   protected headCell(c: Column): HTMLElement {
-    const n = el(`<div class="fc-db-hcell" role="columnheader"><span class="fc-db-hlabel"></span><span class="fc-db-sort" aria-hidden="true">${icon('chevronUp', 12)}</span></div>`);
+    const n = el(`<div class="fc-db-hcell" role="columnheader"><span class="fc-db-hlabel"></span><span class="fc-db-sort" aria-hidden="true">${icon('chevronUp', 12)}</span><span class="fc-db-resize" aria-hidden="true"></span></div>`);
     this.patchHead(n, c);
     return n;
+  }
+
+  private resize(e: PointerEvent, key: string): void {
+    const col = this.cols.find((c) => c.key === key);
+    if (!col || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.target as HTMLElement;
+    handle.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, w0 = col.width;
+    setClass(this.root, 'is-resizing', true);
+    const move = (ev: PointerEvent): void => {
+      const w = clampWidth(w0 + ev.clientX - x0);
+      if (w === col.width) return;
+      col.width = w;
+      this.layoutWidths();
+    };
+    const up = (): void => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      setClass(this.root, 'is-resizing', false);
+      if (col.width !== w0) void this.saveWidth(col);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  }
+
+  private async saveWidth(col: Column): Promise<void> {
+    const info = this.info;
+    if (!info) return;
+    if (col.kind === 'field' && col.field && !info.readonly) {
+      col.field.width = col.width;
+      try {
+        await databaseApi.updateField(info.db, col.field.name, { width: col.width });
+      } catch (e) {
+        toast(t(`The column width was not saved: ${errText(e)}`), 'error');
+      }
+      return;
+    }
+    this.prefs.widths[col.key] = col.width;
+    savePrefs(info, this.prefs);
   }
 
   protected sortable(c: Column): boolean { return c.key !== 'structure'; }
