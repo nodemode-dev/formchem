@@ -12,6 +12,20 @@
     <p>FormChem is the structure drawing suite of the FormAI family: draw molecules and reactions, keep them in its own .fchem documents, and open common chemistry files such as MOL, SDF, RXN, ChemDraw CDXML and CDX, and SMILES.</p>
   </description>
   <launchable type="desktop-id">ai.nodemode.formchem.desktop</launchable>
+  <provides>
+    <mediatype>application/x-formchem</mediatype>
+    <mediatype>application/x-formchem-database</mediatype>
+    <mediatype>chemical/x-mdl-molfile</mediatype>
+    <mediatype>chemical/x-mdl-sdfile</mediatype>
+    <mediatype>chemical/x-mdl-rxnfile</mediatype>
+    <mediatype>chemical/x-cdxml</mediatype>
+    <mediatype>chemical/x-cdx</mediatype>
+    <mediatype>chemical/x-daylight-smiles</mediatype>
+    <mediatype>chemical/x-pdb</mediatype>
+    <mediatype>chemical/x-cif</mediatype>
+    <mediatype>chemical/x-mmcif</mediatype>
+    <mediatype>chemical/x-jcamp-dx</mediatype>
+  </provides>
   <url type="homepage">https://formai.tools/download/?utm_source=github</url>
   <content_rating type="oars-1.1"/>
   <releases>
