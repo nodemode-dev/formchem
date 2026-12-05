@@ -1,3 +1,4 @@
+import '../../styles/database-find.css';
 import { commands, type CommandDef } from '../../commands/registry';
 import { databaseApi } from '../../engine/database-api';
 import { t } from '../../i18n';
