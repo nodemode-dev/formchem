@@ -187,6 +187,6 @@ export function showNotebook(): void {
 
 export function registerNotebookView(ws: DatabaseWorkspace): void {
   workspace = ws;
-  ws.registerView({ id: NOTEBOOK_VIEW, label: t('Notebook'), icon: 'notes', order: 40, mount: mountNotebook });
+  ws.registerView({ id: NOTEBOOK_VIEW, label: t('Notebook'), icon: 'notes', order: 50, mount: mountNotebook });
   bar().bind(() => showNotebook(), (e) => pane?.entrySaved(e));
 }
