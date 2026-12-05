@@ -7,6 +7,14 @@ import { fragmentsTouched, isEmpty } from '../selection';
 import type { CanvasA11y } from './controller';
 import { describeFragments } from './describe-api';
 import { fragmentsInReadingOrder } from './nav';
+import { applyPalette, elementPalette } from './palette';
+import type { ElementPalette } from '../render/atom';
+
+const PALETTE_CHOICES: ReadonlyArray<[ElementPalette, () => string]> = [
+  ['standard', () => t('Standard Colours')],
+  ['high-contrast', () => t('High Contrast Colours')],
+  ['colour-blind', () => t('Colour-Blind Safe Colours')],
+];
 
 export interface A11yCommandDeps {
   a11y: CanvasA11y;
@@ -82,5 +90,13 @@ export function a11yCommandDefs(deps: A11yCommandDeps): CommandDef[] {
       description: 'Moves the keyboard focus to the previous atom in reading order and speaks it.',
       run: () => a11y.step(true),
     },
+    ...PALETTE_CHOICES.map(([palette, label]): CommandDef => ({
+      id: `element-palette-${palette}`, label, group: 'View', mutates: false,
+      description: 'Sets the element colours used when Colour atoms by element is on, for the drawing, pictures and copies, on this device.',
+      checked: () => elementPalette() === palette,
+      run: () => { applyPalette(palette); },
+    })),
   ];
 }
+
+export const PALETTE_COMMAND_IDS: readonly string[] = PALETTE_CHOICES.map(([p]) => `element-palette-${p}`);
