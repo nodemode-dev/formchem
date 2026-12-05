@@ -8,6 +8,7 @@ import { session } from '../engine/session';
 import { t } from '../i18n';
 import { del, get, post, request } from '../io/api';
 import { live } from '../io/live';
+import { promptName } from '../ui/dialogs';
 import { flashHint } from '../ui/status';
 import { toast } from '../ui/toast';
 import type { ClipboardApi } from './clipboard';
@@ -243,12 +244,59 @@ export async function copyLiveStructure(deps: LiveDeps): Promise<boolean> {
   }
 }
 
+export async function addToLibrary(deps: LiveDeps, kinds: LibraryKind[], name?: string): Promise<LibraryItem | null> {
+  const snap = snapshotOf(deps.view, deps.homeOpen);
+  if (!snap) { toast(t(NEED_STRUCTURE)); return null; }
+  try {
+    const pics = await picturesOf(snap, deps.display?.());
+    const item = await structuresApi.add({ source: JSON.parse(sourceText(snap.doc)) as unknown, kinds, ...(name ? { name } : {}), ...pics });
+    libraryChanged();
+    return item;
+  } catch (e) {
+    toast(`${t('Could not add the structure to the library')}: ${errText(e)}`, 'error');
+    return null;
+  }
+}
+
+function suggestedName(view: CanvasView): string {
+  const doc = view.client?.doc;
+  if (!doc) return '';
+  const sel = view.selection();
+  for (const o of Object.values(doc.objects)) {
+    if (!isFragment(o) || !o.name) continue;
+    if (isEmpty(sel) || sel.objects.has(o.id) || Object.keys(o.atoms).some((a) => sel.atoms.has(`${o.id}/${a}`))) return o.name;
+  }
+  return doc.title && doc.title !== 'Untitled' ? doc.title : '';
+}
+
+export async function starStructure(deps: LiveDeps): Promise<boolean> {
+  const item = await addToLibrary(deps, ['favourite']);
+  if (item) flashHint(t(`Starred ${item.name} in the structure library`));
+  return !!item;
+}
+
+export async function saveTemplateToLibrary(deps: LiveDeps, given?: string): Promise<boolean> {
+  if (!snapshotOf(deps.view, deps.homeOpen)) { toast(t(NEED_STRUCTURE)); return false; }
+  const name = typeof given === 'string' && given.trim() ? given.trim() : await promptName(t('Save as Template'), suggestedName(deps.view), t('Save'), t('Name'));
+  if (!name) return false;
+  const item = await addToLibrary(deps, ['template'], name);
+  if (item) flashHint(t(`Saved ${item.name} as a template in the structure library`));
+  return !!item;
+}
+
 export function mountLiveStructures(deps: LiveDeps): { dispose(): void } {
   const open = (): boolean => !!deps.view.client && !deps.homeOpen();
   const defs: CommandDef[] = [
     { id: 'copy-live-structure', label: () => t('Copy As Live Structure'), group: 'Edit', icon: 'link', when: NEED_STRUCTURE,
       description: 'Copies the selection, or the whole page, as a live structure for FormDeck, FormTxt, form.md and other Form apps: the picture with the drawing inside, the molfile and SMILES, and adds it to the structure library with the live kind.',
       enabled: open, run: () => copyLiveStructure(deps) },
+    { id: 'star-structure', label: () => t('Star Structure'), group: 'Structure', icon: 'pin', when: NEED_STRUCTURE, mutates: false,
+      description: 'Adds the selection, or the whole drawing, to the shared structure library as a favourite that every Form app can insert.',
+      enabled: open, run: () => starStructure(deps) },
+    { id: 'library-save-template', label: () => t('Save as Template to Library...'), group: 'File', icon: 'template', when: NEED_STRUCTURE,
+      params: { name: { type: 'string', description: 'Template name; asked when left out' } },
+      description: 'Saves the selection, or the whole drawing, to the shared structure library as a template.',
+      enabled: open, run: (p) => saveTemplateToLibrary(deps, typeof p?.name === 'string' ? p.name : undefined) },
   ];
   const offCommands = commands.register(...defs);
   const offLinks = followLiveLinks(() => deps.leaveHome?.());
