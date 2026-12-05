@@ -1,6 +1,6 @@
 # Command Line
 
-From 0.7.0 four commands work on whole files of structures without the window: convert between formats, convert a folder, write properties to a CSV file and draw every record as a picture. They run from the source tree with the engine's Python; the full reference with timings is [`docs/CLI.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/CLI.md).
+From 0.7.0 four commands work on whole files of structures without the window (and from 0.11.0 `./formchem db` works on databases, below): convert between formats, convert a folder, write properties to a CSV file and draw every record as a picture. They run from the source tree with the engine's Python; the full reference with timings is [`docs/CLI.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/CLI.md).
 
 ## The four commands
 
@@ -34,6 +34,27 @@ A record that cannot be read never stops the run. The first 20 failures are prin
 ## Speed
 
 On a two-core machine, 10,000 SD records convert to SMILES in about 1.4 seconds, to InChIKey in about 4 seconds, and with standardising in about 22 seconds. `--jobs N` (0 for one per CPU) uses several processes for large files and folders, with the output always in input order.
+
+## Databases
+
+From 0.11.0 `./formchem db` works on structure databases ([Databases](Databases)) without the window:
+
+| Command | What it does |
+| --- | --- |
+| `./formchem db create TITLE [--path FILE.fcdb]` | makes a database (in the `Databases` folder of the data folder unless `--path` says otherwise) |
+| `./formchem db info DB` | title, record and entry counts, duplicate rules and fields |
+| `./formchem db import DB FILE` | imports SD, RD, SMILES, CSV, TSV, `.fchem`, molfile or InChI files; `--mode new|append|merge`, `--key`, `--dry-run`, `--errors failed.csv` |
+| `./formchem db search DB --substructure SMILES` | also `--similarity SMILES --threshold 0.7`, `--exact`, `--formula C6-8N1` or `--query JSON`; prints the first 20 hits (`--show N`) and keeps the hit list for the window |
+| `./formchem db export DB OUT` | the whole database or `--hitlist ID` to SD (`--v3000`), SMILES or CSV (`--inchi`), `--fields a,b` |
+
+```
+./formchem db create Demo
+./formchem db import ~/formchem/Databases/Demo.fcdb big.sdf --errors failed.csv
+./formchem db search ~/formchem/Databases/Demo.fcdb --substructure c1ccccc1
+./formchem db export ~/formchem/Databases/Demo.fcdb hits.sdf --hitlist 1
+```
+
+Every subcommand takes `--json`. The command ends with 0 on success, 1 when an import did not finish and 2 when it was refused. A database open in the app opens read-only here, and the other way round.
 
 ## Pictures from the command line
 
