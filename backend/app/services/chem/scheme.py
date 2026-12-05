@@ -119,7 +119,8 @@ def layout(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGTH, ori
              "x2": round(head, 3), "y2": round(cy, 3), "head": "full", "tail": "none"}
     objects.append(arrow)
     if note:
-        note["x"] = round((tail + head) / 2, 3)
+        note["x"] = round(tail, 3)
+        note["w"] = round(head - tail, 3)
         objects.append(note)
     side(products, head + END_BONDS * bl)
     bottom = max((p.box(f)[3] for f in reactants + products), default=cy) + ROW_GAP_BONDS * bl
@@ -225,7 +226,8 @@ def layout_steps(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGT
                  "x2": round(head, 3), "y2": round(cy, 3), "head": "full", "tail": "none"}
         objects.append(arrow)
         if note:
-            note["x"] = round((tail + head) / 2, 3)
+            note["x"] = round(tail, 3)
+            note["w"] = round(head - tail, 3)
             objects.append(note)
         x = head + END_BONDS * bl
         for n, f in enumerate(products):
