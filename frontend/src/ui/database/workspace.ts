@@ -335,7 +335,8 @@ class Workspace implements DbWorkspaceHandle {
     const scope = q(this.root, '.fc-db-scope');
     const total = this.source.ready ? this.source.total : null;
     let text = '';
-    if (info && this.hit !== null) text = total === null ? t(`Hit list ${this.hitName}`) : t(`Hit list ${this.hitName}: ${total.toLocaleString()} of ${info.count.toLocaleString()} records`);
+    if (info && this.hit !== null && this.hitName) text = total === null ? t(`Hit list ${this.hitName}`) : t(`Hit list ${this.hitName}: ${total.toLocaleString()} of ${info.count.toLocaleString()} records`);
+    else if (info && this.hit !== null) text = total === null ? t('Hit list') : t(`Hit list: ${total.toLocaleString()} of ${info.count.toLocaleString()} records`);
     else if (info) text = t(`All records: ${(total ?? info.count).toLocaleString()}`);
     setText(scope, text);
     setHidden(q(this.root, '.fc-db-all'), this.hit === null);
