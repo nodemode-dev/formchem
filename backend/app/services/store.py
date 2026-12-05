@@ -1,6 +1,7 @@
 import asyncio
 import copy
 import hashlib
+import json
 import logging
 import threading
 import time
@@ -16,6 +17,10 @@ from app.services.hub import HUB
 from app.services.three_d import stale
 
 HISTORY_LIMIT = 500
+HISTORY_BYTES = 200 * 1024 * 1024
+JOURNAL_BYTES = 20 * 1024 * 1024
+JOURNAL_KEY = "undo_journal"
+SAVE_HISTORY_KEY = "save_history"
 DRAWINGS = "Drawings"
 LABEL_LIMIT = 120
 OUTSIDE_ORIGINS = ("user", "agent", "system")
@@ -80,6 +85,7 @@ class Session:
     dirty: bool = False
     undo: list = field(default_factory=list)
     redo: list = field(default_factory=list)
+    sizes: dict = field(default_factory=dict)
     media: dict = field(default_factory=dict)
     chain: bool = False
     derived: dict | None = None
@@ -92,6 +98,35 @@ class Session:
     @property
     def id(self) -> str:
         return self.doc["id"]
+
+
+def _entry_bytes(s: Session, entry: dict) -> int:
+    key = entry.get("id")
+    stamp = (len(entry.get("ops") or ()), entry.get("at"))
+    found = s.sizes.get(key)
+    if found is not None and found[0] == stamp:
+        return found[1]
+    size = len(json.dumps([entry.get("ops"), entry.get("inverse")], separators=(",", ":"), default=str))
+    s.sizes[key] = (stamp, size)
+    return size
+
+
+def _trim_history(s: Session, cap: int = HISTORY_BYTES) -> int:
+    del s.undo[:-HISTORY_LIMIT]
+    total = sum(_entry_bytes(s, e) for e in s.undo) + sum(_entry_bytes(s, e) for e in s.redo)
+    dropped = 0
+    while total > cap and len(s.undo) > 1:
+        total -= _entry_bytes(s, s.undo.pop(0))
+        dropped += 1
+    live = {e.get("id") for e in s.undo} | {e.get("id") for e in s.redo}
+    for key in [k for k in s.sizes if k not in live]:
+        del s.sizes[key]
+    return dropped
+
+
+def history_bytes(s: Session) -> int:
+    with s.lock:
+        return sum(_entry_bytes(s, e) for e in s.undo) + sum(_entry_bytes(s, e) for e in s.redo)
 
 
 def _remember(path: Path | None) -> None:
@@ -426,12 +461,12 @@ class Store:
             merged = opsmod.coalesce(top, done) if top is not None else None
             if merged is None:
                 s.undo.append(done)
-                del s.undo[:-HISTORY_LIMIT]
             elif merged["ops"]:
                 s.undo[-1] = merged
             else:
                 s.undo.pop()
             s.redo.clear()
+            _trim_history(s)
             s.chain = True
             return {"tx": done, "rev": s.rev, "changed": True, "merged": merged["id"] if merged else None}
 
