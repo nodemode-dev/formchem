@@ -15,6 +15,11 @@ import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
 import { registerNameCommands } from './app/name-commands';
+import { registerHelmCommands } from './app/helm-commands';
+import { liveActive, mountLiveStructures, saveLive, type LiveDeps } from './app/live-structures';
+import { mountA11y, prepareA11y } from './canvas/a11y';
+import { registerStructureLibrary } from './ui/library-dialog';
+import { mountFileChangedBar } from './ui/file-changed-bar';
 import { registerNmrCommands } from './app/nmr-commands';
 import { answerWindowTools } from './app/window-tools';
 import { commands } from './commands/registry';
@@ -214,7 +219,9 @@ export function startApp(): ShellHosts {
   syncGrid(h.stage);
   onGridChange(() => syncGrid(h.stage));
   let home: Home | null = null;
+  prepareA11y();
   const canvas = mountCanvas(h, () => !!home?.isOpen());
+  commands.register(...mountA11y(canvas.view, { display: canvasDisplay, homeOpen: () => !!home?.isOpen() }).commands);
   const tplHooks: TemplateHooks = {
     placement: (c) => canvas.placement(c),
     inserted: (c, frags) => canvas.inserted(c, frags),
@@ -232,6 +239,11 @@ export function startApp(): ShellHosts {
   const rebuildNative = (): void => { if (native) void native.build().catch(() => undefined); };
   const leaveHome = (): void => { if (home?.isOpen()) home.close(); };
   registerNameCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
+  registerHelmCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
+  const liveDeps: LiveDeps = { view: canvas.view, clip, homeOpen: () => !!home?.isOpen(), display: canvasDisplay, docSlot: h.docSlot, leaveHome: () => leaveHome() };
+  mountLiveStructures(liveDeps);
+  registerStructureLibrary({ clip, leaveHome: () => leaveHome() });
+  mountFileChangedBar(h.stage);
 
   reserveDock();
   const dock: Dock<'antigravity'> = new Dock(formchemDock({
@@ -257,6 +269,7 @@ export function startApp(): ShellHosts {
     preset: () => canvas.preset(),
     style: () => canvas.style(),
     openDatabase: (target) => openDatabase(target),
+    save: () => (liveActive() ? saveLive(liveDeps) : null),
   });
   const openItem = (item: LibraryItem): void => {
     if (item.path) void docs.openPath(item.path);
@@ -275,8 +288,8 @@ export function startApp(): ShellHosts {
     home: () => home?.open('start'),
     newDocument: () => void docs.newDocument(),
     openFile: (path?: string) => void (path ? docs.openPath(path) : docs.choose()),
-    saveDocument: () => void docs.save(),
-    saveAs: () => void docs.saveAs(),
+    saveDocument: () => void (liveActive() ? saveLive(liveDeps) : docs.save()),
+    saveAs: () => void (liveActive() ? docs.saveCopy() : docs.saveAs()),
     saveCopy: () => void docs.saveCopy(),
     closeDocument: () => void docs.close(),
     insertSmiles: (smiles?: string) => docs.insertSmiles(smiles),

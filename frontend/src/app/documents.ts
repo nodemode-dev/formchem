@@ -24,6 +24,7 @@ export interface DocumentHooks {
   style?(): StyleOverride | undefined;
   inserted?(client: EngineDocumentClient, fragments: Fragment[]): void;
   openDatabase?(target: string | File): void;
+  save?(): Promise<boolean> | null;
 }
 
 const isDatabase = (name: string): boolean => /\.fcdb$/i.test(name);
@@ -170,7 +171,7 @@ export class DocumentActions {
     if (c.dirty) {
       const answer = await askSaveChanges(c.title || t('Untitled'));
       if (answer === 'cancel') return false;
-      if (answer === 'save' && !(await this.save())) return false;
+      if (answer === 'save' && !(await (this.hooks.save?.() ?? this.save()))) return false;
     }
     try {
       await session.close(c.id);
