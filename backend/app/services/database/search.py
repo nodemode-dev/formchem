@@ -36,6 +36,7 @@ class Screen:
     order: np.ndarray
     counts: list[dict] | None = None
     library: object | None = None
+    gate: tuple | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def __len__(self) -> int:
@@ -76,6 +77,22 @@ def _words(raw: bytes | None) -> np.ndarray | None:
 def _stamp(db: Database) -> tuple:
     row = db.conn.execute("SELECT count(*), max(id), max(modified) FROM compounds").fetchone()
     return tuple(row)
+
+
+def _gate(db: Database) -> tuple:
+    row = db.conn.execute("SELECT count(*), max(id) FROM compounds").fetchone()
+    return (row[0], row[1], audit_head(db))
+
+
+def audit_head(db: Database) -> int | None:
+    return db.conn.execute("SELECT max(id) FROM audit").fetchone()[0]
+
+
+def advance(db: Database, before: int | None, after: int | None) -> None:
+    with _CACHES_LOCK:
+        found = _CACHES.get(db.handle)
+        if found is not None and found.gate is not None and found.gate[2] == before:
+            found.gate = (found.gate[0], found.gate[1], after)
 
 
 def _backfill(db: Database, missing: list[tuple[int, str, str]]) -> dict[int, tuple[bytes, bytes]]:
@@ -141,12 +158,18 @@ def _load(db: Database, stamp: tuple) -> Screen:
 
 def screen(db: Database) -> Screen:
     with db.lock:
-        stamp = _stamp(db)
+        gate = _gate(db)
     with _CACHES_LOCK:
         found = _CACHES.get(db.handle)
+    if found is not None and found.gate == gate:
+        return found
+    with db.lock:
+        stamp = _stamp(db)
     if found is not None and found.stamp == stamp:
+        found.gate = gate
         return found
     fresh = _load(db, stamp)
+    fresh.gate = gate
     from app.services.database import store
     live = {d.handle for d in store.all_open()}
     with _CACHES_LOCK:

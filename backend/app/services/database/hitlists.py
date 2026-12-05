@@ -1,5 +1,6 @@
 import json
 import time
+from contextlib import contextmanager
 
 from app.services.database import store
 from app.services.database.store import Database, DatabaseError
@@ -22,6 +23,21 @@ def _scratch(db: Database) -> None:
         db.conn.execute("INSERT OR IGNORE INTO temp.hitlists SELECT id, name, query, created, saved FROM main.hitlists")
         db.conn.execute("INSERT OR IGNORE INTO temp.hitlist_items SELECT hitlist, compound, rank, score FROM main.hitlist_items")
     _scratched.add(db.handle)
+
+
+@contextmanager
+def own_write(db: Database):
+    from app.services.database import search
+    with db.lock:
+        before = search.audit_head(db)
+        db.conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            db.conn.execute("COMMIT")
+        except BaseException:
+            db.conn.execute("ROLLBACK")
+            raise
+        search.advance(db, before, search.audit_head(db))
 
 
 def _row(db: Database, hid: int) -> dict | None:
@@ -82,18 +98,13 @@ def create(db: Database, name: str | None, ids: list[int], scores: dict[int, flo
         seen.add(cid)
         items.append((cid, len(items) + 1, None if scores is None else scores.get(cid)))
     with db.lock:
-        db.conn.execute("BEGIN IMMEDIATE")
-        try:
+        with own_write(db):
             cur = db.conn.execute("INSERT INTO hitlists (name, query, created, saved) VALUES (?, ?, ?, ?)",
                                   (label, json.dumps(query, separators=(",", ":")) if query is not None else None, now, 1 if saved else 0))
             hid = cur.lastrowid
             db.conn.executemany("INSERT INTO hitlist_items (hitlist, compound, rank, score) VALUES (?, ?, ?, ?)", [(hid, c, r, s) for c, r, s in items])
             pruned = _prune(db)
             store.audit(db, actor, "hitlist.create", None, {"id": hid, "name": label, "count": len(items), "pruned": pruned or None})
-            db.conn.execute("COMMIT")
-        except Exception:
-            db.conn.execute("ROLLBACK")
-            raise
         out = _row(db, hid)
     store.notify(db, "hitlists")
     return out
