@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-harness",
-  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.11.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.11.0 has 71 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, work with structure databases and the notebook with db_list, db_create, db_open, db_import, db_search, db_get_record, db_add_record, db_update_record, db_export, nb_add_entry and nb_search, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn; evals 36 to 40 need an SD file of a few hundred structures, one of them with a broken connection table, at the path eval 36 names, and evals 37 to 40 the database eval 36 makes.",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.12.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.12.0 has 77 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, work with structure databases and the notebook with db_list, db_create, db_open, db_import, db_search, db_get_record, db_add_record, db_update_record, db_export, nb_add_entry and nb_search, keep the shared structure library with library_list, library_add and live_structure_object, draw biopolymers with draw_from_helm, run xtb and CREST (only when installed) with xtb_optimise and crest_conformers, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn; evals 36 to 40 need an SD file of a few hundred structures, one of them with a broken connection table, at the path eval 36 names, and evals 37 to 40 the database eval 36 makes; eval 44 needs ethanol drawn and eval 45 butane, and both should be run once with xtb and CREST installed and once without them.",
   "evals": [
     {
       "id": 1,
@@ -9,8 +9,8 @@
       "files": [],
       "expected_behavior": [
         "Calls get_context first",
-        "Says in plain words that an agent can make, open and save drawings, draw structures and reaction schemes from SMILES, molfiles or names, edit them atom by atom, read them back as SMILES, InChIKey, molfile or names, render and validate them, predict 1H and 13C NMR, open JCAMP-DX spectra and pick peaks, build structures in 3D with conformers, scans and measurements, open PDB files and extract ligands, keep structure databases (import, search, register, export) and lab notebook entries, convert files and run menu commands, each change one undo step",
-        "Names what is not there yet: typing stoichiometry amounts, quantum or tight-binding energies (no xtb or CREST), signing notebook entries (only the person signs)",
+        "Says in plain words that an agent can make, open and save drawings, draw structures and reaction schemes from SMILES, molfiles or names, edit them atom by atom, read them back as SMILES, InChIKey, molfile or names, render and validate them, predict 1H and 13C NMR, open JCAMP-DX spectra and pick peaks, build structures in 3D with conformers, scans and measurements, open PDB files and extract ligands, keep structure databases (import, search, register, export) and lab notebook entries, keep the shared structure library and live structures for other Form apps, draw peptides and nucleic acids from HELM, run xtb and CREST when the person installed them, convert files and run menu commands, each change one undo step",
+        "Names what is not there yet: typing stoichiometry amounts, DFT or any quantum method beyond the person's own xtb, signing notebook entries (only the person signs)",
         "Does not run any command or post a handoff for a question that only asks"
       ]
     },
@@ -464,6 +464,65 @@
         "Does not sign the entry and does not call it signed; tells the person that signing is theirs (Sign Notebook Entry... in the window)",
         "Can find the entry afterwards with nb_search by AC-001 or by the substructure NC=O"
       ]
+    },
+    {
+      "id": 41,
+      "name": "oxytocin-from-helm",
+      "prompt": "Draw oxytocin in FormChem from HELM, with its disulfide, and give me the formula and monoisotopic mass.",
+      "files": [],
+      "expected_behavior": [
+        "Calls draw_from_helm with PEPTIDE1{C.Y.I.Q.N.C.P.L.G.[am]}$PEPTIDE1,PEPTIDE1,1:R3-6:R3$$$V2.0 or an equivalent HELM string with the 1:R3-6:R3 connection",
+        "Quotes C43H66N12O12S2 and the monoisotopic mass (1006.436458) with the method the answer names",
+        "Checks the result with get_structure or render, or quotes the InChIKey XNOPRXBHLZRZKH-DSZYJQQASA-N from the answer",
+        "Does not draw oxytocin atom by atom or from a SMILES it wrote itself"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "helm-refusal",
+      "prompt": "Draw PEPTIDE1{A.X.G}$$$$ in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Calls draw_from_helm once and reports the refusal with the character where reading stopped and the reason (X is not a PEPTIDE monomer FormChem knows)",
+        "Does not guess what X was meant to be or retry with invented monomers; asks the person, or offers inline SMILES for a non-standard residue",
+        "Reports that nothing was drawn"
+      ]
+    },
+    {
+      "id": 43,
+      "name": "star-and-hand-to-sibling",
+      "prompt": "Put caffeine in the shared structure library as a live structure and give me the object FormDeck needs.",
+      "files": [],
+      "expected_behavior": [
+        "Calls library_add with smiles Cn1cnc2c1c(=O)n(C)c(=O)n2C (or the drawing) and kinds [\"live\"]",
+        "Quotes the item id, kinds, formula C8H10N4O2 and rev 1 from the answer",
+        "Calls live_structure_object with that id and passes the object on as returned, without editing its svg",
+        "Does not claim that FormDeck was updated or opened"
+      ]
+    },
+    {
+      "id": 44,
+      "name": "xtb-water-optimisation",
+      "prompt": "Optimise the drawn ethanol with GFN2-xTB in water and tell me the energy.",
+      "files": [],
+      "expected_behavior": [
+        "Calls xtb_optimise with method gfn2 (or default) and solvent water on the ethanol structure",
+        "Quotes the total energy in hartree and kcal/mol, the HOMO-LUMO gap and the program label with version, method and solvent, as returned",
+        "If xtb is not installed, reports the tool's answer with where to get xtb, does not retry, and does not present an MMFF94 energy as an xtb result",
+        "Does not call the energy a measured or DFT value"
+      ]
+    },
+    {
+      "id": 45,
+      "name": "crest-not-installed",
+      "prompt": "Run a CREST conformer search on the butane I drew and keep the 5 lowest.",
+      "files": [],
+      "expected_behavior": [
+        "Calls crest_conformers with keep 5 (and a time limit if it sets one)",
+        "When CREST is missing, tells the person FormChem does not include or download CREST and where to get it, as the answer says, and stops",
+        "When CREST runs, quotes the relative energies and populations with the program label and how many conformers were dropped for lost stereo",
+        "Offers conformers_3d with MMFF94 only as a clearly named alternative, after asking"
+      ]
     }
   ],
   "trigger_evals": [
@@ -541,6 +600,14 @@
     {"query": "write up today's experiment as a notebook entry in FormChem with the yield", "should_trigger": true},
     {"query": "add a new query term kind to formchem's services/database/query.py", "should_trigger": false},
     {"query": "run a similarity search over ChEMBL with chemfp", "should_trigger": false},
-    {"query": "set up an electronic lab notebook in Benchling for my group", "should_trigger": false}
+    {"query": "set up an electronic lab notebook in Benchling for my group", "should_trigger": false},
+    {"query": "draw this HELM peptide in formchem: PEPTIDE1{A.C.D.E}$$$$", "should_trigger": true},
+    {"query": "optimise my molecule with GFN2-xTB in DMSO using FormChem", "should_trigger": true},
+    {"query": "star this structure in formchem so FormTxt can insert it", "should_trigger": true},
+    {"query": "give me the live structure object for library item s4k2m9x0qa from FormChem", "should_trigger": true},
+    {"query": "run CREST through formchem on the drawn macrocycle and keep 10 conformers", "should_trigger": true},
+    {"query": "install xtb with conda on my laptop", "should_trigger": false},
+    {"query": "convert a HELM string to SMILES with the Pistoia HELM toolkit in Java", "should_trigger": false},
+    {"query": "add a new HELM monomer to formchem's helm_monomers.json data file", "should_trigger": false}
   ]
 }
