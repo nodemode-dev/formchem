@@ -1,0 +1,378 @@
+{
+ "format": "formchem",
+ "format_version": 1,
+ "id": "duv09fu88",
+ "title": "Benzocaine with its 1H NMR",
+ "created": "2026-12-05T23:13:18.931Z",
+ "modified": "2026-12-05T23:13:18.931Z",
+ "style": {
+  "preset": "journal-1996",
+  "chain_angle": 120,
+  "bond_length": 14.4,
+  "line_width": 0.6,
+  "bold_width": 2.0,
+  "bond_spacing": 18,
+  "hash_spacing": 2.5,
+  "margin_width": 1.6,
+  "label_font": {
+   "family": "Arimo",
+   "size": 10,
+   "bold": false,
+   "italic": false
+  },
+  "caption_font": {
+   "family": "Arimo",
+   "size": 10,
+   "bold": false,
+   "italic": false
+  },
+  "foreground": "#000000",
+  "background": "#ffffff",
+  "units": "pt",
+  "show_hetero_h": true,
+  "terminal_carbon": "line",
+  "aromatic_circle": false,
+  "charge_circle": false,
+  "lone_pair": "dots",
+  "color_by_element": false,
+  "stereo_labels": "none"
+ },
+ "pages": [
+  {
+   "id": "pr8dtlq8h",
+   "size": {
+    "w": 612,
+    "h": 792
+   },
+   "margins": 36,
+   "order": [
+    "fkmjvnwvk",
+    "opdjh2iyb"
+   ]
+  }
+ ],
+ "objects": {
+  "fkmjvnwvk": {
+   "id": "fkmjvnwvk",
+   "kind": "fragment",
+   "atoms": {
+    "akwppjrra": {
+     "id": "akwppjrra",
+     "element": "C",
+     "x": 120.0,
+     "y": 147.465
+    },
+    "ad7yja5x4": {
+     "id": "ad7yja5x4",
+     "element": "C",
+     "x": 132.496,
+     "y": 140.311
+    },
+    "avldwhomx": {
+     "id": "avldwhomx",
+     "element": "O",
+     "x": 144.941,
+     "y": 147.554
+    },
+    "aa3qjbe8c": {
+     "id": "aa3qjbe8c",
+     "element": "C",
+     "x": 157.437,
+     "y": 140.4
+    },
+    "ahi5mrp5c": {
+     "id": "ahi5mrp5c",
+     "element": "O",
+     "x": 157.489,
+     "y": 126.0
+    },
+    "aj1m8knif": {
+     "id": "aj1m8knif",
+     "element": "C",
+     "x": 169.881,
+     "y": 147.643
+    },
+    "al7kz2p6n": {
+     "id": "al7kz2p6n",
+     "element": "C",
+     "x": 182.378,
+     "y": 140.486
+    },
+    "ajy6or8ib": {
+     "id": "ajy6or8ib",
+     "element": "C",
+     "x": 194.822,
+     "y": 147.732
+    },
+    "a95ql1och": {
+     "id": "a95ql1och",
+     "element": "C",
+     "x": 194.77,
+     "y": 162.132
+    },
+    "axm743kji": {
+     "id": "axm743kji",
+     "element": "N",
+     "x": 207.214,
+     "y": 169.375
+    },
+    "auq57tk2e": {
+     "id": "auq57tk2e",
+     "element": "C",
+     "x": 182.274,
+     "y": 169.289
+    },
+    "ak98lb5se": {
+     "id": "ak98lb5se",
+     "element": "C",
+     "x": 169.829,
+     "y": 162.043
+    }
+   },
+   "bonds": {
+    "bbtxzvbwo": {
+     "id": "bbtxzvbwo",
+     "a": "akwppjrra",
+     "b": "ad7yja5x4",
+     "order": 1
+    },
+    "bxt0mrf47": {
+     "id": "bxt0mrf47",
+     "a": "ad7yja5x4",
+     "b": "avldwhomx",
+     "order": 1
+    },
+    "b3ysdcv84": {
+     "id": "b3ysdcv84",
+     "a": "avldwhomx",
+     "b": "aa3qjbe8c",
+     "order": 1
+    },
+    "b20qfhbl8": {
+     "id": "b20qfhbl8",
+     "a": "aa3qjbe8c",
+     "b": "ahi5mrp5c",
+     "order": 2
+    },
+    "bpfwjma1g": {
+     "id": "bpfwjma1g",
+     "a": "aa3qjbe8c",
+     "b": "aj1m8knif",
+     "order": 1
+    },
+    "bcu44zq9d": {
+     "id": "bcu44zq9d",
+     "a": "aj1m8knif",
+     "b": "al7kz2p6n",
+     "order": 2
+    },
+    "bnibs6lvr": {
+     "id": "bnibs6lvr",
+     "a": "al7kz2p6n",
+     "b": "ajy6or8ib",
+     "order": 1
+    },
+    "b37h928q4": {
+     "id": "b37h928q4",
+     "a": "ajy6or8ib",
+     "b": "a95ql1och",
+     "order": 2
+    },
+    "beoq64o1o": {
+     "id": "beoq64o1o",
+     "a": "a95ql1och",
+     "b": "axm743kji",
+     "order": 1
+    },
+    "b3fpfu9ua": {
+     "id": "b3fpfu9ua",
+     "a": "a95ql1och",
+     "b": "auq57tk2e",
+     "order": 1
+    },
+    "b2vpunhfk": {
+     "id": "b2vpunhfk",
+     "a": "auq57tk2e",
+     "b": "ak98lb5se",
+     "order": 2
+    },
+    "bp18xigr2": {
+     "id": "bp18xigr2",
+     "a": "ak98lb5se",
+     "b": "aj1m8knif",
+     "order": 1
+    }
+   },
+   "name": "Benzocaine"
+  },
+  "opdjh2iyb": {
+   "id": "opdjh2iyb",
+   "kind": "spectrum",
+   "name": "Predicted 1H NMR",
+   "x": 120.0,
+   "y": 204.175,
+   "w": 360.0,
+   "h": 187.2,
+   "technique": "nmr",
+   "nucleus": "1H",
+   "source": {
+    "predicted": {
+     "fragment": "fkmjvnwvk",
+     "method": "FormChem increments",
+     "version": "0.9.0",
+     "frequency": 400.0
+    }
+   },
+   "multiplets": [
+    {
+     "id": "kpqd1vuxg",
+     "from": 7.7675,
+     "to": 7.7325,
+     "shift": 7.75,
+     "kind": "d",
+     "j": [
+      8.0
+     ],
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "ak98lb5se",
+       "al7kz2p6n"
+      ]
+     }
+    },
+    {
+     "id": "k3gf0bjbi",
+     "from": 6.6675,
+     "to": 6.6325,
+     "shift": 6.65,
+     "kind": "d",
+     "j": [
+      8.0
+     ],
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "ajy6or8ib",
+       "auq57tk2e"
+      ]
+     }
+    },
+    {
+     "id": "kh0gtxato",
+     "from": 4.3838,
+     "to": 4.3162,
+     "shift": 4.35,
+     "kind": "q",
+     "j": [
+      7.0
+     ],
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "ad7yja5x4"
+      ]
+     }
+    },
+    {
+     "id": "k34z03qcx",
+     "from": 3.69,
+     "to": 3.51,
+     "shift": 3.6,
+     "kind": "br s",
+     "j": [],
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "axm743kji"
+      ]
+     }
+    },
+    {
+     "id": "k426gzgx1",
+     "from": 1.275,
+     "to": 1.225,
+     "shift": 1.25,
+     "kind": "t",
+     "j": [
+      7.0
+     ],
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "akwppjrra"
+      ]
+     }
+    }
+   ],
+   "integrals": [
+    {
+     "id": "kwbvutgfd",
+     "from": 7.7862,
+     "to": 7.7138,
+     "value": 2,
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "ak98lb5se",
+       "al7kz2p6n"
+      ]
+     }
+    },
+    {
+     "id": "ksmuexj53",
+     "from": 6.6863,
+     "to": 6.6138,
+     "value": 2,
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "ajy6or8ib",
+       "auq57tk2e"
+      ]
+     }
+    },
+    {
+     "id": "kxrp3wr1u",
+     "from": 4.4025,
+     "to": 4.2975,
+     "value": 2,
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "ad7yja5x4"
+      ]
+     }
+    },
+    {
+     "id": "kzb6weuwr",
+     "from": 3.915,
+     "to": 3.285,
+     "value": 2,
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "axm743kji"
+      ]
+     }
+    },
+    {
+     "id": "k2eywjzw4",
+     "from": 1.2938,
+     "to": 1.2062,
+     "value": 3,
+     "atoms": {
+      "object": "fkmjvnwvk",
+      "atoms": [
+       "akwppjrra"
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "meta": {
+  "app": "formchem 0.12.0",
+  "locale": "en-US"
+ }
+}
