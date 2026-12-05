@@ -45,7 +45,7 @@ Checked in the built window under 4x CPU throttling:
 
 ### Known issues
 
-- The new database and notebook text is not translated yet and shows in English in every language.
+- Record values, hit list names, saved query names and entry titles are shown as typed, never translated; the engine's value-format errors and RDKit's own messages stay in English.
 - The notebook does not hold spectra or a grid yet; an entry carries spectra as attached files.
 - Variable attachment and link nodes, moved to this phase, are not drawn yet.
 - While the database workspace is open it covers the in-window menu bar; its toolbar and gear menu carry the commands instead.
@@ -59,6 +59,7 @@ Checked in the built window under 4x CPU throttling:
 - The window gains the database workspace (`ui/database/`), search, hit lists, import, export and plot (`ui/database-find/`), the notebook (`ui/notebook/`) and one client for the database routes (`engine/database-api.ts`).
 - Every database read needs the window key; pictures and files load with a separate view key that opens only those two routes.
 - `docs/DATABASE.md` is the contract for the `.fcdb` file, the query language and the routes. The new icon set is sized from the owner's masters in `assets/icon_src/masters`, so `cairosvg` is no longer used. No new dependency.
+- Translations of the new strings into all 25 languages. `./formchem agents sync` now lists the tools of the agent modules too, so the generated tool reference has 71 tools.
 
 ## 0.10.0 · 2026-12-03
 

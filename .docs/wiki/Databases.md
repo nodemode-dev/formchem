@@ -54,6 +54,6 @@ A database another FormChem (or the command line) has open opens read-only and s
 
 - The desktop app's file choosers, Link File and dropping an `.fcdb` file on the desktop window were not tried for 0.11.0.
 - The workspace covers the in-window menu bar while it is open; its toolbar and gear menu carry the commands.
-- The database text is English in every language until it is translated.
+- Record values, hit list names, saved query names and entry titles show as typed in every language; RDKit's own messages stay in English.
 
 See also [Lab Notebook](Lab-Notebook), [Command Line](Command-Line) for `./formchem db`, and [Agents](Agents) for the database tools.

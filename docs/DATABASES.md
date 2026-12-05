@@ -191,7 +191,7 @@ Eleven MCP tools reach databases and the notebook: `db_list`, `db_create`, `db_o
 - The notebook has no spectra or grid of its own yet; attach spectra as files.
 - `.fchem` imports take the structures, not the reactions.
 - While the workspace is open it covers the in-window menu bar; the toolbar and gear menu carry the commands.
-- The database and notebook text is English in every language until it is translated.
+- Record values, hit list names, saved query names and entry titles show as typed in every language; RDKit's own messages stay in English.
 - The desktop app's choosers, Link File and dropping an `.fcdb` file on the desktop window were not tried for 0.11.0.
 
 ## Where the code lives
