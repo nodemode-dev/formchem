@@ -1,4 +1,4 @@
-import { ApiError, del, get, post, put, request } from '../io/api';
+import { ApiError, del, get, post, put, request, upload } from '../io/api';
 
 export const DATABASES = '/api/databases';
 
@@ -167,8 +167,9 @@ export const databaseApi = {
     post<Job>(`${base(db)}/import`, body),
   job: (job: string) => get<Job>(`${DATABASES}/jobs/${encodeURIComponent(job)}`),
   cancelJob: (job: string) => post<Job>(`${DATABASES}/jobs/${encodeURIComponent(job)}/cancel`),
-  exportTo: (db: string, body: { format: ExportFormat; path: string; hitlist?: number; uids?: string[]; fields?: string[]; v3000?: boolean; structure_as?: 'smiles' | 'inchi' }) =>
-    post<{ path: string; written: number; skipped: number }>(`${base(db)}/export`, body),
+  uploadFile: (file: File) => upload<{ path: string }>(`${DATABASES}/uploads`, [file], 'file'),
+  exportTo: (db: string, body: { format: ExportFormat; path?: string; hitlist?: number; uids?: string[]; fields?: string[]; v3000?: boolean; structure_as?: 'smiles' | 'inchi' }) =>
+    post<{ path: string; written: number; skipped: number; url?: string | null }>(`${base(db)}/export`, body),
   search: (db: string, query: Query, within?: number, name?: string) => post<SearchResult>(`${base(db)}/search`, { query, within, name }),
   hitlists: (db: string) => get<HitList[]>(`${base(db)}/hitlists`),
   updateHitlist: (db: string, id: number, body: { name?: string; saved?: boolean }) => patch<HitList>(`${base(db)}/hitlists/${id}`, body),

@@ -204,11 +204,13 @@ All routes need the window key or the agent token, like every other route. `{db}
 | `GET /api/databases/{db}/records/{uid}/thumb.svg` | `size` (64 to 512) | SVG |
 | `POST /api/databases/{db}/records/{uid}/attachments` | multipart `file`, or `{path, link: true}` | `Attachment` |
 | `GET /api/databases/{db}/attachments/{id}` | | the bytes |
+| `POST /api/databases/uploads` | multipart `file` (the browser window, which has no paths) | `{path}`: a copy under `Databases/.uploads/`, deleted after 24 hours |
 | `POST /api/databases/{db}/import/preview` | `{path, format?}` | `{format, count, columns: [{name, type, sample}], mapping}` |
 | `POST /api/databases/{db}/import` | `{path, format?, mode, key?, mapping, dry_run?}` | `Job` |
 | `GET /api/databases/jobs/{job}` | | `Job`: `{job, state (running, done, failed, cancelled), read, added, updated, failed, report: [{record, reason}], dry_run}` |
 | `POST /api/databases/jobs/{job}/cancel` | | `Job` |
-| `POST /api/databases/{db}/export` | `{format, path, hitlist?, uids?, fields?, v3000?, structure_as?}` | `{path, written, skipped}` |
+| `POST /api/databases/{db}/export` | `{format, path?, hitlist?, uids?, fields?, v3000?, structure_as?}` | `{path, written, skipped, url?}`; without `path` the file goes to `Databases/.exports/` and `url` serves it once for a browser download |
+| `GET /api/databases/downloads/{name}` | | the exported file, then it is deleted |
 | `POST /api/databases/{db}/search` | `{query, within?, name?}` | `HitList` plus `{took_ms, screened}` |
 | `GET /api/databases/{db}/hitlists` | | `[HitList]` |
 | `PATCH /api/databases/{db}/hitlists/{id}` | `{name?, saved?}` | `HitList` |
