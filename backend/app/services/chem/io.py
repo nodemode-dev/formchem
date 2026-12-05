@@ -9,13 +9,18 @@ from rdkit.Geometry import Point3D
 
 from app.services.chem import DEFAULT_BOND_LENGTH, convert, ids, perceive, report, warning
 
-FORMATS = ("smiles", "cxsmiles", "rsmiles", "smarts", "molfile", "sdf", "rxn", "rdf", "cml", "cdxml", "cdx", "inchi")
+FORMATS = ("smiles", "cxsmiles", "rsmiles", "smarts", "molfile", "sdf", "rxn", "rdf", "cml", "cdxml", "cdx", "inchi", "fasta")
 EXTENSIONS = {
     ".smi": "smiles", ".smiles": "smiles", ".cxsmi": "cxsmiles", ".cxsmiles": "cxsmiles", ".txt": None,
     ".mol": "molfile", ".mdl": "molfile", ".sdf": "sdf", ".sd": "sdf", ".rxn": "rxn", ".rdf": "rdf", ".rd": "rdf",
     ".cml": "cml", ".cdxml": "cdxml", ".cdx": "cdx", ".inchi": "inchi", ".sma": "smarts", ".smarts": "smarts",
+    ".fasta": "fasta", ".fa": "fasta", ".faa": "fasta", ".fna": "fasta", ".fas": "fasta",
 }
 MAX_RECORDS = 1000
+FASTA_SEQUENCE = re.compile(r"^[A-Za-z*\-\s]+$")
+FASTA_MAX_RESIDUES = 300
+FASTA_MAX_RECORDS = 20
+AMINO_ACIDS = frozenset("ACDEFGHIKLMNPQRSTVWY")
 ROLE_TAGS = {"reactant": "reactants", "product": "products", "spectator": "agents", "substance": "agents", "agent": "agents"}
 
 
@@ -101,6 +106,8 @@ def detect(text: str) -> str:
         return "cdxml" if "<cdxml" in low else "cml"
     if head.startswith("InChI="):
         return "inchi"
+    if head.startswith(">") and _looks_fasta(head):
+        return "fasta"
     first = head.split()[0] if head.split() else ""
     if ">" in first.replace("->", "").replace("<-", ""):
         return "rsmiles"
@@ -485,6 +492,72 @@ def _read_smarts(text: str, res: ParseResult, row: _Row) -> None:
         res.fragments.extend(row.take([frag]))
 
 
+def _looks_fasta(head: str) -> bool:
+    lines = [l for l in head.splitlines() if l.strip()]
+    body = [l for l in lines[1:6] if not l.startswith(">") and not l.startswith(";")]
+    return bool(body) and all(FASTA_SEQUENCE.match(l) for l in body)
+
+
+def fasta_records(text: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    name, parts = None, []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith(";"):
+            continue
+        if s.startswith(">"):
+            if name is not None or parts:
+                out.append((name or "", "".join(parts)))
+            name, parts = s[1:].strip(), []
+        else:
+            parts.append("".join(ch for ch in s if ch.isalpha()).upper())
+    if name is not None or parts:
+        out.append((name or "", "".join(parts)))
+    return out
+
+
+def fasta_helm(seq: str) -> tuple[str, str]:
+    letters = set(seq)
+    if letters <= set("ACGTUN") and "N" not in letters and not ("T" in letters and "U" in letters):
+        if "U" in letters:
+            return "RNA", "RNA1{" + ".".join(f"R({b})P" for b in seq[:-1]) + (f"{'.' if len(seq) > 1 else ''}R({seq[-1]})") + "}$$$$V2.0"
+        return "DNA", "RNA1{" + ".".join(f"[dR]({b})P" for b in seq[:-1]) + (f"{'.' if len(seq) > 1 else ''}[dR]({seq[-1]})") + "}$$$$V2.0"
+    unknown = sorted(letters - AMINO_ACIDS)
+    if unknown:
+        raise ValueError(f"{', '.join(unknown)} {'is not a' if len(unknown) == 1 else 'are not'} standard one-letter amino acid code{'' if len(unknown) == 1 else 's'}")
+    return "protein", "PEPTIDE1{" + ".".join(seq) + "}$$$$V2.0"
+
+
+def _read_fasta(text: str, res: ParseResult, row: _Row, max_records: int) -> None:
+    from app.services import helm
+    records = fasta_records(text)
+    limit = min(max_records, FASTA_MAX_RECORDS)
+    if len(records) > limit:
+        res.warnings.append(counted("records_skipped", f"Only the first {limit} FASTA records were read.", len(records) - limit))
+    for n, (name, seq) in enumerate(records[:limit]):
+        where = f"record {n + 1}" + (f" ({name[:40]})" if name else "")
+        if not seq:
+            res.warnings.append(counted("record_failed", f"{where}: no sequence.", 1))
+            continue
+        if len(seq) > FASTA_MAX_RESIDUES:
+            res.warnings.append(counted("record_failed", f"{where}: {len(seq)} residues; FASTA is drawn as atoms only up to {FASTA_MAX_RESIDUES} residues.", 1))
+            continue
+        try:
+            kind, text_helm = fasta_helm(seq)
+        except ValueError as exc:
+            res.warnings.append(counted("record_failed", f"{where}: {exc}.", 1))
+            continue
+        found = helm.read(text_helm, row.bond_length, (row.x, row.y), True)
+        if not found["ok"]:
+            res.warnings.append(counted("record_failed", f"{where}: {(found['error'] or {}).get('text', 'could not be built')}", 1))
+            continue
+        frag = found["fragment"]
+        frag["name"] = (name or f"{kind} {n + 1}")[:200]
+        res.warnings.append(warning("fasta_as_atoms", f"{where}: the {kind} sequence of {len(seq)} residues was drawn as atoms through HELM ({text_helm[:60]}{'...' if len(text_helm) > 60 else ''}); "
+                                    f"{found['method']['monomers']}."))
+        res.fragments.extend(row.take([frag]))
+
+
 def _read_rdf(text: str, res: ParseResult, row: _Row, max_records: int) -> None:
     from app.services.chem import rdfio
     for i, rec in enumerate(rdfio.parse(text)):
@@ -838,6 +911,8 @@ def read_text(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BO
         _read_inchi(text, res, row)
     elif kind == "smarts":
         _read_smarts(text, res, row)
+    elif kind == "fasta":
+        _read_fasta(text, res, row, max_records)
     else:
         raise ValueError(f"unknown format {fmt}")
     return res
