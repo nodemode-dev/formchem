@@ -13,6 +13,7 @@ BUILTINS = {
     "modified": ("Modified", None, None),
 }
 NUMERIC_TYPES = frozenset({"integer", "real", "datetime", "boolean", "computed"})
+TEXT_BUILTINS = frozenset({"uid", "smiles", "formula", "inchikey", "structure"})
 
 
 def _axis(db: Database, name: str) -> dict:
@@ -22,6 +23,8 @@ def _axis(db: Database, name: str) -> dict:
     if name in BUILTINS:
         label, unit, method = BUILTINS[name]
         return {"name": name, "builtin": True, "label": label, "unit": unit, "method": method, "type": "datetime" if name in ("created", "modified") else "real"}
+    if name in TEXT_BUILTINS:
+        raise DatabaseError(f"{name} is text, which has no numbers to plot.", 422)
     with db.lock:
         r = db.conn.execute("SELECT id, name, label, type, unit, computed FROM fields WHERE name = ?", (name,)).fetchone()
     if r is None:
