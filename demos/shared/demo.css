@@ -1,11 +1,3 @@
-@font-face {
-  font-family: 'Arimo';
-  src: url('../../frontend/public/fonts/Arimo-VariableFont_wght.ttf') format('truetype');
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: block;
-}
-
 .fc-demo .fc-titlebar { grid-template-columns: max-content max-content minmax(0, 1fr) max-content; }
 .fc-demo-brand { cursor: default; }
 .fc-demo-brand:hover { background: transparent; }

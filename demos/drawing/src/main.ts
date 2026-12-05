@@ -12,6 +12,7 @@ import '../../../frontend/src/styles/tool-rail.css';
 import '../../../frontend/src/styles/light-mode.css';
 import '../../../frontend/src/styles/scrollbars.css';
 import '../../../frontend/src/styles/responsive.css';
+import '../../shared/arimo.css';
 import '../../shared/demo.css';
 import { startDemo } from './app';
 
