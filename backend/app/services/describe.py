@@ -166,6 +166,60 @@ def _join_kind(rings: list[set[int]]) -> str:
     return "fused"
 
 
+RING_NAMES: list[tuple[str, str]] = [
+    ("benzene", "c1ccccc1"), ("naphthalene", "c1ccc2ccccc2c1"), ("anthracene", "c1ccc2cc3ccccc3cc2c1"),
+    ("phenanthrene", "c1ccc2c(c1)ccc1ccccc12"), ("pyridine", "c1ccncc1"), ("pyrimidine", "c1cncnc1"),
+    ("pyrazine", "c1cnccn1"), ("pyridazine", "c1ccnnc1"), ("pyrrole", "c1cc[nH]c1"), ("furan", "c1ccoc1"),
+    ("thiophene", "c1ccsc1"), ("imidazole", "c1c[nH]cn1"), ("pyrazole", "c1cn[nH]c1"), ("oxazole", "c1cocn1"),
+    ("thiazole", "c1cscn1"), ("isoxazole", "c1cnoc1"), ("triazole", "c1nc[nH]n1"), ("tetrazole", "c1nnn[nH]1"),
+    ("indole", "c1ccc2[nH]ccc2c1"), ("benzofuran", "c1ccc2occc2c1"), ("benzothiophene", "c1ccc2sccc2c1"),
+    ("benzimidazole", "c1ccc2[nH]cnc2c1"), ("quinoline", "c1ccc2ncccc2c1"), ("isoquinoline", "c1ccc2cnccc2c1"),
+    ("purine", "c1ncc2[nH]cnc2n1"), ("cyclopropane", "C1CC1"), ("cyclobutane", "C1CCC1"), ("cyclopentane", "C1CCCC1"),
+    ("cyclohexane", "C1CCCCC1"), ("cycloheptane", "C1CCCCCC1"), ("cyclohexene", "C1=CCCCC1"), ("cyclopentene", "C1=CCCC1"),
+    ("aziridine", "C1CN1"), ("oxirane", "C1CO1"), ("azetidine", "C1CNC1"), ("oxetane", "C1COC1"),
+    ("pyrrolidine", "C1CCNC1"), ("tetrahydrofuran", "C1CCOC1"), ("tetrahydrothiophene", "C1CCSC1"),
+    ("piperidine", "C1CCNCC1"), ("piperazine", "C1CNCCN1"), ("morpholine", "C1COCCN1"), ("tetrahydropyran", "C1CCOCC1"),
+    ("1,4-dioxane", "C1COCCO1"), ("1,3-dioxolane", "C1OCCO1"), ("decalin", "C1CCC2CCCCC2C1"),
+    ("norbornane", "C1CC2CCC1C2"), ("adamantane", "C1C2CC3CC1CC(C2)C3"), ("tetralin", "c1ccc2c(c1)CCCC2"),
+    ("indane", "c1ccc2c(c1)CCC2"), ("steroid nucleus (gonane)", "C1CCC2C(C1)CCC1C2CCC2CCCC21"),
+]
+
+
+def _skeleton_key(mol: Chem.Mol, atoms: list[int]) -> str | None:
+    keep = set(atoms)
+    bonds = [b.GetIdx() for b in mol.GetBonds() if b.GetBeginAtomIdx() in keep and b.GetEndAtomIdx() in keep]
+    try:
+        text = Chem.MolFragmentToSmiles(mol, atomsToUse=atoms, bondsToUse=bonds or None, isomericSmiles=False, canonical=True)
+        part = Chem.MolFromSmiles(text, sanitize=False)
+        if part is None:
+            return None
+        for a in part.GetAtoms():
+            a.SetNoImplicit(True)
+            a.SetNumExplicitHs(0)
+            a.SetFormalCharge(0)
+        part.UpdatePropertyCache(strict=False)
+        return Chem.MolToSmiles(part, isomericSmiles=False, canonical=True)
+    except Exception:
+        return None
+
+
+_RING_KEYS: dict[str, str] | None = None
+
+
+def ring_name(mol: Chem.Mol, atoms: list[int]) -> str | None:
+    global _RING_KEYS
+    if _RING_KEYS is None:
+        keys: dict[str, str] = {}
+        for name, smiles in RING_NAMES:
+            m = Chem.MolFromSmiles(smiles)
+            key = _skeleton_key(m, list(range(m.GetNumAtoms()))) if m is not None else None
+            if key and key not in keys:
+                keys[key] = name
+        _RING_KEYS = keys
+    key = _skeleton_key(mol, atoms)
+    return _RING_KEYS.get(key) if key else None
+
+
 def ring_systems(mol: Chem.Mol) -> list[dict]:
     ri = mol.GetRingInfo()
     all_rings = ri.AtomRings()
@@ -184,6 +238,7 @@ def ring_systems(mol: Chem.Mol) -> list[dict]:
             "aromatic_rings": sum(aromatic),
             "kind": _join_kind(rings),
             "hetero": hetero,
+            "name": ring_name(mol, atoms),
             "atom_indices": atoms,
         })
     return out
