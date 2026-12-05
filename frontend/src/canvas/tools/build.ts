@@ -89,7 +89,44 @@ export function neighbourAngles(d: Draft, at: AtomRef): number[] {
   return neighbours(d.frag(at.frag), at.atom).map((id) => angleFrom(p, d.pos(at.frag, id)));
 }
 
-export const isFull = (d: Draft, at: AtomRef): boolean => bondsOf(d.frag(at.frag), at.atom).length >= MAX_NEIGHBOURS;
+export const MAX_VALENCE: Readonly<Record<string, number>> = { C: 4, Si: 4, N: 3, O: 2, B: 3, F: 1, H: 1 };
+export const CROWDED_DEG = 60;
+
+function bondWeight(b: Bond): number {
+  const o = b.order ?? 1;
+  return typeof o === 'number' ? o : o === 'dative' ? 1 : 0;
+}
+
+export function valenceRoom(d: Draft, at: AtomRef): number | null {
+  const a = d.atom(at.frag, at.atom);
+  if (a.label || a.generic || a.query || a.element === '*') return null;
+  const base = MAX_VALENCE[a.element];
+  if (base === undefined) return null;
+  const q = a.charge ?? 0;
+  const max = a.element === 'C' || a.element === 'Si' || a.element === 'B' ? base - Math.abs(q) : base + q;
+  const used = bondsOf(d.frag(at.frag), at.atom).reduce((s, b) => s + bondWeight(b), 0) + (a.hydrogens ?? 0);
+  return max - used;
+}
+
+export function isFull(d: Draft, at: AtomRef, newOrder: BondOrder = 1): boolean {
+  if (bondsOf(d.frag(at.frag), at.atom).length >= MAX_NEIGHBOURS) return true;
+  const room = valenceRoom(d, at);
+  const need = typeof newOrder === 'number' ? Math.floor(newOrder) : 1;
+  return room !== null && room < need;
+}
+
+export function largestGap(d: Draft, at: AtomRef): number {
+  const angles = neighbourAngles(d, at).map((x) => ((x % 360) + 360) % 360).sort((x, y) => x - y);
+  if (angles.length < 2) return 360;
+  let gap = 0;
+  for (let i = 0; i < angles.length; i++) {
+    const next = i + 1 < angles.length ? angles[i + 1] : angles[0] + 360;
+    gap = Math.max(gap, next - angles[i]);
+  }
+  return gap;
+}
+
+export const isCrowded = (d: Draft, at: AtomRef): boolean => neighbours(d.frag(at.frag), at.atom).length >= 3 && largestGap(d, at) < CROWDED_DEG;
 
 export function bondTo(d: Draft, from: AtomRef, end: Point, style: Style, props: Partial<Bond>, opts: { target?: AtomRef | null; merge?: boolean } = {}): { frag: Id; atom: Id; bond: Id } {
   let target = opts.target ?? null;

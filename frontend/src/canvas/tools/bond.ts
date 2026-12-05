@@ -8,6 +8,7 @@ import {
   bondTo,
   freeBond,
   growBond,
+  isCrowded,
   isFull,
   kindOf,
   neighbourAngles,
@@ -17,6 +18,8 @@ import {
 import { atomRef, commitDraft, draftFor, ignoreSet, moved, previewDraft } from './common';
 import type { AtomRef, Draft } from './draft';
 import { hoverKey } from './hotkeys';
+import { t } from '../../i18n';
+import { flashHint } from '../../ui/status';
 
 const DOUBLE_CYCLE: DoublePosition[] = ['auto', 'right', 'left', 'centre'];
 const ORDER_CYCLE: Record<string, BondOrder> = { '1': 2, '2': 3, '3': 1 };
@@ -45,6 +48,12 @@ export function clickBond(d: Draft, frag: Id, bid: Id, kind: BondKindId): string
   return 'Set bond type';
 }
 
+export const DOUBLE_CLICK_MS = 400;
+
+export function cycleOrder(o: BondOrder): BondOrder {
+  return o === 1 ? 2 : o === 2 ? 3 : 1;
+}
+
 export function raiseOrder(d: Draft, frag: Id, b: Bond): void {
   const o = b.order ?? 1;
   const next: BondOrder = o === 1 ? 2 : o === 2 ? 3 : o;
@@ -58,6 +67,7 @@ export class BondTool implements Tool {
   readonly cursor = 'crosshair';
   readonly kind: BondKindId;
   private press: Press | null = null;
+  private lastBondClick: { bond: Id; at: number; order: BondOrder; key: string } | null = null;
 
   constructor(id: string, kind: BondKindId) {
     this.id = id;
@@ -122,15 +132,33 @@ export class BondTool implements Tool {
     const hit = pr.at.hit;
     if (hit.kind === 'bond') {
       const d = draftFor(ctx, [hit.frag]);
+      const b = d.frag(hit.frag).bonds[hit.bond];
+      if (!b) return;
+      const now = Date.now();
+      const last = this.lastBondClick;
+      if (last && last.bond === hit.bond && now - last.at <= DOUBLE_CLICK_MS) {
+        this.lastBondClick = null;
+        d.setBond(hit.frag, hit.bond, { ...bondKindPatch('single'), order: cycleOrder(last.order) });
+        commitDraft(ctx, 'Set bond order', d, { coalesce: last.key });
+        return;
+      }
+      const key = `bond-click:${hit.bond}:${now}`;
+      this.lastBondClick = { bond: hit.bond, at: now, order: b.order ?? 1, key };
       const label = clickBond(d, hit.frag, hit.bond, this.kind);
-      if (label) commitDraft(ctx, label, d);
+      if (label) commitDraft(ctx, label, d, { coalesce: key });
       return;
     }
+    this.lastBondClick = null;
     if (pr.from) {
       const d = draftFor(ctx, [pr.from.frag]);
-      if (!isFragment(d.doc.objects[pr.from.frag]) || isFull(d, pr.from)) return;
+      if (!isFragment(d.doc.objects[pr.from.frag])) return;
+      if (isFull(d, pr.from, this.props.order)) {
+        flashHint(t('That atom has no room for another bond.'));
+        return;
+      }
+      const crowded = isCrowded(d, pr.from);
       growBond(d, pr.from, style, this.props);
-      commitDraft(ctx, 'Add bond', d);
+      if (commitDraft(ctx, 'Add bond', d) && crowded) flashHint(t('Crowded atom: the new bond went into a gap under 60 degrees.'));
       return;
     }
     if (hit.kind === 'object') return;
