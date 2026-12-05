@@ -18,6 +18,7 @@
 .fc-demo-link:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; border-radius: 3px; }
 .fc-demo-method { margin: var(--space-3) 0 0; color: var(--text-muted); font-size: var(--fc-11); line-height: 1.5; }
 .fc-ap-rows.is-empty { opacity: 0.6; }
+.fc-demo [data-sp="table"] { display: none; }
 
 @media (max-width: 719px) {
   .fc-demo-title, .fc-demo-note { display: none; }
