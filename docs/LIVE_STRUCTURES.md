@@ -65,21 +65,21 @@ The sibling draws `svg` as the picture. The SVG carries the full FormChem drawin
 
 ## The clipboard flavour
 
-Edit > Copy As > Live Structure, and dragging a structure out of FormChem, put on the clipboard:
+Edit > Copy As > Copy as Live Structure puts on the clipboard:
 
-- `application/x-formai-structure+json`: the live structure object above (on platforms without custom flavours, inside the HTML flavour as a `data-formai-structure` attribute holding the base64 of the JSON on the `img` element);
+- `application/x-formai-structure+json`: the live structure object above. A browser window writes it as `web application/x-formai-structure+json`, because browsers accept custom types only with the `web ` prefix; the object is always also inside the HTML flavour as a `data-formai-structure` attribute holding the base64 of the JSON on the `img` element;
 - `image/svg+xml` and `image/png`: the picture with the embedded source;
 - `text/html`: an `img` element with the SVG as a data URL;
-- `chemical/x-mdl-molfile` and `text/plain`: the molfile and the SMILES, as for an ordinary copy.
+- `chemical/x-mdl-molfile` and `text/plain`: the molfile and the SMILES, as for an ordinary copy. Browsers refuse `chemical/x-mdl-molfile`, so from a browser window only the SMILES arrives; read the molfile from the object.
 
-Copying a live structure adds the item to the library with the `live` kind.
+Copying a live structure adds the item to the library with the `live` and `recent` kinds. Dragging a structure out of FormChem does not carry these flavours yet (0.12.0).
 
 ## Editing from a sibling app
 
 A sibling asks FormChem to edit a live structure in any of these ways, in this order of preference:
 
-1. The deep link `formai://formchem/edit?id=[id]` (the desktop app registers the `formai` scheme's `formchem` host).
-2. The command line `formchem edit-live [id]`, or `formchem edit-live --object [file]` with the JSON object in a file.
+1. The deep link `formai://formchem/edit?id=[id]&from=[App]` (the desktop app registers the `formai` scheme and handles its `formchem` host; `from` is optional).
+2. The command line `formchem edit-live [id]`, or `formchem edit-live --object [file]` with the JSON object in a file, each with an optional `--from [App]`.
 3. Opening `items/[id].svg` with FormChem (any embedded-source picture opens as an editable drawing).
 
 When the library has no item with that id (the document came from another computer), FormChem creates it from the object's embedded source, keeping the id and rev.
@@ -99,14 +99,16 @@ A sibling that finds no FormChem still shows the picture, and offers to save the
 | Method and path | Body | Answer |
 | --- | --- | --- |
 | `GET /api/structures` | `kind?` | `library.json` |
-| `POST /api/structures` | `{source: document, name?, kinds}` | the item |
-| `PATCH /api/structures/{id}` | `{name?, kinds?, tags?}` | the item |
+| `POST /api/structures` | `{source: document, name?, kinds, svg?, png?, width?, height?, tags?}` (the window sends the pictures it drew; without them the engine draws them) | the item |
+| `PATCH /api/structures/{id}` | `{name?, kinds?, tags?, used?}` | the item |
 | `DELETE /api/structures/{id}` | | `{deleted: id}` |
 | `GET /api/structures/{id}/object` | | the live structure object |
-| `POST /api/structures/open` | `{id}` or `{object}` | `{doc}`: the drawing opened for editing |
-| `POST /api/structures/{id}/save` | `{doc}` | the item with its new rev |
+| `POST /api/structures/open` | `{id}` or `{object}`, `from?` | `{doc, id, rev, from, name}`: the drawing opened for editing (an item already open is brought forward) |
+| `POST /api/structures/{id}/save` | `{doc, svg?, png?, width?, height?}` | the item with its new rev |
+| `GET /api/structures/links` | | `{links}`: the open live drawings |
+| `GET /api/structures/{id}/picture.svg`, `picture.png` | | the item's picture, for tiles |
 
-The routes need the window key or the agent token. Agent tools `library_list`, `library_add` and `live_structure_object` use the same service.
+The routes need the window key or the agent token, except the picture route, which an `img` element loads without headers (local origins only). The agent token may write to `/api/structures` and nothing else in the engine. Items in `library.json` written by FormChem also carry `method` (how formula and mass were computed) and `used` (the last copy, insert or adoption, which orders `recent`). Agent tools `library_list`, `library_add` and `live_structure_object` use the same service.
 
 ## Versioning
 
