@@ -256,6 +256,7 @@ export function startApp(): ShellHosts {
     inserted: (c, frags) => canvas.inserted(c, frags),
     preset: () => canvas.preset(),
     style: () => canvas.style(),
+    openDatabase: (target) => openDatabase(target),
   });
   const openItem = (item: LibraryItem): void => {
     if (item.path) void docs.openPath(item.path);

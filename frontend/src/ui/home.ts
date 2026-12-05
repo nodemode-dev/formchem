@@ -35,7 +35,7 @@ const RECENT_ON_START = 8;
 const FORMATS = ['FCHEM', 'MOL', 'SDF', 'RXN', 'SMILES', 'CDXML', 'CDX', 'CML', 'CIF', 'PDB', 'JDX'];
 const KINDS: ListKind[] = ['recent', 'templates', 'databases', 'trash'];
 
-export const STRUCTURE_ACCEPT = '.fchem,.mol,.mdl,.sdf,.sd,.rxn,.rdf,.rd,.smi,.smiles,.cxsmi,.cxsmiles,.sma,.smarts,.inchi,.cdxml,.cdx,.cml,.cif,.mmcif,.pdb,.ent,.jdx,.dx,.jcamp,.svg,.png,.pdf,.eps';
+export const STRUCTURE_ACCEPT = '.fchem,.fcdb,.mol,.mdl,.sdf,.sd,.rxn,.rdf,.rd,.smi,.smiles,.cxsmi,.cxsmiles,.sma,.smarts,.inchi,.cdxml,.cdx,.cml,.cif,.mmcif,.pdb,.ent,.jdx,.dx,.jcamp,.svg,.png,.pdf,.eps';
 
 export function chooseStructureFiles(multiple = true): Promise<File[]> {
   return new Promise((resolve) => {

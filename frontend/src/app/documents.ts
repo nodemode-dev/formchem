@@ -23,11 +23,14 @@ export interface DocumentHooks {
   preset?(): string | undefined;
   style?(): StyleOverride | undefined;
   inserted?(client: EngineDocumentClient, fragments: Fragment[]): void;
+  openDatabase?(target: string | File): void;
 }
+
+const isDatabase = (name: string): boolean => /\.fcdb$/i.test(name);
 
 interface ParseAnswer { fragments?: Fragment[]; warnings?: { text?: string }[] }
 
-const OPEN_EXTENSIONS = ['fchem', 'mol', 'mdl', 'sdf', 'sd', 'rxn', 'rdf', 'rd', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'sma', 'smarts', 'inchi', 'cml', 'cdxml', 'cdx', 'pdb', 'ent', 'cif', 'mmcif', 'jdx', 'dx', 'jcamp', 'svg', 'png', 'pdf', 'eps'];
+const OPEN_EXTENSIONS = ['fchem', 'fcdb','mol', 'mdl', 'sdf', 'sd', 'rxn', 'rdf', 'rd', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'sma', 'smarts', 'inchi', 'cml', 'cdxml', 'cdx', 'pdb', 'ent', 'cif', 'mmcif', 'jdx', 'dx', 'jcamp', 'svg', 'png', 'pdf', 'eps'];
 const UPLOAD_URL = '/api/documents/upload';
 const PARSE_URL = '/api/chem/parse';
 
@@ -82,6 +85,7 @@ export class DocumentActions {
   }
 
   async openPath(path: string): Promise<EngineDocumentClient | null> {
+    if (isDatabase(path) && this.hooks.openDatabase) { this.hooks.openDatabase(path); return null; }
     try {
       const client = await session.open(path);
       showImportReportOf(path.split(/[\\/]/).pop() ?? path, client.doc.meta.imported as ImportedMeta | undefined);
@@ -94,6 +98,7 @@ export class DocumentActions {
 
   async openFiles(files: File[]): Promise<void> {
     for (const file of files) {
+      if (isDatabase(file.name) && this.hooks.openDatabase) { this.hooks.openDatabase(file); continue; }
       try {
         const info = await upload<{ id: string; warnings?: unknown[] }>(UPLOAD_URL, [file], 'file');
         const client = await session.attach(info.id);
