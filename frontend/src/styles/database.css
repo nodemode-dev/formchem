@@ -81,6 +81,12 @@ body.fc-db-open #overlay-root, body.fc-db-open #toast-root { z-index: var(--z-ho
 .fc-db-hcell[data-align="end"] { justify-content: flex-end; }
 .fc-db-hcell[data-align="center"] { justify-content: center; }
 .fc-db-hlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fc-db-hcell.is-sortable { cursor: pointer; }
+.fc-db-hcell.is-sortable:hover { color: var(--text-primary); }
+.fc-db-sort { display: inline-grid; flex: none; width: 12px; margin-left: 4px; color: var(--accent-ink); visibility: hidden; transition: transform var(--transition-fast); }
+.fc-db-hcell.is-sorted { color: var(--text-primary); }
+.fc-db-hcell.is-sorted .fc-db-sort { visibility: visible; }
+.fc-db-hcell.is-desc .fc-db-sort { transform: rotate(180deg); }
 .fc-db-hcell.is-frozen, .fc-db-cell.is-frozen { position: sticky; z-index: var(--z-local-2); }
 .fc-db-hcell.is-frozen { z-index: var(--z-local-5); }
 .fc-db-hcell.is-last-frozen, .fc-db-cell.is-last-frozen { border-right: 1px solid var(--line-2); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, 0.35); }

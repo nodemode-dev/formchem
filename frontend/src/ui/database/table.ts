@@ -1,7 +1,8 @@
 import type { Info, Row } from '../../engine/database-api';
 import { t } from '../../i18n';
 import { el, patchList, q, setAttr, setClass, setHidden, setStyleVar, setText, setTitle } from '../dom';
-import { cellText, columnsFor, methodOf, readPrefs, type Column, type ColumnPrefs } from './columns';
+import { icon } from '../icons';
+import { cellText, columnsFor, methodOf, readPrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
 import type { BuiltinPane, DbInternal } from './internal';
 import type { SourceEvent } from './record-source';
 import { onThumbTheme, setThumb, thumbBox, thumbSrc } from './thumbs';
@@ -58,6 +59,10 @@ export class TableView implements BuiltinPane {
     this.offs.push(ctx.source.onChange((e) => this.sourceChanged(e)));
     this.offs.push(ctx.sel.onChange((changed) => this.selectionChanged(changed)));
     this.offs.push(onThumbTheme(() => this.repaintThumbs()));
+    this.head.addEventListener('click', (e) => {
+      const cell = (e.target as HTMLElement).closest<HTMLElement>('.fc-db-hcell');
+      if (cell?.dataset.key && !(e.target as HTMLElement).closest('.fc-db-resize')) this.toggleSort(cell.dataset.key);
+    });
     this.body.addEventListener('pointerdown', (e) => this.pointer(e));
     this.body.addEventListener('dblclick', (e) => {
       const uid = this.uidAt(e.target);
@@ -96,7 +101,7 @@ export class TableView implements BuiltinPane {
     this.cols = info ? columnsFor(info, this.prefs, this.ctx.source.scored) : [];
     const sig = this.cols.map((c) => `${c.key}|${c.label}|${c.align}|${c.editable}`).join('/') + `#${this.prefs.frozen}`;
     this.layoutWidths();
-    if (sig === this.colSig) return;
+    if (sig === this.colSig) { this.patchSort(); return; }
     this.colSig = sig;
     patchList(this.head, this.cols, {
       key: (c) => c.key,
@@ -104,6 +109,7 @@ export class TableView implements BuiltinPane {
       update: (n, c) => this.patchHead(n, c),
     });
     for (const r of [...this.active.values(), ...this.spare]) r.cols = '';
+    this.patchSort();
     this.paint();
   }
 
@@ -119,9 +125,34 @@ export class TableView implements BuiltinPane {
   }
 
   protected headCell(c: Column): HTMLElement {
-    const n = el(`<div class="fc-db-hcell" role="columnheader"><span class="fc-db-hlabel"></span></div>`);
+    const n = el(`<div class="fc-db-hcell" role="columnheader"><span class="fc-db-hlabel"></span><span class="fc-db-sort" aria-hidden="true">${icon('chevronUp', 12)}</span></div>`);
     this.patchHead(n, c);
     return n;
+  }
+
+  protected sortable(c: Column): boolean { return c.key !== 'structure'; }
+
+  protected toggleSort(key: string): void {
+    const c = this.cols.find((col) => col.key === key);
+    if (!c || !this.sortable(c)) return;
+    const q = this.ctx.source.query();
+    const k = sortKeyOf(c);
+    if (q.sort !== k) this.ctx.source.set({ sort: k, desc: false });
+    else if (!q.desc) this.ctx.source.set({ desc: true });
+    else this.ctx.source.set({ sort: null, desc: false });
+    this.patchSort();
+  }
+
+  protected patchSort(): void {
+    const q = this.ctx.source.query();
+    for (const n of Array.from(this.head.children) as HTMLElement[]) {
+      const c = this.cols.find((col) => col.key === n.dataset.key);
+      const on = !!c && q.sort === sortKeyOf(c);
+      setClass(n, 'is-sorted', on);
+      setClass(n, 'is-desc', on && q.desc);
+      setClass(n, 'is-sortable', !!c && this.sortable(c));
+      setAttr(n, 'aria-sort', on ? (q.desc ? 'descending' : 'ascending') : 'none');
+    }
   }
 
   protected patchHead(n: HTMLElement, c: Column): void {
