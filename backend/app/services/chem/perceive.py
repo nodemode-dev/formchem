@@ -138,6 +138,31 @@ def aromatic_rings(mol: Chem.Mol) -> list[tuple[int, ...]]:
     return out
 
 
+AROMATICITY_MODELS = {
+    "default": (Chem.AromaticityModel.AROMATICITY_DEFAULT, "RDKit default: fused systems as a whole, azulene and tropylium accepted"),
+    "simple": (Chem.AromaticityModel.AROMATICITY_SIMPLE, "simple: five and six membered single rings only"),
+    "mdl": (Chem.AromaticityModel.AROMATICITY_MDL, "MDL: alternating rings only, for older query systems"),
+}
+
+
+def in_model(mol: Chem.Mol, model: str) -> Chem.Mol:
+    if model not in AROMATICITY_MODELS:
+        raise ValueError(f"aromaticity model must be one of {', '.join(AROMATICITY_MODELS)}")
+    out = Chem.Mol(mol)
+    hs = [a.GetTotalNumHs() for a in out.GetAtoms()]
+    try:
+        Chem.Kekulize(out, clearAromaticFlags=True)
+    except Exception as exc:
+        raise ValueError(f"cannot kekulise: {exc}") from exc
+    for a in out.GetAtoms():
+        if a.GetAtomicNum() not in (0, 6):
+            a.SetNumExplicitHs(hs[a.GetIdx()])
+            a.SetNoImplicit(True)
+    Chem.SetAromaticity(out, AROMATICITY_MODELS[model][0])
+    out.UpdatePropertyCache(strict=False)
+    return out
+
+
 def _rings(p: Perception) -> None:
     conv = p.conv
     ri = conv.mol.GetRingInfo()
