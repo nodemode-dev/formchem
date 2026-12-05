@@ -513,7 +513,14 @@ class Workspace implements DbWorkspaceHandle {
   }
 
   private more(anchor: HTMLElement): void {
+    const cmd = (id: string, label: string, ico: string) => ({ label: t(label), icon: ico, enabled: () => commands.enabled(id), run: () => commands.run(id) });
     void import('./menu').then(({ menuBelow }) => menuBelow(anchor, [
+      cmd('db-advanced-search', 'Advanced Search...', 'find'),
+      cmd('db-save-query', 'Save Query...', 'save'),
+      cmd('db-combine-hitlists', 'Combine Hit Lists...', 'layers'),
+      '-',
+      cmd('nb-new-entry', 'New Notebook Entry...', 'add'),
+      '-',
       { label: t('Database Settings...'), icon: 'settings', enabled: () => commands.has('database-settings'), run: () => commands.run('database-settings') },
       { label: t('Fields...'), icon: 'table', enabled: () => commands.has('database-fields'), run: () => commands.run('database-fields') },
       '-',
