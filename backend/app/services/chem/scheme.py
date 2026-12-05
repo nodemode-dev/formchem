@@ -1,4 +1,5 @@
 import math
+import re
 
 from app.services import model
 from app.services.chem import DEFAULT_BOND_LENGTH, geometry, ids, io, perceive, warning
@@ -521,6 +522,82 @@ def stretch_ops(doc: dict, page: dict, steps: list[dict], boxes: dict[str, geome
                 sp.move(oid, ux * grow / 2, uy * grow / 2)
         done.append({"step": step.get("id"), "arrow": arrow["id"], "from": round(length, 3), "to": round(want, 3)})
     return sp.flush(), done
+
+
+STEP_LABEL = re.compile(r"^\(([a-z]{1,2})\)$")
+
+
+def _letter(n: int) -> str:
+    return chr(97 + n) if n < 26 else chr(96 + n // 26) + chr(97 + n % 26)
+
+
+def _plain(obj: dict) -> str:
+    return "".join(str(r.get("t") or "") for r in obj.get("runs") or [] if isinstance(r, dict)).strip()
+
+
+def footnote_ops(doc: dict, page: dict, reaction: dict, used: set[str]) -> tuple[list[dict], dict]:
+    objects = doc.get("objects") or {}
+    style = model.resolve_style(doc)
+    bl = float(style.get("bond_length") or DEFAULT_BOND_LENGTH)
+    steps = [(n, s) for n, s in enumerate(reaction.get("steps") or []) if isinstance(s, dict) and is_reaction_arrow(objects.get(s.get("arrow")))]
+    if not steps:
+        raise ReactionError("The reaction has no arrow to number.")
+    order = ["pages", {"id": page["id"]}, "order"]
+    ops: list[dict] = []
+    lines: list[list[dict]] = []
+    ids = [i for _, s in steps for k in ("reactants", "products", "agents", "conditions") for i in s.get(k) or [] if isinstance(i, str)]
+    ids += [s["arrow"] for _, s in steps]
+    scheme_box = geometry.union([geometry.object_box(doc, i, style) for i in ids])
+    labels: list[str] = []
+    for k, (n, step) in enumerate(steps):
+        letter = _letter(k)
+        texts = [objects[i] for i in step.get("conditions") or [] if isinstance(objects.get(i), dict) and objects[i].get("kind") == "text"]
+        old_label = next((t for t in texts if STEP_LABEL.match(_plain(t))), None)
+        notes = [t for t in texts if t is not old_label]
+        runs: list[dict] = [{"t": f"({letter}) "}]
+        for m, t in enumerate(notes):
+            if m:
+                runs.append({"t": ", "})
+            runs += [dict(r) for r in t.get("runs") or [] if isinstance(r, dict) and str(r.get("t") or "").strip("\n")]
+        if notes:
+            lines.append(runs)
+        arrow = objects[step["arrow"]]
+        (tx, ty), (hx, hy) = direction(arrow)
+        mid = ((tx + hx) / 2, (ty + hy) / 2)
+        above = [geometry.object_box(doc, a, style) for a in step.get("agents") or [] if isinstance(a, str)]
+        above = [b for b in above if b is not None and (b[1] + b[3]) / 2 < mid[1]]
+        top = min([b[1] for b in above] + [mid[1]]) - 0.3 * bl
+        size = float((style.get("caption_font") or {}).get("size") or 10)
+        label_y = round(top - size * 1.2, 3)
+        path = ["pages", {"id": page["id"]}, "reactions", {"id": reaction["id"]}, "steps", {"id": step["id"]}, "conditions"]
+        if old_label is not None:
+            label_id = old_label["id"]
+            if _plain(old_label) != f"({letter})":
+                ops.append({"op": "set", "path": ["objects", label_id, "runs"], "value": [{"t": f"({letter})"}]})
+        else:
+            label_id = fresh_id(used, "o")
+            ops.append({"op": "set", "path": ["objects", label_id], "value": {"id": label_id, "kind": "text", "x": round(min(tx, hx), 3), "y": label_y, "w": round(max(abs(hx - tx), bl), 3), "align": "c", "runs": [{"t": f"({letter})"}]}})
+            ops.append({"op": "ins", "path": order, "value": label_id})
+        for t in notes:
+            ops.append({"op": "set", "path": ["objects", t["id"]]})
+            ops.append({"op": "del", "path": order, "id": t["id"]})
+        if [label_id] != (step.get("conditions") or []):
+            ops.append({"op": "set", "path": path, "value": [label_id]})
+        labels.append(label_id)
+    note_id = None
+    if lines:
+        runs: list[dict] = []
+        for m, line in enumerate(lines):
+            if m:
+                runs.append({"t": "\n"})
+            runs += line
+        arrow_y = max(max(direction(objects[s["arrow"]])[0][1], direction(objects[s["arrow"]])[1][1]) for _, s in steps)
+        y = max(scheme_box[3] + bl, arrow_y + 2 * bl) if scheme_box else arrow_y + 2 * bl
+        x = scheme_box[0] if scheme_box else float(page.get("margins", 36))
+        note_id = fresh_id(used, "o")
+        ops.append({"op": "set", "path": ["objects", note_id], "value": {"id": note_id, "kind": "text", "x": round(x, 3), "y": round(y, 3), "runs": runs}})
+        ops.append({"op": "ins", "path": order, "value": note_id})
+    return ops, {"reaction": reaction.get("id"), "steps": len(steps), "labels": labels, "footnote": note_id, "moved": sum(1 for _ in lines)}
 
 
 def free_origin(doc: dict, page: dict) -> tuple[float, float]:
