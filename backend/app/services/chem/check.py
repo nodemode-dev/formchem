@@ -13,7 +13,7 @@ SEVERITY = {
     "stereo_group_not_centre": WARN, "undefined_double_bond": WARN, "unusual_charge": WARN, "wedge_between_centres": WARN,
     "ring_double_bond_stereo": WARN, "stereo_ignored": WARN, "unsupported_bond": WARN, "rgroup_undefined": WARN, "rgroup_member_missing": WARN,
     "rgroup_bonds": WARN, "cip_failed": WARN,
-    "undefined_stereocentre": INFO, "stereo_unknown": INFO, "unknown_ez": INFO, "charge_imbalance": INFO, "query_feature": INFO,
+    "undefined_stereocentre": INFO, "stereo_unknown": INFO, "axial_stereo": INFO, "unknown_ez": INFO, "charge_imbalance": INFO, "query_feature": INFO,
     "uncommon_isotope": INFO, "crossing_bonds": INFO, "label_collides": INFO, "rgroup_unused": INFO, "rgroup_attachment_guessed": INFO,
 }
 FIX = {"misplaced_wedge": "wedges", "ambiguous_wedge": "wedges", "conflicting_wedges": "wedges", "wedge_between_centres": "wedges",

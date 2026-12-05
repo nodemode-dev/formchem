@@ -9,7 +9,7 @@ ST = Chem.StereoType
 SPEC = Chem.StereoSpecified
 STEREO_CODES = {"undefined_stereocentre", "stereo_unknown", "undefined_double_bond", "unknown_ez", "misplaced_wedge", "ambiguous_wedge",
                 "conflicting_wedges", "wedge_between_centres", "ring_double_bond_stereo", "stereo_ignored", "cip_failed", "bad_stereo_group",
-                "stereo_group_overlap", "stereo_group_not_centre"}
+                "stereo_group_overlap", "stereo_group_not_centre", "axial_stereo"}
 SPECIFIED = {SPEC.Specified: "defined", SPEC.Unspecified: "undefined", SPEC.Unknown: "unknown"}
 KINDS = ("abs", "and", "or")
 
@@ -60,6 +60,10 @@ def report(frag: dict, expansions: dict | None = None) -> dict:
                 continue
             row = {"bond": bid, "label": p.cip.get(bid), "state": SPECIFIED.get(si.specified, "undefined")}
             (axes if si.type == ST.Bond_Atropisomer else double_bonds).append(row)
+    listed = {row["bond"] for row in axes}
+    for ax in perceive.axes(conv):
+        if ax["bond"] and ax["bond"] not in listed:
+            axes.append({"bond": ax["bond"], "label": ax["label"], "state": "defined", "kind": ax["kind"], "atoms": ax["atoms"]})
     atoms = {k: v for k, v in p.cip.items() if k in (frag.get("atoms") or {})}
     bonds = {k: v for k, v in p.cip.items() if k in (frag.get("bonds") or {})}
     id_mol = ids.identifier_mol(mol)
