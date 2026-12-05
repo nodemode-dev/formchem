@@ -24,3 +24,137 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 - Spec A and spec B rows are v1, except where the spec itself defers something: spec B section 17 ("lower priority") is v2, and spec B's limits on its first release (5.1 square planar and octahedral labels, 12.1 second-order NMR and other nuclei) are not rows.
 - The "goes further" lists (spec A 17, spec B 19) are v2, unless an item restates something spec C section 10 or section 9 P0 puts in v1 (agent tools, batch and headless use, the documented open format, local-first privacy, keyboard and screen reader drawing, determinism), which is v1, or a v3 item (real-time collaboration), which is v3.
 - Spec C rows take the slice section 10 gives them, section 9 takes its P0, P1 and P2 marks (v1, v2, v3), and a requirement section 10 does not list takes the slice of its area (C-DB-15 is v1 with the database; C-3D-83, "very large structure streaming", is v3). Where section 10 slices inside one requirement (C-3D-34 "PNG and glTF only", C-3D-62 "1D scan only", C-3D-81 "cartoon and ligand focus", C-DB-09 "table and gallery"), the acceptance criteria for the deferred part carry the later slice.
+
+## Spec A: the drawing and document canvas
+
+### A2 Document model
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-2.1.1 | Document file: settings, ordered pages, resources, metadata | v1 | Partial | `.fchem` zip with `document.json`, `media/`, `thumbs/` (`be/services/package.py`, `fe/engine/model.ts` `FormChemDocument`, 0.3.0) | no font or colour resource table and no undo journal snapshot in the file |
+| A-2.1.2 | Page mode: Letter in en-US, A4 elsewhere, portrait, 36 pt margins | v1 | Full | `fe/engine/model.ts` `pageSizeFor`, `emptyPage` (0.3.0) | |
+| A-2.1.3 | Poster mode (1 to 20 pages, up to 5000 pt) and auto-grow canvas | v1 | Partial | `PageSize` accepts `"auto"` and sizes up to 5000 pt (FORMAT.md Pages); `fe/canvas/view.ts` draws an auto page from its content | no command or dialog sets a page size, a poster size or auto-grow |
+| A-2.1.4 | One active style per document, per-object overrides kept | v1 | Full | `doc.style` and object `style` overrides, `fe/engine/model.ts` `resolveStyle` (0.4.0) | |
+| A-2.1-AC1 | New en-GB document is one A4 portrait page with 36 pt margins | v1 | Full | `pageSizeFor(locale)` gives A4 for every locale but en-US, `emptyPage` margins 36 (read in code) | |
+| A-2.1-AC2 | Switching page mode to auto-grow never moves objects | v1 | None | | no way to switch a page to auto-grow, so the criterion cannot be run |
+| A-2.2.1 | Add, duplicate, delete and reorder pages | v1 | None | the format holds `pages[]`; `fe/canvas/view.ts` shows `pages[0]` only | no page commands and no way to see a second page |
+| A-2.2.2 | Page size and orientation per page | v1 | Partial | `Page.size` per page in FORMAT.md | no UI to change it |
+| A-2.2.3 | Header and footer with page, count, file and date fields | v1 | Partial | `Page.header`, `footer` with `{page}`, `{pages}`, `{file}`, `{date}` in FORMAT.md | neither drawn, exported nor editable |
+| A-2.2.4 | Fit page to drawing | v1 | None | | no command shrinks the page to the content plus margin |
+| A-2.3.0 | Every object: stable id, type, bounds, z, visibility, lock, colour, name, annotations | v1 | Full | FORMAT.md Objects (`id`, `kind`, `name`, `hidden`, `locked`, `color`, `style`, `data`), `fe/canvas/render/bounds.ts` (0.3.0 to 0.5.0) | |
+| A-2.3.1 | Fragment with atoms, bonds and decorations | v1 | Full | `fragment` kind (0.3.0), renderer `fe/canvas/render/atom.ts`, `bond.ts` (0.4.0) | |
+| A-2.3.2 | Text block | v1 | Full | `text` kind, `fe/canvas/render/text.ts`, tool `text` (0.4.0) | |
+| A-2.3.3 | Arrow | v1 | Full | `arrow` kind, 15 types, `fe/canvas/render/arrow.ts` (0.5.0) | |
+| A-2.3.4 | Plus sign and reaction symbols | v1 | Full | `plus` kind with `plus`, `equals`, `dot`, `bullet` (0.5.0) | |
+| A-2.3.5 | Bracket | v1 | Full | `bracket` kind, tools `bracket-square`, `bracket-round`, `bracket-curly` (0.5.0) | |
+| A-2.3.6 | Orbital | v1 | Full | `orbital` kind, `fe/canvas/render/orbital.ts` (0.5.0) | |
+| A-2.3.7 | Shape | v1 | Full | `shape` and `line` kinds, `fe/canvas/render/shape.ts` (0.5.0) | |
+| A-2.3.8 | Table | v1 | Full | `table` kind, `fe/canvas/render/table.ts` (0.5.0) | |
+| A-2.3.9 | TLC plate and electrophoresis gel | v1 | Partial | `tlc` kind (0.5.0) | no gel object (moved to phase 9 in 0.5.0, never built) |
+| A-2.3.10 | Biopolymer sequence object | v1 | Partial | Insert > Biopolymer from HELM... places the full atom structure (`fe/ui/helm-dialog.ts`, 0.12.0) | no sequence object that stays a sequence |
+| A-2.3.11 | Embedded image, linked or embedded | v1 | Partial | `image` kind, PNG, JPEG, GIF, WebP, SVG kept in the package (`insert-image`, 0.5.0) | embedded only, no linked image |
+| A-2.3.12 | Group | v1 | Full | `group` kind, `fe/app/object-commands.ts` (0.5.0) | |
+| A-2.3.13 | Reaction scheme (semantic grouping) | v1 | Full | `page.reactions` steps with roles, `perceive-reactions` (0.5.0), `set-reaction-roles` (0.6.0) | |
+| A-2.4.1 | Group (Mod+G) and Ungroup (Shift+Mod+G) restoring z-order | v1 | Full | `group`, `ungroup` in `fe/app/object-commands.ts` (0.5.0); turn 3 harness: ungroup restores members in place | |
+| A-2.4.2 | Nesting, outermost-first click, drill down, Escape up a level | v1 | Partial | `groupHit` picks the outermost group; Alt-click or double-click reaches the member (`fe/canvas/tools/select.ts`, 0.5.0) | no second-click drill-down and no Escape up one level |
+| A-2.4.3 | Integral group flag | v1 | Partial | `group.integral` in FORMAT.md | selection ignores it and nothing sets it |
+| A-2.4.4 | Transforming a group transforms every member | v1 | Full | `mapSelection` in `fe/canvas/tools/transform.ts` (0.5.0) | |
+| A-2.5.1 | Bring to Front, Send to Back, Forward, Backward | v1 | Full | Arrange menu commands in `fe/app/object-commands.ts`, `Shift+Mod+]` and `Shift+Mod+[` (0.5.0) | |
+| A-2.5.2 | Bond z-order at crossings; F on a hovered bond | v1 | Full | `bond.z`, hover key F in `fe/canvas/tools/hotkeys.ts` `bondKey`, crossing gap in `fe/canvas/render/bond.ts` (0.4.0) | |
+| A-2.6 | Optional layer list per page | v1 | None | | no layers in the format or the window |
+| A-2.6-AC1 | Hiding a layer hides its objects; locking prevents selection | v1 | None | | no layers |
+| A-2.6-AC2 | A file with layers opens in a build without them | v1 | None | | no layers |
+
+### A3 Coordinates, snapping and fixed geometry
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-3.1 | Double-precision model coordinates, screen rounding never written back | v1 | Full | ops carry plain numbers; `fe/canvas/view.ts` converts at the edge only (0.4.0) | |
+| A-3.2 | Fixed bond length on by default, toggle for free length | v1 | Partial | new bonds use `style.bond_length` (`fe/canvas/tools/build.ts` `bondTo`, `freeBond`) | no toggle: drags never set a free length |
+| A-3.3 | Fixed angles in 15 degree steps, Alt frees one drag | v1 | Full | `snapBondAngle` in `fe/canvas/tools/common.ts`, Alt is `p.alt` (0.4.0) | |
+| A-3.4 | Chain angle 120 degrees | v1 | Full | `style.chain_angle` 120 in every preset (`fe/engine/model.ts` `STYLE_PRESETS`) | |
+| A-3.5 | Grid off by default, 7.2 pt or 2 mm, free objects snap, atoms only on request | v1 | Partial | View > Grid with seven types and spacing presets, Snap to Grid (`fe/canvas/grid.ts`, `fe/ui/grid-dialog.ts`, 0.7.0) | grid is shown by default (`gridShown`); no separate "snap atoms to grid" option; no 2 mm preset (any value can be typed) |
+| A-3.6 | Smart guides within 4 px while dragging | v1 | None | rulers and hand-placed guides only (`fe/canvas/rulers.ts`, 0.5.0) | no automatic alignment guides |
+| A-3.7 | Nudge 1 pt, Alt 10 pt, Shift 0.1 pt | v1 | Partial | `NUDGE` in `fe/canvas/tools/select.ts` (0.4.0) | the modifiers are swapped: Shift moves 10 pt and Alt 0.1 pt |
+| A-3-AC1 | A 37 degree drag gives a 30 degree bond of exactly 14.4 pt | v1 | Full | `snapBondAngle`; turn 2 tools harness: 37 gives 30 at 14.4 pt | |
+| A-3-AC2 | With Alt the same drag stays at 37 degrees | v1 | Full | turn 2 tools harness: Alt keeps 37 | |
+
+### A4 Bond drawing
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-4.1.1 | Single bond tool | v1 | Full | `BOND_KINDS.single` in `fe/canvas/tools/build.ts`, rail Bonds (0.4.0) | |
+| A-4.1.2 | Double bond tool | v1 | Full | `BOND_KINDS.double` (0.4.0) | |
+| A-4.1.3 | Triple bond tool | v1 | Full | `BOND_KINDS.triple` (0.4.0) | |
+| A-4.1.4 | Quadruple bond (palette only) | v1 | Partial | order 4 is drawn (`fe/canvas/render/bond.ts`) | no tool in the palette |
+| A-4.1.5 | Solid wedge | v1 | Full | `BOND_KINDS.wedge`, hover W (0.4.0) | |
+| A-4.1.6 | Hashed wedge | v1 | Full | `BOND_KINDS.hash`, hover H (0.4.0) | |
+| A-4.1.7 | Plain hashed bond | v1 | Partial | `bond.hashed` is drawn (`fe/canvas/render/bond.ts`) | no tool or hover key sets it |
+| A-4.1.8 | Wavy bond | v1 | Full | `BOND_KINDS.wavy`, hover Y (0.4.0) | |
+| A-4.1.9 | Bold bond | v1 | Full | `BOND_KINDS.bold`, hover B (0.4.0) | |
+| A-4.1.10 | Hollow wedge | v1 | Partial | `stereo: "hollow"` is drawn | no tool or hover key sets it |
+| A-4.1.11 | Dashed bond | v1 | Full | `BOND_KINDS.dashed`, hover D (0.4.0) | |
+| A-4.1.12 | Dative bond with arrowhead | v1 | Full | `BOND_KINDS.dative` (0.4.0) | |
+| A-4.1.13 | Crossed double bond | v1 | Partial | `stereo: "either"` is drawn and read from files | no tool or hover key sets it |
+| A-4.1.14 | Aromatic bond and ring circle | v1 | Full | `BOND_KINDS.aromatic` (order 1.5), hover 4, `style.aromatic_circle` and Preferences > Chemistry > Aromatic rings drawn as (0.4.0) | |
+| A-4.1.15 | Query bonds, topology and reacting-centre flags | v1 | Full | Structure > Query bond commands `set-query-bond-*`, hover 0 (0.6.0); `bond.topology`, `bond.reacting` from Map Atoms (0.5.0) | |
+| A-4.2.1 | Click on empty canvas: bond at 30 degrees, both ends carbon | v1 | Full | `BondTool.click` calls `freeBond(..., 30, ...)` in `fe/canvas/tools/bond.ts` (0.4.0) | |
+| A-4.2.2 | Click an atom: grow at the next angle until full, then a status hint | v1 | Partial | `growBond`, `isFull` at 6 neighbours (`fe/canvas/tools/build.ts`) | fullness ignores valence and the ignored click gives no status hint |
+| A-4.2.3 | Drag snaps to 15 degrees free, 30 degrees relative, preferring 120 | v1 | Full | `snapBondAngle(raw, { refs, ideal })` in `BondTool.dragDraft` (0.4.0) | |
+| A-4.2.4 | Drag onto an atom connects, or raises an existing bond's order | v1 | Full | `bondTo` with `target`, `raiseOrder` (0.4.0) | |
+| A-4.2.5 | Click a bond's middle: double, cycle position, reverse wedge, convert | v1 | Full | `clickBond` with `DOUBLE_CYCLE` and `reverseBond` (0.4.0) | |
+| A-4.2.6 | Double-click a bond cycles single, double, triple | v1 | Partial | a single click with the single bond tool cycles 1, 2, 3 (`ORDER_CYCLE`) | no double-click cycle with the other bond tools |
+| A-4.2.7 | Drag single over an existing single end to end makes it double | v1 | Full | `dragDraft` finds the existing bond and `raiseOrder` (0.4.0) | |
+| A-4.2.8 | Escape cancels a drag with no undo entry | v1 | Full | `BondTool.key` cancels and clears the preview (0.4.0) | |
+| A-4.3 | Next sensible angle rules (0, 1, 2, 3 or more neighbours, triple, rings) | v1 | Partial | `nextDirection`, `bestDirection` in `fe/canvas/tools/build.ts` (0.4.0) | no "crowded" flag when the largest gap is under 60 degrees |
+| A-4.3-AC1 | Five clicks on a bond end give a 120 degree zig-zag chain | v1 | Full | turn 2 tools harness: five clicks give a 120 degree zig-zag | |
+| A-4.3-AC2 | Clicking an aromatic ring atom adds a radial substituent | v1 | Full | `bestDirection` takes the external bisector of the ring bonds | |
+| A-4.4 | Chain tool with live count, phase flip and typed count | v1 | Full | `fe/canvas/tools/chain.ts` (0.4.0); integ4 saw the count "10" during a drag, turn 2 harness typed count | |
+| A-4.5 | Bond hover keys 1, 2, 3, 4, 0, W, H, Y, B, D, C, L, R, F, Shift+digit, Shift+B, Delete, / | v1 | Partial | `bondKey` and `HOVER_KEY_MAP` in `fe/canvas/tools/hotkeys.ts` (0.4.0) | `/` (bond properties panel) is missing; there is no bond properties panel |
+| A-4.6.1 | Dragging a bond end onto an atom within 0.25 bond lengths merges them | v1 | Full | `MERGE_FRACTION = 0.25`, `mergeAtoms` in `fe/canvas/tools/select.ts`; `bondTo` merges at the end (0.4.0) | |
+| A-4.6.2 | Mod+J joins two selected atoms of different fragments | v1 | None | | no join command; `Mod+J` is unused (`Alt+Mod+J` is Chat) |
+
+### A5 Atoms, labels, text and decorations
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-5.1.1 | Atom hover letters (C N O S P F I H B K, L, Shift+B, R, A, Q, X, M, D) | v1 | Full | `ATOM_LETTERS`, `ATOM_SHIFT_LETTERS` in `fe/canvas/tools/hotkeys.ts` (0.4.0, query letters 0.6.0) | |
+| A-5.1.2 | Two-letter symbols within 600 ms with a pending tooltip | v1 | Partial | `TWO_LETTER_MS = 600`, `pending` in `atomKey` (0.4.0) | no tooltip showing the pending reading |
+| A-5.1.3 | Digits attach chains; Shift+digit rings; Alt+Shift+digit spiro; Alt+B phenyl | v1 | Full | `addChain`, `substituentRing`, `spiroRing` in `atomKey` (0.4.0) | |
+| A-5.1.4 | Plus, minus, period, colon on an atom | v1 | Full | `shiftCharge`, radical toggle, lone pairs 0 to 4 (0.4.0) | |
+| A-5.1.5 | Apostrophe toggles the atom number | v1 | None | | no atom number display and no key |
+| A-5.1.6 | Enter edits the label; Space reverts to carbon; Delete removes | v1 | Full | `atomKey` cases `Enter`, `' '`, `Delete` (0.4.0) | |
+| A-5.1.7 | Slash opens the atom properties panel | v1 | None | | no atom properties panel |
+| A-5.1.8 | Equals opens the abbreviation picker | v1 | None | Structure > Contract Abbreviation... works on a selection (0.6.0) | no hover key and no picker on an atom |
+| A-5.1.9 | Key map published in one editable table with conflicts shown | v1 | Partial | `HOVER_KEY_MAP` in `fe/canvas/tools/hotkeys.ts` is one table; Help > Keyboard Shortcuts (`shortcuts`) lists the command keys | the hover table is shown nowhere, nothing is editable and Preferences shows no conflicts |
+| A-5-AC1 | O on a methyl gives OH, drawn OH or HO by bond direction | v1 | Full | `fe/canvas/render/label.ts` sides; turn 2 tools harness "hover O" | |
+| A-5-AC2 | N then A within 600 ms is Na; after 1 s it is the any-atom query | v1 | Full | `atomKey` pending pair; turn 2 tools harness ran both | |
+| A-5.2 | Periodic table popover (Shift+Mod+E) as the atom tool, recent elements row | v1 | Partial | `fe/ui/periodic-grid.ts` serves the Atom List dialog only (0.6.0) | no element picker for the atom tool, no shortcut, no recent row |
+| A-5.3.1 | Label parsed into symbols, counts, charges and abbreviations | v1 | Partial | `splitLabel`, `tokenize` in `fe/chem/label-text.ts`; library abbreviations through `be/services/chem/abbrev.py` `resolve` (0.6.0) | condensed formulas (CH2CH2OH, (CH2)3CH3, C(O)NHMe) are not parsed into chemistry (checked: `resolve` returns none) |
+| A-5.3.2 | Digits after a symbol or bracket become subscripts | v1 | Full | label runs in `fe/chem/label-text.ts`, drawn by `fe/canvas/render/label.ts` (0.4.0) | |
+| A-5.3.3 | Trailing sign (with digit) becomes a superscript charge | v1 | Full | `CHARGE_TAIL` in `splitLabel` (0.4.0) | |
+| A-5.3.4 | Leading digits become an isotope left superscript | v1 | Full | the isotope match in `splitLabel` (0.4.0) | |
+| A-5.3.5 | Known abbreviations expand internally and render as typed | v1 | Full | `convert.to_mol` merges `abbrev.template` for a labelled atom (0.6.0) | |
+| A-5.3.6 | Alt+click marks a different attachment character | v1 | None | | the first element is always the attachment |
+| A-5.3.7 | Meaningful labels become contracted groups; others flagged uninterpreted | v1 | Partial | library labels become chemistry; other text is flagged `unknown_label` in Check Structure (`be/services/chem/check.py`, 0.6.0) | no condensed formula grammar, so CH2OH-style labels are flagged instead of interpreted |
+| A-5.3.8 | Empirical formulas typed on an atom stay text and are flagged | v1 | Partial | C6H12O6 becomes an `unknown_label` (checked) | flagged as unknown, not as an empirical formula |
+| A-5.3.9 | Per-character subscript, superscript and normal shortcuts | v1 | None | text runs carry `sub` and `sup` (FORMAT.md) | the label and text editor (`fe/canvas/text-editor.ts`) has no formatting keys |
+| A-5.3.10 | Subscripts 75 percent shifted 25 percent; superscripts shifted 40 percent | v1 | Full | `SUB_SCALE`, `SUB_SHIFT`, `SUP_SHIFT` in `fe/canvas/render/label.ts` (0.4.0) | |
+| A-5.3-AC1 | CO2Et renders with subscript 2 and adds C3H5O2 | v1 | Full | `abbrev.resolve("CO2Et")` gives `*C(=O)OCC` (checked) | |
+| A-5.3-AC2 | SO3- renders subscript 3 and superscript minus | v1 | Full | `splitLabel("SO3-")` keeps 3 in the body and `-` as the charge (read in code) | |
+| A-5.3-AC3 | Enter with no atom hovered repeats the last label at the last atom | v1 | None | | no repeat-label behaviour |
+| A-5.4.1 | Built-in list of at least 150 abbreviations | v1 | Partial | 106 entries in six categories (`be/services/chem/abbrev.py`, checked: `len(library())` 106, 0.6.0) | 44 short; no amino acid residue or nucleobase codes |
+| A-5.4.2 | Define an abbreviation from a selection; shared user library file | v1 | Partial | Contract Abbreviation... takes a typed label; user entries live in `abbreviations.json` in the data folder (0.6.0) | no "Define abbreviation" that writes a new library entry from the window |
+| A-5.4.3 | Expand Label and Contract Label | v1 | Full | `expand-abbreviation`, `contract-abbreviation` in `fe/app/chem-commands.ts` (0.6.0) | |
+| A-5.5 | Hydrogen display rules (heteroatom H, carbon H, explicit H atoms) | v1 | Full | `show_hetero_h`, implicit carbon rules in `fe/canvas/render/label.ts`, Preferences > Chemistry > Show implicit hydrogens (0.4.0) | |
+| A-5.6.1 | Charges upper right or in the free gap at 0.4 bond lengths, draggable | v1 | Partial | `fe/canvas/render/atom.ts` gap placement at 0.4 L and `atom.charge_angle` | no gesture drags the charge glyph; only the stored angle is honoured |
+| A-5.6.2 | Circled charges option; magnitude before sign | v1 | Partial | `style.charge_circle` drawn (`atom.ts`); `labelText` writes 2+ | no control turns circled charges on |
+| A-5.6.3 | Radicals: one dot, two dots placed like charges | v1 | Full | `atom.radical` drawn in `atom.ts`, hover period (0.4.0) | |
+| A-5.6.4 | Lone pairs at 0.33 bond lengths, 1.5 pt apart, up to 4, bar style | v1 | Partial | `atom.ts` lone pairs at 0.33 L, separation 1.5; `style.lone_pair` bar | no control sets the bar style |
+| A-5.6.5 | Isotope left superscript | v1 | Full | `splitLabel`, `atom.isotope` (0.4.0) | |
+| A-5.6.6 | Atom and mapping numbers at 70 percent in the free gap | v1 | Partial | map numbers at 0.7 of the label size (`atom.ts`, 0.5.0) | atom numbers are not drawn |
+| A-5.6.7 | Dropped symbols attach to the nearest atom or become graphics | v1 | None | | no symbol palette for charges, radicals and lone pairs |
+| A-5.7.1 | Text tool creates a caption; clicking an atom edits its label | v1 | Full | `text` and `caption` tools (`fe/canvas/tools/caption.ts`, 0.4.0 and 0.5.0) | |
+| A-5.7.2 | Alignment, line spacing, bold, italic, underline, colour, sub, sup, Greek picker, formula style | v1 | Partial | runs with `b`, `i`, `u`, `sub`, `sup`, `color`; `align`; `line_spacing`; `formula` (FORMAT.md, `fe/canvas/render/text.ts`) | justified text is drawn left; no character picker; no window control for run styles |
+| A-5.7.3 | Captions attached to a structure move with it | v1 | Full | caption `target` and `offset`, followed in `fe/canvas/tools/transform.ts` (0.5.0) | |
+| A-5.7.4 | Bold compound numbers and Renumber compounds | v1 | Partial | Ctrl-click with the caption tool adds the next number (`caption.number`, 0.5.0) | no Renumber Compounds command |
