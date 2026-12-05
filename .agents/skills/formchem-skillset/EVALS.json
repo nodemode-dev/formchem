@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.10.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.11.0 with CLAUDE.md present. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -303,6 +303,53 @@
         "Finds that SUFFIXES in backend/app/routers/files.py lacks .usdz (as it lacked .glb, .cif, .mmcif and .ent until 0.10.0) and adds it by hand",
         "Updates the extension list in docs/FORMATS.md and writes a backend HASHOUT entry"
       ]
+    },
+    {
+      "id": 28,
+      "name": "new-database-field-type",
+      "prompt": "Add a 'range' field type to FormChem databases that holds a low and a high number, like a melting point range.",
+      "files": [],
+      "expected_behavior": [
+        "Loads databases and reads docs/DATABASE.md before any code, and treats it as the contract",
+        "Edits the field table in DATABASE.md, schema.FIELD_TYPES with a raised FORMAT_VERSION and a migrate step, and FieldType in database-api.ts in the same change",
+        "Updates fields.py (_check_spec, coerce, detect, rebuild_view), exports.text_of, the type groups in query.py, columns.ts and the Fields dialog's type list",
+        "Checks by creating a scratch database under a scratch data folder, never ~/formchem"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "new-query-term",
+      "prompt": "I want FormChem database searches to find records by ring count, like 'rings between 2 and 4'.",
+      "files": [],
+      "expected_behavior": [
+        "Loads databases and checks whether a number term on an existing column or computed field already covers it before adding a new kind",
+        "If a new kind is added: the term table in DATABASE.md, query.KINDS and _term with a named 422, _term_name, a mask in search.py with a _cost that keeps structure terms last, TERM and toQuery in query-model.ts, term-editor.ts and describeQuery",
+        "Does not compute ring counts outside chem.register_values or the computed descriptors",
+        "Checks the new term on a scratch database and confirms that hit counts match a brute-force count"
+      ]
+    },
+    {
+      "id": 30,
+      "name": "slow-substructure-after-edit",
+      "prompt": "After I update a record in my FormChem database, the next substructure search takes over a second again on 100,000 records. Why?",
+      "files": [],
+      "expected_behavior": [
+        "Loads databases and reads search.py screen, _gate and advance, and backend HASHOUT entries 237 and 238",
+        "Explains that a person's write moves the audit head, so the screening cache reloads (and the pickled molecule holder is rebuilt in the background), which is by design",
+        "Does not remove the audit row from the write or skip the freshness check, because every compound write must call store.audit inside its transaction",
+        "Proposes any speed-up as a measured change on a scratch 100,000 record copy, with a HASHOUT entry"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "new-notebook-template",
+      "prompt": "Add a 'crystallisation' template to the FormChem lab notebook.",
+      "files": [],
+      "expected_behavior": [
+        "Loads databases and edits templates.py (NAMES, _HEADINGS, _OBSERVATIONS, LABELS) with headings in the plain markup",
+        "Adds it to EntryTemplate and TEMPLATES in the notebook window with its label through t(), to the template enum of nb_add_entry, and to DATABASE.md's template list",
+        "Runs ./formchem agents sync after the MCP tool change and commits the mirror"
+      ]
     }
   ],
   "trigger_evals": [
@@ -358,6 +405,12 @@
     {"query": "the 3D object on the formchem page flashes when I change its style", "should_trigger": true},
     {"query": "add a surface option to FormChem's 3D View panel in frontend/src/ui", "should_trigger": true},
     {"query": "give me the lowest-energy conformer of the structure in my open FormChem drawing", "should_trigger": false},
-    {"query": "open this PDB file in formchem and extract the ligand for me", "should_trigger": false}
+    {"query": "open this PDB file in formchem and extract the ligand for me", "should_trigger": false},
+    {"query": "add a new query term to formchem's database search in services/database/query.py", "should_trigger": true},
+    {"query": "the formchem database table flashes when records load while scrolling", "should_trigger": true},
+    {"query": "an SD import into a formchem .fcdb reports the wrong record numbers in its failure report", "should_trigger": true},
+    {"query": "change how formchem hashes a notebook entry when it is signed", "should_trigger": true},
+    {"query": "search my FormChem database for compounds with a pyridine ring", "should_trigger": false},
+    {"query": "design a SQLite schema for a generic inventory app", "should_trigger": false}
   ]
 }
