@@ -89,3 +89,40 @@ async def update_hitlist(db: str, hid: int, body: dict = Body(...)) -> dict:
 @router.delete(f"{BASE}/hitlists/{{hid}}", dependencies=GUARD)
 async def delete_hitlist(db: str, hid: int) -> dict:
     return await _call(hitlists.delete, _db(db), hid)
+
+
+@router.get(f"{BASE}/queries", dependencies=GUARD)
+async def list_queries(db: str) -> list[dict]:
+    return await _call(saved.all_of, _db(db))
+
+
+@router.post(f"{BASE}/queries", dependencies=GUARD)
+async def save_query(db: str, body: dict = Body(...)) -> dict:
+    body = _object(body)
+    if not isinstance(body.get("query"), dict):
+        raise HTTPException(422, "query is required")
+    return await _call(saved.create, _db(db), body.get("name"), body.get("folder") or "", body["query"])
+
+
+@router.patch(f"{BASE}/queries/{{qid}}", dependencies=GUARD)
+async def update_query(db: str, qid: int, body: dict = Body(...)) -> dict:
+    body = _object(body)
+    if body.get("query") is not None and not isinstance(body.get("query"), dict):
+        raise HTTPException(422, "query must be a query object")
+    return await _call(saved.update, _db(db), qid, body.get("name"), body.get("folder"), body.get("query"))
+
+
+@router.delete(f"{BASE}/queries/{{qid}}", dependencies=GUARD)
+async def delete_query(db: str, qid: int) -> dict:
+    return await _call(saved.delete, _db(db), qid)
+
+
+@router.post(f"{BASE}/queries/{{qid}}/run", dependencies=GUARD)
+async def run_query(db: str, qid: int, body: dict | None = Body(None)) -> dict:
+    body = _object(body or {})
+    return await _call(saved.run, _db(db), qid, _int(body.get("within"), "within"))
+
+
+@router.get(f"{BASE}/plot", dependencies=GUARD)
+async def plot_points(db: str, x: str, y: str | None = None, hitlist: str | None = None) -> dict:
+    return await _call(plot.points, _db(db), x, y or None, _int(hitlist, "hitlist"))
