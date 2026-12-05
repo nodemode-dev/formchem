@@ -15,7 +15,7 @@ from app.services import model as docmodel
 from app.services import ops as opsmod
 from app.services.store import STORE, StoreError
 from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, export, ligand, measure, method_of,
-                                  minimise, molecule, readers, scan, stale, structure)
+                                  minimise, molecule, readers, scan, stale, structure, terms)
 
 router = APIRouter()
 UPLOAD_LIMIT = 50 * 1024 * 1024
@@ -226,6 +226,13 @@ def measure_3d(doc_id: str, object: str, atoms: str, conformer: str | None = Non
         return measure.measure(molecule.find_conformer(frag, conformer), _ids(atoms))
     except ThreeDError as exc:
         raise _failed(exc)
+
+
+@router.get("/api/documents/{doc_id}/3d/energy")
+async def energy_3d(doc_id: str, object: str, conformer: str | None = None, method: str | None = None) -> dict:
+    _, doc = _snapshot(doc_id)
+    frag = _fragment(doc, object)
+    return await _run(terms.conformer_terms, frag, molecule.expansions_of(doc), conformer, _method({"method": method}))
 
 
 @router.get("/api/documents/{doc_id}/3d/charges")
