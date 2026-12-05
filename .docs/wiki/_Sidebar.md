@@ -1,6 +1,7 @@
 **FormChem**
 
 - [Home](Home)
+- [Manual](Manual)
 - [Getting Started](Getting-Started)
 - [Drawing](Drawing)
 - [Grid and Page](Grid-and-Page)
@@ -26,10 +27,12 @@
 - [Project Format](Project-Format)
 - [Architecture](Architecture)
 - [Desktop](Desktop)
+- [Troubleshooting](Troubleshooting)
 - [Development](Development)
 - [Releasing](Releasing)
 
 **Documents**
 
 - [README](https://github.com/nodemode-dev/formchem/blob/main/README.md)
+- [Manual](https://github.com/nodemode-dev/formchem/blob/main/docs/MANUAL.md)
 - [Notices](https://github.com/nodemode-dev/formchem/blob/main/NOTICE.md)
