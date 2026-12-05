@@ -849,8 +849,7 @@ def read_bytes(data: bytes, fmt: str | None = None, bond_length: float = DEFAULT
         res = ParseResult("cdx")
         _read_indigo(data, False, "cdx", res, _Row(bond_length, origin))
         return res
-    text = data.decode("utf-16") if data[:2] in (b"\xff\xfe", b"\xfe\xff") else _decode(data)
-    return read_text(text, fmt, bond_length, origin, max_records)
+    return read_text(_decode(data), fmt, bond_length, origin, max_records)
 
 
 def parse_text(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BOND_LENGTH) -> list[dict]:
@@ -870,15 +869,40 @@ def read_file(path: str | Path, bond_length: float = DEFAULT_BOND_LENGTH, origin
         _read_indigo(str(p), True, "cdxml", res, _Row(bond_length, origin))
         return res
     raw = p.read_bytes()
-    text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else _decode(raw)
-    return read_text(text, kind, bond_length, origin, max_records)
+    return read_text(_decode(raw), kind, bond_length, origin, max_records)
+
+
+def _utf16_guess(raw: bytes) -> str | None:
+    sample = raw[:4096]
+    if len(sample) < 4:
+        return None
+    even, odd = sample[0::2], sample[1::2]
+    if odd.count(0) > 0.6 * len(odd) and even.count(0) < 0.1 * len(even):
+        return "utf-16-le"
+    if even.count(0) > 0.6 * len(even) and odd.count(0) < 0.1 * len(odd):
+        return "utf-16-be"
+    return None
 
 
 def _decode(raw: bytes) -> str:
+    if raw[:4] in (b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff"):
+        return raw.decode("utf-32")
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16")
+    guess = _utf16_guess(raw)
+    if guess:
+        try:
+            return raw.decode(guess)
+        except UnicodeDecodeError:
+            pass
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
+        pass
+    try:
+        return raw.decode("cp1252")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
 
 
 def parse_file(path: str | Path) -> list[dict]:
