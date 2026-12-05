@@ -83,6 +83,23 @@ async def save_structure(item_id: str, body: dict = Body(...)) -> dict:
         raise _failed(exc) from None
 
 
+@router.get("/api/files/watch", dependencies=GUARD)
+async def watched_files() -> dict:
+    file_watch.ensure_started()
+    return {"pending": file_watch.pending(), "poll_seconds": file_watch.POLL_SECONDS}
+
+
+@router.post("/api/files/watch/{doc_id}/{choice}", dependencies=GUARD)
+async def resolve_file_change(doc_id: str, choice: str) -> dict:
+    file_watch.ensure_started()
+    if choice not in ("reload", "keep"):
+        raise HTTPException(404, "Choose reload or keep.")
+    try:
+        return await (file_watch.reload(doc_id) if choice == "reload" else file_watch.keep(doc_id))
+    except file_watch.WatchError as exc:
+        raise _failed(exc) from None
+
+
 @router.get("/api/structures/{item_id}/picture.{ext}")
 async def structure_picture(item_id: str, ext: str) -> Response:
     if ext not in ("svg", "png"):
