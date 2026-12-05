@@ -119,9 +119,8 @@ export function databaseCommandDefs(d: DatabaseCommandDeps): CommandDef[] {
   const open = (info: Info | null): void => { if (info) { d.leaveHome(); ws.open(info); } };
   const current = (): boolean => !!ws.current();
   const writable = (): boolean => !!ws.current() && !ws.current()!.readonly;
-  const view = (id: string, label: string, icon: string): CommandDef => ({
-    id: `db-view-${id}`, label: () => t(label), group: 'Database', icon,
-    description: `Shows the open database as a ${id} in the database workspace.`,
+  const view = (id: string, label: string, icon: string, description: string): CommandDef => ({
+    id: `db-view-${id}`, label: () => t(label), group: 'Database', icon, description,
     when: 'Open a database first', enabled: current, checked: () => ws.visible() && ws.view() === id,
     run: () => { d.leaveHome(); ws.show(); ws.setView(id); },
   });
@@ -171,9 +170,9 @@ export function databaseCommandDefs(d: DatabaseCommandDeps): CommandDef[] {
       checked: () => ws.visible(),
       run: () => { if (ws.visible()) ws.hide(); else { d.leaveHome(); ws.show(); } },
     },
-    view('table', 'Table View', 'table'),
-    view('gallery', 'Gallery View', 'sorter'),
-    view('form', 'Form View', 'layout'),
+    view('table', 'Table View', 'table', 'Shows the open database as a table in the database workspace.'),
+    view('gallery', 'Gallery View', 'sorter', 'Shows the open database as a gallery in the database workspace.'),
+    view('form', 'Form View', 'layout', 'Shows the open database as a form in the database workspace.'),
   ];
 }
 
