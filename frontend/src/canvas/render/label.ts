@@ -32,12 +32,31 @@ export function chargeText(charge: number): string {
 
 export type Side = 'right' | 'left' | 'above' | 'below';
 
-export function labelSide(atom: Atom, nbrs: readonly Neighbour[], bondLength: number): Side {
+function verticalSide(atom: Atom, nbrs: readonly Neighbour[], bondLength: number, h: number): Side | null {
+  if (!nbrs.length || h < 1) return null;
+  const tol = 0.1 * bondLength;
+  const fromAbove = nbrs.some((n) => n.atom.y < atom.y - tol && Math.abs(n.atom.x - atom.x) <= tol);
+  const fromBelow = nbrs.some((n) => n.atom.y > atom.y + tol && Math.abs(n.atom.x - atom.x) <= tol);
+  if (nbrs.every((n) => Math.abs(n.atom.x - atom.x) <= tol)) {
+    if (h < 2 || fromAbove === fromBelow) return null;
+    return fromAbove ? 'below' : 'above';
+  }
+  const leftAndRight = nbrs.some((n) => n.atom.x < atom.x - tol) && nbrs.some((n) => n.atom.x > atom.x + tol);
+  if (!leftAndRight) return null;
+  if (fromAbove && fromBelow) return null;
+  return fromBelow ? 'above' : 'below';
+}
+
+export function labelSide(atom: Atom, nbrs: readonly Neighbour[], bondLength: number, vertical = false, h = 0): Side {
   const forced = atom.label_side ?? 'auto';
   if (forced === 'left') return 'left';
   if (forced === 'above' || forced === 'below') return forced;
   if (forced === 'right' || forced === 'centre') return 'right';
   if (!nbrs.length) return HYDRIDE_FIRST.has(atom.element) && !atom.label ? 'left' : 'right';
+  if (vertical && !atom.label) {
+    const v = verticalSide(atom, nbrs, bondLength, h);
+    if (v) return v;
+  }
   return nbrs.every((n) => n.atom.x > atom.x + 0.1 * bondLength) ? 'left' : 'right';
 }
 
@@ -48,15 +67,19 @@ function collinear(atom: Atom, nbrs: readonly Neighbour[]): boolean {
   return a[0] * b[0] + a[1] * b[1] < -Math.cos((10 * Math.PI) / 180);
 }
 
-export type CarbonDisplay = 'hidden' | 'symbol' | 'methane' | 'ch3' | 'me';
+export type CarbonDisplay = 'hidden' | 'symbol' | 'methane' | 'ch3' | 'me' | 'dot';
 
 export type ShownStyle = Style & { all_carbons?: boolean };
+
+export const ALLENE_DOT = '•';
+const DOT_MID = 0.26;
+const DOT_RADIUS = 0.16;
 
 export function carbonDisplay(atom: Atom, nbrs: readonly Neighbour[], style: ShownStyle, h: number): CarbonDisplay {
   if (!nbrs.length) return 'methane';
   if (atom.show_carbon === 'always' || atom.isotope !== undefined || (atom.radical ?? 'none') !== 'none' || atom.query) return 'symbol';
   if (style.all_carbons) return 'symbol';
-  if (collinear(atom, nbrs)) return 'symbol';
+  if (collinear(atom, nbrs)) return style.allene_dot && !atom.charge && nbrs.every((n) => n.atom.element === 'C') ? 'dot' : 'symbol';
   if (nbrs.length === 1 && h === 3 && !atom.charge && style.terminal_carbon !== 'line') return style.terminal_carbon;
   return 'hidden';
 }
@@ -132,7 +155,7 @@ function build(tokens: Token[], attachToken: number, isotope: string, charge: st
 }
 
 export function labelModel(atom: Atom, nbrs: readonly Neighbour[], style: Style, h: number, bondLength: number): LabelModel | null {
-  const side = labelSide(atom, nbrs, bondLength);
+  const side = labelSide(atom, nbrs, bondLength, !!style.vertical_labels, atom.element === 'C' ? 0 : h);
   const charge = chargeText(atom.charge ?? 0);
   if (atom.label) {
     const parts = splitLabel(atom.label);
@@ -151,6 +174,7 @@ export function labelModel(atom: Atom, nbrs: readonly Neighbour[], style: Style,
     const mode = carbonDisplay(atom, nbrs, style, h);
     if (mode === 'hidden') return null;
     if (mode === 'me') return build([{ text: 'Me', count: '', element: false }], 0, '', charge, 'right');
+    if (mode === 'dot') return build([{ text: ALLENE_DOT, count: '', element: false }], 0, '', '', 'right');
     if (mode === 'methane' || mode === 'ch3') showH = h;
   } else if (atom.element !== 'H' && atom.element !== '*' && atom.element !== 'R#') {
     if (style.show_hetero_h || atom.hydrogens !== undefined) showH = h;
@@ -205,6 +229,12 @@ export function placeLabel(model: LabelModel, atom: Atom, style: Style): PlacedL
     else {
       px = sx;
       sx += w;
+    }
+    if (p.text === ALLENE_DOT) {
+      const r = DOT_RADIUS * size;
+      placed.push({ text: p.text, x: atom.x - w / 2, y: atom.y + DOT_MID * size, size: pieceSize, w, kind: p.kind });
+      boxes.push({ x: atom.x - r, y: atom.y - r, w: 2 * r, h: 2 * r });
+      return;
     }
     const base = baseline + p.line * lineGap + (p.kind === 'sub' ? size * SUB_SHIFT : p.kind === 'sup' ? -size * SUP_SHIFT : 0);
     placed.push({ text: p.text, x: px, y: base, size: pieceSize, w, kind: p.kind });
