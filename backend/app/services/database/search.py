@@ -1,0 +1,156 @@
+import threading
+from dataclasses import dataclass, field
+
+import numpy as np
+import rdkit
+from rdkit import Chem
+from rdkit.Chem import rdSubstructLibrary
+
+from app.services.database import chem
+from app.services.database.store import Database
+
+ENGINE = f"RDKit {rdkit.__version__}"
+FP_WORDS = chem.FP_BITS // 64
+BACKFILL_BATCH = 400
+
+_CACHES: dict[str, "Screen"] = {}
+_CACHES_LOCK = threading.Lock()
+
+
+@dataclass
+class Screen:
+    stamp: tuple
+    ids: np.ndarray
+    numbers: np.ndarray
+    batches: np.ndarray
+    sfp: np.ndarray
+    fp: np.ndarray
+    fp_bits: np.ndarray
+    smiles: list[str]
+    counts_raw: list[str]
+    order: np.ndarray
+    counts: list[dict] | None = None
+    library: object | None = None
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def __len__(self) -> int:
+        return int(self.ids.shape[0])
+
+    def mask_of(self, ids) -> np.ndarray:
+        mask = np.zeros(len(self), dtype=bool)
+        if ids is None:
+            return mask
+        wanted = np.fromiter(ids, dtype=np.int64)
+        if wanted.size == 0 or len(self) == 0:
+            return mask
+        pos = np.searchsorted(self.ids, wanted)
+        inside = pos < len(self)
+        pos, wanted = pos[inside], wanted[inside]
+        mask[pos[self.ids[pos] == wanted]] = True
+        return mask
+
+    def substructure_library(self):
+        if self.library is None:
+            holder = rdSubstructLibrary.CachedTrustedSmilesMolHolder()
+            for s in self.smiles:
+                holder.AddSmiles(s or "")
+            self.library = rdSubstructLibrary.SubstructLibrary(holder)
+        return self.library
+
+
+def _popcount(words: np.ndarray) -> np.ndarray:
+    return np.bitwise_count(words).sum(axis=-1, dtype=np.int64)
+
+
+def _words(raw: bytes | None) -> np.ndarray | None:
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) != chem.FP_BITS // 8:
+        return None
+    return np.frombuffer(bytes(raw), dtype="<u8")
+
+
+def _stamp(db: Database) -> tuple:
+    row = db.conn.execute("SELECT count(*), max(id), max(modified) FROM compounds").fetchone()
+    return tuple(row)
+
+
+def _backfill(db: Database, missing: list[tuple[int, str, str]]) -> dict[int, tuple[bytes, bytes]]:
+    out: dict[int, tuple[bytes, bytes]] = {}
+    for cid, smiles, molfile in missing:
+        try:
+            mol = chem.mol_from({"smiles": smiles} if smiles else {"molfile": molfile})
+        except chem.StructureError:
+            continue
+        plain = Chem.RemoveHs(mol)
+        out[cid] = (chem.to_bytes(chem.similarity_fp(plain)), chem.to_bytes(chem.screen_fp(plain)))
+    if db.readonly or not out:
+        return out
+    items = list(out.items())
+    for start in range(0, len(items), BACKFILL_BATCH):
+        with db.lock:
+            db.conn.execute("BEGIN IMMEDIATE")
+            try:
+                db.conn.executemany("UPDATE compounds SET fp = ?, sfp = ? WHERE id = ?", [(fp, sfp, cid) for cid, (fp, sfp) in items[start:start + BACKFILL_BATCH]])
+                db.conn.execute("COMMIT")
+            except Exception:
+                db.conn.execute("ROLLBACK")
+                raise
+    return out
+
+
+def _load(db: Database, stamp: tuple) -> Screen:
+    with db.lock:
+        rows = db.conn.execute("SELECT id, number, batch, smiles, counts, fp, sfp, molfile IS NULL FROM compounds ORDER BY id").fetchall()
+    n = len(rows)
+    ids = np.empty(n, dtype=np.int64)
+    numbers = np.empty(n, dtype=np.int64)
+    batches = np.empty(n, dtype=np.int64)
+    fp = np.zeros((n, FP_WORDS), dtype=np.uint64)
+    sfp = np.zeros((n, FP_WORDS), dtype=np.uint64)
+    smiles: list[str] = [""] * n
+    counts_raw: list[str] = [""] * n
+    missing: list[tuple[int, int]] = []
+    for i, r in enumerate(rows):
+        ids[i], numbers[i], batches[i] = r[0], r[1], r[2] or 1
+        smiles[i] = r[3] or ""
+        counts_raw[i] = r[4] or ""
+        a, b = _words(r[5]), _words(r[6])
+        if a is None or b is None:
+            missing.append((i, r[0]))
+            continue
+        fp[i] = a
+        sfp[i] = b
+    if missing:
+        with db.lock:
+            extra = {cid: db.conn.execute("SELECT molfile FROM compounds WHERE id = ?", (cid,)).fetchone()[0] for _, cid in missing}
+        filled = _backfill(db, [(cid, smiles[i], extra.get(cid) or "") for i, cid in missing])
+        for i, cid in missing:
+            if cid in filled:
+                fp[i] = _words(filled[cid][0])
+                sfp[i] = _words(filled[cid][1])
+            else:
+                sfp[i] = np.uint64(0xFFFFFFFFFFFFFFFF)
+    order = np.empty(n, dtype=np.int64)
+    order[np.lexsort((batches, numbers))] = np.arange(n)
+    return Screen(stamp, ids, numbers, batches, sfp, fp, _popcount(fp), smiles, counts_raw, order)
+
+
+def screen(db: Database) -> Screen:
+    with db.lock:
+        stamp = _stamp(db)
+    with _CACHES_LOCK:
+        found = _CACHES.get(db.handle)
+    if found is not None and found.stamp == stamp:
+        return found
+    fresh = _load(db, stamp)
+    from app.services.database import store
+    live = {d.handle for d in store.all_open()}
+    with _CACHES_LOCK:
+        for handle in [h for h in _CACHES if h not in live]:
+            del _CACHES[handle]
+        _CACHES[db.handle] = fresh
+    return fresh
+
+
+def forget(handle: str) -> None:
+    with _CACHES_LOCK:
+        _CACHES.pop(handle, None)
