@@ -4,7 +4,7 @@ from rdkit import Chem
 
 from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, convert, ids, layout, mass
 from app.services.helm import monomers
-from app.services.helm.assemble import assemble
+from app.services.helm.assemble import assemble as build_molecule
 from app.services.helm.parser import HelmError, parse
 from app.services.helm.writer import WriteError, write
 
@@ -42,7 +42,7 @@ def read(text: str, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[floa
     out: dict = {"ok": False, "helm": text, "method": method(), "warnings": [], "error": None}
     try:
         helm = parse(text)
-        asm = assemble(helm)
+        asm = build_molecule(helm)
     except HelmError as exc:
         out["error"] = exc.as_dict()
         return out
@@ -75,7 +75,7 @@ def from_mol(mol: Chem.Mol) -> dict:
         out["reason"] = str(exc)
         return out
     try:
-        back = assemble(parse(text)).mol
+        back = build_molecule(parse(text)).mol
     except HelmError as exc:
         out["reason"] = f"The HELM written could not be read back ({exc.text}), so it is not offered."
         return out
@@ -87,4 +87,4 @@ def from_mol(mol: Chem.Mol) -> dict:
     return out
 
 
-__all__ = ["HelmError", "WriteError", "VERSION", "READER", "method", "read", "from_mol", "molfile", "parse", "assemble", "write"]
+__all__ = ["HelmError", "WriteError", "VERSION", "READER", "method", "read", "from_mol", "molfile", "parse", "build_molecule", "write"]
