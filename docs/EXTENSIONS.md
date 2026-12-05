@@ -1,6 +1,13 @@
 # FormChem extensions
 
-FormChem is a host for the Form Extension Contract, API 1 (the `formai-package` extensions FormPortal installs and form.ext makes). This page is the FormChem part of that contract: what `document.read` returns, what `document.apply` and `app.run` accept, which events FormChem sends, and where extensions show up. The protocol itself (messages, permissions, consent, errors) is the contract's and is not repeated here.
+FormChem is a host for the Form Extension Contract, API 1 (the `formai-package` extensions FormPortal installs and form.ext makes). This page is the FormChem part of that contract as of FormChem 0.12.0: what `document.read` returns, what `document.apply` and `app.run` accept, which events FormChem sends, and where extensions show up. The protocol itself (messages, permissions, consent, errors) is the contract's and is not repeated here.
+
+| Part | Where |
+| --- | --- |
+| Resolver, manifest checks and safe file serving (kit, vendored unchanged) | `backend/app/services/formext_host.py` |
+| Routes under `/api/extensions` | `backend/app/routers/extensions.py` |
+| Host bridge (kit, vendored unchanged): sandboxed frames, JSON-RPC, permissions, consent, timeouts | `frontend/src/extensions/host-bridge.ts` |
+| FormChem's side: the handlers below, the Extensions menu, panel and commands | `frontend/src/extensions/host.ts` (`mountExtensions`) |
 
 - Product id: `formchem`
 - API: `"1"` (`host.hello` answers `{ product: "formchem", app: "formchem", appVersion, api: "1", ... }`)
@@ -10,7 +17,7 @@ A manifest for FormChem says `"product": "formchem"` and `"api": "1"`, and shoul
 
 ## The document
 
-From 0.3.0 the document an extension reads and changes is the drawing that is active in the window, in the shape [FORMAT.md](FORMAT.md) defines for `document.json`: pages, the `objects` map (fragments with their `atoms` and `bonds` maps, text, arrows and the other kinds), styles and metadata, all addressed by id. What the engine computes (SMILES, InChI, formula, masses, implicit hydrogens, valence errors) is the derived cache FORMAT.md describes, never part of the document.
+The document an extension reads and changes is the drawing that is active in the window (databases and notebook entries are not reachable through `document.read`; agents reach them through the MCP database tools), in the shape [FORMAT.md](FORMAT.md) defines for `document.json`: pages, the `objects` map (fragments with their `atoms` and `bonds` maps, text, arrows and the other kinds), styles and metadata, all addressed by id. What the engine computes (SMILES, InChI, formula, masses, implicit hydrogens, valence errors) is the derived cache FORMAT.md describes, never part of the document.
 
 ## document.read
 
@@ -22,7 +29,7 @@ From 0.3.0 the document an extension reads and changes is the drawing that is ac
 ```
 
 - `id`, `title`, `rev` (the engine revision the window has reached), `dirty` and `path` (null until saved) describe the drawing.
-- `page` is the id of the page extensions work on (the first page in 0.3.0).
+- `page` is the id of the page extensions work on: always the drawing's first page.
 - `writable` is `true` and `mode` is `edit` while a drawing is open.
 
 `what` (default `"all"`) chooses the rest:
@@ -31,7 +38,7 @@ From 0.3.0 the document an extension reads and changes is the drawing that is ac
 | --- | --- |
 | `all` | `document`: the whole document.json, and `derived` when the engine's derived cache matches `rev` |
 | `page` | `pages` (the one page), `objects` (the objects on it, group children included) and `derived` for its fragments |
-| `selection` | `selection: { objects: [], atoms: [], bonds: [] }` (empty until the drawing canvas arrives in 0.4.0) |
+| `selection` | `selection: { objects: [], atoms: [], bonds: [] }`, which in 0.12.0 is still always empty: the canvas selection is not handed to extensions yet |
 | `json` | `json`: document.json as text |
 
 Any other `what` answers -32602. With no drawing open the answer is `{ "product": "formchem", "page": null, "writable": false, "mode": "view", "what": ... }`, so check `writable` and `page` before offering to change anything.
@@ -49,31 +56,50 @@ Any other `what` answers -32602. With no drawing open the answer is `{ "product"
 
 The answer is `{ applied, results: [{ tx, ops }] }` with the transaction id. Paths may name list items by `{ "id": ... }` and may leave out what the engine fills in for undo (`old`, `index`, `from`). A list that is not of this shape answers -32602; a change the drawing refuses (the FORMAT.md validation rules: a bond to a missing atom, a reused id, a protected root key) answers -32004 with the first reason, and nothing changes. With no drawing open the call answers -32004 ("the document is not writable").
 
-`app.run { command, args }` runs one command of the window's command registry and answers with its result (the command's own sentence, or `"done"`). A command that changes something is one undo step labelled with the extension's name, so Edit > Undo takes it back at once.
+`app.run { command, args }` runs one command of the window's command registry and answers with its result (the command's own sentence, or `"done"`). A command that changes the drawing makes the same undo step it makes from the menu, so Edit > Undo takes it back at once. (The host can label that step with the extension's name through the `step` wiring of `mountExtensions`; 0.12.0's window does not pass it, so the step keeps the command's own label.)
 
 `app.commands {}` lists everything `app.run` accepts: `[{ id, title, group, mutates, description?, args? }]`, where `args` is the command's parameters in JSON Schema style (`type`, `required`, `enum`, `min`, `max`, `description`). It is FormChem's own command catalogue, the same one the command palette, `./formchem cli list` and the MCP tool `list_commands` show.
 
-A command acts on the window exactly as the person's click would. FormChem refuses (-32004) a command it does not have, one that is not available right now (disabled, or one of the commands that arrive in a later release), one marked risky (it cannot be undone), and the extension commands themselves (`ext:<id>:<command>`, `ext-panel`, `ext-reload`, `ext-manage`). Arguments that do not match the command's parameters answer -32602.
+A command acts on the window exactly as the person's click would. FormChem refuses (-32004) a command it does not have, one that is not available right now (disabled, for example a structure command with nothing selected), one marked risky (it cannot be undone; none is in 0.12.0), and the extension commands themselves (`ext:<id>:<command>`, `ext-panel`, `ext-reload`, `ext-manage`). Arguments that do not match the command's parameters answer -32602: an unknown name, a missing required value, the wrong type, a value outside `enum`, `min` or `max`.
 
-Commands that work in 0.3.0 (besides the window ones such as New Drawing, Open, Save and Close Drawing, which act as the menu items do):
+In 0.12.0 the catalogue holds 312 commands, 106 of which change the drawing. Most commands run without arguments, as the menu item does (a command that needs a value then opens its dialog); `grid-type`, `grid-spacing`, `set-stereo-group` and `open-live-structure` require theirs. These take arguments:
 
 | Command | Args | What it does |
 | --- | --- | --- |
-| `undo` | | undoes the last change to the drawing |
-| `redo` | | redoes it |
-| `insert-smiles` | | asks for a SMILES string and adds the structure to the middle of the first page |
-| `toggle-analysis` | | shows or hides the Analysis panel |
-| `show-grid` | `on` | shows or hides the drawing grid (toggles without `on`) |
-| `snap-to-grid` | `on` | turns snapping to grid points on or off (toggles without `on`); built from 0.7.0 |
-| `grid-type` | `type`, `scope` | sets the grid type: `lines`, `dots`, `crosses`, `isometric`, `isometric-dots`, `hex` or `hex-dots`, for the drawing (one undo step) or, with `scope` `default`, for new drawings; built from 0.7.0 |
-| `grid-spacing` | `value`, `unit`, `scope` | sets the distance between grid points: a number in `unit` (`pt`, `mm`, `cm`, `in`; default the drawing units) or `"bond"` for the bond length; built from 0.7.0 |
-| `grid-settings` | `type`, `spacing`, `unit`, `major`, `strength`, `scope` | applies any of these at once; without arguments it opens the Grid Settings dialog; built from 0.7.0 |
-| `command-palette` | | opens Find a Command |
-| `view-terminal` | | shows or hides the terminal dock |
-| `new-terminal` | | opens another terminal tab |
-| `agent-chat` | | opens the agent chat |
-| `shortcuts` | | shows the keyboard shortcuts |
-| `help` | | opens Help |
+| `insert-smiles` | `smiles` | adds the structure to the middle of the view |
+| `insert-name` | `name` | adds the structure a name reads to (FormChem's own offline reader) |
+| `insert-helm` | `helm` | adds a peptide or nucleic acid from HELM |
+| `insert-template` | `id` | adds a template from the library of 206 |
+| `import` | `path` | adds a chemistry file's contents to the open drawing |
+| `open-recent` | `path` | opens a drawing |
+| `show-grid`, `snap-to-grid`, `dark-page` | `on` | shows, hides or toggles (without `on`) |
+| `grid-type` | `type`, `scope` | `lines`, `dots`, `crosses`, `isometric`, `isometric-dots`, `hex` or `hex-dots`, for the drawing or (`scope` `default`) for new drawings |
+| `grid-spacing` | `value`, `unit`, `scope` | a number in `pt`, `mm`, `cm` or `in`, or `"bond"` for the bond length |
+| `grid-settings` | `type`, `spacing`, `unit`, `major`, `strength`, `scope` | any of these at once |
+| `scale-selection` | `percent`, `bond_length`, `labels` | makes the selection larger or smaller on the sheet |
+| `standardise` | `steps` | the Standardise steps, as `./formchem convert --steps` lists them |
+| `set-reaction-roles` | `role`, `objects` | sets the role (`reactant`, `product`, `agent`, `condition` or `none`) of the objects, by default the selection |
+| `set-stereo-group`, `set-query-bond` | `kind`, `n`; `query` | enhanced stereo groups and query bonds on the selection |
+| `copy-name` | `kind` | copies the name of the selected structure |
+| `predict-nmr-1h`, `predict-nmr-13c` | `object`, `frequency` | places a predicted spectrum beside the structure |
+| `open-spectrum` | `path` | opens a JCAMP-DX file as a spectrum object |
+| `edit-spectrum`, `nmr-refresh` | `object` | opens the Spectrum editor; refreshes a predicted spectrum |
+| `pick-peaks`, `integrate` | `object`, `from`, `to`, and `threshold`, `replace` or `value` | peak picking and integrals on a spectrum |
+| `link-peak-to-atoms`, `unlink` | `object`, `peak`, `fragment`, `atoms` | links between peaks and atoms |
+| `spectrum-y-mode` | `object`, `mode` | transmittance or absorbance |
+| `export-spectrum` | `object`, `format`, `original`, `path` | writes a spectrum file |
+| `conformers` | `n`, `window`, `method` | a conformer search on the selected structure |
+| `measure-3d` | `atoms` | a distance, angle or dihedral in the 3D View |
+| `extract-ligand` | `ligand` | turns a ligand of a protein into a structure |
+| `export-3d-file`, `export-3d-png` | `format`, `all`; `transparent` | 3D exports |
+| `xtb-optimise` | `method`, `single_point`, `charge`, `uhf`, `solvent`, `level`, `limit` | xtb, when it is installed |
+| `crest-conformers` | `method`, `charge`, `uhf`, `solvent`, `ewin`, `keep`, `limit` | CREST, when it is installed |
+| `structure-library` | `tab` | opens the Structure Library on a tab |
+| `library-save-template` | `name` | saves the selection as a template in the library |
+| `open-live-structure` | `id`, `from` | opens a live structure for editing |
+| `db-search` | `text` | searches the open database |
+| `db-import` | `path` | imports records into the open database |
+| `nb-export-entry` | `format` | exports the open notebook entry |
 
 `app.commands` gives the exact list and parameters for the running version.
 
