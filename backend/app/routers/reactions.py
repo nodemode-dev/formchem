@@ -7,7 +7,9 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from app.core import files, window_key
 from app.services import ops as opsmod
-from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, balance, mapping, reactions, rxnio, scheme, stoich
+from app.routers.analysis import source as fragment_source
+from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, balance, io, mapping, reactions, rxnio, scheme, stoich
+from app.services.spectra import ir_bands
 from app.services.store import STORE
 
 router = APIRouter()
@@ -254,6 +256,30 @@ def _point(value: object) -> tuple[float, float] | None:
     if isinstance(value, list) and len(value) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value):
         return (float(value[0]), float(value[1]))
     return None
+
+
+@router.get("/api/chem/densities")
+def densities() -> dict:
+    table = stoich.density_table()
+    return {"version": table["version"], "source": table["source"], "units": table["units"], "by_inchikey": table["by_key"]}
+
+
+@router.post("/api/chem/ir-bands")
+async def ir_band_list(body: dict = Body(default={})) -> dict:
+    smiles = body.get("smiles")
+    if isinstance(smiles, str) and smiles.strip():
+        try:
+            parsed = io.read_text(smiles.strip(), "smiles", DEFAULT_BOND_LENGTH, (0.0, 0.0))
+        except ValueError as exc:
+            raise HTTPException(422, f"smiles: {exc}")
+        frags = [f for f in parsed.fragments if f.get("atoms")]
+        if not frags:
+            raise HTTPException(422, "smiles holds no structure")
+        frag, expansions = frags[0], None
+    else:
+        src = fragment_source(body, single=True)
+        frag, expansions = src.one, src.expansions
+    return await asyncio.to_thread(ir_bands.predict, frag, expansions)
 
 
 @router.post("/api/chem/reactions/import")
