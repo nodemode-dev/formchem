@@ -1,6 +1,15 @@
+import { objectBounds, type Box } from '../canvas/hit';
+import { EMPTY_SELECTION, makeSelection, pageObjects } from '../canvas/selection';
+import { Draft } from '../canvas/tools/draft';
+import { translateSelection } from '../canvas/tools/transform';
+import { selectionKey } from '../canvas/types';
 import type { EngineDocumentClient } from '../engine/client';
-import { fragmentBounds, isFragment, pageSizeFor, resolveStyle, type Fragment, type Id, type Point, type StyleOverride } from '../engine/model';
-import type { Op } from '../engine/ops';
+import {
+  fragmentBounds, isFragment, newId, pageSizeFor, resolveStyle,
+  type FormChemDocument, type Fragment, type Id, type Page, type PageSize, type Point, type StyleOverride,
+} from '../engine/model';
+import { applyOps, pagePath, type Op } from '../engine/ops';
+import { extractClip, pastePlan } from './clip-data';
 import { session } from '../engine/session';
 import { t } from '../i18n';
 import { post, upload } from '../io/api';
@@ -54,6 +63,127 @@ async function dialogOpen(): Promise<string | null> {
 async function dialogSave(defaultPath: string): Promise<string | null> {
   const { invoke } = await tauriCore();
   return invoke<string | null>('plugin:dialog|save', { options: { defaultPath, filters: [{ name: t('FormChem drawing'), extensions: ['fchem'] }] } });
+}
+
+export const POSTER_MAX_PT = 5000;
+export const POSTER_MAX_TILES = 20;
+export const PAGE_MIN_PT = 36;
+
+export interface PageSetup {
+  size?: PageSize;
+  margins?: number;
+  header?: string;
+  footer?: string;
+  name?: string;
+}
+
+export interface PageEdit { label: string; ops: Op[]; page: Id }
+
+const clampSide = (v: number): number => Math.min(POSTER_MAX_PT, Math.max(PAGE_MIN_PT, Math.round(v * 100) / 100));
+
+export function pageIndex(doc: FormChemDocument, pid: Id): number {
+  return doc.pages.findIndex((p) => p.id === pid);
+}
+
+export function addPageEdit(doc: FormChemDocument, after: Id | null): PageEdit {
+  const at = after ? pageIndex(doc, after) : -1;
+  const like = doc.pages[at] ?? doc.pages[doc.pages.length - 1];
+  const page: Page = { id: newId('p'), size: like ? structuredClone(like.size) : pageSizeFor(), margins: like?.margins ?? 36, order: [] };
+  if (like?.header) page.header = like.header;
+  if (like?.footer) page.footer = like.footer;
+  const index = at < 0 ? doc.pages.length : at + 1;
+  return { label: t('New Page'), ops: [{ op: 'ins', path: ['pages'], index, value: page }], page: page.id };
+}
+
+export function duplicatePageEdit(doc: FormChemDocument, pid: Id): PageEdit | null {
+  const at = pageIndex(doc, pid);
+  const src = doc.pages[at];
+  if (!src) return null;
+  const page: Page = { ...structuredClone(src), id: newId('p'), order: [] };
+  delete page.reactions;
+  const ins: Op = { op: 'ins', path: ['pages'], index: at + 1, value: page };
+  const ops: Op[] = [ins];
+  const clip = src.order.length ? extractClip(doc, src, EMPTY_SELECTION) : null;
+  if (clip) {
+    const target = applyOps(doc, [ins]).doc;
+    const plan = pastePlan(target, page.id, clip, { at: null, keepStyle: false });
+    if (plan) ops.push(...plan.ops);
+  }
+  return { label: t('Duplicate Page'), ops, page: page.id };
+}
+
+export function deletePageEdit(doc: FormChemDocument, pid: Id): PageEdit | null {
+  const at = pageIndex(doc, pid);
+  const page = doc.pages[at];
+  if (!page || doc.pages.length < 2) return null;
+  const ops: Op[] = [{ op: 'del', path: ['pages'], id: pid }];
+  for (const id of pageObjects(doc, page)) ops.push({ op: 'set', path: ['objects', id] });
+  const next = doc.pages[at + 1] ?? doc.pages[at - 1];
+  return { label: t('Delete Page'), ops, page: next.id };
+}
+
+export function movePageEdit(doc: FormChemDocument, pid: Id, to: number): PageEdit | null {
+  const from = pageIndex(doc, pid);
+  const dest = Math.max(0, Math.min(doc.pages.length - 1, Math.round(to)));
+  if (from < 0 || from === dest) return null;
+  return { label: t('Move Page'), ops: [{ op: 'move', path: ['pages'], id: pid, to: dest }], page: pid };
+}
+
+export function pageSetupEdit(doc: FormChemDocument, pids: Id[], setup: PageSetup): PageEdit | null {
+  const ops: Op[] = [];
+  const size: PageSize | undefined = setup.size === undefined ? undefined : setup.size === 'auto' ? 'auto' : { w: clampSide(setup.size.w), h: clampSide(setup.size.h) };
+  for (const pid of pids) {
+    const page = doc.pages.find((p) => p.id === pid);
+    if (!page) continue;
+    if (size !== undefined && JSON.stringify(size) !== JSON.stringify(page.size)) ops.push({ op: 'set', path: pagePath(pid, 'size'), value: size });
+    if (setup.margins !== undefined && Number.isFinite(setup.margins) && setup.margins !== (page.margins ?? 36)) {
+      ops.push({ op: 'set', path: pagePath(pid, 'margins'), value: Math.max(0, Math.min(288, setup.margins)) });
+    }
+    for (const key of ['header', 'footer', 'name'] as const) {
+      const v = setup[key];
+      if (v === undefined || v === (page[key] ?? '')) continue;
+      ops.push({ op: 'set', path: pagePath(pid, key), value: v ? v : undefined });
+    }
+  }
+  return ops.length ? { label: t('Page Setup'), ops, page: pids[0] } : null;
+}
+
+export function pageContentBox(doc: FormChemDocument, page: Page, boxOf?: (id: Id) => Box | null): Box | null {
+  let box: Box | null = null;
+  for (const id of page.order) {
+    const o = doc.objects[id];
+    if (!o || o.hidden) continue;
+    const b = objectBounds(doc, id, boxOf);
+    if (!b) continue;
+    if (!box) { box = { ...b }; continue; }
+    const x1 = Math.max(box.x + box.w, b.x + b.w), y1 = Math.max(box.y + box.h, b.y + b.h);
+    box.x = Math.min(box.x, b.x);
+    box.y = Math.min(box.y, b.y);
+    box.w = x1 - box.x;
+    box.h = y1 - box.y;
+  }
+  return box;
+}
+
+export function fitPageEdit(doc: FormChemDocument, pid: Id, boxOf?: (id: Id) => Box | null): PageEdit | null {
+  const page = doc.pages.find((p) => p.id === pid);
+  if (!page) return null;
+  const box = pageContentBox(doc, page, boxOf);
+  if (!box) return null;
+  const m = page.margins ?? 36;
+  const dx = m - box.x, dy = m - box.y;
+  const d = new Draft(doc, pid);
+  if (Math.abs(dx) > 1e-3 || Math.abs(dy) > 1e-3) {
+    const atoms: string[] = [];
+    for (const id of page.order) {
+      const o = doc.objects[id];
+      if (isFragment(o)) for (const a of Object.keys(o.atoms)) atoms.push(selectionKey(id, a));
+    }
+    translateSelection(d, makeSelection(atoms, [], page.order), dx, dy);
+  }
+  const size = { w: Math.round((box.w + 2 * m) * 100) / 100, h: Math.round((box.h + 2 * m) * 100) / 100 };
+  d.push({ op: 'set', path: pagePath(pid, 'size'), value: size });
+  return { label: t('Fit Page to Drawing'), ops: d.ops, page: pid };
 }
 
 export class DocumentActions {
