@@ -2,8 +2,9 @@ import asyncio
 import copy
 from dataclasses import dataclass, field
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
+from app.core import window_key
 from app.routers.chem import MAX_TEXT, _bond_length, _expansions, _fragment, _num
 from app.services import ops as opsmod
 from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, isotopes, markush, props, query, search, standardise, stereo, superatom, v3000
@@ -109,7 +110,58 @@ def _each(src: Source, fn) -> dict:
 @router.get("/api/analysis/abbreviations")
 def abbreviations() -> dict:
     path = abbrev.user_path()
-    return {"abbreviations": abbrev.library(), "user_file": str(path) if path else None, "user_errors": abbrev.user_errors()}
+    return {"abbreviations": abbrev.library(), "user_file": str(path) if path else None, "user_errors": abbrev.user_errors(),
+            "categories": list(abbrev.USER_CATEGORIES), "method": abbrev.METHOD}
+
+
+@router.get("/api/analysis/abbreviations/preview")
+async def abbreviation_preview(label: str = "", smiles: str = "", bonds: int = 1) -> dict:
+    out = await run(abbrev.preview, label.strip(), smiles.strip(), max(1, min(2, bonds)))
+    if out is None:
+        raise HTTPException(404, f"{label or smiles} is not a library abbreviation or a condensed formula.")
+    return out
+
+
+@router.post("/api/analysis/abbreviations")
+async def define_abbreviation(body: dict, request: Request) -> dict:
+    window_key.require(request)
+    label = body.get("label")
+    if not isinstance(label, str) or not label.strip():
+        raise HTTPException(422, "label is required")
+    smiles = body.get("smiles")
+    if smiles is None:
+        src = source(body, single=True)
+        atoms = _atoms(body)
+        if not atoms:
+            raise HTTPException(422, "give smiles, or atoms (the selected group) with the fragment or doc and object")
+        smiles = await run(_selection_smiles, src, atoms)
+    if not isinstance(smiles, str) or len(smiles) > MAX_TEXT:
+        raise HTTPException(422, "smiles must be a SMILES text with * at the attachment point")
+    rev = body.get("reversed")
+    cat = body.get("category")
+    entry = await run(abbrev.save_user, label, smiles, rev if isinstance(rev, str) else None, cat if isinstance(cat, str) else None,
+                      body.get("prefer") is True, body.get("replace") is True)
+    return {"abbreviation": entry, "abbreviations": abbrev.library()}
+
+
+def _selection_smiles(src: Source, atoms: list[str]) -> str:
+    frag = src.one
+    sel = {a for a in atoms if a in (frag.get("atoms") or {})}
+    if not sel or len(sel) == len(frag.get("atoms") or {}):
+        raise ValueError("select the group's atoms, not the whole structure: the group needs one bond to the rest")
+    crossing = [b for b in (frag.get("bonds") or {}).values() if (b["a"] in sel) != (b["b"] in sel)]
+    if len(crossing) != 1:
+        raise ValueError(f"the selected group has {len(crossing)} bonds to the rest of the structure; Define Abbreviation needs exactly one")
+    return superatom.substituent_smiles(frag, sel, crossing, src.expansions)
+
+
+@router.delete("/api/analysis/abbreviations/{label}")
+async def delete_abbreviation(label: str, request: Request) -> dict:
+    window_key.require(request)
+    removed = await run(abbrev.remove_user, label)
+    if not removed:
+        raise HTTPException(404, f"{label} is not in your abbreviation library.")
+    return {"removed": label, "abbreviations": abbrev.library()}
 
 
 @router.post("/api/analysis/properties")
