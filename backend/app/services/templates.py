@@ -1,6 +1,7 @@
 import copy
 import json
 import math
+import re
 import sys
 import threading
 from dataclasses import dataclass, field
@@ -13,6 +14,7 @@ from app.services.model import ELEMENTS, new_id
 BUILTIN_DIR = Path(__file__).resolve().parents[1] / "data" / "templates"
 MAX_FILE_BYTES = 4 * 1024 * 1024
 ID_OK = set("abcdefghijklmnopqrstuvwxyz0123456789-_")
+INCHIKEY = re.compile(r"[A-Z]{14}-[A-Z]{10}-[A-Z]")
 _LOCK = threading.RLock()
 
 
@@ -27,6 +29,7 @@ class Template:
     objects: list[dict] | None = None
     order: list[str] = field(default_factory=list)
     error: str | None = None
+    inchikey: str | None = None
 
 
 @dataclass
@@ -119,7 +122,8 @@ def _read_file(path: Path, origin: str, cats: dict[str, dict], found: dict[str, 
             continue
         tags = [t for t in raw.get("tags", []) if isinstance(t, str)] if isinstance(raw.get("tags"), list) else []
         label = raw.get("name") if isinstance(raw.get("name"), str) and raw.get("name") else tid
-        found[tid] = Template(tid, label, cat, tags, src, origin)
+        key = raw.get("inchikey") if isinstance(raw.get("inchikey"), str) and INCHIKEY.fullmatch(raw["inchikey"]) else None
+        found[tid] = Template(tid, label, cat, tags, src, origin, inchikey=key)
         entry["count"] += 1
 
 
@@ -262,7 +266,10 @@ def _fresh(objects: list[dict], order: list[str]) -> tuple[list[dict], list[str]
 
 
 def _summary(t: Template) -> dict:
-    return {"id": t.id, "name": t.name, "category": t.category, "tags": t.tags, "origin": t.origin}
+    out = {"id": t.id, "name": t.name, "category": t.category, "tags": t.tags, "origin": t.origin}
+    if t.inchikey:
+        out["inchikey"] = t.inchikey
+    return out
 
 
 def listing(with_objects: bool = False) -> dict:
