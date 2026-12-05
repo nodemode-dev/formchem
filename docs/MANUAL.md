@@ -9,6 +9,9 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 - [Install and first launch](#install-and-first-launch)
 - [Home](#home)
 - [Drawing](#drawing)
+- [Reactions](#reactions)
+- [Stereochemistry and queries](#stereochemistry-and-queries)
+- [Analysis](#analysis)
 
 ## Install and first launch
 
@@ -106,3 +109,32 @@ The page is dark by default (View > Dark Page); exports, printing and copies alw
 ### Saving
 
 File > Save (`Mod+S`) writes a `.fchem` drawing; a new drawing asks for a name. Save As (`Shift+Mod+S`) and Save a Copy work as usual. While a drawing has unsaved changes the engine keeps a recovery copy in the `Autosave` folder every 60 seconds (Preferences > General), and every save is also kept in `Versions` (the last 20 per drawing); File > Open on a recovery copy brings the drawing back. The format is specified in [FORMAT.md](FORMAT.md).
+
+## Reactions
+
+Draw the reactants, a reaction arrow (`W`, or Reaction > Add Reaction Arrow) and the products, with plus signs (`P`) between structures and reagents or conditions above and below the arrow, as structures or text. Several arrows in a row make a multi-step scheme. Or paste a reaction: Reaction > Insert Reaction from Clipboard reads reaction SMILES, RXN and RD.
+
+- **Perceive Reactions** reads every arrow on the page into steps with reactants, products, reagents and conditions. Running it again changes nothing that did not move. When it reads a role wrongly, select the objects and use **Set Reaction Roles...**; roles you set by hand are kept.
+- **Map Atoms** numbers each reactant atom with the product atom it becomes and marks the bonds that break, form or change; Clear Atom Mapping removes them.
+- **Check Balance...** and **Balance Reaction** compare the atoms on both sides and suggest coefficients.
+- **Stoichiometry Panel** (Reaction or View) opens a grid under the page: type a mass, volume with density, concentration, equivalents or purity for each reactant, the scale in mmol and the isolated mass, and it works out the moles, the limiting reagent, the theoretical yield and the yield. Insert Stoichiometry Table puts it on the page as a table.
+- **Copy and export**: reaction SMILES, RXN (V2000 or V3000) and the other reaction forms are under Reaction's Copy and Export submenus.
+- **Annotations**: fifteen arrow kinds, including curved electron-pushing arrows anchored to atoms and bonds, plus brackets, shapes, tables, TLC plates, orbitals and captions ([Annotations](../.docs/wiki/Annotations.md)).
+
+The wiki's [Reactions](../.docs/wiki/Reactions.md) page covers each command, and [REACTIONS.md](REACTIONS.md) the engine side.
+
+## Stereochemistry and queries
+
+View > Show Stereochemistry labels stereocentres (R), (S), (r), (s) and double bonds (E), (Z) by the CIP rules. Structure > Assign Wedges redraws wedges the way the chemistry reads them. Enhanced stereo groups (abs, AND, OR) and the chiral flag are set from the Structure menu or an atom's right-click menu, and View > Show Enhanced Stereo Groups shows them under the labels.
+
+Abbreviations such as OMe, Boc or Ph (a library of 106) contract and expand without losing an atom (Structure > Expand Abbreviation and Contract Abbreviation...). Query structures use atom lists (Structure > Atom List...), generic atoms (A, Q, X, M), query bonds and R-groups (Define R-Group..., Enumerate R-Groups...), drawn as purple tags; Edit > Find Substructure... searches the page by selection or SMARTS. See the wiki's [Stereo and Queries](../.docs/wiki/Stereo-and-Queries.md) page and [ANALYSIS.md](ANALYSIS.md).
+
+## Analysis
+
+The Analysis panel (the Analysis button in the title bar, View > Analysis Panel or Analysis > Show Analysis) follows the selection, or the whole page when nothing is selected:
+
+- **Name**: the common and systematic names, each with how it was found ([Names](#names)).
+- **Properties**: formula, molecular weight, exact mass, m/z, elemental analysis, cLogP, tPSA, molar refractivity, H-bond donors and acceptors, rotatable bonds and the rule of five. Hover a row to read its method; every number names where it comes from.
+- **Isotope pattern**: the pattern as sticks, the monoisotopic mass and the m/z of [M+H]+, [M+Na]+ and [M-H]-.
+
+The panel's Copy buttons, and Analysis > Copy Analysis, put the values with their methods on the clipboard as text. Structure > Check Structure opens a panel of errors, warnings and notes with a code each; click a row to select its atoms, or Fix to repair wedges and abbreviations. Structure > Standardise... cleans salts, charges, functional groups and tautomers with a preview. The rows and methods are listed on the wiki's [Analysis](../.docs/wiki/Analysis.md) page.
