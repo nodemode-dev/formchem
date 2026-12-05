@@ -1,3 +1,4 @@
+import hashlib
 import io
 import time
 import zlib
@@ -135,12 +136,58 @@ def _content(drawing: Drawing, background: tuple | None) -> tuple[bytes, dict, d
     return "\n".join(ops).encode("latin-1"), states, fonts, images, warnings
 
 
-def _date() -> bytes:
-    return time.strftime("D:%Y%m%d%H%M%SZ", time.gmtime()).encode("ascii")
+def _date(at: time.struct_time | None = None) -> bytes:
+    return time.strftime("D:%Y%m%d%H%M%SZ", at or time.gmtime()).encode("ascii")
+
+
+def _xml(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _xmp(title: str, tool: str, at: time.struct_time) -> bytes:
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", at)
+    body = (f'<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+            '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+            '<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+            'xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/">'
+            '<pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>'
+            f'<dc:title><rdf:Alt><rdf:li xml:lang="x-default">{_xml(title)}</rdf:li></rdf:Alt></dc:title>'
+            f'<dc:format>application/pdf</dc:format><xmp:CreatorTool>{_xml(tool)}</xmp:CreatorTool>'
+            f'<xmp:CreateDate>{stamp}</xmp:CreateDate><xmp:ModifyDate>{stamp}</xmp:ModifyDate><pdf:Producer>{_xml(tool)}</pdf:Producer>'
+            '</rdf:Description></rdf:RDF></x:xmpmeta>\n' + " " * 64 + '\n<?xpacket end="w"?>')
+    return body.encode("utf-8")
+
+
+def _srgb() -> bytes:
+    from PIL import ImageCms
+    return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+
+
+def _widths(base: str) -> str:
+    from app.services.pictures import fonts as faces
+    for family in ("Arimo", "Tinos"):
+        for bold in (False, True):
+            for italic in (False, True):
+                if faces.pdf_base(family, bold, italic) == base:
+                    row = [round(faces.advance(family, bold, italic, bytes([c]).decode("cp1252", errors="replace"), 1000)) for c in range(32, 256)]
+                    return f" /FirstChar 32 /LastChar 255 /Widths [{' '.join(str(w) for w in row)}]"
+    return ""
 
 
 def write(drawing: Drawing, title: str = "", source: str | None = None, background: tuple | None = None) -> tuple[bytes, list[str]]:
+    return _write(drawing, title, source, background, False)
+
+
+def write_pdfa(drawing: Drawing, title: str = "", source: str | None = None, background: tuple | None = None) -> tuple[bytes, list[str]]:
+    data, warnings = _write(drawing, title, None, background, True)
+    if source:
+        warnings.append("PDF/A-2b cannot carry the editable drawing, so it was left out; export a plain PDF to keep it.")
+    return data, warnings
+
+
+def _write(drawing: Drawing, title: str, source: str | None, background: tuple | None, archive: bool) -> tuple[bytes, list[str]]:
     content, states, fonts, images, warnings = _content(drawing, background)
+    at = time.gmtime()
     objects: list[bytes] = []
 
     def add(body: bytes) -> int:
@@ -157,7 +204,8 @@ def write(drawing: Drawing, title: str = "", source: str | None = None, backgrou
     contents = add(stream({"Filter": "/FlateDecode"}, packed))
     font_refs = {}
     for base, name in fonts.items():
-        font_refs[name] = add(f"<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>".encode("latin-1"))
+        widths = _widths(base) if archive else ""
+        font_refs[name] = add(f"<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding{widths} >>".encode("latin-1"))
     image_refs = {}
     for name, head, data, smask, mask_head in images.list:
         extra = {}
@@ -171,7 +219,8 @@ def write(drawing: Drawing, title: str = "", source: str | None = None, backgrou
         res.append("/ExtGState << " + " ".join(f"/{n} << /ca {_n(k[0])} /CA {_n(k[1])} >>" for k, n in states.items()) + " >>")
     if image_refs:
         res.append("/XObject << " + " ".join(f"/{n} {r} 0 R" for n, r in image_refs.items()) + " >>")
-    page = add(f"<< /Type /Page /Parent {pages} 0 R /MediaBox [0 0 {_n(drawing.width)} {_n(drawing.height)}] /Resources << {' '.join(res)} >> /Contents {contents} 0 R >>".encode("latin-1"))
+    group = " /Group << /Type /Group /S /Transparency /CS /DeviceRGB >>" if archive and (states or any(i[3] is not None for i in images.list)) else ""
+    page = add(f"<< /Type /Page /Parent {pages} 0 R /MediaBox [0 0 {_n(drawing.width)} {_n(drawing.height)}] /Resources << {' '.join(res)} >> /Contents {contents} 0 R{group} >>".encode("latin-1"))
     objects[pages - 1] = f"<< /Type /Pages /Kids [{page} 0 R] /Count 1 >>".encode("latin-1")
     names = b""
     if source:
@@ -179,8 +228,19 @@ def write(drawing: Drawing, title: str = "", source: str | None = None, backgrou
         embedded = add(b"<< /Type /EmbeddedFile /Subtype /application#2Fx-formchem+json " + f"/Params << /Size {len(data)} /ModDate ".encode("latin-1") + _pdf_string(_date().decode()) + f" >> /Length {len(data)} >>\nstream\n".encode("latin-1") + data + b"\nendstream")
         spec = add(b"<< /Type /Filespec /F " + _pdf_string(SOURCE_NAME) + b" /UF " + _pdf_string(SOURCE_NAME) + f" /EF << /F {embedded} 0 R /UF {embedded} 0 R >> /AFRelationship /Source /Desc ".encode("latin-1") + _pdf_string("FormChem drawing: open this PDF in FormChem to edit it") + b" >>")
         names = f" /Names << /EmbeddedFiles << /Names [".encode("latin-1") + _pdf_string(SOURCE_NAME) + f" {spec} 0 R] >> >> /AF [{spec} 0 R]".encode("latin-1")
+    tool = f"FormChem {__version__}"
+    shown = title or "FormChem drawing"
+    if archive:
+        xmp = _xmp(shown, tool, at)
+        meta = add(f"<< /Type /Metadata /Subtype /XML /Length {len(xmp)} >>\nstream\n".encode("latin-1") + xmp + b"\nendstream")
+        icc = zlib.compress(_srgb())
+        profile = add(stream({"N": 3, "Filter": "/FlateDecode"}, icc))
+        intent = add(b"<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB IEC61966-2.1) /Info (sRGB IEC61966-2.1) " + f"/DestOutputProfile {profile} 0 R >>".encode("latin-1"))
+        names += f" /Metadata {meta} 0 R /OutputIntents [{intent} 0 R]".encode("latin-1")
     objects[catalog - 1] = f"<< /Type /Catalog /Pages {pages} 0 R".encode("latin-1") + names + b" >>"
-    info = add(b"<< /Title " + _pdf_string(title or "FormChem drawing") + b" /Creator " + _pdf_string(f"FormChem {__version__}") + b" /Producer " + _pdf_string(f"FormChem {__version__}") + b" /CreationDate " + _pdf_string(_date().decode()) + b" >>")
+    stamp = _pdf_string(_date(at).decode())
+    info = add(b"<< /Title " + _pdf_string(shown) + b" /Creator " + _pdf_string(tool) + b" /Producer " + _pdf_string(tool) + b" /CreationDate " + stamp
+               + (b" /ModDate " + stamp if archive else b"") + b" >>")
     out = io.BytesIO()
     out.write(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
     offsets = []
@@ -191,5 +251,9 @@ def write(drawing: Drawing, title: str = "", source: str | None = None, backgrou
     out.write(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode("latin-1"))
     for off in offsets:
         out.write(f"{off:010d} 00000 n \n".encode("latin-1"))
-    out.write(f"trailer\n<< /Size {len(objects) + 1} /Root {catalog} 0 R /Info {info} 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("latin-1"))
+    ident = ""
+    if archive:
+        digest = hashlib.md5(out.getvalue()).hexdigest().upper()
+        ident = f" /ID [<{digest}> <{digest}>]"
+    out.write(f"trailer\n<< /Size {len(objects) + 1} /Root {catalog} 0 R /Info {info} 0 R{ident} >>\nstartxref\n{xref}\n%%EOF\n".encode("latin-1"))
     return out.getvalue(), drawing.warnings + warnings
