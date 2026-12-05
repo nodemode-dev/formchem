@@ -196,15 +196,18 @@ def layout_steps(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGT
             agent_h = max((p.box(f)[3] - p.box(f)[1] for f in agents), default=0.0)
             cy = row_bottom + max(height / 2, agent_h + END_BONDS * bl if agents else 0.0)
             x = x0
-            for n, f in enumerate(reactants):
-                if n:
+            in_row = 0
+            for f in reactants:
+                if f["id"] in placed:
+                    continue
+                if in_row:
                     x += GAP_BONDS * bl
                     objects.append({"id": fresh_id(used, "o"), "kind": "plus", "x": round(x + PLUS_BONDS * bl / 2, 3), "y": round(cy, 3), "symbol": "plus"})
                     x += PLUS_BONDS * bl + GAP_BONDS * bl
-                if f["id"] not in placed:
-                    x = p.put(f, x, cy)
-                    objects.append(f)
-                    placed.add(f["id"])
+                x = p.put(f, x, cy)
+                objects.append(f)
+                placed.add(f["id"])
+                in_row += 1
         tail = x + END_BONDS * bl
         widths = [p.box(f)[2] - p.box(f)[0] for f in agents]
         span = sum(widths) + GAP_BONDS * bl * max(0, len(agents) - 1)
@@ -230,15 +233,18 @@ def layout_steps(parsed: io.ParseResult, bond_length: float = DEFAULT_BOND_LENGT
             note["w"] = round(head - tail, 3)
             objects.append(note)
         x = head + END_BONDS * bl
-        for n, f in enumerate(products):
-            if n:
+        after = 0
+        for f in products:
+            if f["id"] in placed:
+                continue
+            if after:
                 x += GAP_BONDS * bl
                 objects.append({"id": fresh_id(used, "o"), "kind": "plus", "x": round(x + PLUS_BONDS * bl / 2, 3), "y": round(cy, 3), "symbol": "plus"})
                 x += PLUS_BONDS * bl + GAP_BONDS * bl
-            if f["id"] not in placed:
-                x = p.put(f, x, cy)
-                objects.append(f)
-                placed.add(f["id"])
+            x = p.put(f, x, cy)
+            objects.append(f)
+            placed.add(f["id"])
+            after += 1
         row_bottom = max([row_bottom] + [p.box(f)[3] for f in reactants + products + agents] + ([geometry.text_box(note, p.style)[3]] if note else [])) + ROW_GAP_BONDS * bl
         steps.append({"id": fresh_id(used, "r"), "arrow": arrow["id"], "reactants": [f["id"] for f in reactants], "products": [f["id"] for f in products],
                       "agents": [f["id"] for f in agents], "conditions": [note["id"]] if note else [], "explicit": True})
