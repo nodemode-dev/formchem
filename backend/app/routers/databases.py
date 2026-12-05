@@ -6,12 +6,13 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile as StarletteUpload
 
 from app.core import window_key
-from app.services.database import attachments
+from app.services.database import attachments, exports, forms, imports
 from app.services.database import fields as fieldsmod
-from app.services.database import info, records, store, thumbs
+from app.services.database import info, records, store, thumbs, uploads
 from app.services.database.store import DatabaseError
 
 BASE = "/api/databases"
@@ -27,6 +28,36 @@ def _guard(request: Request) -> None:
 
 router = APIRouter(dependencies=[Depends(_bind)])
 GUARD = [Depends(_guard)]
+
+
+@router.get(BASE + "/jobs/{job}")
+def get_job(job: str) -> dict:
+    with _errors():
+        return imports.job(job)
+
+
+@router.post(BASE + "/jobs/{job}/cancel", dependencies=GUARD)
+def cancel_job(job: str) -> dict:
+    with _errors():
+        return imports.cancel(job)
+
+
+@router.post(BASE + "/uploads", dependencies=GUARD)
+async def upload(request: Request) -> dict:
+    form = await request.form()
+    found = [v for key in ("file", "files") for v in form.getlist(key) if isinstance(v, StarletteUpload)]
+    if not found:
+        raise HTTPException(422, "Send the file as a multipart field named file.")
+    with _errors():
+        saved = await asyncio.to_thread(uploads.save, found[0].filename or "upload", found[0].file)
+    return {"path": str(saved)}
+
+
+@router.get(BASE + "/downloads/{name}")
+def download(name: str) -> FileResponse:
+    with _errors():
+        target = exports.download(name)
+    return FileResponse(target, filename=name, background=BackgroundTask(target.unlink, missing_ok=True))
 
 
 @contextmanager
@@ -209,3 +240,55 @@ def get_attachment(db: str, attachment: int) -> Response:
     if isinstance(data, Path):
         return FileResponse(data, media_type=found["mime"] or "application/octet-stream", headers={"content-disposition": disposition})
     return Response(data, media_type=found["mime"] or "application/octet-stream", headers={"content-disposition": disposition})
+
+
+def _text(body: dict, key: str) -> str | None:
+    value = body.get(key)
+    if value is not None and not isinstance(value, str):
+        raise HTTPException(422, f"{key} must be text.")
+    return value or None
+
+
+@router.post(BASE + "/{db}/import/preview", dependencies=GUARD)
+def import_preview(db: str, body: dict = Body(...)) -> dict:
+    body = _body(body)
+    with _errors():
+        return imports.preview(_db(db), body.get("path"), _text(body, "format"))
+
+
+@router.post(BASE + "/{db}/import", dependencies=GUARD)
+def import_start(db: str, body: dict = Body(...)) -> dict:
+    body = _body(body)
+    with _errors():
+        return imports.start(_db(db), body.get("path"), _text(body, "format"), body.get("mode") or "new", _text(body, "key"),
+                             body.get("mapping"), body.get("dry_run") is True)
+
+
+@router.post(BASE + "/{db}/export", dependencies=GUARD)
+def export(db: str, body: dict = Body(...)) -> dict:
+    body = _body(body)
+    hitlist = body.get("hitlist")
+    if hitlist is not None and (not isinstance(hitlist, int) or isinstance(hitlist, bool)):
+        raise HTTPException(422, "hitlist must be a hit list id.")
+    with _errors():
+        return exports.export(_db(db), body.get("format") or "sdf", _text(body, "path"), hitlist, body.get("uids"), body.get("fields"),
+                              body.get("v3000") is True, body.get("structure_as") or "smiles")
+
+
+@router.get(BASE + "/{db}/forms")
+def list_forms(db: str) -> list:
+    with _errors():
+        return forms.listing(_db(db))
+
+
+@router.put(BASE + "/{db}/forms/{form}", dependencies=GUARD)
+def put_form(db: str, form: int, body: dict = Body(...)) -> dict:
+    with _errors():
+        return forms.put(_db(db), form, _body(body))
+
+
+@router.post(BASE + "/{db}/forms/generate", dependencies=GUARD)
+def generate_form(db: str, body: dict = Body(default={})) -> dict:
+    body = _body(body)
+    with _errors():
+        return forms.generate(_db(db), body.get("style") or "single", _text(body, "name"))
