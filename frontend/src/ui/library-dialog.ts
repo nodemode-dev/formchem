@@ -131,7 +131,7 @@ class LibraryDialog extends Dialog {
     } catch (e) {
       if (n !== this.loading) return;
       setHidden(this.status, false);
-      setText(this.status, `${t('Could not read the structure library')}: ${errText(e)}`);
+      setText(this.status, t(`Could not read the structure library: ${errText(e)}`));
     }
   }
 
@@ -246,7 +246,7 @@ class LibraryDialog extends Dialog {
           libraryChanged();
         }
       } catch (e) {
-        toast(`${t('Could not insert')} ${it.name}: ${errText(e)}`, 'error');
+        toast(t(`Could not insert ${it.name}: ${errText(e)}`), 'error');
       }
     });
   }
@@ -266,7 +266,7 @@ class LibraryDialog extends Dialog {
         flashHint(t(`Unstarred ${it.name}`));
         await this.refresh();
       } catch (e) {
-        toast(`${t('Could not unstar')} ${it.name}: ${errText(e)}`, 'error');
+        toast(t(`Could not unstar ${it.name}: ${errText(e)}`), 'error');
       }
     });
   }
@@ -283,7 +283,7 @@ class LibraryDialog extends Dialog {
         this.selected = null;
         await this.refresh();
       } catch (e) {
-        toast(`${t('Could not delete')} ${it.name}: ${errText(e)}`, 'error');
+        toast(t(`Could not delete ${it.name}: ${errText(e)}`), 'error');
       }
     });
   }
@@ -297,7 +297,7 @@ class LibraryDialog extends Dialog {
         else toast(t('Could not copy to the clipboard'), 'error');
         await this.refresh();
       } catch (e) {
-        toast(`${t('Could not copy')} ${it.name}: ${errText(e)}`, 'error');
+        toast(t(`Could not copy ${it.name}: ${errText(e)}`), 'error');
       }
     });
   }
