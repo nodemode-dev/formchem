@@ -47,8 +47,17 @@ def _constrained(model: molecule.Model, conf_id: int, method: str, idx: list[int
     return field
 
 
+def csv_text(out: dict) -> str:
+    head = f"# dihedral {'-'.join(out['atoms'])}, {'relaxed' if out['relaxed'] else 'rigid'} scan, {out['method']}, {out['engine']}"
+    rows = ["angle_deg,measured_deg,energy_kcal_mol,relative_kcal_mol,converged"]
+    for p in out["points"]:
+        conv = "" if p.get("converged") is None else str(bool(p["converged"])).lower()
+        rows.append(f"{p['angle']},{p['measured']},{p['energy']},{p['relative']},{conv}")
+    return "\n".join([head, *rows]) + "\n"
+
+
 def run(frag: dict, expansions: dict | None, ids: list[str], start: float = -180.0, end: float = 180.0, step: float = 10.0,
-        method: str = "MMFF94", cid: str | None = None, store: bool = False, max_iters: int = SCAN_ITERS) -> dict:
+        method: str = "MMFF94", cid: str | None = None, store: bool = False, max_iters: int = SCAN_ITERS, relaxed: bool = True) -> dict:
     began = time.perf_counter()
     steps = angles(start, end, step)
     model = molecule.prepare(frag, expansions)
@@ -59,6 +68,8 @@ def run(frag: dict, expansions: dict | None, ids: list[str], start: float = -180
         conf_id = build.embed(model, build.SEED)
         notes.append(warning("built", "The structure had no 3D coordinates; the scan started from a fresh embedding."))
     ring = model.mol.GetBondBetweenAtoms(idx[1], idx[2]).IsInRing()
+    if ring and not relaxed:
+        raise ThreeDError("A rigid scan cannot turn a ring bond; use a relaxed scan.")
     points, records, used, fallback = [], [], method, []
     base = [tuple(p) for p in model.mol.GetConformer(conf_id).GetPositions()]
     for angle in steps:
@@ -67,17 +78,18 @@ def run(frag: dict, expansions: dict | None, ids: list[str], start: float = -180
             conf.SetAtomPosition(i, p)
         if not ring:
             rdMolTransforms.SetDihedralDeg(conf, *idx, angle)
-        field = _constrained(model, conf_id, method, idx, angle)
-        field.ff.Initialize()
-        status = 1
-        for _ in range(PASSES):
-            status = field.ff.Minimize(maxIts=int(max_iters), **forcefield.TIGHT)
+        status = 0
+        if relaxed:
+            field = _constrained(model, conf_id, method, idx, angle)
+            field.ff.Initialize()
+            for _ in range(PASSES):
+                status = field.ff.Minimize(maxIts=int(max_iters), **forcefield.TIGHT)
         plain = forcefield.setup(model.mol, method, conf_id)
         used = plain.method
         fallback = forcefield.fallback_warning(plain)
         energy = forcefield.energy(plain)
         measured = rdMolTransforms.GetDihedralDeg(model.mol.GetConformer(conf_id), *idx)
-        points.append({"angle": angle, "measured": round(measured, 1), "energy": rounded(energy), "converged": status == 0})
+        points.append({"angle": angle, "measured": round(measured, 1), "energy": rounded(energy), "converged": status == 0 if relaxed else None})
         if store:
             pts = [tuple(p) for p in model.mol.GetConformer(conf_id).GetPositions()]
             records.append((energy, status == 0, pts, angle))
@@ -89,8 +101,9 @@ def run(frag: dict, expansions: dict | None, ids: list[str], start: float = -180
     out = {
         "atoms": ids, "points": points, "minimum": {"angle": best["angle"], "energy": best["energy"]},
         "maximum": {"angle": worst["angle"], "energy": worst["energy"]}, "method": used, "engine": ENGINE,
-        "relaxed": True, "warnings": notes + fallback, "timing_ms": {"total": round((time.perf_counter() - began) * 1000, 1)},
+        "relaxed": relaxed, "warnings": notes + fallback, "timing_ms": {"total": round((time.perf_counter() - began) * 1000, 1)},
     }
+    out["csv"] = csv_text(out)
     if store:
         stored = []
         for energy, converged, pts, angle in records:

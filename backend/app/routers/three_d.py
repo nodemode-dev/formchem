@@ -258,7 +258,7 @@ async def scan_3d(doc_id: str, body: dict = Body(...)) -> dict:
     cid = body.get("conformer") if isinstance(body.get("conformer"), str) else None
     out = await _run(scan.run, frag, molecule.expansions_of(doc), atoms, _number(body, "start", -180.0, -360, 360),
                      _number(body, "end", 180.0, -360, 360), _number(body, "step", 10.0, 0.1, 360), _method(body), cid, store,
-                     _number(body, "max_iters", scan.SCAN_ITERS, 1, 100000, True))
+                     _number(body, "max_iters", scan.SCAN_ITERS, 1, 100000, True), body.get("relaxed") is not False)
     records = out.pop("conformers", None)
     active = out.pop("active", None)
     if not store:
