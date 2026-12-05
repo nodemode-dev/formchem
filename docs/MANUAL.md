@@ -15,6 +15,9 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 - [Formats](#formats)
 - [Export and printing](#export-and-printing)
 - [The clipboard](#the-clipboard)
+- [Names](#names)
+- [NMR and spectra](#nmr-and-spectra)
+- [3D](#3d)
 
 ## Install and first launch
 
@@ -173,3 +176,37 @@ File > Print... (`Mod+P`) prints the page at real size on paper the size of the 
 Edit > Copy (`Mod+C`) puts the selection (or the whole page when nothing is selected) on the clipboard as a FormChem drawing, SMILES or reaction SMILES text and PNG and SVG pictures that carry the drawing, as far as the system allows, so a word processor gets a picture, a text editor gets SMILES and FormChem gets the drawing back. Edit > Copy As picks one form: SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, SVG, PNG or CDXML. Edit > Copy Name copies the structure's name.
 
 Edit > Paste (`Mod+V`) reads all of these back, and molfile, SDF, RXN, InChI, CDXML and CML text, a chemical name, or a picture; plain text that is none of these becomes a text object. Paste Special... (`Shift+Mod+V`) lets you choose the form. Cut (`Mod+X`) copies and deletes in one undo step. What each system's clipboard can carry is on the wiki's [Clipboard](../.docs/wiki/Clipboard.md) page.
+
+## Names
+
+FormChem reads and writes chemical names on your computer, with no lookup service.
+
+- **Insert > Structure from Name...** reads a name as you type and shows the structure, the confidence (High, Medium with a note on what was assumed, or Not read with the reason) and the method: the dictionary of 629 common names (aspirin, THF, L-alanine, Taxol) or the systematic IUPAC parser ((2R)-butan-2-ol, ethyl propanoate). Enter draws it. Pasting a name onto the page does the same.
+- **The Name section** of the Analysis panel names what you drew: a common name from the dictionary, and a systematic name only when that name reads back to the same structure. Edit > Copy Name copies it.
+- Preferences > Network > Look up names online is off by default; it would send the name you type to a public compound database.
+
+The coverage, the refusals and the engine are in [NAMES.md](NAMES.md) and the wiki's [Names](../.docs/wiki/Names.md) page.
+
+## NMR and spectra
+
+**Measured spectra.** File > Open a JCAMP-DX file (IR, Raman, UV-Vis, MS or 1D NMR, every compression form) for a new drawing with one spectrum per block, or Insert > Spectrum from File... to add it to the open drawing. The file is kept byte for byte inside the drawing. Double-click a spectrum (or Analysis > Spectrum > Edit Spectrum...) for the Spectrum editor: zoom and pan, pick peaks, integrate, switch transmittance and absorbance, and export a fresh JCAMP-DX file, CSV or the original. Select a peak, integral or multiplet and press Link to Atoms, then click its atoms; afterwards hovering an atom lights its peaks and hovering a peak lights its atoms.
+
+**Predicted NMR.** Select a structure and choose Analysis > Predict 1H NMR Spectrum or Predict 13C NMR Spectrum. The spectrum lands beside the structure, titled with the method, version and frequency, with multiplets, J values and integrals linked to the atoms. The method is FormChem's own increment scheme (no shift database); on molecules it was not tuned on it is off by 0.09 ppm on average for 1H and 1.1 ppm for 13C, and each shift carries a confidence and an uncertainty. Edit the structure and Analysis > Refresh Predicted Spectrum brings the peaks up to date.
+
+The wiki's [Spectra and NMR](../.docs/wiki/Spectra-and-NMR.md) page has the editor's tools, and [SPECTRA.md](SPECTRA.md) the file support and the prediction method.
+
+## 3D
+
+Select a structure and choose 3D > 3D View (`Mod+3`): a panel floats over the drawing, follows the selection and can be moved and resized. Press Build 3D (or 3D > Build 3D from 2D): FormChem embeds the structure keeping every wedge and double bond as drawn, minimises it with MMFF94, and checks each stereocentre from the 3D model (Taxol keeps 11 of 11).
+
+| In the panel | What it does |
+| --- | --- |
+| Wire, Stick, Ball and Stick, Space Filling, Cartoon | the style (Cartoon for proteins); Preferences > 3D sets the default |
+| Surface list, ESP | van der Waals, solvent accessible and solvent excluded surfaces, coloured by charge with ESP |
+| Minimise and the force field list | MMFF94, MMFF94s or UFF, with the energy before and after |
+| Conformers... | a conformer search within an energy window, with energies and populations; click one to show it |
+| Scan... | a relaxed dihedral scan with the energy plot, its minimum and barrier |
+| Measure | click two, three or four atoms for a distance, angle or dihedral |
+| Download | PNG, transparent PNG or glTF |
+
+3D > Insert 3D View places a 3D view on the page that keeps its angle and style. 3D > 3D Structure File... (also in Insert, or File > Open) opens PDB and mmCIF files as a protein in cartoon with the ligand in focus and waters hidden; 3D > Extract Ligand... turns a ligand into a structure you can edit. 3D > Export 3D Structure... writes MOL, SD, PDB or XYZ with every hydrogen. Every energy names its force field and version. The spin button turns the model and stops when your system asks for reduced motion. See the wiki's [3D](../.docs/wiki/3D.md) page and [3D.md](3D.md); xtb and CREST are under [xtb and CREST](#xtb-and-crest).
