@@ -141,6 +141,48 @@ def isotope_pattern(mol: Chem.Mol, max_peaks: int = 10) -> list[dict]:
     return rows
 
 
+FRAGMENT_LIMIT = 200
+
+
+def _piece(mol: Chem.Mol, atoms: set[int]) -> dict:
+    counts: dict[tuple[int, int], int] = {}
+    charge = 0
+    for i in atoms:
+        a = mol.GetAtomWithIdx(i)
+        charge += a.GetFormalCharge()
+        if not a.GetAtomicNum():
+            continue
+        counts[(a.GetAtomicNum(), a.GetIsotope())] = counts.get((a.GetAtomicNum(), a.GetIsotope()), 0) + 1
+        if a.GetTotalNumHs():
+            counts[(1, 0)] = counts.get((1, 0), 0) + a.GetTotalNumHs()
+    exact = sum(_mono(z, iso) * n for (z, iso), n in counts.items())
+    return {"formula": ids.hill(counts, [], charge), "exact_mass": round(exact, 4), "cation_mz": round(exact - ELECTRON_MASS, 4)}
+
+
+def fragments(conv: convert.Conversion, bond_ids: list[str] | None = None) -> dict:
+    mol = conv.mol
+    wanted = set(bond_ids or [])
+    rows = []
+    for b in mol.GetBonds():
+        bid = conv.bond_id(b.GetIdx())
+        if wanted and bid not in wanted:
+            continue
+        if b.IsInRing() or b.GetBondType() != Chem.BondType.SINGLE or not bid:
+            continue
+        cut = Chem.FragmentOnBonds(mol, [b.GetIdx()], addDummies=False)
+        parts = Chem.GetMolFrags(cut, asMols=False, sanitizeFrags=False)
+        if len(parts) != 2 + len(Chem.GetMolFrags(mol, asMols=False, sanitizeFrags=False)) - 1:
+            continue
+        begin = next(p for p in parts if b.GetBeginAtomIdx() in p)
+        end = next(p for p in parts if b.GetEndAtomIdx() in p)
+        left, right = _piece(mol, set(begin)), _piece(mol, set(end))
+        rows.append({"bond": bid, "atoms": [conv.owner[b.GetBeginAtomIdx()], conv.owner[b.GetEndAtomIdx()]], "pieces": [left, right]})
+        if len(rows) >= FRAGMENT_LIMIT:
+            break
+    return {"cuts": rows, "method": "homolytic cut of each acyclic single bond; each piece keeps the hydrogens it had, exact mass from the most abundant isotopes, "
+            "cation m/z with one electron removed; a sketch for reading spectra, not a fragmentation prediction"}
+
+
 def properties(conv: convert.Conversion) -> dict:
     mol = conv.mol
     shown = Chem.Mol(mol)
