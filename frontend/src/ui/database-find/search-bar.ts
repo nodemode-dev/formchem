@@ -30,7 +30,7 @@ function remember(r: Remembered): void {
   try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { return; }
 }
 
-export interface SearchBar extends DbPane { focus(): void; structure(): void }
+export interface SearchBar extends DbPane { focus(): void; structure(): void; search(text: string): void }
 
 export function mountSearchBar(host: HTMLElement, ctx: DbContext, advanced: () => void): SearchBar {
   const root = el(`<div class="fc-dbf-bar" role="search">
@@ -210,5 +210,9 @@ export function mountSearchBar(host: HTMLElement, ctx: DbContext, advanced: () =
     setHitlist: (id) => { if (id === null) setText(status, ''); },
     focus: () => { input.focus(); input.select(); },
     structure: () => { if (pop.hidden && ctx.info()) void openPop(); },
+    search: (text) => {
+      input.value = text;
+      if (text.trim()) void run(quickQuery(text, ctx.info()), quickName(text), null);
+    },
   };
 }
