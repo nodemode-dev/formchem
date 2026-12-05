@@ -83,16 +83,89 @@ def preview_reactions(doc_id: str, page: str | None = None) -> dict:
     return {"rev": s.rev, "pages": [{**{k: v for k, v in p.items() if k != "list"}, "reactions": p["list"]} for p in found]}
 
 
+def _boxes(value: object) -> dict | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict) or len(value) > 20000:
+        raise HTTPException(422, "boxes must map object ids to [x0, y0, x1, y1]")
+    out = {}
+    for k, v in value.items():
+        if not (isinstance(k, str) and isinstance(v, list) and len(v) == 4 and all(
+                isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n) for n in v) and v[0] <= v[2] and v[1] <= v[3]):
+            raise HTTPException(422, "boxes must map object ids to [x0, y0, x1, y1]")
+        out[k] = tuple(float(n) for n in v)
+    return out
+
+
+def _perceive_and_stretch(doc: dict, page_ids: list[str] | None, stretch: bool, boxes: dict | None) -> tuple[list[dict], list[dict], list[dict]]:
+    ops, summaries = reactions.perceive_ops(doc, page_ids)
+    if not stretch:
+        return ops, summaries, []
+    work = copy.deepcopy(doc)
+    opsmod.apply_ops(work, copy.deepcopy(ops))
+    more: list[dict] = []
+    stretched: list[dict] = []
+    for page in reactions._pages(work, page_ids):
+        steps = [st for r in page.get("reactions") or [] if isinstance(r, dict) for st in r.get("steps") or [] if isinstance(st, dict)]
+        found, done = scheme.stretch_ops(work, page, steps, boxes)
+        more += found
+        stretched += done
+    return ops + more, summaries, stretched
+
+
 @router.post("/api/documents/{doc_id}/reactions/perceive", dependencies=GUARD)
 async def perceive_reactions(doc_id: str, body: dict = Body(default={})) -> dict:
     s, doc = _snapshot(doc_id)
     try:
-        ops, summaries = await asyncio.to_thread(reactions.perceive_ops, doc, _page_ids(body.get("page")))
+        ops, summaries, stretched = await asyncio.to_thread(
+            _perceive_and_stretch, doc, _page_ids(body.get("page")), body.get("stretch", True) is not False, _boxes(body.get("boxes")))
     except reactions.ReactionError as exc:
         raise _failed(exc)
     out = await _commit(doc_id, "Perceive reactions", ops, body, s.rev)
     _, after = _snapshot(doc_id)
-    return {**out, "summary": summaries, "pages": _listing(after)}
+    return {**out, "summary": summaries, "pages": _listing(after), "stretched": stretched}
+
+
+def _space(doc: dict, body: dict, boxes: dict | None) -> tuple[list[dict], list[dict]]:
+    page = reactions.page_of(doc, body.get("page") if isinstance(body.get("page"), str) else None)
+    wanted = body.get("reaction")
+    chosen = [r for r in page.get("reactions") or [] if isinstance(r, dict) and (wanted is None or r.get("id") == wanted)]
+    if not chosen:
+        raise reactions.NotFound(f"No reaction {wanted} on the page." if wanted else "The page has no reactions yet: perceive reactions first.")
+    work = copy.deepcopy(doc)
+    used = reactions.used_ids(doc)
+    ops: list[dict] = []
+    infos: list[dict] = []
+    for r in chosen:
+        found, info = scheme.space_reaction(work, reactions.page_of(work, page["id"]), r, used, boxes, body.get("stretch", True) is not False)
+        opsmod.apply_ops(work, copy.deepcopy(found))
+        ops += found
+        infos.append(info)
+    return ops, infos
+
+
+@router.post("/api/documents/{doc_id}/reactions/space", dependencies=GUARD)
+async def space_reactions(doc_id: str, body: dict = Body(default={})) -> dict:
+    s, doc = _snapshot(doc_id)
+    try:
+        ops, infos = await asyncio.to_thread(_space, doc, body, _boxes(body.get("boxes")))
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    return {**await _commit(doc_id, "Space reaction", ops, body, s.rev), "reactions": infos, "method": "FormChem scheme spacing 0.14.0"}
+
+
+@router.post("/api/documents/{doc_id}/reactions/stretch", dependencies=GUARD)
+async def stretch_arrows(doc_id: str, body: dict = Body(default={})) -> dict:
+    s, doc = _snapshot(doc_id)
+    try:
+        page = reactions.page_of(doc, body.get("page") if isinstance(body.get("page"), str) else None)
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    want = body.get("step")
+    steps = [st for r in page.get("reactions") or [] if isinstance(r, dict) for st in r.get("steps") or []
+             if isinstance(st, dict) and (want is None or st.get("id") == want)]
+    ops, done = await asyncio.to_thread(scheme.stretch_ops, doc, page, steps, _boxes(body.get("boxes")))
+    return {**await _commit(doc_id, "Fit arrow to conditions", ops, body, s.rev), "stretched": done}
 
 
 def _step(doc: dict, reaction_id: str, step_id: str) -> tuple[dict, dict, dict]:
