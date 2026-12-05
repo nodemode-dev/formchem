@@ -8,6 +8,7 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 
 - [Install and first launch](#install-and-first-launch)
 - [Home](#home)
+- [Drawing](#drawing)
 
 ## Install and first launch
 
@@ -59,3 +60,49 @@ Home opens at start and with File > Home (`Alt+Mod+H`). It is the place to begin
 - **Local only**: a reminder that your drawings stay on this computer. Preferences opens below it.
 
 The rail folds to icons with the handle on its edge.
+
+## Drawing
+
+A drawing opens with the tool rail on the left, the page in the middle and, when you open it, the Analysis panel on the right. The title bar carries the menus, the drawing's name with a dot while it has unsaved changes, Undo and Redo, Preferences, the panel buttons and Export. The status bar shows whether the engine is ready and the formula of what is drawn. Every gesture, hover key or command is one undo step (`Mod+Z`; Redo is `Shift+Mod+Z` or `Mod+Y`).
+
+### Tools
+
+Press a tool's letter with the pointer away from atoms and bonds, or click it on the rail; `Shift` with the letter steps to the next tool in that group, and holding or right-clicking a rail button opens its flyout.
+
+| Key | Tool | What it does |
+| --- | --- | --- |
+| `V`, `L` | Selection, Lasso | select, move, rotate (the round handle) and scale (the corner handles) |
+| `B` | Bonds | single, double, triple, wedge, hashed wedge, wavy, bold, dashed, dative, aromatic |
+| `C` | Chain | drag out a zig-zag chain; type digits while dragging to set its length |
+| `R` | Rings | benzene and rings of 3 to 8; click a bond to fuse, an atom for a spiro ring |
+| `A` | Atom Label | type a label: elements, charges, abbreviations such as OMe or CO2H |
+| `T` | Text | text blocks, and tables, TLC plates, images and captions in its flyout |
+| `W`, `P`, `K`, `G`, `O` | Arrows, Symbols, Brackets, Shapes, Orbitals | the annotation tools ([Annotations](../.docs/wiki/Annotations.md)) |
+| `E` | Eraser | click or drag across what to remove |
+| `H`, `Z` | Hand, Zoom | pan (or hold `Space` with any tool); zoom in, `Alt`-click to zoom out |
+
+Zoom with `Mod` and the wheel, or View > Zoom In (`Mod+=`), Zoom Out (`Mod+-`), Zoom to Fit (`Mod+0`) and Actual Size (`Mod+1`). Right-click an atom, a bond or the paper for its own menu.
+
+### Hover keys
+
+Point at an atom or a bond without clicking and press a key: `O`, `N`, `S` and the other element letters change the atom (`L` is chlorine, `Shift+B` bromine, two letters within 600 ms make a two-letter symbol), `1` to `9` grow a carbon chain, `Shift+3` to `Shift+8` a ring, `Alt+B` a phenyl, `+` and `-` the charge, `.` a radical; on a bond `1`, `2`, `3` set the order, `W` and `H` wedge and hash, `C`, `L`, `R` place a double bond. While the pointer rests on an atom or bond its hover keys win over the tool letters. The whole table is on the wiki's [Drawing](../.docs/wiki/Drawing.md#hover-keys) page.
+
+### Drawing with the keyboard
+
+Click the page once (or `Tab` to it) and press `Enter`: a keyboard cursor lands on the first atom, or places a carbon on an empty page. Arrow keys follow bonds; `Enter` then an arrow adds a bond in that direction; every hover key works on the atom or bond under the cursor; the context-menu key or `Shift+F10` opens its menu; `Escape` leaves. View > Focus Structure (`Alt+Mod+A`) does the same from anywhere and speaks each step ([Accessibility](#accessibility)).
+
+### Structures without drawing
+
+Insert > Structure from SMILES, Structure from Name ([Names](#names)), Biopolymer from HELM ([HELM](#helm)) and Template... (the 206 templates); Paste of any structure text ([The clipboard](#the-clipboard)); File > Open or File > Import... for chemistry files ([Formats](#formats)).
+
+### Tidy and arrange
+
+Structure > Clean Up Structure tidies bond lengths and angles near what you drew, and Lay Out Structure draws it afresh with FormChem's layout, which tries several layouts and keeps the one with the fewest touching labels and crossing bonds. Arrange has the stacking order (`Mod+]`, `Mod+[`, with `Shift` for front and back), align, distribute, Rotate 90 Degrees, Group (`Mod+G`) and Ungroup (`Shift+Mod+G`), and Scale... with Scale Up 10% (`Alt+Mod+=`) and Scale Down 10% (`Alt+Mod+-`) to make structures larger or smaller on the sheet. Edit has Duplicate (`Mod+D`), Find (`Mod+F`, `F3`, `Shift+F3`) and Replace (`Alt+Mod+F`).
+
+### The page, grids and styles
+
+The page is dark by default (View > Dark Page); exports, printing and copies always keep the real colours. View > Grid picks lines, dots, crosses, isometric or hexagonal grids and Grid Settings..., and Snap to Grid puts new atoms on grid points (hold `Alt` to place freely). View > Show Rulers adds rulers and guides. New drawings take their style from Preferences > Drawing: Journal standard (1996), Journal variant B, Large screen or New document, with your own bond length, line widths and label size on top. More on the wiki's [Drawing](../.docs/wiki/Drawing.md) and [Grid and Page](../.docs/wiki/Grid-and-Page.md) pages.
+
+### Saving
+
+File > Save (`Mod+S`) writes a `.fchem` drawing; a new drawing asks for a name. Save As (`Shift+Mod+S`) and Save a Copy work as usual. While a drawing has unsaved changes the engine keeps a recovery copy in the `Autosave` folder every 60 seconds (Preferences > General), and every save is also kept in `Versions` (the last 20 per drawing); File > Open on a recovery copy brings the drawing back. The format is specified in [FORMAT.md](FORMAT.md).
