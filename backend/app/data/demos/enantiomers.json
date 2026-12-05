@@ -1,0 +1,664 @@
+{
+ "format": "formchem",
+ "format_version": 1,
+ "id": "dq654wzx2",
+ "title": "Enantiomers",
+ "created": "2026-12-05T23:13:18.893Z",
+ "modified": "2026-12-05T23:13:18.893Z",
+ "style": {
+  "preset": "journal-1996",
+  "chain_angle": 120,
+  "bond_length": 14.4,
+  "line_width": 0.6,
+  "bold_width": 2.0,
+  "bond_spacing": 18,
+  "hash_spacing": 2.5,
+  "margin_width": 1.6,
+  "label_font": {
+   "family": "Arimo",
+   "size": 10,
+   "bold": false,
+   "italic": false
+  },
+  "caption_font": {
+   "family": "Arimo",
+   "size": 10,
+   "bold": false,
+   "italic": false
+  },
+  "foreground": "#000000",
+  "background": "#ffffff",
+  "units": "pt",
+  "show_hetero_h": true,
+  "terminal_carbon": "line",
+  "aromatic_circle": false,
+  "charge_circle": false,
+  "lone_pair": "dots",
+  "color_by_element": false,
+  "stereo_labels": "cip"
+ },
+ "pages": [
+  {
+   "id": "povj0zdz2",
+   "size": {
+    "w": 612,
+    "h": 792
+   },
+   "margins": 36,
+   "order": [
+    "obuh9i1jk",
+    "f1xz54lfa",
+    "oxgvaq7nx",
+    "fh392a3tt",
+    "oih82mlf9",
+    "fz4mwemjn",
+    "onszhvr0b",
+    "f9n2gqamb",
+    "oix14ic2p"
+   ]
+  }
+ ],
+ "objects": {
+  "obuh9i1jk": {
+   "id": "obuh9i1jk",
+   "kind": "text",
+   "x": 90.0,
+   "y": 90.0,
+   "align": "l",
+   "runs": [
+    {
+     "t": "Enantiomers: mirror images with R and S labels",
+     "b": true
+    }
+   ]
+  },
+  "f1xz54lfa": {
+   "id": "f1xz54lfa",
+   "kind": "fragment",
+   "atoms": {
+    "a1dzvtt09": {
+     "id": "a1dzvtt09",
+     "element": "N",
+     "x": 103.15,
+     "y": 161.591
+    },
+    "afv3upw95": {
+     "id": "afv3upw95",
+     "element": "C",
+     "x": 115.626,
+     "y": 154.4
+    },
+    "arogxapup": {
+     "id": "arogxapup",
+     "element": "C",
+     "x": 115.637,
+     "y": 140.0
+    },
+    "a38ql99xi": {
+     "id": "a38ql99xi",
+     "element": "C",
+     "x": 128.09,
+     "y": 161.611
+    },
+    "a24j58gcp": {
+     "id": "a24j58gcp",
+     "element": "O",
+     "x": 140.566,
+     "y": 154.42
+    },
+    "a76x6f2zp": {
+     "id": "a76x6f2zp",
+     "element": "O",
+     "x": 128.079,
+     "y": 176.011
+    }
+   },
+   "bonds": {
+    "brjlsw03m": {
+     "id": "brjlsw03m",
+     "a": "a1dzvtt09",
+     "b": "afv3upw95",
+     "order": 1
+    },
+    "b9py6rxna": {
+     "id": "b9py6rxna",
+     "a": "afv3upw95",
+     "b": "arogxapup",
+     "order": 1,
+     "stereo": "wedge"
+    },
+    "bdg5bpoai": {
+     "id": "bdg5bpoai",
+     "a": "afv3upw95",
+     "b": "a38ql99xi",
+     "order": 1
+    },
+    "blrb38p8f": {
+     "id": "blrb38p8f",
+     "a": "a38ql99xi",
+     "b": "a24j58gcp",
+     "order": 2
+    },
+    "berhw8apw": {
+     "id": "berhw8apw",
+     "a": "a38ql99xi",
+     "b": "a76x6f2zp",
+     "order": 1
+    }
+   },
+   "name": "L-Alanine"
+  },
+  "oxgvaq7nx": {
+   "id": "oxgvaq7nx",
+   "kind": "text",
+   "x": 103.15,
+   "y": 194.011,
+   "align": "c",
+   "runs": [
+    {
+     "t": "L-Alanine"
+    }
+   ],
+   "w": 37.416
+  },
+  "fh392a3tt": {
+   "id": "fh392a3tt",
+   "kind": "fragment",
+   "atoms": {
+    "amv8vb68b": {
+     "id": "amv8vb68b",
+     "element": "N",
+     "x": 333.15,
+     "y": 161.591
+    },
+    "akzwdtgd2": {
+     "id": "akzwdtgd2",
+     "element": "C",
+     "x": 345.626,
+     "y": 154.4
+    },
+    "avwevyvlx": {
+     "id": "avwevyvlx",
+     "element": "C",
+     "x": 345.637,
+     "y": 140.0
+    },
+    "aa6fjtod7": {
+     "id": "aa6fjtod7",
+     "element": "C",
+     "x": 358.09,
+     "y": 161.611
+    },
+    "a57il5cy3": {
+     "id": "a57il5cy3",
+     "element": "O",
+     "x": 370.566,
+     "y": 154.42
+    },
+    "a1gqd4lz9": {
+     "id": "a1gqd4lz9",
+     "element": "O",
+     "x": 358.079,
+     "y": 176.011
+    }
+   },
+   "bonds": {
+    "buywtr5s0": {
+     "id": "buywtr5s0",
+     "a": "amv8vb68b",
+     "b": "akzwdtgd2",
+     "order": 1
+    },
+    "btmowk2qa": {
+     "id": "btmowk2qa",
+     "a": "akzwdtgd2",
+     "b": "avwevyvlx",
+     "order": 1,
+     "stereo": "hash"
+    },
+    "b167vh9y9": {
+     "id": "b167vh9y9",
+     "a": "akzwdtgd2",
+     "b": "aa6fjtod7",
+     "order": 1
+    },
+    "bk6f1bs5i": {
+     "id": "bk6f1bs5i",
+     "a": "aa6fjtod7",
+     "b": "a57il5cy3",
+     "order": 2
+    },
+    "b429cprct": {
+     "id": "b429cprct",
+     "a": "aa6fjtod7",
+     "b": "a1gqd4lz9",
+     "order": 1
+    }
+   },
+   "name": "D-Alanine"
+  },
+  "oih82mlf9": {
+   "id": "oih82mlf9",
+   "kind": "text",
+   "x": 333.15,
+   "y": 194.011,
+   "align": "c",
+   "runs": [
+    {
+     "t": "D-Alanine"
+    }
+   ],
+   "w": 37.416
+  },
+  "fz4mwemjn": {
+   "id": "fz4mwemjn",
+   "kind": "fragment",
+   "atoms": {
+    "aq8mmx46u": {
+     "id": "aq8mmx46u",
+     "element": "C",
+     "x": 90.0,
+     "y": 356.352
+    },
+    "axpu0edur": {
+     "id": "axpu0edur",
+     "element": "C",
+     "x": 102.477,
+     "y": 349.163
+    },
+    "apr1hi7wg": {
+     "id": "apr1hi7wg",
+     "element": "C",
+     "x": 102.489,
+     "y": 334.762
+    },
+    "agwpbji2q": {
+     "id": "agwpbji2q",
+     "element": "C",
+     "x": 114.942,
+     "y": 356.372
+    },
+    "at9akf9i9": {
+     "id": "at9akf9i9",
+     "element": "C",
+     "x": 127.417,
+     "y": 349.183
+    },
+    "apjtcuza6": {
+     "id": "apjtcuza6",
+     "element": "C",
+     "x": 139.885,
+     "y": 356.392
+    },
+    "aynl933py": {
+     "id": "aynl933py",
+     "element": "C",
+     "x": 152.362,
+     "y": 349.203
+    },
+    "aqlvd7wdy": {
+     "id": "aqlvd7wdy",
+     "element": "C",
+     "x": 152.374,
+     "y": 334.799
+    },
+    "atdtat6ew": {
+     "id": "atdtat6ew",
+     "element": "C",
+     "x": 139.908,
+     "y": 327.593
+    },
+    "awu1q4nu1": {
+     "id": "awu1q4nu1",
+     "element": "C",
+     "x": 127.428,
+     "y": 334.782
+    },
+    "a6ya31uch": {
+     "id": "a6ya31uch",
+     "element": "C",
+     "x": 164.851,
+     "y": 327.61
+    },
+    "a91ee7zmd": {
+     "id": "a91ee7zmd",
+     "element": "C",
+     "x": 177.316,
+     "y": 334.822
+    },
+    "apzvsnhee": {
+     "id": "apzvsnhee",
+     "element": "C",
+     "x": 164.862,
+     "y": 313.209
+    },
+    "aryepupwq": {
+     "id": "aryepupwq",
+     "element": "O",
+     "x": 152.397,
+     "y": 306.0
+    },
+    "a3mnq5r7h": {
+     "id": "a3mnq5r7h",
+     "element": "O",
+     "x": 177.339,
+     "y": 306.02
+    }
+   },
+   "bonds": {
+    "bvi1k8p25": {
+     "id": "bvi1k8p25",
+     "a": "aq8mmx46u",
+     "b": "axpu0edur",
+     "order": 1
+    },
+    "b868muctx": {
+     "id": "b868muctx",
+     "a": "axpu0edur",
+     "b": "apr1hi7wg",
+     "order": 1
+    },
+    "bbj9tn85l": {
+     "id": "bbj9tn85l",
+     "a": "axpu0edur",
+     "b": "agwpbji2q",
+     "order": 1
+    },
+    "bjak9257z": {
+     "id": "bjak9257z",
+     "a": "agwpbji2q",
+     "b": "at9akf9i9",
+     "order": 1
+    },
+    "bb0bwhaze": {
+     "id": "bb0bwhaze",
+     "a": "at9akf9i9",
+     "b": "apjtcuza6",
+     "order": 2
+    },
+    "brtqkpkla": {
+     "id": "brtqkpkla",
+     "a": "apjtcuza6",
+     "b": "aynl933py",
+     "order": 1
+    },
+    "buumtrsxv": {
+     "id": "buumtrsxv",
+     "a": "aynl933py",
+     "b": "aqlvd7wdy",
+     "order": 2
+    },
+    "b7ckijq2e": {
+     "id": "b7ckijq2e",
+     "a": "aqlvd7wdy",
+     "b": "atdtat6ew",
+     "order": 1
+    },
+    "bs32xueex": {
+     "id": "bs32xueex",
+     "a": "atdtat6ew",
+     "b": "awu1q4nu1",
+     "order": 2
+    },
+    "bv9omvcg2": {
+     "id": "bv9omvcg2",
+     "a": "aqlvd7wdy",
+     "b": "a6ya31uch",
+     "order": 1
+    },
+    "bdq10043x": {
+     "id": "bdq10043x",
+     "a": "a6ya31uch",
+     "b": "a91ee7zmd",
+     "order": 1,
+     "stereo": "wedge"
+    },
+    "bc314c0j0": {
+     "id": "bc314c0j0",
+     "a": "a6ya31uch",
+     "b": "apzvsnhee",
+     "order": 1
+    },
+    "booqu56g8": {
+     "id": "booqu56g8",
+     "a": "apzvsnhee",
+     "b": "aryepupwq",
+     "order": 2
+    },
+    "b0nq5bdco": {
+     "id": "b0nq5bdco",
+     "a": "apzvsnhee",
+     "b": "a3mnq5r7h",
+     "order": 1
+    },
+    "bovh3m1jt": {
+     "id": "bovh3m1jt",
+     "a": "awu1q4nu1",
+     "b": "at9akf9i9",
+     "order": 1
+    }
+   },
+   "name": "(S)-Ibuprofen"
+  },
+  "onszhvr0b": {
+   "id": "onszhvr0b",
+   "kind": "text",
+   "x": 90.0,
+   "y": 374.392,
+   "align": "c",
+   "runs": [
+    {
+     "t": "(S)-Ibuprofen"
+    }
+   ],
+   "w": 87.339
+  },
+  "f9n2gqamb": {
+   "id": "f9n2gqamb",
+   "kind": "fragment",
+   "atoms": {
+    "agnz766v8": {
+     "id": "agnz766v8",
+     "element": "C",
+     "x": 330.0,
+     "y": 356.352
+    },
+    "a75lvuf0l": {
+     "id": "a75lvuf0l",
+     "element": "C",
+     "x": 342.477,
+     "y": 349.163
+    },
+    "aqyxwo1tu": {
+     "id": "aqyxwo1tu",
+     "element": "C",
+     "x": 342.489,
+     "y": 334.762
+    },
+    "arg5xbj40": {
+     "id": "arg5xbj40",
+     "element": "C",
+     "x": 354.942,
+     "y": 356.372
+    },
+    "az9vki7f3": {
+     "id": "az9vki7f3",
+     "element": "C",
+     "x": 367.417,
+     "y": 349.183
+    },
+    "avquru0o4": {
+     "id": "avquru0o4",
+     "element": "C",
+     "x": 379.885,
+     "y": 356.392
+    },
+    "ac3a7e1oj": {
+     "id": "ac3a7e1oj",
+     "element": "C",
+     "x": 392.362,
+     "y": 349.203
+    },
+    "axx7qhixg": {
+     "id": "axx7qhixg",
+     "element": "C",
+     "x": 392.374,
+     "y": 334.799
+    },
+    "a275y0i5q": {
+     "id": "a275y0i5q",
+     "element": "C",
+     "x": 379.908,
+     "y": 327.593
+    },
+    "agfm88y4e": {
+     "id": "agfm88y4e",
+     "element": "C",
+     "x": 367.428,
+     "y": 334.782
+    },
+    "aeafcobhv": {
+     "id": "aeafcobhv",
+     "element": "C",
+     "x": 404.851,
+     "y": 327.61
+    },
+    "a6rwntbhb": {
+     "id": "a6rwntbhb",
+     "element": "C",
+     "x": 417.316,
+     "y": 334.822
+    },
+    "a0u09fpn8": {
+     "id": "a0u09fpn8",
+     "element": "C",
+     "x": 404.862,
+     "y": 313.209
+    },
+    "aywrhpfbc": {
+     "id": "aywrhpfbc",
+     "element": "O",
+     "x": 392.397,
+     "y": 306.0
+    },
+    "awvm66wat": {
+     "id": "awvm66wat",
+     "element": "O",
+     "x": 417.339,
+     "y": 306.02
+    }
+   },
+   "bonds": {
+    "bz7di8htn": {
+     "id": "bz7di8htn",
+     "a": "agnz766v8",
+     "b": "a75lvuf0l",
+     "order": 1
+    },
+    "btlezmga8": {
+     "id": "btlezmga8",
+     "a": "a75lvuf0l",
+     "b": "aqyxwo1tu",
+     "order": 1
+    },
+    "bi5c7rfa3": {
+     "id": "bi5c7rfa3",
+     "a": "a75lvuf0l",
+     "b": "arg5xbj40",
+     "order": 1
+    },
+    "bdmqe0vh6": {
+     "id": "bdmqe0vh6",
+     "a": "arg5xbj40",
+     "b": "az9vki7f3",
+     "order": 1
+    },
+    "bbouy82tl": {
+     "id": "bbouy82tl",
+     "a": "az9vki7f3",
+     "b": "avquru0o4",
+     "order": 2
+    },
+    "bwm82g9v7": {
+     "id": "bwm82g9v7",
+     "a": "avquru0o4",
+     "b": "ac3a7e1oj",
+     "order": 1
+    },
+    "bxqqfs2ln": {
+     "id": "bxqqfs2ln",
+     "a": "ac3a7e1oj",
+     "b": "axx7qhixg",
+     "order": 2
+    },
+    "bdcc78s8p": {
+     "id": "bdcc78s8p",
+     "a": "axx7qhixg",
+     "b": "a275y0i5q",
+     "order": 1
+    },
+    "bq2so9ypz": {
+     "id": "bq2so9ypz",
+     "a": "a275y0i5q",
+     "b": "agfm88y4e",
+     "order": 2
+    },
+    "bc5bhiio2": {
+     "id": "bc5bhiio2",
+     "a": "axx7qhixg",
+     "b": "aeafcobhv",
+     "order": 1
+    },
+    "brza3hmv2": {
+     "id": "brza3hmv2",
+     "a": "aeafcobhv",
+     "b": "a6rwntbhb",
+     "order": 1,
+     "stereo": "hash"
+    },
+    "bkrhs3pyb": {
+     "id": "bkrhs3pyb",
+     "a": "aeafcobhv",
+     "b": "a0u09fpn8",
+     "order": 1
+    },
+    "b71ntm2va": {
+     "id": "b71ntm2va",
+     "a": "a0u09fpn8",
+     "b": "aywrhpfbc",
+     "order": 2
+    },
+    "bsw7n4k5t": {
+     "id": "bsw7n4k5t",
+     "a": "a0u09fpn8",
+     "b": "awvm66wat",
+     "order": 1
+    },
+    "b1wn5k97l": {
+     "id": "b1wn5k97l",
+     "a": "agfm88y4e",
+     "b": "az9vki7f3",
+     "order": 1
+    }
+   },
+   "name": "(R)-Ibuprofen"
+  },
+  "oix14ic2p": {
+   "id": "oix14ic2p",
+   "kind": "text",
+   "x": 330.0,
+   "y": 374.392,
+   "align": "c",
+   "runs": [
+    {
+     "t": "(R)-Ibuprofen"
+    }
+   ],
+   "w": 87.339
+  }
+ },
+ "meta": {
+  "app": "formchem 0.12.0",
+  "locale": "en-US"
+ }
+}
