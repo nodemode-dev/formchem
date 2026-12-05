@@ -14,6 +14,9 @@ def _chosen(frag: dict, which: str | None) -> list[dict]:
         if not found:
             raise ThreeDError(f"{frag.get('id')} has no 3D coordinates yet; build 3D first.", 409)
         return found
+    if isinstance(which, str) and "," in which:
+        wanted = [w.strip() for w in which.split(",") if w.strip()]
+        return [molecule.find_conformer(frag, w) for w in dict.fromkeys(wanted)]
     return [molecule.find_conformer(frag, which)]
 
 
