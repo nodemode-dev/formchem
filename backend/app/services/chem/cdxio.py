@@ -3,6 +3,8 @@ import json
 import os
 import statistics
 import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from rdkit import Chem
 
@@ -34,6 +36,7 @@ KET_TO_ARROW = {
 }
 TEXT_KINDS = ("text", "caption")
 STYLE_FLAGS = (("b", "BOLD"), ("i", "ITALIC"), ("u", "UNDERLINE"), ("sub", "SUBSCRIPT"), ("sup", "SUPERSCRIPT"))
+FACE_BITS = (("b", 1), ("i", 2), ("u", 4), ("sub", 32), ("sup", 64))
 FONT_SIZE = "CUSTOM_FONT_SIZE_"
 
 
@@ -138,6 +141,157 @@ def _content(runs: list[dict], base: float) -> str:
 
 def _plain(runs: list[dict]) -> str:
     return "".join(str(r.get("t") or "") for r in runs if isinstance(r, dict))
+
+
+def _rgb(colour: object) -> tuple[float, float, float] | None:
+    text = str(colour or "").strip().lstrip("#")
+    if len(text) == 3:
+        text = "".join(c * 2 for c in text)
+    if len(text) != 6:
+        return None
+    try:
+        return tuple(round(int(text[i:i + 2], 16) / 255, 4) for i in (0, 2, 4))
+    except ValueError:
+        return None
+
+
+def _hex(rgb: tuple[float, float, float]) -> str:
+    return "#" + "".join(f"{max(0, min(255, round(v * 255))):02x}" for v in rgb)
+
+
+def _num(v: object, default: float) -> float:
+    try:
+        return float(str(v))
+    except (TypeError, ValueError):
+        return default
+
+
+def _tables(root: ET.Element) -> tuple[list[tuple[float, float, float]], dict[str, str]]:
+    colours = [(0.0, 0.0, 0.0), (1.0, 1.0, 1.0)]
+    for table in root.iter("colortable"):
+        colours.extend((_num(c.get("r"), 0), _num(c.get("g"), 0), _num(c.get("b"), 0)) for c in table.iter("color"))
+    fonts = {f.get("id"): f.get("name") or "" for table in root.iter("fonttable") for f in table.iter("font") if f.get("id")}
+    return colours, fonts
+
+
+def _free_texts(root: ET.Element) -> list[ET.Element]:
+    out: list[ET.Element] = []
+
+    def walk(el: ET.Element) -> None:
+        for kid in el:
+            if kid.tag in ("n", "fragment", "colortable", "fonttable"):
+                continue
+            if kid.tag == "t":
+                out.append(kid)
+            else:
+                walk(kid)
+    walk(root)
+    return out
+
+
+def read_text_runs(xml: str) -> tuple[list[tuple[list[dict], bool]], float]:
+    root = ET.fromstring(xml.encode("utf-8"))
+    colours, fonts = _tables(root)
+    caption = _num(root.get("CaptionSize"), geometry.DEFAULT_FONT)
+    out: list[tuple[list[dict], bool]] = []
+    for t in _free_texts(root):
+        runs: list[dict] = []
+        formula = False
+        for s in t.iter("s"):
+            text = s.text or ""
+            if not text:
+                continue
+            run: dict = {"t": text}
+            face = int(_num(s.get("face"), 0))
+            if face & 96 == 96:
+                formula = True
+            else:
+                for key, bit in FACE_BITS:
+                    if face & bit:
+                        run[key] = True
+            name = fonts.get(s.get("font") or "")
+            if name:
+                run["font"] = name
+            if s.get("size"):
+                run["size"] = round(_num(s.get("size"), caption), 2)
+            index = s.get("color")
+            if index is not None:
+                i = int(_num(index, 0))
+                if 0 < i < len(colours) or (i == 0 and colours):
+                    rgb = colours[i] if i < len(colours) else colours[0]
+                    if rgb != (0.0, 0.0, 0.0):
+                        run["color"] = _hex(rgb)
+            runs.append(run)
+        out.append((runs, formula))
+    return out, caption
+
+
+def _restyle(xml: str, texts: list[list[dict]], style: dict) -> str:
+    head, sep, body = xml.partition("<CDXML")
+    if not sep:
+        return xml
+    root = ET.fromstring((sep + body).encode("utf-8"))
+    used_ids = [int(v) for el in root.iter() for v in [el.get("id")] if v and v.isdigit()]
+    next_id = max(used_ids, default=0) + 1
+    fonttable = root.find("fonttable")
+    if fonttable is None:
+        fonttable = ET.Element("fonttable", {"id": str(next_id)})
+        next_id += 1
+        root.insert(0, fonttable)
+    colortable = root.find("colortable")
+    if colortable is None:
+        colortable = ET.Element("colortable")
+        root.insert(1, colortable)
+    font_ids = {(f.get("name") or "").lower(): f.get("id") for f in fonttable.iter("font")}
+
+    def font_id(name: str) -> str:
+        nonlocal next_id
+        key = name.lower()
+        if key not in font_ids:
+            ET.SubElement(fonttable, "font", {"id": str(next_id), "charset": "utf-8", "name": name})
+            font_ids[key] = str(next_id)
+            next_id += 1
+        return font_ids[key]
+
+    def colour_index(rgb: tuple[float, float, float]) -> str:
+        table = [(_num(c.get("r"), 0), _num(c.get("g"), 0), _num(c.get("b"), 0)) for c in colortable.iter("color")]
+        for i, c in enumerate(table):
+            if all(abs(a - b) < 0.002 for a, b in zip(c, rgb)):
+                return str(i + 2)
+        ET.SubElement(colortable, "color", {"r": f"{rgb[0]:g}", "g": f"{rgb[1]:g}", "b": f"{rgb[2]:g}"})
+        return str(len(table) + 2)
+
+    caption = style.get("caption_font") or {}
+    label = style.get("label_font") or {}
+    base = float(caption.get("size") or geometry.DEFAULT_FONT)
+    root.set("CaptionFont", font_id(str(caption.get("family") or "Arial")))
+    root.set("CaptionSize", f"{base:g}")
+    label_id = font_id(str(label.get("family") or "Arial"))
+    label_size = f"{float(label.get('size') or geometry.DEFAULT_FONT):g}"
+    root.set("LabelFont", label_id)
+    root.set("LabelSize", label_size)
+    for node in root.iter("n"):
+        for t in node.findall("t"):
+            for s in t.iter("s"):
+                s.set("font", label_id)
+                s.set("size", label_size)
+    family = str(caption.get("family") or "Arial")
+    for t, runs in zip(_free_texts(root), texts):
+        for s in list(t):
+            if s.tag == "s":
+                t.remove(s)
+        for run in runs:
+            text = str(run.get("t") or "")
+            if not text:
+                continue
+            face = sum(bit for key, bit in FACE_BITS if run.get(key))
+            attrs = {"font": font_id(str(run.get("font") or family)), "size": f"{float(run['size']) if isinstance(run.get('size'), (int, float)) else base:g}", "face": str(face)}
+            rgb = _rgb(run.get("color"))
+            if rgb is not None and rgb != (0.0, 0.0, 0.0):
+                attrs["color"] = colour_index(rgb)
+            s = ET.SubElement(t, "s", attrs)
+            s.text = text
+    return head + ET.tostring(root, encoding="unicode") + "\n"
 
 
 class _Frame:
@@ -279,7 +433,21 @@ def read(source: str | bytes, is_path: bool, fmt: str, bond_length: float = DEFA
             skipped[name] = skipped.get(name, 0) + 1
     for name, n in sorted(skipped.items()):
         notes.append(report.item("unsupported_object", n, f"{n} {name}{'s' if n > 1 else ''} could not be read and {'were' if n > 1 else 'was'} left out."))
-    if objects and any(o["kind"] == "text" for o in objects):
+    texts = [o for o in objects if o["kind"] == "text"]
+    styled = False
+    if texts and fmt == "cdxml":
+        try:
+            xml = Path(source).read_text(encoding="utf-8", errors="replace") if is_path else (source.decode("utf-8", "replace") if isinstance(source, bytes) else str(source))
+            found, _ = read_text_runs(xml)
+        except (OSError, ET.ParseError, ValueError):
+            found = []
+        if len(found) == len(texts) and all(runs for runs, _ in found):
+            for obj, (runs, formula) in zip(texts, found):
+                obj["runs"] = runs
+                if formula:
+                    obj["formula"] = True
+            styled = True
+    if texts and not styled:
         notes.append(report.item("styles_dropped", 1, "Fonts, colours and line breaks of text are approximated."))
     if abs(frame.k - CDXML_UNIT) > 0.5 and lengths:
         notes.append(report.item("rescaled", 1, "The drawing was scaled to the document bond length."))
@@ -380,6 +548,7 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
     if split:
         notes.append(report.item("components_split", split, f"{split} structure{'s have' if split > 1 else ' has'} disconnected parts (a salt or a mixture); reading the file back gives one structure per part.", severity="info"))
     has_arrow = False
+    written: list[list[dict]] = []
     lost: dict[str, list[str]] = {}
     bent: list[str] = []
     base = float((style.get("caption_font") or {}).get("size") or geometry.DEFAULT_FONT)
@@ -409,9 +578,10 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
             size = next((float(r["size"]) for r in runs if isinstance(r.get("size"), (int, float))), base)
             pos = _ket_point(box[0], box[1] + ASCENT * size)
             ket["root"]["nodes"].append({"type": "text", "data": {"content": _content(runs, base), "position": pos, "pos": [pos, pos, pos, pos]}})
-            if "\n" in _plain(runs):
+            written.append(runs)
+            if binary and "\n" in _plain(runs):
                 lost.setdefault("line break", []).append(obj["id"])
-            if any(r.get("font") or r.get("color") for r in runs):
+            if binary and any(r.get("font") or r.get("color") for r in runs):
                 lost.setdefault("text font or colour", []).append(obj["id"])
         elif kind not in ("fragment", "group"):
             lost.setdefault(str(kind), []).append(obj["id"])
@@ -444,9 +614,17 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
                 continue
         if doc is None:
             raise ValueError("the drawing could not be converted")
-    notes.append(report.item("styles_dropped", 1, "Colours, fonts, bond styles and the page setup are not written; Indigo writes its own defaults."))
+    if binary:
+        notes.append(report.item("styles_dropped", 1, "Colours, fonts, bond styles and the page setup are not written; Indigo writes its own defaults."))
+    else:
+        notes.append(report.item("styles_dropped", 1, "Atom and bond colours, bond styles and the page setup are not written; text keeps its fonts, sizes and colours."))
     try:
         out = base64.b64decode(doc.b64cdx()) if binary else doc.cdxml()
     except Exception as exc:
         raise ValueError(f"Indigo cannot write this drawing ({exc})") from exc
+    if not binary:
+        try:
+            out = _restyle(out, written, style)
+        except ET.ParseError:
+            notes.append(report.item("styles_dropped", 1, "Text fonts and colours could not be added to the file."))
     return out, notes
