@@ -369,3 +369,108 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | A-17.13 | Template libraries as shared documents in a folder | v2 | Partial | templates in the data folder, the shared library (0.5.0, 0.12.0) | no signing or git discovery |
 | A-17.14 | Keyboard-only drawing and screen reader output as first-class tested features | v1 | Partial | keyboard drawing and spoken output (0.12.0) | never run with a real screen reader |
 | A-17.15 | Deterministic export: byte-identical SVG for the same document | v1 | Partial | pictures are drawn from the model, never the live canvas (`fe/app/picture.ts`, 0.7.0) | byte identity was not checked |
+
+## Spec B: the chemistry engine and file formats
+
+### B1 Design principles
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-1.1 | One canonical graph per fragment, drawing attributes beside it | v1 | Full | fragment atoms and bonds (FORMAT.md); every analysis goes through `be/services/chem/convert.py` `to_mol` (0.3.0) | |
+| B-1.2 | Drawing never blocked; impossible drawings warned and saved as drawn | v1 | Full | valence errors are reported, never fixed (`perceive.py`); checked: a five-bonded carbon is kept with a `valence` error | |
+| B-1.3 | Every value carries method, version and assumptions | v1 | Full | property rows carry `method` and `note` (`be/services/chem/props.py`, 0.6.0); the derived message names RDKit's version | |
+| B-1.4 | Deterministic, byte-identical output on every platform | v1 | Partial | RDKit canonical output; checked on Linux (B-AC7.2) | not compared across Windows, macOS and Linux |
+| B-1.5 | Lossy exports list what is lost | v1 | Full | `be/services/chem/formats.py` `loses`, report items (`report.py`), `GET /api/formats` (0.7.0) | |
+| B-1.6 | Every engine function is an agent tool | v1 | Partial | 77 MCP tools plus `run_command` for every window command (0.12.0) | Standardise, isotope patterns and HELM writing reach agents only through `run_command` or not at all |
+
+### B2 The molecular graph model
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-2.1 | Atom data: elements, special kinds, charge, radical, isotope, hydrogens, coordinates, queries, stereo, properties | v1 | Partial | the Atoms table in FORMAT.md: `element` 1 to 118, `*`, `R#`, `generic`, `expansion`, `query`, `charge` -15 to 15, `radical`, `isotope`, `hydrogens`, `data`; conformers for 3D (0.3.0 to 0.10.0) | no link node kind |
+| B-2.2 | Bond order and style kept apart; dative, hydrogen, ionic, zero and query orders; topology; reaction marks | v1 | Partial | `order`, `stereo`, `double`, `bold`, `dashed`, `hashed`, `query`, `topology`, `reacting` in FORMAT.md (0.3.0 to 0.6.0) | no hydrogen bond tool, so a dashed bond drawn in the window is always order 1 |
+| B-2.3 | Implicit, explicit and label hydrogens; Add and Remove Explicit Hydrogens keeping stereo, isotope, charge, map and bridging H | v1 | Full | `implicit_h` in the derived cache (0.3.0); `add-hydrogens`, `remove-hydrogens`, `be/services/chem/hydrogens.py` `_removable` (0.6.0) | |
+| B-2.4.1 | Valence table with charge shifting; metals take no implicit H | v1 | Full | RDKit valences through `perceive.allowed_valences`; metal cations fixed in 0.6.0 | |
+| B-2.4.2 | Pentavalent N warned with a one-click charge-separated fix | v1 | Partial | checked: a drawn N(=O)=O gives `hypervalent`; Structure > Standardise... normalise converts it (0.7.0) | the Check Structure row has no Fix button for it (`FIX` in `check.py` lacks `hypervalent`) |
+| B-2.4.3 | Dative and zero-order bonds add no valence; haptic bonds as multicentre nodes | v1 | Partial | checked: pyridine dative to PdCl2 gives C5H5Cl2NPd with no error (B-AC2.4) | no multicentre (haptic) node |
+| B-2.5 | Valence error flag in red with a tooltip, live, "ignore warnings", never exported | v1 | Partial | valence marks drawn in their own layer (`fe/canvas/render/valence.ts`, 0.4.0); `atom.ignore_warnings` honoured by the renderer | nothing in the window sets "ignore warnings" |
+| B-AC2.1 | Five single bonds on C flag; four do not | v1 | Full | checked: `valence` 5 allowed [4]; none for four | |
+| B-AC2.2 | Neutral N with four bonds flags; +1 clears it | v1 | Full | checked | |
+| B-AC2.3 | Ferrocene with haptic centroids gives C10H10Fe with no error on Fe | v1 | Partial | checked: the ionic drawing (two Cp anions and Fe2+) gives C10H10Fe with no error | no haptic centroid representation |
+| B-AC2.4 | Pyridine dative to PdCl2 gives C5H5Cl2NPd, uncharged N without H | v1 | Full | checked | |
+| B-AC2.5 | NH2 typed on a ring carbon counts its two hydrogens once | v1 | Full | checked through the engine (N with label NH2 on a chain gives CH5N); turn 2 tools harness typed NH2 | |
+
+### B3 Abbreviations and superatoms
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-3.1.1 | Contract, expand, chemistry from the expanded form, label reversal from the library | v1 | Full | `expand-abbreviation`, `contract-abbreviation`; `abbrev.reversed_label`; expansions in the document (0.6.0) | |
+| B-3.1.2 | Ordered multiple attachment points | v1 | Partial | `expansion.attach` is an ordered list (FORMAT.md) | the shipped library has single-attachment entries only |
+| B-3.1.3 | Unknown labels excluded from the formula with a visible note | v1 | Full | `unknown_label`: "left out of the formula and masses" (`convert.to_mol`, 0.3.0) | |
+| B-3.1.4 | Condensed formula labels parsed by a small grammar | v1 | None | | checked: CH2CH2OH, (CH2)3CH3 and C(O)NHMe resolve to nothing |
+| B-3.2.1 | About 200 entries with label, reversal, fragment, category | v1 | Partial | 106 entries in six categories (`be/services/chem/abbrev.py`, checked) | about 94 short; no amino acid residues or ligands |
+| B-3.2.2 | User libraries in a file, editable by agents | v1 | Partial | `abbreviations.json` in the data folder (0.6.0) | no MCP tool edits it |
+| B-3.2.3 | Collision rules: Ac acetyl, Pr propyl, Np neopentyl only on one carbon | v1 | Full | `ELEMENT_COLLISIONS` and the Np rule in `abbrev.resolve` (0.6.0) | |
+| B-AC3.1 | OTs on benzene gives C13H12O3S | v1 | Full | checked | |
+| B-AC3.2 | Expanding and contracting Boc returns the same label and positions | v1 | Full | contract and expand keep atom ids and coordinates (0.6.0; integ6 ibuprofen CO2H round trip exact) | |
+| B-AC3.3 | Ac on N is acetamide, not actinium | v1 | Full | checked: CC(N)=O, C2H5NO | |
+| B-AC3.4 | SMILES export expands; native keeps the abbreviation node | v1 | Full | checked: OTs exports as `Cc1ccc(S(=O)(=O)Oc2ccccc2)cc1`; `expansions` in the document | |
+
+### B4 Generic structures and query features
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-4.1 | R1 to R32 with occurrence, rest H and if-then; generic classes; enumeration warning at 1000 and refusal at 100000 | v1 | Full | Define R-Group..., Enumerate R-Groups... (0.6.0); `LIMIT`, `HARD_LIMIT` in `be/services/chem/markush.py`; checked: a generic R gives C6H5R | |
+| B-4.2.1 | Atom lists, not-lists, atom query properties, bond queries | v1 | Full | Atom List..., Structure > Query, `be/services/chem/query.py` (0.6.0) | |
+| B-4.2.2 | Link nodes with repeat ranges | v1 | None | | moved to phase 11, not built |
+| B-4.2.3 | Variable attachment over a set of ring atoms | v1 | None | | moved to phase 11, not built |
+| B-4.3 | Polymer brackets (SRU, copolymers, multiple groups) with formula and per-unit mass | v1 | Partial | bracket `semantic` kinds are stored and drawn (0.5.0) | no chemistry: no (C2H4)n formula, no multiple group counting; SRU Sgroups are dropped on import |
+| B-4.4 | Queries survive V3000, SMARTS and native; plain SMILES of a query refuses | v1 | Partial | V3000 query molfiles and SMARTS out and in (0.6.0) | checked: plain SMILES of an atom list exports `Cc1ccccc1` with a `query_ignored` warning instead of refusing; queries cannot be written as CDX |
+| B-AC4.1 | Benzene with R1 = {Me, Et, Cl} enumerates three structures | v1 | Full | `markush.enumerate_structures` (0.6.0) | |
+| B-AC4.2 | Variable attachment Cl on pyridine gives C5H4ClN | v1 | None | | no variable attachment |
+| B-AC4.3 | Bracketed CH2CH2 SRU shows (C2H4)n | v1 | None | | polymer formulas not built |
+| B-AC4.4 | Atom list and SRU survive a V3000 round trip | v1 | Partial | checked: an atom list [C, N, O] reads back from `v3000.write` | SRU brackets are not written |
+
+### B5 Stereochemistry
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-5.1 | Wedge perception, implicit H rule, conflicts, ambiguous geometry, E/Z from 2D, no ring double bond stereo under 8 | v1 | Full | `convert.assign_stereo`, `_ambiguous`; codes `conflicting_wedges`, `ambiguous_wedge`, `ring_double_bond_stereo` (0.3.0, 0.6.0) | |
+| B-5.1.2 | Allene and cumulene axial chirality | v1 | None | | moved to phase 10, still not perceived (0.10.0 known issue) |
+| B-5.2 | Wavy and crossed bonds mean unknown; optional "?" | v1 | Full | `stereo_unknown`, `unknown_ez` (0.6.0) | |
+| B-5.3 | CIP with the 2013 rules and the 2018 refinements, validated on the hard set | v1 | Partial | RDKit's new CIP labeller (`perceive._cip`, 0.6.0); 14 cases pass including r and s and a CHD centre (integ6) | the published hard validation set was never run |
+| B-5.4 | Labels (R), (S), (E), (Z), enhanced labels, chiral flag text, live | v1 | Full | View > Show Stereochemistry, Show Enhanced Stereo Groups, chiral flag under the structure (`fe/canvas/render/marks-stereo.ts`, 0.6.0) | |
+| B-5.5.1 | ABS, AND n, OR n groups in V3000, CXSMILES and native | v1 | Full | Structure > Enhanced Stereo (0.6.0); checked: OR1 gives `|o1:1|` and a `STEREL1` collection | |
+| B-5.5.2 | Ungrouped centres: ABS with the chiral flag, else one AND group with a warning | v1 | Decision | a molfile chiral flag of 0 reads absolute (0.6.0) | BUILD_NOTES 0.6.0: the spec's rule would make most imported enantiomers racemic |
+| B-5.5.3 | Non-default InChI option honouring enhanced stereo | v1 | None | | standard InChI only |
+| B-5.6 | Atropisomers: marking, M and P, export mapping | v1 | None | | not perceived (0.10.0 known issue) |
+| B-5.7 | Stereo from 3D and re-wedging rules | v1 | Full | Structure > Assign Wedges, `stereo.rewedge` with `_from_3d` (0.6.0); 3D SD records keep a 2D layout and their conformer (0.10.0) | |
+| B-AC5.1 | L-alanine (S), its mirror image (R) | v1 | Full | checked | |
+| B-AC5.2 | A CH2D centre gets R or S by Rule 2 and loses it without D | v1 | Full | checked: `[2H]C[C@@H](C)O` is R; propan-2-ol has none | |
+| B-AC5.3 | Passes the hard CIP set (blocker under 98 percent) | v1 | Partial | 14 hand-picked cases pass (integ6) | the hard set itself was not run |
+| B-AC5.4 | ABS to OR1 changes the V3000 collection, the label and CXSMILES | v1 | Full | checked: `|a:1|` becomes `|o1:1|` and V3000 writes `MDLV30/STEREL1` | |
+| B-AC5.5 | A wedge on a non-stereogenic carbon gives "misplaced wedge" | v1 | Full | `misplaced_wedge` (turn 2 chem notes) | |
+| B-AC5.6 | (E) and (Z)-2-butene labelled; crossed gives no label and "unknown" | v1 | Full | checked E and Z; `either` gives `unknown_ez` (turn 2 chem notes) | |
+
+### B6 Aromaticity
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-6.1 | Ring-based perception with pi counting and 4n+2 | v1 | Full | RDKit sanitisation (`perceive.sanitize`), `aromatic_rings` in the derived cache (0.3.0) | |
+| B-6.2 | Selectable models: default, simple, MDL | v1 | None | | one model (RDKit's default) |
+| B-6.3 | Kekulisation with a clear error naming the atoms | v1 | Full | `structure_problem` on import names the atoms (checked: "Can't kekulize mol. Unkekulized atoms: 0 1 2 3 4") | |
+| B-6.4 | Kekule lines by default or a circle; circle sets aromatic order | v1 | Full | Preferences > Chemistry > Aromatic rings drawn as; `style.aromatic_circle` (0.4.0) | |
+| B-AC6.1 | Benzene to indole aromatic; cyclooctatetraene and cyclobutadiene not | v1 | Partial | checked: benzene, pyridine, pyrrole, furan, thiophene, naphthalene and indole aromatic; COT and cyclobutadiene not | azulene is not aromatic (0 rings) |
+| B-AC6.2 | c1ccnc1 gives a named error, c1cc[nH]c1 reads | v1 | Full | checked | |
+| B-AC6.3 | Same canonical SMILES drawn Kekule or as a circle | v1 | Full | checked: both give `c1ccccc1` | |
+
+### B7 Canonicalisation and identifiers
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-7.1 | Canonical SMILES, stereo output, CXSMILES, a versioned canonical form | v1 | Partial | `be/services/chem/ids.py` `smiles`, `cxsmiles` (0.3.0) | the canonical form version is RDKit's version in the derived message, not stored with saved identifiers |
+| B-7.2 | Standard InChI and InChIKey, with the limits explained | v1 | Partial | `ids.inchi` (standard only) (0.3.0) | the window never explains InChI's limits (tautomers, metals, enhanced stereo) |
+| B-7.3 | Hill formula with charges and isotopes; optional registry lookups off | v1 | Full | `ids.hill` (0.3.0); no network lookups exist | |
+| B-AC7.1 | Ethanol in any order gives LFQSCWFLJHTTHZ-UHFFFAOYSA-N | v1 | Full | checked | |
+| B-AC7.2 | Canonical SMILES stable over 1000 permutations of 10000 molecules | v1 | Partial | checked on 10 molecules x 100 random atom orders: 0 mismatches | not run at the specified size |
+| B-AC7.3 | Enhanced stereo groups do not change standard InChI | v1 | Full | checked: ABS and OR1 alanine give the same InChI | |
