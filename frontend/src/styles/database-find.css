@@ -158,6 +158,6 @@
 .fc-dbf-plot-fitline { stroke: var(--text-primary); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .fc-dbf-plot-lasso { fill: color-mix(in srgb, var(--accent-color) 12%, transparent); stroke: var(--accent-color); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .fc-dbf-plot-foot { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 14px; border-top: 1px solid var(--line-1); color: var(--text-muted); font-size: var(--fc-11); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fc-dbf-plot-count { flex: none; color: var(--text-secondary); }
+.fc-dbf-plot-count { flex: none; min-width: 200px; color: var(--text-secondary); }
 .fc-dbf-plot-method { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; }
 .fc-dbf-plot-legend { flex: none; }
