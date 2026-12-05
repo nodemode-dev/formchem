@@ -17,11 +17,13 @@ function takeLaunchPaths(): string[] {
   return found;
 }
 
-export function registerSystemOpen(open: (path: string) => Promise<unknown> | void): () => void {
+export function registerSystemOpen(open: (path: string) => Promise<unknown> | void, shown?: () => void): () => void {
   if (!inTauri()) return () => undefined;
   let queue: Promise<void> = Promise.resolve();
   const take = (raw: unknown): void => {
-    for (const path of pathsOf(raw)) queue = queue.then(() => open(path)).then(() => undefined, () => undefined);
+    for (const path of pathsOf(raw)) {
+      queue = queue.then(() => open(path)).then((opened) => { if (opened) shown?.(); }, () => undefined);
+    }
   };
   take(takeLaunchPaths());
   window.__formchemOpen = take;
