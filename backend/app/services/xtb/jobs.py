@@ -141,6 +141,8 @@ def _prune() -> None:
     for j in done:
         if now - (j.ended or now) > FORGET_AFTER or len(_jobs) > KEEP_JOBS:
             _jobs.pop(j.id, None)
+            if j.folder:
+                shutil.rmtree(j.folder, ignore_errors=True)
 
 
 def submit(kind: str, doc: str, fid: str, start: Start, opts: Options, found: discovery.Found, apply: Apply, agent: str | None = None) -> Job:
