@@ -376,6 +376,169 @@ def delete(item_id: str) -> dict:
     return {"deleted": item_id}
 
 
+def live_object(item_id: str) -> dict:
+    item = get_item(item_id)
+    mol = item.get("mol")
+    try:
+        molfile = item_path(mol).read_text(encoding="utf-8") if isinstance(mol, str) else ""
+    except OSError:
+        molfile = ""
+    return {"format": OBJECT_FORMAT, "format_version": FORMAT_VERSION, "id": item["id"], "rev": item.get("rev", 1), "app": "formchem",
+            "name": item.get("name", ""), "kind": item.get("kind", "structure"), "smiles": item.get("smiles", ""), "inchikey": item.get("inchikey", ""),
+            "svg": item_path(item["svg"]).read_text(encoding="utf-8"), "molfile": molfile, "width": item.get("width"), "height": item.get("height")}
+
+
+def _rev(value: object) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else 1
+
+
+def object_source(obj: object) -> tuple[dict, dict]:
+    if not isinstance(obj, dict) or obj.get("format") != OBJECT_FORMAT:
+        raise LibraryError(f"object must be a live structure object (format {OBJECT_FORMAT}).", 422)
+    if not isinstance(obj.get("id"), str) or not ID_PATTERN.fullmatch(obj["id"]):
+        raise LibraryError("The object's id is not a library id (s and 10 letters or digits).", 422)
+    svg = obj.get("svg")
+    found = embedded_source.from_svg(svg.encode("utf-8")) if isinstance(svg, str) else None
+    if found is None:
+        raise LibraryError("The object's picture has no FormChem drawing inside.", 422)
+    return obj, source_document(found)
+
+
+def adopt(obj: object) -> dict:
+    obj, doc = object_source(obj)
+    rev = _rev(obj.get("rev"))
+    with _LOCK:
+        index = read_index()
+        have = find(index, obj["id"])
+        if have is not None and present(have) and _rev(have.get("rev")) >= rev:
+            return copy.deepcopy(have)
+    chem = describe(doc)
+    try:
+        _, png = engine_pictures(doc, chem)
+    except LibraryError:
+        png = None
+    now = model.now_iso()
+    with _LOCK:
+        index = read_index()
+        have = find(index, obj["id"])
+        paths = store_files(obj["id"], doc, chem, obj["svg"], png, obj.get("width"), obj.get("height"))
+        if have is None:
+            have = {"id": obj["id"], "created": now, "tags": []}
+            index["items"].insert(0, have)
+        have.update(name=str(obj.get("name") or have.get("name") or _title(doc, chem)), **chem_fields(chem), **paths, rev=rev, modified=now, used=now)
+        have["kinds"] = [k for k in KINDS if k in kinds_of(have) or k == "live"]
+        gone = prune(index)
+        write_index(index)
+    for old in gone:
+        drop_files(old)
+    return copy.deepcopy(have)
+
+
+def rewrite(item_id: str, doc: dict, svg: str | None, png: bytes | None, width: object, height: object) -> dict:
+    chem = describe(doc)
+    now = model.now_iso()
+    with _LOCK:
+        index = read_index()
+        item = find(index, item_id)
+        if item is None:
+            item = {"id": item_id, "name": _title(doc, chem), "kinds": ["live"], "rev": 0, "created": now, "tags": []}
+            index["items"].insert(0, item)
+        before = {k: item.get(k) for k in ("svg", "png", "mol")}
+        paths = store_files(item_id, doc, chem, svg, png, width, height)
+        if "png" not in paths:
+            item.pop("png", None)
+        item.update(**chem_fields(chem), **paths, rev=_rev(item.get("rev")) + 1 if item.get("rev") else 1, modified=now)
+        item["kinds"] = [k for k in KINDS if k in kinds_of(item) or k == "live"]
+        write_index(index)
+    for key, rel in before.items():
+        if isinstance(rel, str) and rel != item.get(key) and rel.startswith(f"{ITEMS}/"):
+            files.remove_quietly(item_path(rel))
+    return copy.deepcopy(item)
+
+
+LINKS: dict[str, dict] = {}
+_SIBLING = re.compile(r"[^\w .-]+")
+
+
+def sibling_name(raw: object) -> str:
+    return _SIBLING.sub("", raw).strip()[:40] if isinstance(raw, str) else ""
+
+
+def links() -> list[dict]:
+    from app.services.store import STORE
+    for doc_id in [d for d in LINKS if d not in STORE.sessions]:
+        LINKS.pop(doc_id, None)
+    return [{"doc": d, **link} for d, link in LINKS.items()]
+
+
+def _drawing(src: dict, title: str) -> dict:
+    from app import __version__
+    doc = copy.deepcopy(src)
+    doc["id"] = model.new_id("d")
+    doc["title"] = title or "Live structure"
+    now = model.now_iso()
+    doc["created"] = now
+    doc["modified"] = now
+    doc["meta"] = {**(doc.get("meta") if isinstance(doc.get("meta"), dict) else {}), "app": f"formchem {__version__}"}
+    doc["meta"].pop("embedded", None)
+    errors = model.validate(doc)
+    if errors:
+        raise LibraryError(f"The drawing inside the live structure is not valid: {errors[0]}", 422)
+    return doc
+
+
+async def open_live(item_id: str | None = None, obj: object = None, sibling: object = None) -> dict:
+    import asyncio
+    from app.services.hub import HUB
+    from app.services.store import STORE
+    if obj is not None:
+        item = await asyncio.to_thread(adopt, obj)
+        sibling = sibling or (obj.get("from") if isinstance(obj, dict) else None)
+    elif isinstance(item_id, str) and item_id:
+        item = get_item(item_id)
+    else:
+        raise LibraryError("Send the id of a library item or a live structure object.", 422)
+    for link in links():
+        if link["id"] == item["id"]:
+            return link
+    src = embedded_source.from_svg(await asyncio.to_thread(item_path(item["svg"]).read_bytes))
+    if src is None:
+        raise LibraryError(f"The picture of {item.get('name') or item['id']} has no FormChem drawing inside.", 422)
+    s = STORE.add(_drawing(src, str(item.get("name") or "")), dirty=False)
+    LINKS[s.id] = {"id": item["id"], "rev": _rev(item.get("rev")), "from": sibling_name(sibling), "name": str(item.get("name") or "")}
+    await HUB.broadcast_all({"t": "opened", "doc": s.id, "info": STORE.info(s)})
+    STORE.schedule_derive(s)
+    await HUB.broadcast_all({"t": "live-open", "doc": s.id, **LINKS[s.id]})
+    return {"doc": s.id, **LINKS[s.id]}
+
+
+async def save_live(doc_id: str, svg: object = None, png: object = None, width: object = None, height: object = None) -> dict:
+    import asyncio
+    from app.services.hub import HUB
+    from app.services.store import STORE
+    link = LINKS.get(doc_id)
+    if link is None:
+        raise LibraryError("This drawing is not a live structure; save it as a file instead.", 409)
+    try:
+        s = STORE.get(doc_id)
+    except KeyError:
+        LINKS.pop(doc_id, None)
+        raise LibraryError(f"The drawing {doc_id} is not open.", 404) from None
+    with s.lock:
+        rev = s.rev
+        snap = copy.deepcopy(s.doc)
+    doc = source_document(snap)
+    item = await asyncio.to_thread(rewrite, link["id"], doc, svg if isinstance(svg, str) else None, png_bytes(png), width, height)
+    link["rev"] = item["rev"]
+    with s.lock:
+        s.saved_rev = rev
+        s.dirty = s.rev != rev
+        dirty = s.dirty
+    await HUB.broadcast_all({"t": "saved", "doc": doc_id, "rev": rev, "path": None, "modified": item["modified"], "dirty": dirty})
+    await HUB.broadcast_all({"t": "live-structure", "id": item["id"], "rev": item["rev"]})
+    return item
+
+
 def prune(index: dict) -> list[dict]:
     recent = sorted((it for it in index["items"] if "recent" in kinds_of(it)), key=_used, reverse=True)
     for old in recent[RECENT_CAP:]:
