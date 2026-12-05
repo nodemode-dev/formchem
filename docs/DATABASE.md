@@ -183,7 +183,7 @@ The engine opening a database for writing creates `[file].lock` beside it holdin
 
 ## Routes
 
-All routes need the window key or the agent token, like every other route. `{db}` is the open database's handle (`g` plus 8 characters), returned by create and open. Writes answer the changed record, entry or hit list.
+All routes need the window key or the agent token, like every other route, reads included because records hold private data. The two picture routes (thumbnails and attachments), which the window loads through image and link tags that cannot send a header, also take the view key as the query parameter `k`: `GET /api/window/view-key` (window key required) answers `{key, param}`, and that key opens only those two routes. `{db}` is the open database's handle (`g` plus 8 characters), returned by create and open. Writes answer the changed record, entry or hit list.
 
 | Method and path | Body or query | Answer |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ All routes need the window key or the agent token, like every other route. `{db}
 | `POST /api/databases/{db}/records` | `{structure, values?, on_duplicate?}` | `Record`, or 409 `{detail, duplicates: [Row]}` with `duplicates` at the top level |
 | `PATCH /api/databases/{db}/records/{uid}` | `{structure?, values?}` | `Record` |
 | `POST /api/databases/{db}/records/delete` | `{uids}` | `{deleted: n}` |
-| `GET /api/databases/{db}/records/{uid}/thumb.svg` | `size` (64 to 512) | SVG |
+| `GET /api/databases/{db}/records/{uid}/thumb.svg` | `size` (64 to 512), `theme` (dark or light, default dark), `v` (the record's `modified`, for caching), `k` (view key) | SVG |
 | `POST /api/databases/{db}/records/{uid}/attachments` | multipart `file`, or `{path, link: true}` | `Attachment` |
 | `GET /api/databases/{db}/attachments/{id}` | | the bytes |
 | `POST /api/databases/uploads` | multipart `file` (the browser window, which has no paths) | `{path}`: a copy under `Databases/.uploads/`, deleted after 24 hours |
