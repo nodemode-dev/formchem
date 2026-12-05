@@ -45,8 +45,7 @@ def dihedral(p: np.ndarray, q: np.ndarray, r: np.ndarray, s: np.ndarray) -> floa
     n1, n2 = np.cross(b0, b1), np.cross(b1, b2)
     if np.linalg.norm(n1) < 1e-9 or np.linalg.norm(n2) < 1e-9:
         raise ThreeDError("Three of the atoms are on one line, so the dihedral is undefined.")
-    m1 = np.cross(n1, b1 / np.linalg.norm(b1))
-    return math.degrees(math.atan2(float(np.dot(m1, n2)), float(np.dot(n1, n2))))
+    return math.degrees(math.atan2(float(np.linalg.norm(b1) * np.dot(b0, n2)), float(np.dot(n1, n2))))
 
 
 def measure(conformer: dict, ids: list[str]) -> dict:
