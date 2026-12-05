@@ -1,3 +1,4 @@
+import json
 import os
 import threading
 from dataclasses import dataclass, field
@@ -7,7 +8,7 @@ import rdkit
 from rdkit import Chem
 from rdkit.Chem import rdSubstructLibrary
 
-from app.services.database import chem
+from app.services.database import chem, query
 from app.services.database.query import QueryError
 from app.services.database.store import Database
 
@@ -259,4 +260,42 @@ def _exact(db: Database, s: Screen, t: dict, universe: np.ndarray) -> np.ndarray
             if got == want:
                 kept.append((cid, smiles))
         rows = kept
+    return universe & s.mask_of(r[0] for r in rows)
+
+
+def _counts(s: Screen) -> list[dict]:
+    with s.lock:
+        if s.counts is None:
+            parsed = []
+            for raw in s.counts_raw:
+                try:
+                    found = json.loads(raw) if raw else {}
+                except ValueError:
+                    found = {}
+                parsed.append(found if isinstance(found, dict) else {})
+            s.counts = parsed
+        return s.counts
+
+
+def _formula(s: Screen, t: dict, universe: np.ndarray) -> np.ndarray:
+    spec = query.parse_formula(t["formula"])
+    exact = t.get("mode") == "exact"
+    counts = _counts(s)
+    out = np.zeros(len(s), dtype=bool)
+    for i in np.flatnonzero(universe):
+        out[i] = query.formula_matches(spec, counts[i], exact)
+    return out
+
+
+def _mass(db: Database, s: Screen, t: dict, universe: np.ndarray) -> np.ndarray:
+    col = "exact_mass" if t["field"] == "exact_mass" else "mw"
+    where, args = [], []
+    if t.get("min") is not None:
+        where.append(f"{col} >= ?")
+        args.append(t["min"])
+    if t.get("max") is not None:
+        where.append(f"{col} <= ?")
+        args.append(t["max"])
+    with db.lock:
+        rows = db.conn.execute(f"SELECT id FROM compounds WHERE {' AND '.join(where)}", args).fetchall()
     return universe & s.mask_of(r[0] for r in rows)
