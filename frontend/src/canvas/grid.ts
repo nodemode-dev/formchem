@@ -87,7 +87,7 @@ export function onGridChange(fn: () => void): () => void {
   return () => { listeners.delete(fn); };
 }
 
-export const gridShown = (): boolean => local(SHOW_GRID_KEY) !== '0';
+export const gridShown = (): boolean => local(SHOW_GRID_KEY) === '1';
 
 export function setGridShown(on: boolean): boolean {
   setLocal(SHOW_GRID_KEY, on ? '1' : '0');
