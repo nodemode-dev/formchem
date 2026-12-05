@@ -477,7 +477,7 @@ class Store:
             if not source:
                 return None
             entry = source[-1]
-            step = opsmod.undo_of(entry) if back else opsmod.redo_of(entry)
+            step = {**(opsmod.undo_of(entry) if back else opsmod.redo_of(entry)), "step": entry["id"]}
             done = opsmod.apply_transaction(s.doc, step)
             source.pop()
             target.append(entry)

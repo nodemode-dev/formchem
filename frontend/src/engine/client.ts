@@ -27,6 +27,10 @@ export interface DocumentSnapshot extends DocumentInfo {
   derived?: Derived | null;
 }
 
+export interface SelectionHooks { read(): unknown; restore(selection: unknown): void }
+
+const STEP_SELECTIONS = 600;
+
 interface Pending { tx: Transaction; via: 'live' | 'rest' | 'unsent' }
 interface Slot { tx?: Transaction; acks: Id[]; meta?: LiveMessage }
 interface Arrival { tx?: Transaction; ack?: Id; meta?: LiveMessage }
@@ -73,6 +77,8 @@ export class EngineDocumentClient implements DocumentClient {
   private gapTimer: ReturnType<typeof setTimeout> | null = null;
   private waiters: (() => void)[] = [];
   private closed = false;
+  private selectionHooks: SelectionHooks | null = null;
+  private readonly stepSelections = new Map<Id, { before: unknown; after?: unknown }>();
 
   constructor(snap: DocumentSnapshot, protected readonly live: LiveClient = sharedLive) {
     this.id = snap.id;
@@ -131,6 +137,7 @@ export class EngineDocumentClient implements DocumentClient {
       this.emit({ type: 'rejected', tx: failed, errors: errorsOf(e) });
       return null;
     }
+    this.noteSelection(tx.id);
     const p: Pending = { tx, via: 'unsent' };
     this.pending.push(p);
     const hadPreview = this.previewOps !== null;
@@ -154,6 +161,27 @@ export class EngineDocumentClient implements DocumentClient {
       this.previewDoc = this.tryApply(this.current, ops);
     }
     this.emit({ type: 'preview' });
+  }
+
+  setSelectionHooks(hooks: SelectionHooks | null): void {
+    this.selectionHooks = hooks;
+    if (!hooks) this.stepSelections.clear();
+  }
+
+  private noteSelection(id: Id): void {
+    const hooks = this.selectionHooks;
+    if (!hooks) return;
+    const mark: { before: unknown; after?: unknown } = { before: hooks.read() };
+    this.stepSelections.set(id, mark);
+    if (this.stepSelections.size > STEP_SELECTIONS) this.stepSelections.delete(this.stepSelections.keys().next().value as Id);
+    queueMicrotask(() => { if (this.selectionHooks === hooks) mark.after = hooks.read(); });
+  }
+
+  private restoreSelection(step: unknown, kind: 'undo' | 'redo'): void {
+    const mark = typeof step === 'string' ? this.stepSelections.get(step) : undefined;
+    if (!mark || !this.selectionHooks) return;
+    const sel = kind === 'undo' ? mark.before : mark.after;
+    if (sel !== undefined) this.selectionHooks.restore(sel);
   }
 
   async undo(): Promise<boolean> { return this.travel('undo'); }
@@ -304,6 +332,7 @@ export class EngineDocumentClient implements DocumentClient {
       const res = await post<{ tx?: Transaction; rev?: number; nothing?: boolean }>(docUrl(this.id, kind), this.live.clientId ? { client: this.live.clientId } : {});
       if (!res.tx || typeof res.rev !== 'number') return false;
       this.arrive(res.rev, { tx: res.tx });
+      this.restoreSelection((res.tx as Transaction & { step?: unknown }).step, kind);
       return true;
     } catch {
       return false;

@@ -1,3 +1,4 @@
+import type { SelectionHooks } from '../engine/client';
 import type { DocEvent, DocumentClient } from '../engine/client-api';
 import { bondBetween, emptyDocument, neighbours, newId, type Atom, type FormChemDocument, type Fragment, type Id, type Page, type Point, type Style } from '../engine/model';
 import { atomPath, bondPath, objectPath, pagePath, type Op } from '../engine/ops';
@@ -147,6 +148,11 @@ const isTyping = (n: EventTarget | null): boolean =>
 const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number.isFinite(z) ? z : 1));
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+type SelectionAware = DocumentClient & { setSelectionHooks?: (h: SelectionHooks | null) => void };
+
+const isSelection = (s: unknown): s is Selection =>
+  !!s && typeof s === 'object' && ['atoms', 'bonds', 'objects'].every((k) => (s as Record<string, unknown>)[k] instanceof Set);
 
 const FURNITURE_CSS = 'style="position:absolute;left:0;right:0;text-align:center;line-height:1;white-space:pre;overflow:hidden;pointer-events:none;transform:translateY(-50%)"';
 
@@ -310,7 +316,12 @@ export class CanvasView {
     this.activated = false;
     this.offClient?.();
     this.offClient = null;
+    (this.doc_ as SelectionAware | null)?.setSelectionHooks?.(null);
     this.doc_ = client;
+    (client as SelectionAware | null)?.setSelectionHooks?.({
+      read: () => this.sel,
+      restore: (s) => { if (this.doc_ === client && isSelection(s)) this.setSelection(prune(this.doc, s)); },
+    });
     this.pageId = client?.view.pages[0]?.id ?? null;
     this.sel = EMPTY_SELECTION;
     this.hov = NO_HIT;
