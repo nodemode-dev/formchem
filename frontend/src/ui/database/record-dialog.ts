@@ -1,6 +1,5 @@
-import { DATABASES, databaseApi, type Attachment, type Info, type Record_ } from '../../engine/database-api';
+import { databaseApi, type Attachment, type Info, type Record_ } from '../../engine/database-api';
 import { t } from '../../i18n';
-import { post, upload } from '../../io/api';
 import { copyText, Dialog } from '../dialogs';
 import { el, escapeHtml, inTauri, patchList, q, setDisabled, setHidden, setText } from '../dom';
 import { icon } from '../icons';
@@ -9,8 +8,6 @@ import { builtinLabel, builtinValue, fieldLabel, fieldText } from './columns';
 import { errText } from './internal';
 import { openMolfileAsDrawing } from './open-drawing';
 import { setThumb, thumbBox, thumbSrc } from './thumbs';
-
-const attachUrl = (db: string, uid: string): string => `${DATABASES}/${encodeURIComponent(db)}/records/${encodeURIComponent(uid)}/attachments`;
 
 const BUILTINS = ['formula', 'mw', 'exact_mass', 'smiles', 'inchikey', 'uid', 'created', 'modified'];
 
@@ -152,7 +149,7 @@ class RecordDetails extends Dialog {
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) { toast(t(`${file.name} is larger than 50 MB. Link it instead of storing it.`), 'error'); return; }
     try {
-      await upload<Attachment>(attachUrl(info.db, r.uid), [file], 'file');
+      await databaseApi.addAttachment(info.db, r.uid, file);
       await this.show(r.uid, this.hooks!);
     } catch (e) {
       toast(t(`The file was not attached: ${errText(e)}`), 'error');
@@ -165,7 +162,7 @@ class RecordDetails extends Dialog {
     const path = await pickPath();
     if (!path) return;
     try {
-      await post<Attachment>(attachUrl(info.db, r.uid), { path, link: true });
+      await databaseApi.linkAttachment(info.db, r.uid, path);
       await this.show(r.uid, this.hooks!);
     } catch (e) {
       toast(t(`The file was not linked: ${errText(e)}`), 'error');

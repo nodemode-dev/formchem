@@ -165,8 +165,11 @@ export const databaseApi = {
   updateRecord: (db: string, uid: string, body: { structure?: StructureInput; values?: Record<string, FieldValue> }) =>
     patch<Record_>(`${base(db)}/records/${encodeURIComponent(uid)}`, body),
   deleteRecords: (db: string, uids: string[]) => post<{ deleted: number }>(`${base(db)}/records/delete`, { uids }),
-  thumbUrl: (db: string, uid: string, size = 128, modified = 0) => `${base(db)}/records/${encodeURIComponent(uid)}/thumb.svg${qs({ size, v: modified, ...viewParam() })}`,
+  thumbUrl: (db: string, uid: string, size = 128, modified = 0, theme?: 'dark' | 'light') =>
+    `${base(db)}/records/${encodeURIComponent(uid)}/thumb.svg${qs({ size, v: modified, theme, ...viewParam() })}`,
   attachmentUrl: (db: string, id: number) => `${base(db)}/attachments/${id}${qs(viewParam())}`,
+  addAttachment: (db: string, uid: string, file: File) => upload<Attachment>(`${base(db)}/records/${encodeURIComponent(uid)}/attachments`, [file], 'file'),
+  linkAttachment: (db: string, uid: string, path: string) => post<Attachment>(`${base(db)}/records/${encodeURIComponent(uid)}/attachments`, { path, link: true }),
   importPreview: (db: string, path: string, format?: string) => post<ImportPreview>(`${base(db)}/import/preview`, { path, format }),
   importStart: (db: string, body: { path: string; format?: string; mode: ImportMode; key?: string; mapping: Record<string, string>; dry_run?: boolean }) =>
     post<Job>(`${base(db)}/import`, body),

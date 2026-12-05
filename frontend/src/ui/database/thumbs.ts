@@ -6,8 +6,7 @@ export const thumbTheme = (): 'dark' | 'light' =>
   (document.body ? document.body.classList.contains('theme-light') : isLightTheme()) ? 'light' : 'dark';
 
 export function thumbSrc(db: string, uid: string, size: number, modified: number): string {
-  const url = databaseApi.thumbUrl(db, uid, size, Math.round(modified * 1000) / 1000);
-  return `${url}${url.includes('?') ? '&' : '?'}theme=${thumbTheme()}`;
+  return databaseApi.thumbUrl(db, uid, size, Math.round(modified * 1000) / 1000, thumbTheme());
 }
 
 export function thumbBox(cls: string): HTMLElement {
