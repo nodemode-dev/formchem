@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import threading
 from dataclasses import dataclass, field
 
@@ -299,3 +300,97 @@ def _mass(db: Database, s: Screen, t: dict, universe: np.ndarray) -> np.ndarray:
     with db.lock:
         rows = db.conn.execute(f"SELECT id FROM compounds WHERE {' AND '.join(where)}", args).fetchall()
     return universe & s.mask_of(r[0] for r in rows)
+
+
+BUILTIN_COLUMNS = {"smiles": "smiles", "uid": "uid", "formula": "formula", "inchikey": "inchikey", "number": "number", "batch": "batch",
+                   "mw": "mw", "exact_mass": "exact_mass", "heavy_atoms": "heavy_atoms", "created": "created", "modified": "modified"}
+EQUAL_TOLERANCE = 1e-9
+
+
+def fields_of(db: Database) -> dict[str, tuple[int, str]]:
+    with db.lock:
+        rows = db.conn.execute("SELECT id, name, type FROM fields").fetchall()
+    return {r[1]: (r[0], r[2]) for r in rows}
+
+
+def _values(db: Database, name: str, fields: dict, want: str) -> list[tuple[int, object]]:
+    with db.lock:
+        if name in BUILTIN_COLUMNS:
+            col = BUILTIN_COLUMNS[name]
+            return db.conn.execute(f"SELECT id, {col} FROM compounds WHERE {col} IS NOT NULL").fetchall()
+        fid = fields[name][0]
+        if want == "txt":
+            return db.conn.execute("SELECT compound, coalesce(txt, CAST(num AS TEXT)) FROM field_values WHERE field = ? AND (txt IS NOT NULL OR num IS NOT NULL)", (fid,)).fetchall()
+        return db.conn.execute("SELECT compound, num FROM field_values WHERE field = ? AND num IS NOT NULL", (fid,)).fetchall()
+
+
+def _text(db: Database, s: Screen, t: dict, universe: np.ndarray, fields: dict) -> np.ndarray:
+    value, match, case = t["value"], t["match"], t.get("case") is True
+    if match in ("word", "regex"):
+        pattern = re.compile(rf"(?<!\w){re.escape(value)}(?!\w)" if match == "word" else value, 0 if case else re.IGNORECASE)
+        test = lambda x: pattern.search(x) is not None
+    else:
+        needle = value if case else value.casefold()
+        if match == "contains":
+            test = lambda x: needle in x
+        elif match == "starts":
+            test = lambda x: x.startswith(needle)
+        else:
+            test = lambda x: x == needle
+    fold = match in ("contains", "starts", "equals") and not case
+    hits = (cid for cid, txt in _values(db, t["field"], fields, "txt") if test(str(txt).casefold() if fold else str(txt)))
+    return universe & s.mask_of(hits)
+
+
+def _number(db: Database, s: Screen, t: dict, universe: np.ndarray, fields: dict) -> np.ndarray:
+    cmp, a, b = t["cmp"], float(t["value"]), t.get("value2")
+    tol = EQUAL_TOLERANCE * max(1.0, abs(a))
+    tests = {"<": lambda x: x < a, "<=": lambda x: x <= a + tol, "=": lambda x: abs(x - a) <= tol, ">=": lambda x: x >= a - tol, ">": lambda x: x > a,
+             "between": lambda x: a - tol <= x <= float(b) + tol}
+    test = tests[cmp]
+    return universe & s.mask_of(cid for cid, x in _values(db, t["field"], fields, "num") if isinstance(x, (int, float)) and test(float(x)))
+
+
+def _date(db: Database, s: Screen, t: dict, universe: np.ndarray, fields: dict) -> np.ndarray:
+    lo, hi = t.get("from"), t.get("to")
+    ok = lambda x: (lo is None or x >= lo) and (hi is None or x <= hi)
+    return universe & s.mask_of(cid for cid, x in _values(db, t["field"], fields, "num") if isinstance(x, (int, float)) and ok(float(x)))
+
+
+def _choice(db: Database, s: Screen, t: dict, universe: np.ndarray, fields: dict) -> np.ndarray:
+    wanted = set(t["any"])
+    multi = fields[t["field"]][1] == "multichoice"
+    hits = []
+    for cid, txt in _values(db, t["field"], fields, "txt"):
+        if multi:
+            try:
+                held = json.loads(txt)
+            except (TypeError, ValueError):
+                held = [txt]
+            held = held if isinstance(held, list) else [held]
+            if wanted.intersection(str(h) for h in held):
+                hits.append(cid)
+        elif str(txt) in wanted:
+            hits.append(cid)
+    return universe & s.mask_of(hits)
+
+
+def _empty(db: Database, s: Screen, t: dict, universe: np.ndarray, fields: dict) -> np.ndarray:
+    name = t["field"]
+    with db.lock:
+        if name in BUILTIN_COLUMNS:
+            col = BUILTIN_COLUMNS[name]
+            rows = db.conn.execute(f"SELECT id FROM compounds WHERE {col} IS NOT NULL AND CAST({col} AS TEXT) != ''").fetchall()
+        else:
+            rows = db.conn.execute("SELECT compound FROM field_values WHERE field = ? AND (num IS NOT NULL OR (txt IS NOT NULL AND txt != '' AND txt != '[]'))",
+                                   (fields[name][0],)).fetchall()
+    filled = s.mask_of(r[0] for r in rows)
+    return universe & (~filled if t["empty"] else filled)
+
+
+def hitlist_ids(db: Database, hid: int) -> list[int]:
+    from app.services.database.store import DatabaseError
+    with db.lock:
+        if db.conn.execute("SELECT 1 FROM hitlists WHERE id = ?", (hid,)).fetchone() is None:
+            raise DatabaseError(f"There is no hit list {hid} in this database.", 404)
+        return [r[0] for r in db.conn.execute("SELECT compound FROM hitlist_items WHERE hitlist = ? ORDER BY rank", (hid,)).fetchall()]
