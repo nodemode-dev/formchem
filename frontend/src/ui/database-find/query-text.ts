@@ -26,9 +26,9 @@ export function describeQuery(q: Query, info: Info | null, depth = 0): string {
     return depth ? `(${joined})` : joined;
   }
   switch (q.kind) {
-    case 'exact': return t(`exactly ${structureText(q.structure)}`);
-    case 'substructure': return t(`contains ${structureText(q.structure)}`);
-    case 'similarity': return t(`similar to ${structureText(q.structure)} at ${q.threshold ?? 0.7} or more`);
+    case 'exact': return t(`the structure is exactly ${structureText(q.structure)}`);
+    case 'substructure': return t(`the structure contains ${structureText(q.structure)}`);
+    case 'similarity': return t(`the structure is similar to ${structureText(q.structure)} at ${q.threshold ?? 0.7} or more`);
     case 'formula': return q.mode === 'exact' ? t(`formula exactly ${q.formula}`) : t(`formula contains ${q.formula}`);
     case 'mass': return t(`${label(q.field)} from ${q.min ?? '-'} to ${q.max ?? '-'}`);
     case 'text': return t(`${label(q.field)} ${q.match} "${q.value}"`);
