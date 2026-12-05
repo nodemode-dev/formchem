@@ -5,7 +5,7 @@ from pathlib import Path
 
 from rdkit import Chem
 
-from app.services.chem import condensed
+from app.services.chem import abbrev_data, condensed
 from app.services.model import ELEMENTS
 
 ABBREVIATIONS: dict[str, tuple[str, str]] = {
@@ -125,8 +125,10 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
     "silyl": ("TMS", "TES", "TBS", "TBDMS", "TIPS", "TBDPS", "OTMS", "OTBS", "OTIPS", "OTBDPS"),
     "sulfonyl": ("Ts", "Ms", "Tf", "Ns", "Bs", "Nf", "OTs", "OMs", "OTf", "NHTs", "SO2Cl", "SO3H", "SO2Me", "SO2Ph"),
 }
+ABBREVIATIONS.update({label: (smi, rev) for label, (smi, rev, _) in abbrev_data.EXTRA.items()})
+EXTRA_CATEGORY = {label: cat for label, (_, _, cat) in abbrev_data.EXTRA.items()}
 PREFERRED = ("Pr", "Bu", "Ac", "TBS", "CO2H", "Ms")
-CAPS: dict[str, tuple[str, ...]] = {}
+CAPS: dict[str, tuple[str, ...]] = dict(abbrev_data.CAPS)
 USER_FILE = "abbreviations.json"
 _user: dict = {"key": None, "entries": {}, "errors": []}
 _tokens: dict = {"key": None, "map": None}
@@ -215,6 +217,8 @@ def category(label: str) -> str:
     found = user_entries().get(label)
     if found:
         return found["category"]
+    if label in EXTRA_CATEGORY:
+        return EXTRA_CATEGORY[label]
     return next((k for k, labels in CATEGORIES.items() if label in labels), "functional")
 
 
