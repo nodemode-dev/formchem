@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -208,6 +209,23 @@ def _arg(tree: ast.Module, call: ast.Call, index: int, name: str, default):
     return default
 
 
+def _module_tools(modules: list[str]) -> list[dict]:
+    if not modules:
+        return []
+    backend = MCP_MODULE.parents[2]
+    venv = backend / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    python = str(venv) if venv.exists() else sys.executable
+    code = ("import json, importlib, sys\n"
+            "out = []\n"
+            "for name in sys.argv[1:]:\n"
+            "    out += importlib.import_module('app.services.' + name).TOOLS\n"
+            "print(json.dumps(out))\n")
+    done = subprocess.run([python, "-c", code, *modules], cwd=backend, capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f"agents: could not read the tools of {', '.join(modules)} with {python} (run ./formchem install first): {done.stderr.strip()[-400:]}")
+    return json.loads(done.stdout)
+
+
 def tools_data() -> dict:
     tree = ast.parse(MCP_MODULE.read_text(encoding="utf-8"))
     tools = []
@@ -215,14 +233,13 @@ def tools_data() -> dict:
         tools.append({"name": _arg(tree, call, 0, "name", ""), "description": _arg(tree, call, 1, "description", ""), "props": _arg(tree, call, 2, "props", {}),
                       "required": _arg(tree, call, 3, "required", None) or [], "read": bool(_arg(tree, call, 4, "read", False))})
     module_writes = set()
-    for module in [e.id for e in _assigned(tree, "AGENT_MODULES").elts]:
-        sub = ast.parse((MCP_MODULE.parents[1] / "services" / f"{module}.py").read_text(encoding="utf-8"))
-        for call in _assigned(sub, "TOOLS").elts:
-            found = {"name": _arg(sub, call, 0, "name", ""), "description": _arg(sub, call, 1, "description", ""), "props": _arg(sub, call, 2, "props", {}),
-                     "required": _arg(sub, call, 3, "required", None) or [], "read": bool(_arg(sub, call, 4, "read", False))}
-            tools.append(found)
-            if not found["read"]:
-                module_writes.add(found["name"])
+    for found in _module_tools([e.id for e in _assigned(tree, "AGENT_MODULES").elts]):
+        schema = found.get("inputSchema") or {}
+        read = bool((found.get("annotations") or {}).get("readOnlyHint"))
+        tools.append({"name": found.get("name", ""), "description": found.get("description", ""), "props": schema.get("properties") or {},
+                      "required": schema.get("required") or [], "read": read})
+        if not read:
+            module_writes.add(found.get("name", ""))
     names = [t["name"] for t in tools]
     always = {e.value for e in _assigned(tree, "MUTATING").elts}
     sometimes = set()

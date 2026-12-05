@@ -74,7 +74,13 @@
       "db_update_record",
       "db_export",
       "nb_add_entry",
-      "nb_search"
+      "nb_search",
+      "library_list",
+      "library_add",
+      "live_structure_object",
+      "draw_from_helm",
+      "xtb_optimise",
+      "crest_conformers"
     ],
     "read_only": [
       "get_context",
@@ -101,7 +107,9 @@
       "db_list",
       "db_search",
       "db_get_record",
-      "nb_search"
+      "nb_search",
+      "library_list",
+      "live_structure_object"
     ],
     "approval_gated": [
       "draw_from_smiles",
@@ -149,7 +157,11 @@
       "db_add_record",
       "db_update_record",
       "db_export",
-      "nb_add_entry"
+      "nb_add_entry",
+      "library_add",
+      "draw_from_helm",
+      "xtb_optimise",
+      "crest_conformers"
     ],
     "transports": [
       "stdio",
@@ -165,6 +177,7 @@
         "edit-by-id",
         "extension-drawings",
         "handoff",
+        "library-and-biopolymers",
         "names-and-spectra",
         "reactions",
         "session-and-connection",
@@ -190,6 +203,7 @@
         "document-format",
         "engine",
         "extensions",
+        "family-integration",
         "formats-and-export",
         "menus",
         "names-and-spectra",
