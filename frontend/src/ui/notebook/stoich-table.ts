@@ -20,8 +20,9 @@ function headText(c: Col): string {
 }
 
 function roleText(r: StoichRow): string {
-  const base = r.role === 'product' ? t('Product') : r.role === 'agent' ? t('Reagent') : t('Reactant');
-  return r.limiting ? t(`${base}, limiting`) : base;
+  if (r.role === 'product') return r.limiting ? t('Product, limiting') : t('Product');
+  if (r.role === 'agent') return r.limiting ? t('Reagent, limiting') : t('Reagent');
+  return r.limiting ? t('Reactant, limiting') : t('Reactant');
 }
 
 const num = (v: number | null | undefined, digits = 4): string => (v === null || v === undefined ? '' : String(Number(v.toPrecision(digits))));
