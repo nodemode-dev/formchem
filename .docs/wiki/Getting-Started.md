@@ -34,6 +34,10 @@ Faster: copy `CC(=O)Oc1ccccc1C(=O)O` and press `Ctrl+V` on the canvas, or use In
 
 [Databases](Databases) covers fields, duplicates, the plot and saved queries, and [Lab Notebook](Lab-Notebook) the notebook entries that live in the same file.
 
+## Without a mouse
+
+`Alt+Ctrl+A` (`Option+Cmd+A` on macOS) puts the keyboard focus on the drawing. On an empty drawing press Enter for a carbon, then Enter and an arrow key for each new bond, and type `O` on an atom to make it oxygen; every step is spoken by your screen reader. `Alt+Ctrl+S` (`Option+Cmd+S`) describes the whole structure. [Accessibility](Accessibility) has the keys and the element colours.
+
 ## Connect an agent
 
 Claude Code, Codex, Cursor, Antigravity or any MCP client can draw in the window you have open:
@@ -58,6 +62,7 @@ An agent you connected to 0.7.0 over HTTP needs the token from 0.8.0 on: run `./
 | `./formchem freeze` | freeze the engine for the desktop app (a folder in `src-tauri/engine` on macOS, a one-file sidecar elsewhere) |
 | `./formchem convert`, `batch`, `descriptors`, `render` | convert structure files and folders, write properties to CSV, draw every record ([Command Line](Command-Line)) |
 | `./formchem db create`, `info`, `import`, `search`, `export` | structure databases without the window ([Command Line](Command-Line)) |
+| `./formchem edit-live ID` | open a live structure from the shared library in the running FormChem ([Command Line](Command-Line)) |
 | `./formchem i18n check`, `scan`, `export`, `import` | the interface languages: gaps, new strings, CSV out and in |
 | `./formchem counts` | lines of code per language |
 | `./formchem doctor`, `./formchem clean` | checks, cleanup |
@@ -70,4 +75,4 @@ Each command has a `formchem.bat` twin on Windows.
 
 ## Ports and folders
 
-The engine listens on 127.0.0.1:8220 (`FORMCHEM_PORT`), the Vite app on localhost:5220. The desktop shell starts the engine on a free port and prefers 8221. The data folder is `~/formchem` (`FORMCHEM_DATA_DIR`); it holds `settings.json`, `library.json` (Home's lists), `commands-catalogue.json`, `agent-token` (0.8.0), the `Agent log` folder (0.8.0), the `Databases` folder (0.11.0; new databases, and the short-lived `.uploads` and `.exports` copies of a browser window) and, while the engine runs, `engine.json`.
+The engine listens on 127.0.0.1:8220 (`FORMCHEM_PORT`), the Vite app on localhost:5220. The desktop shell starts the engine on a free port and prefers 8221. The data folder is `~/formchem` (`FORMCHEM_DATA_DIR`); it holds `settings.json`, `library.json` (Home's lists), `commands-catalogue.json`, `agent-token` (0.8.0), the `Agent log` folder (0.8.0), the `Databases` folder (0.11.0; new databases, and the short-lived `.uploads` and `.exports` copies of a browser window), the `Library` folder (0.12.0; the shared structure library other Form apps read, [Live Structures](Live-Structures)) and, while the engine runs, `engine.json`.
