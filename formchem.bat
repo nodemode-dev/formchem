@@ -40,6 +40,7 @@ if "%CMD%"=="convert" ( call setup\convert.bat %* & goto :eof )
 if "%CMD%"=="batch" ( call setup\convert.bat %* & goto :eof )
 if "%CMD%"=="descriptors" ( call setup\convert.bat %* & goto :eof )
 if "%CMD%"=="render" ( call setup\convert.bat %* & goto :eof )
+if "%CMD%"=="db" ( call setup\convert.bat %* & goto :eof )
 if /i "%CMD%"=="cli" ( python setup\catalogue.py %REST% & goto :eof )
 if /i "%CMD%"=="i18n" ( python setup\i18n_tool.py %REST% & goto :eof )
 if /i "%CMD%"=="mcp" ( python setup\mcp_stdio.py %REST% & goto :eof )
@@ -80,6 +81,7 @@ echo                       convert every structure file in a folder (default DIR
 echo   descriptors IN --csv OUT [--props LIST]  calculated properties of every record as CSV (--list for the columns and methods)
 echo   render IN --out DIR [--format svg^|png] [--size W[xH]]  one image per record in the journal style (PNG at 300 dpi)
 echo                       failed records never stop a run: they are listed, or written to --errors FILE; exit 1 when nothing was written
+echo   db create^|info^|import^|search^|export  structure databases (.fcdb) without the window (formchem db --help)
 echo   cli list^|describe^|run^|batch  the window's command catalogue from a terminal (the window must be open)
 echo   i18n check^|scan^|export^|import  the translations: check for gaps, find new strings, or a language as CSV for a native reviewer and back
 echo   mcp                 FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients

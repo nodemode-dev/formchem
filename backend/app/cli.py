@@ -8,7 +8,8 @@ USAGE = """./formchem convert IN OUT [--from FMT] [--to FMT] [--standardise [STE
 ./formchem batch DIR --to FMT [--out DIR] [--jobs N] [--standardise [STEPS]] [--recursive] [--errors report.csv]
 ./formchem descriptors IN --csv OUT [--props LIST] [--standardise [STEPS]] [--jobs N] [--errors report.csv]
 ./formchem render IN --out DIR [--format svg|png] [--size W[xH]] [--transparent] [--standardise [STEPS]] [--jobs N]
-./formchem convert --formats | --steps        ./formchem descriptors --list"""
+./formchem convert --formats | --steps        ./formchem descriptors --list
+./formchem db create|info|import|search|export ...   (./formchem db --help)"""
 SHOWN = 20
 
 
@@ -71,6 +72,8 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--size", metavar="W[xH]", help="fit each drawing into this many pixels (default: the journal scale, 14.4 pt bonds; PNG at 300 dpi)")
     r.add_argument("--transparent", action="store_true", help="no white background")
     _common(r)
+    from app.services.database import dbcli
+    dbcli.add_parser(sub)
     return top
 
 
@@ -151,6 +154,9 @@ def _list_columns() -> int:
 
 
 def run(args) -> int:
+    if args.command == "db":
+        from app.services.database import dbcli
+        return dbcli.run(args)
     from app.services import batch
     from app.services.chem import depict
     quiet = args.quiet
