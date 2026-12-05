@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/app-icon/formchem-256.png" width="128" height="128" alt="FormChem icon: a white hexagon with a ring inside it on an orange to violet rounded square"></p>
+<p align="center"><img src="assets/app-icon/formchem-256.png" width="128" height="128" alt="FormChem icon: benzene, an arrow and phenol in white above a row of spectrum peaks, on a blue to violet to orange card in a dark rounded square"></p>
 
 <h1 align="center">FormChem</h1>
 
