@@ -24,6 +24,10 @@
   <a href="#features">Features</a> · <a href="#built-for-agents">Agents</a> · <a href="#extensions">Extensions</a> · <a href="#under-the-hood">Under the hood</a> · <a href="#run-it-from-source">Run from source</a>
 </p>
 
+<p align="center">
+  <img src="assets/screenshots/drawing-analysis.webp" width="100%" alt="The FormChem window in the dark theme: paclitaxel (Taxol) drawn on a dark page with its wedges and hashed bonds, the tool rail on the left, and the Analysis panel on the right showing the name paclitaxel from the dictionary, the formula C47H51NO14, molecular weight 853.92 g/mol, exact mass, m/z, elemental analysis, cLogP, tPSA, donors, acceptors, rotatable bonds, two rule-of-five violations and the isotope pattern">
+</p>
+
 <br>
 
 ## Features
