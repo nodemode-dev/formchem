@@ -12,6 +12,7 @@ import { setEngineVersion } from './columns';
 import { FormView } from './form-view';
 import { GalleryView } from './gallery';
 import { errText, type BuiltinPane, type DbInternal } from './internal';
+import { openRecordDialog } from './record-dialog';
 import { RecordSource } from './record-source';
 import { DbSelection } from './selection';
 import { TableView } from './table';
@@ -455,7 +456,8 @@ class Workspace implements DbWorkspaceHandle {
   }
 
   private openRecord(uid: string): void {
-    if (this.recordHook) this.recordHook(uid);
+    if (this.recordHook) { this.recordHook(uid); return; }
+    openRecordDialog(uid, { info: () => this.info, opened: () => this.hide() });
   }
 
   private async editValue(uid: string, field: string, value: FieldValue): Promise<boolean> {
