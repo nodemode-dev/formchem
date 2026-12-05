@@ -13,6 +13,7 @@ export interface LabelModel {
   attach: number;
   attachChars: number;
   chargeAt: number | null;
+  centred?: boolean;
 }
 
 export interface Neighbour { atom: Atom; bond: Bond }
@@ -30,7 +31,7 @@ export function chargeText(charge: number): string {
   return `${mag > 1 ? mag : ''}${charge > 0 ? '+' : MINUS}`;
 }
 
-export type Side = 'right' | 'left' | 'above' | 'below';
+export type Side = 'right' | 'left' | 'above' | 'below' | 'centre';
 
 function verticalSide(atom: Atom, nbrs: readonly Neighbour[], bondLength: number, h: number): Side | null {
   if (!nbrs.length || h < 1) return null;
@@ -51,7 +52,7 @@ export function labelSide(atom: Atom, nbrs: readonly Neighbour[], bondLength: nu
   const forced = atom.label_side ?? 'auto';
   if (forced === 'left') return 'left';
   if (forced === 'above' || forced === 'below') return forced;
-  if (forced === 'right' || forced === 'centre') return 'right';
+  if (forced === 'right' || forced === 'centre') return forced;
   if (!nbrs.length) return HYDRIDE_FIRST.has(atom.element) && !atom.label ? 'left' : 'right';
   if (vertical && !atom.label) {
     const v = verticalSide(atom, nbrs, bondLength, h);
@@ -151,7 +152,7 @@ function build(tokens: Token[], attachToken: number, isotope: string, charge: st
   }
   const at = tokens[attachToken];
   const attachChars = at && at.element ? at.text.length : 1;
-  return { pieces, attach, attachChars, chargeAt };
+  return side === 'centre' ? { pieces, attach, attachChars, chargeAt, centred: true } : { pieces, attach, attachChars, chargeAt };
 }
 
 export function labelModel(atom: Atom, nbrs: readonly Neighbour[], style: Style, h: number, bondLength: number): LabelModel | null {
@@ -215,7 +216,7 @@ export function placeLabel(model: LabelModel, atom: Atom, style: Style): PlacedL
   }
   const ap = model.pieces[model.attach];
   const attachW = measure.fontWidth(ap.text.slice(0, model.attachChars), font, size);
-  const shift = atom.x - (xs[model.attach] + attachW / 2);
+  const shift = model.centred ? atom.x - x / 2 : atom.x - (xs[model.attach] + attachW / 2);
 
   const stackStart = atom.x - attachW / 2;
   let sx = stackStart;
