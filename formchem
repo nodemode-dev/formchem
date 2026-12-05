@@ -31,6 +31,7 @@ usage: ./formchem [command] [options]
   render IN --out DIR [--format svg|png] [--size W[xH]]  one image per record in the journal style (PNG at 300 dpi)
                       failed records never stop a run: they are listed, or written to --errors FILE; exit 1 when nothing was written
   db create|info|import|search|export  structure databases (.fcdb) without the window (./formchem db --help)
+  edit-live ID | --object FILE [--from APP]  open a live structure from the shared library for editing (FormChem must be running)
   cli list|describe|run|batch  the window's command catalogue from a terminal: list [text], run <id> (the window must be open)
   i18n check|scan|export|import  the translations: check for gaps, find new strings, or a language as CSV for a native reviewer and back
   mcp                 FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients
@@ -62,7 +63,7 @@ case "$cmd" in
   doctor) exec setup/doctor "$@" ;;
   counts) exec setup/counts "$@" ;;
   claude) exec python3 setup/claude_launch.py "$@" ;;
-  convert|batch|descriptors|render|db) exec setup/convert "$cmd" "$@" ;;
+  convert|batch|descriptors|render|db|edit-live) exec setup/convert "$cmd" "$@" ;;
   cli) exec python3 setup/catalogue.py "$@" ;;
   i18n) exec python3 setup/i18n_tool.py "$@" ;;
   mcp) exec python3 setup/mcp_stdio.py "$@" ;;
