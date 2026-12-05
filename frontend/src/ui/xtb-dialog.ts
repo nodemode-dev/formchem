@@ -50,6 +50,15 @@ function seconds(s: number): string {
   return m < 90 ? t(`${m} min ${Math.round(s - m * 60)} s`) : t(`${Math.floor(m / 60)} h ${m % 60} min`);
 }
 
+function endedText(state: XtbJob['state']): string {
+  switch (state) {
+    case 'failed': return t('The job ended: failed');
+    case 'cancelled': return t('The job ended: cancelled');
+    case 'timeout': return t('The job ended: timeout');
+    default: return t(`The job ended: ${state}`);
+  }
+}
+
 class XtbDialog extends Dialog {
   private readonly program = el('<p class="fc-note fc-v3d-scan-status" aria-live="polite"></p>');
   private readonly home = el<HTMLAnchorElement>('<a class="fc-note" target="_blank" rel="noopener noreferrer" translate="no"></a>');
@@ -245,7 +254,7 @@ class XtbDialog extends Dialog {
       const step = job.steps > 1 ? t(`Conformer ${job.step} of ${job.steps}`) : '';
       const cycle = job.cycle !== null ? t(`cycle ${job.cycle}`) : '';
       const time = t(`${seconds(job.elapsed)} of ${seconds(job.limit)}`);
-      setText(this.status, [step, cycle, time, job.stage.slice(0, 60)].filter(Boolean).join(' · '));
+      setText(this.status, [step, cycle, time, t(job.stage).slice(0, 60)].filter(Boolean).join(' · '));
     }
     if (job.steps > 1) { this.bar.max = job.steps; this.bar.value = Math.max(0, job.step - 1); } else this.bar.removeAttribute('value');
     setText(this.log, job.tail.join('\n'));
@@ -257,9 +266,10 @@ class XtbDialog extends Dialog {
     this.bar.value = job.state === 'done' ? 1 : 0;
     if (job.state !== 'done') {
       const lines = job.tail.length ? job.tail.join('\n') : t('The program wrote nothing.');
-      setText(this.log, job.folder ? `${lines}\n\n${t(`Its files are kept in ${job.folder}`)}` : lines);
-      setText(this.status, t(job.error) || t(`The job ended: ${job.state}`));
-      if (!this.isOpen) toast(t(`${job.title}: ${job.error}`), 'error');
+      const kept = job.folder ? t(`Its files are kept in ${job.folder}`) : '';
+      setText(this.log, kept ? `${lines}\n\n${kept}` : lines);
+      setText(this.status, t(job.error) || endedText(job.state));
+      if (!this.isOpen) toast(`${t(job.title)}: ${t(job.error)}`, 'error');
       return;
     }
     if (this.where && typeof job.rev === 'number') await untilRev(this.where.client, job.rev);
