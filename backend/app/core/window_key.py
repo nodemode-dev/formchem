@@ -6,6 +6,8 @@ import time
 
 from fastapi import HTTPException, Request
 
+from app.core import agent_token
+
 HEADER = "x-formchem-window-key"
 STDOUT_ENV = "FORMCHEM_WINDOW_KEY_STDOUT"
 LINE = "formchem-window-key: "
@@ -45,6 +47,17 @@ def is_open(path: str) -> bool:
     return path in OPEN
 
 
+AGENT_WRITES = "/api/structures"
+
+
+def agent_may_write(scope) -> bool:
+    path = str(scope.get("path", ""))
+    if path != AGENT_WRITES and not path.startswith(AGENT_WRITES + "/"):
+        return False
+    bearer = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k.decode("latin-1").lower() == "authorization"), None)
+    return agent_token.valid(bearer)
+
+
 def claim() -> str | None:
     if STATE["claimed"]:
         STATE["secondClaim"] = True
@@ -78,7 +91,7 @@ class WindowKeyGuard:
             await self.app(scope, receive, send)
             return
         given = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k.decode("latin-1").lower() == HEADER), None)
-        if valid(given):
+        if valid(given) or agent_may_write(scope):
             await self.app(scope, receive, send)
             return
         body = json.dumps({"detail": REFUSED}).encode("utf-8")
