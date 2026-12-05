@@ -3,6 +3,7 @@ const STORE = 'formchem-window-key';
 
 let key = '';
 let attached = false;
+let view: { param: string; key: string } | null = null;
 
 function remembered(): string {
   try { return sessionStorage.getItem(STORE) ?? ''; } catch { return ''; }
@@ -54,10 +55,20 @@ export async function loadWindowKey(): Promise<void> {
     } catch { key = ''; }
     if (!key) key = remembered();
   }
-  if (key) attach();
+  if (key) { attach(); await loadViewKey(); }
+}
+
+async function loadViewKey(): Promise<void> {
+  try {
+    const res = await fetch('/api/window/view-key');
+    const body = res.ok ? await res.json() as { key?: unknown; param?: unknown } : {};
+    if (typeof body.key === 'string' && typeof body.param === 'string') view = { param: body.param, key: body.key };
+  } catch { view = null; }
 }
 
 export const windowKey = (): string => key;
+
+export const viewKey = (): { param: string; key: string } | null => view;
 
 export async function streamTicket(): Promise<string> {
   if (!key) return '';

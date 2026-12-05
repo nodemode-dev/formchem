@@ -14,6 +14,8 @@ TICKET_LIFE = 30.0
 READS = ("GET", "HEAD", "OPTIONS")
 OPEN = ("/mcp", "/api/window/key")
 KEY = secrets.token_urlsafe(32)
+VIEW = secrets.token_urlsafe(24)
+VIEW_PARAM = "k"
 STATE = {"claimed": False, "secondClaim": False}
 TICKETS: dict[str, float] = {}
 
@@ -28,6 +30,14 @@ def valid(value) -> bool:
 
 def require(request: Request) -> None:
     if not valid(request.headers.get(HEADER)):
+        raise HTTPException(403, REFUSED)
+
+
+def require_view(request: Request) -> None:
+    if valid(request.headers.get(HEADER)):
+        return
+    given = request.query_params.get(VIEW_PARAM, "")
+    if not (given and hmac.compare_digest(given.encode("utf-8"), VIEW.encode("utf-8"))):
         raise HTTPException(403, REFUSED)
 
 

@@ -1,4 +1,5 @@
 import { ApiError, del, get, post, put, request, upload } from '../io/api';
+import { viewKey } from '../io/window-key';
 
 export const DATABASES = '/api/databases';
 
@@ -130,6 +131,10 @@ export interface Entry extends EntryRow {
 export interface DatabaseChange { t: 'database'; db: string; change: 'records' | 'fields' | 'hitlists' | 'queries' | 'forms' | 'entries' | 'info'; uids?: string[] }
 
 const base = (db: string): string => `${DATABASES}/${encodeURIComponent(db)}`;
+const viewParam = (): Record<string, string> => {
+  const v = viewKey();
+  return v ? { [v.param]: v.key } : {};
+};
 const qs = (params: Record<string, string | number | boolean | null | undefined>): string => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
@@ -160,8 +165,8 @@ export const databaseApi = {
   updateRecord: (db: string, uid: string, body: { structure?: StructureInput; values?: Record<string, FieldValue> }) =>
     patch<Record_>(`${base(db)}/records/${encodeURIComponent(uid)}`, body),
   deleteRecords: (db: string, uids: string[]) => post<{ deleted: number }>(`${base(db)}/records/delete`, { uids }),
-  thumbUrl: (db: string, uid: string, size = 128, modified = 0) => `${base(db)}/records/${encodeURIComponent(uid)}/thumb.svg${qs({ size, v: modified })}`,
-  attachmentUrl: (db: string, id: number) => `${base(db)}/attachments/${id}`,
+  thumbUrl: (db: string, uid: string, size = 128, modified = 0) => `${base(db)}/records/${encodeURIComponent(uid)}/thumb.svg${qs({ size, v: modified, ...viewParam() })}`,
+  attachmentUrl: (db: string, id: number) => `${base(db)}/attachments/${id}${qs(viewParam())}`,
   importPreview: (db: string, path: string, format?: string) => post<ImportPreview>(`${base(db)}/import/preview`, { path, format }),
   importStart: (db: string, body: { path: string; format?: string; mode: ImportMode; key?: string; mapping: Record<string, string>; dry_run?: boolean }) =>
     post<Job>(`${base(db)}/import`, body),

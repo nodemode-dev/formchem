@@ -26,11 +26,16 @@ def _guard(request: Request) -> None:
     window_key.require(request)
 
 
+def _view_guard(request: Request) -> None:
+    window_key.require_view(request)
+
+
 router = APIRouter(dependencies=[Depends(_bind)])
 GUARD = [Depends(_guard)]
+VIEW_GUARD = [Depends(_view_guard)]
 
 
-@router.get(BASE + "/jobs/{job}")
+@router.get(BASE + "/jobs/{job}", dependencies=GUARD)
 def get_job(job: str) -> dict:
     with _errors():
         return imports.job(job)
@@ -53,7 +58,7 @@ async def upload(request: Request) -> dict:
     return {"path": str(saved)}
 
 
-@router.get(BASE + "/downloads/{name}")
+@router.get(BASE + "/downloads/{name}", dependencies=GUARD)
 def download(name: str) -> FileResponse:
     with _errors():
         target = exports.download(name)
@@ -81,7 +86,7 @@ def _body(body: object) -> dict:
     return body
 
 
-@router.get(BASE)
+@router.get(BASE, dependencies=GUARD)
 def list_databases() -> dict:
     opened = []
     for db in store.all_open():
@@ -114,7 +119,7 @@ def close_database(db: str) -> dict:
     return {"closed": True}
 
 
-@router.get(BASE + "/{db}")
+@router.get(BASE + "/{db}", dependencies=GUARD)
 def describe(db: str) -> dict:
     with _errors():
         return info.describe(_db(db))
@@ -153,7 +158,7 @@ def _int(value: str | None, what: str, default: int | None = None) -> int | None
         raise HTTPException(422, f"{what} must be a whole number.")
 
 
-@router.get(BASE + "/{db}/records")
+@router.get(BASE + "/{db}/records", dependencies=GUARD)
 def list_records(db: str, request: Request) -> dict:
     q = request.query_params
     with _errors():
@@ -161,7 +166,7 @@ def list_records(db: str, request: Request) -> dict:
                             q.get("sort") or None, q.get("desc") in ("1", "true", "yes"))
 
 
-@router.get(BASE + "/{db}/records/{uid}")
+@router.get(BASE + "/{db}/records/{uid}", dependencies=GUARD)
 def get_record(db: str, uid: str) -> dict:
     with _errors():
         return records.get(_db(db), uid)
@@ -194,7 +199,7 @@ def delete_records(db: str, body: dict = Body(...)) -> dict:
         return {"deleted": records.delete(_db(db), _body(body).get("uids"))}
 
 
-@router.get(BASE + "/{db}/records/{uid}/thumb.svg")
+@router.get(BASE + "/{db}/records/{uid}/thumb.svg", dependencies=VIEW_GUARD)
 def thumb(db: str, uid: str, request: Request) -> Response:
     q = request.query_params
     size = _int(q.get("size"), "size", 128)
@@ -232,7 +237,7 @@ async def add_attachment(db: str, uid: str, request: Request) -> dict:
         return await asyncio.to_thread(attachments.link, target, uid, body.get("path"))
 
 
-@router.get(BASE + "/{db}/attachments/{attachment}")
+@router.get(BASE + "/{db}/attachments/{attachment}", dependencies=VIEW_GUARD)
 def get_attachment(db: str, attachment: int) -> Response:
     with _errors():
         found, data = attachments.read(_db(db), attachment)
@@ -275,7 +280,7 @@ def export(db: str, body: dict = Body(...)) -> dict:
                               body.get("v3000") is True, body.get("structure_as") or "smiles")
 
 
-@router.get(BASE + "/{db}/forms")
+@router.get(BASE + "/{db}/forms", dependencies=GUARD)
 def list_forms(db: str) -> list:
     with _errors():
         return forms.listing(_db(db))
