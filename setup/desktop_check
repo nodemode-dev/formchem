@@ -53,6 +53,13 @@ else
   warn "could not read the Tauri CLI or crate version; run ./formchem install"
 fi
 
+for f in fchem.icns fcdb.icns fchem.ico fcdb.ico fchem-512.png fcdb-512.png; do
+  [ -f "src-tauri/icons/documents/$f" ] || fail "document icon src-tauri/icons/documents/$f is missing; run: python3 assets/icon_src/build.py"
+done
+for f in src-tauri/linux/ai.nodemode.formchem.xml src-tauri/linux/formchem.desktop; do
+  [ -f "$f" ] || fail "$f is missing; the Linux packages need it to register FormChem's file types"
+done
+
 if [ "$(fc_os)" = macos ] && [ -d src-tauri/engine ]; then
   if [ ! -x src-tauri/engine/formchem-engine ]; then
     fail "src-tauri/engine has no formchem-engine program; run ./formchem freeze"
