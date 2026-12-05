@@ -143,7 +143,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
   const defs: CommandDef[] = [
     { id: 'home', label: () => t('Home'), group: 'File', keys: ['Alt+Mod+H'], icon: 'home', run: () => deps.home() },
     { id: 'new-document', label: () => t('New Drawing'), group: 'File', icon: 'newFile', run: () => deps.newDocument() },
-    { id: 'open', label: () => t('Open...'), group: 'File', icon: 'folderOpen', run: () => deps.openFile() },
+    { id: 'open', label: () => t('Open...'), group: 'File', icon: 'folderOpen', description: 'Opens drawings and chemistry files as drawings; a FormChem database (.fcdb) opens in the database workspace instead.', run: () => deps.openFile() },
     { id: 'open-recent', label: () => t('Open Recent'), group: 'File', icon: 'history', description: 'Opens a drawing from the Home library; without a path it shows Home.', params: { path: { type: 'string', description: 'Path of the drawing to open' } }, run: openRecent },
     { id: 'new-window', label: () => t('New Window'), group: 'File', icon: 'newWindow', run: () => deps.newWindow() },
     { id: 'close-window', label: () => t('Close Window'), group: 'File', run: () => deps.closeWindow() },
