@@ -17,7 +17,7 @@ const TEMPLATES: EntryTemplate[] = ['blank', 'reaction', 'analysis', 'purificati
 let workspace: DatabaseWorkspace | null = null;
 let pane: NotebookPane | null = null;
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 function templateLabel(name: EntryTemplate): string {
   switch (name) {

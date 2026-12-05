@@ -26,7 +26,7 @@ export interface SchemeHost {
 interface Link { db: string; uid: string; number: number; title: string }
 
 const links = new Map<Id, Link>();
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 function reachable(doc: FormChemDocument, ids: readonly Id[], out: Set<Id>): void {
   for (const id of ids) {

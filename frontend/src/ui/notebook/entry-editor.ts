@@ -27,7 +27,7 @@ export interface EditorHost {
 type Patch = Partial<Pick<Entry, 'title' | 'author' | 'date' | 'procedure' | 'observations' | 'tags' | 'products'>>;
 type TextPart = 'procedure' | 'observations';
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 
 function dateValue(seconds: number | null): string {
   if (!seconds) return '';
