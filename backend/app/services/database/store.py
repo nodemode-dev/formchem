@@ -160,6 +160,7 @@ def _open_file(path: Path, create_title: str | None = None) -> Database:
             raise DatabaseError(reason or "The database could not be created.", 423)
         try:
             conn = schema.connect(path, readonly=readonly)
+            conn.execute("PRAGMA busy_timeout = 5000")
             if create_title is not None:
                 schema.create(conn, create_title, __version__)
             elif not schema.check(conn):
