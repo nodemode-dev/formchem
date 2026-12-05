@@ -49,7 +49,7 @@ export function mountFileChangedBar(stage: HTMLElement): FileChangedBar {
       await post(`${WATCH_URL}/${encodeURIComponent(c.id)}/${choice}`);
       pending.delete(c.id);
     } catch (e) {
-      toast(`${choice === 'reload' ? t('Could not reload the drawing') : t('Could not keep the drawing')}: ${errText(e)}`, 'error');
+      toast(choice === 'reload' ? t(`Could not reload the drawing: ${errText(e)}`) : t(`Could not keep the drawing: ${errText(e)}`), 'error');
     } finally {
       busy = false;
       sync();
