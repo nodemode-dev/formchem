@@ -1,3 +1,4 @@
+import os
 import threading
 from dataclasses import dataclass, field
 
@@ -7,6 +8,7 @@ from rdkit import Chem
 from rdkit.Chem import rdSubstructLibrary
 
 from app.services.database import chem
+from app.services.database.query import QueryError
 from app.services.database.store import Database
 
 ENGINE = f"RDKit {rdkit.__version__}"
@@ -154,3 +156,38 @@ def screen(db: Database) -> Screen:
 def forget(handle: str) -> None:
     with _CACHES_LOCK:
         _CACHES.pop(handle, None)
+
+
+THREADS = max(1, min(2, os.cpu_count() or 1))
+
+
+def query_mol(structure: dict) -> Chem.Mol:
+    try:
+        q = chem.query_from(structure)
+    except chem.StructureError as exc:
+        raise QueryError(str(exc))
+    if "smarts" in structure:
+        q.UpdatePropertyCache(strict=False)
+        Chem.FastFindRings(q)
+        return q
+    return Chem.RemoveHs(q)
+
+
+def _substructure(s: Screen, t: dict, universe: np.ndarray, stats: dict) -> np.ndarray:
+    q = query_mol(t["structure"])
+    qwords = _words(chem.to_bytes(chem.screen_fp(q)))
+    passed = universe & np.all((s.sfp & qwords) == qwords, axis=1)
+    stats["screened"] = stats.get("screened", 0) + int(universe.sum())
+    idx = np.flatnonzero(passed)
+    stats["candidates"] = stats.get("candidates", 0) + int(idx.size)
+    found = np.zeros(len(s), dtype=bool)
+    if idx.size == 0:
+        return found
+    with s.lock:
+        lib = s.substructure_library()
+        lib.SetSearchOrder([int(i) for i in idx])
+        hits = lib.GetMatches(q, recursionPossible=True, useChirality=bool(t.get("chirality")), useQueryQueryMatches=False,
+                              numThreads=THREADS, maxResults=int(idx.size))
+    if len(hits):
+        found[np.fromiter(hits, dtype=np.int64)] = True
+    return found
