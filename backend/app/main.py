@@ -26,6 +26,9 @@ from app.routers import db_search
 from app.routers import notebook as notebook_routes
 from app.services.database import store as database_store
 from app.routers import structures
+from app.routers import describe as describe_routes
+from app.routers import helm as helm_routes
+from app.routers import xtb as xtb_routes
 from app.services import file_watch
 
 mimetypes.add_type("text/javascript", ".js")
@@ -97,6 +100,9 @@ app.include_router(database_routes.router)
 app.include_router(db_search.router)
 app.include_router(notebook_routes.router)
 app.include_router(structures.router)
+app.include_router(describe_routes.router)
+app.include_router(helm_routes.router)
+app.include_router(xtb_routes.router)
 
 _dist = config.dist_dir()
 if _dist is not None:
