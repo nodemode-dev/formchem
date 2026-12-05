@@ -43,7 +43,7 @@ From 0.11.0 `./formchem db` works on structure databases ([Databases](Databases)
 | --- | --- |
 | `./formchem db create TITLE [--path FILE.fcdb]` | makes a database (in the `Databases` folder of the data folder unless `--path` says otherwise) |
 | `./formchem db info DB` | title, record and entry counts, duplicate rules and fields |
-| `./formchem db import DB FILE` | imports SD, RD, SMILES, CSV, TSV, `.fchem`, molfile or InChI files; `--mode new|append|merge`, `--key`, `--dry-run`, `--errors failed.csv` |
+| `./formchem db import DB FILE` | imports SD, RD, SMILES, CSV, TSV, `.fchem`, molfile or InChI files; `--mode` new, append or merge, `--key`, `--dry-run`, `--errors failed.csv` |
 | `./formchem db search DB --substructure SMILES` | also `--similarity SMILES --threshold 0.7`, `--exact`, `--formula C6-8N1` or `--query JSON`; prints the first 20 hits (`--show N`) and keeps the hit list for the window |
 | `./formchem db export DB OUT` | the whole database or `--hitlist ID` to SD (`--v3000`), SMILES or CSV (`--inchi`), `--fields a,b` |
 
