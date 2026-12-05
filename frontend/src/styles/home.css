@@ -76,6 +76,8 @@
 .fc-home-empty { margin: 0; padding: 22px; border: 1px dashed var(--line-2); border-radius: 14px; color: var(--text-secondary); font-size: var(--fc-13); line-height: 18px; }
 .fc-home-empty[hidden] { display: none; }
 .fc-home-empty.is-loading { color: transparent; }
+.fc-home-empty-act { margin-left: 12px; vertical-align: middle; }
+.fc-home-empty.is-loading .fc-home-empty-act { visibility: hidden; }
 
 .fc-home .fc-card { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 6px 6px 10px; border: 1px solid var(--line-1); border-radius: var(--radius-xl); background: var(--surface-2); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast); }
 .fc-home .fc-card:hover { border-color: var(--line-3); box-shadow: var(--shadow-md); transform: translateY(-2px); }
