@@ -288,7 +288,7 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
     syncBar();
   };
 
-  let drag: { pts: Array<[number, number]>; add: boolean; id: number } | null = null;
+  let drag: { pts: Array<[number, number]>; add: boolean; id: number; uid?: string } | null = null;
   const local = (e: PointerEvent): [number, number] => {
     const r = s.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
@@ -330,14 +330,8 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
     const target = e.target as Element;
     const add = e.shiftKey || e.metaKey || e.ctrlKey;
     const uid = (target as SVGElement).dataset?.uid;
-    if (uid) {
-      const next = new Set(selected);
-      if (add && next.has(uid)) next.delete(uid); else next.add(uid);
-      select(add ? next : new Set([uid]), false);
-      return;
-    }
     s.setPointerCapture(e.pointerId);
-    drag = { pts: [local(e)], add, id: e.pointerId };
+    drag = { pts: [local(e)], add, id: e.pointerId, uid };
     shape();
   });
   s.addEventListener('pointermove', (e) => {
@@ -353,7 +347,11 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
   const finish = (e: PointerEvent): void => {
     if (!drag || e.pointerId !== drag.id) return;
     const small = drag.pts.length < 2 || (st.tool === 'rect' && Math.hypot(drag.pts[1][0] - drag.pts[0][0], drag.pts[1][1] - drag.pts[0][1]) < 3);
-    if (small && !drag.add && st.y === NONE && bins) {
+    if (small && drag.uid) {
+      const next = new Set(selected);
+      if (drag.add && next.has(drag.uid)) next.delete(drag.uid); else next.add(drag.uid);
+      select(drag.add ? next : new Set([drag.uid]), false);
+    } else if (small && !drag.add && st.y === NONE && bins) {
       const bin = (e.target as SVGElement).dataset?.bin;
       select(bin !== undefined ? new Set(bins.members[Number(bin)].map((m) => uids[m])) : new Set(), false);
     } else if (small) {
