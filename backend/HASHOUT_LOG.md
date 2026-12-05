@@ -1,6 +1,6 @@
 # backend HASHOUT_LOG
 
-Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.10.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, and from 0.6.0 the analysis services (stereo and enhanced stereo, wedges, abbreviations, hydrogens, queries and SMARTS, V3000 query molfiles, Markush, properties, the structure check, the isotope pattern), the analysis router and tools, and the desktop build fixes, and from 0.7.0 the one-folder macOS engine, the scored 2D layout, the formats table with its readers, writers and report items, the stream reader, picture export with its own PDF and EPS writer, the embedded source, the file write route, standardisation, the batch command line and the quick command state mirror, and from 0.8.0 the agent tools (drawing, checking, documents, conversion and edits by id), the shared write result and the render bridge, the agent call log with its undo and Stop, and the agent token, and from 0.9.0 the offline name engine (dictionary, systematic parser, round-trip-checked namer), FormChem's own NMR increment predictor, the JCAMP-DX reader and the spectra service, and the ten agent tools over them, and from 0.10.0 the 3D package (building from 2D with the stereo check, force fields, conformer searches, minimisation, relaxed scans, measurements and charges, 3D export), FormChem's own PDB and mmCIF readers with ligand extraction, 3D SD records, the stale-conformer rule inside the store, the 3D routes and the eight agent tools over them, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.11.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, and from 0.6.0 the analysis services (stereo and enhanced stereo, wedges, abbreviations, hydrogens, queries and SMARTS, V3000 query molfiles, Markush, properties, the structure check, the isotope pattern), the analysis router and tools, and the desktop build fixes, and from 0.7.0 the one-folder macOS engine, the scored 2D layout, the formats table with its readers, writers and report items, the stream reader, picture export with its own PDF and EPS writer, the embedded source, the file write route, standardisation, the batch command line and the quick command state mirror, and from 0.8.0 the agent tools (drawing, checking, documents, conversion and edits by id), the shared write result and the render bridge, the agent call log with its undo and Stop, and the agent token, and from 0.9.0 the offline name engine (dictionary, systematic parser, round-trip-checked namer), FormChem's own NMR increment predictor, the JCAMP-DX reader and the spectra service, and the ten agent tools over them, and from 0.10.0 the 3D package (building from 2D with the stereo check, force fields, conformer searches, minimisation, relaxed scans, measurements and charges, 3D export), FormChem's own PDB and mmCIF readers with ligand extraction, 3D SD records, the stale-conformer rule inside the store, the 3D routes and the eight agent tools over them, and from 0.11.0 the structure database (one `.fcdb` SQLite file with its store, registration and keys, fields, forms, import and export jobs, the query language, the fingerprint screening cache, hit lists, saved queries and the plot), the lab notebook (entries, the content hash and signing, schemes, products, the HTML and JSON export), the view key, `./formchem db` and the eleven agent tools over them, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -48,6 +48,17 @@ backend/app/services/three_d/  molecule (atom labels), forcefield, build, verify
 backend/app/routers/three_d.py  /api/documents/{id}/3d/... (build, conformers, active, minimise, scan, measure, charges,
                              molblock, open, structure, extract-ligand) and /api/3d/parse (0.10.0)
 docs/3D.md                   building, conformers, scans, measurements, surfaces, structure files, exports and limits (0.10.0)
+backend/app/services/database/  schema, store (handles, locks, transactions, audit, live notify), chem (register_values),
+                             computed, fields, forms, records, attachments, thumbs, jobs, imports, exports, uploads, info,
+                             query, search (the screening cache), hitlists, saved, plot, dbcli (./formchem db) (0.11.0)
+backend/app/services/notebook/  templates, content (canonical JSON and hash), scheme, products, entries, attachments,
+                             markup, export (0.11.0)
+backend/app/services/        also agent_db.py (nine db_ tools) and agent_notebook.py (nb_add_entry, nb_search), 0.11.0
+backend/app/routers/         also databases (files, fields, records, pictures, import, export, forms), db_search (search,
+                             hit lists, saved queries, plot) and notebook (/api/databases/{db}/entries) (0.11.0)
+docs/DATABASE.md             the .fcdb contract: tables, query language, signing, locking, routes (0.11.0)
+docs/DATABASES.md            databases and the notebook for the person using them (0.11.0)
+assets/icon_src/             build.py sizes every shipped icon from the owner's masters/ (0.11.0)
 docs/AGENTS.md               every agent tool with arguments and results, consent, Stop, the token and the call log (0.8.0)
 docs/NAMES.md, docs/SPECTRA.md  how names are read and written; JCAMP-DX, the spectrum object and NMR prediction (0.9.0)
 docs/FORMATS.md              every format, what it loses, the report codes and the exchange routes (0.7.0)
@@ -288,6 +299,39 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 220. The eight agent tools of 0.10.0 · routers/mcp.py
 221. The notices read nested npm packages by their lock path · setup/notices.py
 222. Engine 3D texts the window shows are keys; some stay agent text · setup/i18n_tool.py NOT_TEXT, part15
+223. A database is one SQLite file with a DELETE journal · services/database/schema.py
+224. One transaction per write, reads under the same lock · services/database/store.py writing, reading, next_number
+225. A lock file beside the database, read-only for the second engine · services/database/store.py _take_lock, _alive
+226. Chemistry columns come only from register_values · services/database/chem.py
+227. Computed fields are the analysis panel's descriptors · services/database/computed.py DESCRIPTORS
+228. Fields, typed values and the readable records view · services/database/fields.py
+229. Forms on a 600 point grid, generated ones follow the fields · services/database/forms.py
+230. Duplicates follow the rules; numbers never come back · services/database/records.py
+231. Thumbnails are drawn once and inked when served · services/database/thumbs.py
+232. Records and entries share one attachments table · services/database/attachments.py
+233. Jobs live in memory on worker threads · services/database/jobs.py
+234. Import streams, commits in batches and never stops on a record · services/database/imports.py
+235. Export round-trips the fields; downloads are served once · services/database/exports.py, uploads.py
+236. One normaliser for every query, and names from the query · services/database/query.py
+237. The screening cache and its freshness gate · services/database/search.py Screen, _gate, advance
+238. Substructure: numpy screen, then a SubstructLibrary · services/database/search.py _substructure
+239. Similarity from popcounts, exact on the chosen key · services/database/search.py _similarity, _exact
+240. Queries are masks, cheap terms first · services/database/search.py _evaluate
+241. Hit lists in one transaction; temp tables when read-only · services/database/hitlists.py
+242. Saved queries and plot points · services/database/saved.py, plot.py
+243. The database routes are thin; a duplicate is a 409 with its rows · routers/databases.py, db_search.py
+244. Database reads need the window key; pictures take a view key · core/window_key.py VIEW, require_view
+245. Browser windows upload, adopt and download · services/database/uploads.py adopt, exports.py download
+246. library.json keeps the databases list · services/library.py remember_database, databases
+247. ./formchem db · services/database/dbcli.py, cli.py
+248. The nine database tools · services/agent_db.py; routers/mcp.py AGENT_MODULES
+249. The entry hash covers eleven keys · services/notebook/content.py
+250. Signing, and the version kept when a signed entry changes · services/notebook/entries.py sign, after_change
+251. Entry search, schemes and stoichiometry · services/notebook/entries.py listing; scheme.py
+252. Products link entries to records · services/notebook/products.py
+253. Entries export as HTML or JSON · services/notebook/export.py, markup.py
+254. The notebook routes and its two tools · routers/notebook.py; services/agent_notebook.py
+255. The icon set is sized from the owner's masters · assets/icon_src/build.py
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -1177,6 +1221,138 @@ The MCP tools call the route functions in process rather than repeating them. To
 
 The engine's build and minimise warnings, route errors, file reading errors, import report items and ligand errors that reach the window are keyed in part15 as they render, with nested pattern keys (`Universal force field used: {0}.` wraps `no {0} parameters for {1}`). Left English on purpose: the ligand warnings and charge warnings the window does not show, the measure route's errors (the window measures itself), validation errors of fields the window always sends right, and every MCP text, which agents read. `NOT_TEXT` gained the save filter names, method ids, glTF accessor types, water residue names, unit readouts and the command results that only go back to agents. Two dead keys stay where they are (part01:8, the 0.10.0 placeholder text, and part13:187, the 0.9.0 media refusal), because removing them would shift indices in 25 languages.
 
+## 223. A database is one SQLite file with a DELETE journal · _v0.11.0 (services/database/schema.py FORMAT, FORMAT_VERSION, APPLICATION_ID, TABLES, connect, version_of, create, check, migrate)
+
+docs/DATABASE.md was written first (1b9bc84) so the engine and window built against one contract. A database is one `.fcdb` file so moving or backing up one file moves everything, records, fields, hit lists, forms, entries and the audit. The journal is DELETE, not WAL, so a closed database is never split into `-wal` and `-shm` files that a person could leave behind when copying. `application_id` 0x46434442 ("FCDB") and `user_version` 1 identify the file; `check` reports a newer version so the store can open it read-only instead of refusing it. Foreign keys are on for every connection, so field values, hit list items and entry links cascade.
+
+## 224. One transaction per write, reads under the same lock · _v0.11.0 (services/database/store.py Database, writing, reading, next_number, audit, notify, bind; _open_file)
+
+Every write is `BEGIN IMMEDIATE ... COMMIT` inside `writing(db)`, under `db.lock`, and every write calls `audit`; the search cache relies on that (entry 237). Reads take the same lock because one connection is shared by route threads and the import worker. `next_number` keeps `meta.last_number`, so a deleted top number is never handed out again. `_open_file` sets `busy_timeout` to 5000 ms: with the DELETE journal a second engine or the command line could otherwise get "database is locked" while the writer commits (a read waited 1.03 s for a lock held 1 s). `notify` broadcasts the `database` live message only after the commit, from any thread, through the loop `bind` records; routers/databases.py binds it on first use so it works before main.py's lifespan has.
+
+## 225. A lock file beside the database, read-only for the second engine · _v0.11.0 (services/database/store.py _lockfile, _alive, _take_lock, open_path, close, close_all; app/main.py lifespan)
+
+`[file].lock` holds pid, host, app and time. A second engine finding a live lock opens the file read-only with a sentence naming the other FormChem; a lock whose process is gone on the same host is taken over. Every write route answers 423 on a read-only handle. `close_all` runs when the engine stops, so a clean exit leaves no lock; a crash leaves one that the next open takes over.
+
+## 226. Chemistry columns come only from register_values · _v0.11.0 (services/database/chem.py register_values, mol_from, query_from, parent, element_counts, similarity_fp, screen_fp, to_bytes, from_bytes, screen_passes, FP_METHOD, SCREEN_METHOD)
+
+Canonical SMILES, InChI, InChIKey, skeleton, parent key, Hill formula, masses, element counts and both fingerprints are computed in one function from a molfile or SMILES, so a stored row and a query are keyed by the same code (exact search runs the query through it too). The parent is the standardised largest fragment, neutralised, so aspirin sodium chloride has aspirin's InChIKey as its parent key. Fingerprints are Morgan radius 2 and RDKit pattern, 2048 bits each, packed little-endian; the byte form and the screen test are shared with search.py.
+
+## 227. Computed fields are the analysis panel's descriptors · _v0.11.0 (services/database/computed.py DESCRIPTORS, method, values, fill, computed_fields)
+
+A computed field reuses `chem/props.measure`, the code behind the properties route, so a cLogP in a table equals the one in the Analysis panel. The contract's keys map onto props keys (`rotatable` to `rotatable_bonds`, `fsp3` to `fraction_csp3`, `charge` to `formal_charge`). A computed Field carries `method` (the props method plus the RDKit version), a key the window's Field type does not declare. A computed field added without a label is named after its descriptor (80ea55e). Persons cannot write a computed value (422).
+
+## 228. Fields, typed values and the readable records view · _v0.11.0 (services/database/fields.py rebuild_view, ensure_view, create, change, delete, coerce, detect, NAME_RE, VIEW_BUILTINS)
+
+The `records` view is recreated on every field change and on every open, with dates as `datetime(num, 'unixepoch')` and integers cast, so a generic SQLite browser shows `2024-07-14 00:00:00` and `28`, not epoch seconds and `28.0` (ba6d88f). Labels that clash with a built-in or another label get ` (name)` appended in the view. `change` accepts `type` as well as the documented keys, because the Fields dialog changes it; values convert between number and text storage and are dropped to or from computed. `coerce(..., text=True)` is the import path (strings, grouped digits, yes and no).
+
+## 229. Forms on a 600 point grid, generated ones follow the fields · _v0.11.0 (services/database/forms.py layout, overlaps, generate, refresh, drop_field, listing, STYLES)
+
+Items sit on a 600 point grid; every field gets a `label` item with the same `field` key so deleting the field removes both. Single, double and card forms are generated and regenerated on every field add, delete, hide, move or rename; a form saved as `custom` is never regenerated and only loses items of a deleted field. 0, 1, 5, 12 and 40 fields in all three styles gave no overlaps and nothing past x 580. A writable database with no form gets a default single-column one on first listing.
+
+## 230. Duplicates follow the rules; numbers never come back · _v0.11.0 (services/database/records.py duplicate_ids, add, update, delete, page, register, DuplicateError, SORTS, MAX_LIMIT)
+
+`duplicate_ids` compares `parent_key` with salts stripped, else `inchikey`; with stereo ignored it compares the first InChIKey block, and for the parent it does so by an index-friendly range (`>= 'BLOCK-' AND < 'BLOCK.'`). `on_duplicate: existing` answers the existing record with `existing: true`; `batch` keeps the number and sets `parent`. `page` orders a hit list by rank by default; `sort=score` and `rank` need a hit list; field sorts put empty values last; at most 500 rows a page. records.py is the engine API search and the notebook call.
+
+## 231. Thumbnails are drawn once and inked when served · _v0.11.0 (services/database/thumbs.py render, themed, svg, THEMES, _PALETTES)
+
+The `thumbs` cache key is (compound, size), so one RDKit drawing is stored with placeholder colours per element group and a transparent background, and `themed` swaps in the dark or light ink when it is served. The window sends `theme` from the body class actually painted, and `v` (the record's modified time) so a changed structure gets a new URL. First draw about 3 ms, cached under 1 ms.
+
+## 232. Records and entries share one attachments table · _v0.11.0 (services/database/attachments.py store_bytes, link, read, LIMIT; services/notebook/attachments.py add_bytes, add_link)
+
+A uid starting `c` or `n` picks the owner column. Stored files up to 50 MB keep their SHA-256 (413 above, with a hint to link by path); linked files are hashed once when linked. The hashes are what an entry's content hash covers (entry 249). The attachments route serves rows of either owner.
+
+## 233. Jobs live in memory on worker threads · _v0.11.0 (services/database/jobs.py Job, start, get, cancel, wait, KEEP, REPORT_CAP)
+
+Imports and large exports must not block the engine, so they run on daemon threads with counts, state and the failed-record report the window polls. The newest 50 finished jobs are kept; a report is capped at 5,000 rows (`report_truncated`). The Job adds `total`, `skipped`, `notes`, `seconds`, `created_fields` and `error` to the documented shape. Jobs end with the engine.
+
+## 234. Import streams, commits in batches and never stops on a record · _v0.11.0 (services/database/imports.py preview, start, default_mapping, plain, PLAIN_REASONS, _structure_column, _Plan, _flush, BATCH)
+
+SD, RD, SMILES, InChI, molfile and `.fchem` go through the 0.7.0 streaming readers (chem/records.py, gzip aware); the SD connection table is kept as the stored molfile. CSV and TSV find their structure column by header or by 80 percent of sampled values parsing, and the SD title becomes a `name` column when any record has one. Records are registered outside the lock and written in batches of 250, each its own transaction, so a 10,000 record import never holds the database; a record that cannot be stored rolls back to a savepoint and goes to the report. Dry runs track the keys seen earlier in the file, so their counts equal the real run's (505 records merged: 3 added, 501 updated, 1 failed both times). `plain` leads RDKit's messages with a plain reason and keeps RDKit's words in brackets (31e9f84). `.fchem` imports fragments only, because a compound row holds one molecule.
+
+## 235. Export round-trips the fields; downloads are served once · _v0.11.0 (services/database/exports.py export, download, sweep, NON_SCALAR, KEEP_SECONDS; services/database/uploads.py save, sweep)
+
+SD records get an empty title line and every scalar field as a data item under its label, so importing the file into a new database rebuilds the same fields (100 records: same InChIKeys, no value different). V2000 export reuses the stored molfile. Without a path the file goes to `Databases/.exports/` with a name without spaces (a space cut the URL, cccb9e6), is deleted after one download, and anything older than 24 hours is swept. Browser uploads go to `Databases/.uploads/` (1 GB cap, swept after a day).
+
+## 236. One normaliser for every query, and names from the query · _v0.11.0 (services/database/query.py normalise, parse_formula, name_of, structure_text, QueryError, MAX_DEPTH, MAX_TERMS)
+
+Searches, saved queries, the command line and agents all pass through `normalise`, which fills defaults (`charges: match`, `tautomers: ignore`, threshold 0.7) and names the bad key in a 422. The formula grammar reads `C6-8H*N1O0-2`. `name_of` turns the query into the hit list's name in plain words ("Substructure c1ccccc1 and mw <= 300"), molfile queries named by their SMILES, so the sidebar reads without opening the query.
+
+## 237. The screening cache and its freshness gate · _v0.11.0 (services/database/search.py Screen, screen, _load, _gate, _backfill, audit_head, advance, forget, LOAD_PAGE, BACKFILL_BATCH)
+
+Per database handle, numpy arrays hold ids, numbers, batches, both fingerprints as (N, 32) uint64 words with popcounts, SMILES and element counts, read in pages of 5,000 ids so the lock is released between pages (100,000 rows in 630 ms). Freshness is checked by compound count, newest id and newest audit row (3 to 6 ms); only when one moves is `max(modified)` scanned (133 ms on 100,000 rows, it reads every wide row). That depends on every compound write calling `store.audit`. Hit list and saved query writes advance the cached audit head inside their own transaction, so a search does not invalidate its own cache. Rows lacking a fingerprint are recomputed and written back in batches of 400, as the contract asks of readers.
+
+## 238. Substructure: numpy screen, then a SubstructLibrary · _v0.11.0 (services/database/search.py _substructure, substructure_library, query_mol, BINARY_FROM, THREADS)
+
+The pattern screen `(sfp & q) == q` runs on the cached words, and only candidates go to RDKit's `SubstructLibrary.GetMatches` restricted with `SetSearchOrder`, on 2 threads, with chirality as the term asks. A `CachedTrustedSmilesMolHolder` answers at once; from 5,000 records a worker thread builds a `CachedMolHolder` of pickles and swaps it in, because parsing SMILES during each match cost about 2 s per 100,000 rows (benzene: 1.4 s first, then 0.45 to 0.54 s, 30,769 hits). On 2,000 records the hits equal a brute-force `HasSubstructMatch` (546, no mismatch).
+
+## 239. Similarity from popcounts, exact on the chosen key · _v0.11.0 (services/database/search.py _similarity, _exact, _neutral, _canonical, SIMILARITY_METHOD)
+
+Tanimoto is computed for every row at once from popcounts; a hit is a score at or above the threshold (less 1e-9), so raising the threshold can only drop hits; scores agree with RDKit to 5e-7. Exact search keys on `inchikey` (stereo match, salts keep), `skeleton` (stereo ignore), `parent_key` (salts strip) or its first block (both ignored, a scan), with the database rules as defaults. Charges ignored compares uncharged canonical SMILES of the skeleton candidates; tautomers default to ignore (standard InChI), and `match` adds a canonical SMILES comparison.
+
+## 240. Queries are masks, cheap terms first · _v0.11.0 (services/database/search.py _evaluate, _cost, _formula, _element, _text, _number, _date, _choice, _empty, run, matching_ids, methods_for, EQUAL_TOLERANCE)
+
+Every term is a boolean mask over the cached rows. `and` narrows term by term with structure terms last, so a substructure screens only what the cheaper terms left; `or` evaluates only rows not yet matched; `not` is the complement within the universe (the database or `within`). Formula ranges test per-element count arrays built once per cache (C6-8N1 on 100,000 rows: 5.7 ms, 235 ms before 3543d5b). Text is matched in Python (casefold, whole word by lookarounds, regex), the same on every platform. `run` answers `took_ms` for the search alone, `screened`, `candidates` and the methods with the RDKit version; a search within a hit list is stored as `and [hitlist, query]`.
+
+## 241. Hit lists in one transaction; temp tables when read-only · _v0.11.0 (services/database/hitlists.py create, combine, from_selection, update, delete, own_write, _scratch, _prune, KEEP_UNSAVED)
+
+A hit list, its items and the prune of older unsaved lists (20 kept) are one transaction: a half-written hit list would be wrong, and 30,769 items stay well inside the lock budget. Ranks start at 1. Combining keeps the first list's order, drops scores and stores the result as hitlist terms so it can be re-run. On a read-only database `_scratch` creates TEMP tables that shadow the file's (SQLite resolves unqualified names to temp first) and copies the saved lists in, so search, combine, selection, plot and paging work there; renames and saves answer 423.
+
+## 242. Saved queries and plot points · _v0.11.0 (services/database/saved.py create, run, _folder; services/database/plot.py points, _axis, TEXT_BUILTINS)
+
+A saved query stores the normalised node and a folder cleaned of empty segments; running it names the hit list after it and writes `last_run` and `last_count` (not on a read-only file). `points` gives `[uid, x, y]` (or `[uid, x]`) in hit list rank or registration order for rows that have every asked value, counts the rest as `missing`, and names the method of built-in masses and computed fields. A text built-in such as `smiles` answers 422 with the reason, not 404 (28b35c9).
+
+## 243. The database routes are thin; a duplicate is a 409 with its rows · _v0.11.0 (routers/databases.py GUARD, VIEW_GUARD, _bind; routers/db_search.py GUARD; frontend engine/database-api.ts DuplicateError)
+
+Routes call the services on a worker thread and turn `DatabaseError` into its status. The jobs, uploads and downloads routes are declared before `/{db}` so they do not read as handles. A duplicate answers 409 `{detail, duplicates}` at the top level; the window's `DuplicateError` and `db_add_record`'s `structuredContent` read the same keys (1c9086a), so there is one shape everywhere.
+
+## 244. Database reads need the window key; pictures take a view key · _v0.11.0 (core/window_key.py VIEW, VIEW_PARAM, require_view; routers/system.py GET /api/window/view-key; routers/databases.py VIEW_GUARD)
+
+Records hold private data, so every database GET needs the window key, not only the middleware (46fcd1e). Thumbnails and attachments load through img and a tags that cannot send a header, so they also accept a second random key in the query (`k`) that opens only those two routes; the full window key never enters a URL or the access log. The window fetches the view key once, right after the window key and before the app mounts, so building a picture URL is synchronous.
+
+## 245. Browser windows upload, adopt and download · _v0.11.0 (services/database/uploads.py adopt; routers/databases.py open; services/database/exports.py download)
+
+A browser window has no file paths. Imports go through an uploaded copy; exports without a path come back as a one-time download. A dropped or chosen `.fcdb` is uploaded, then `POST /api/databases/open {path, adopt: true}` moves it out of the swept uploads folder into `Databases/` under a free name and opens it. Only a file directly in `.uploads/` with the `.fcdb` suffix is accepted (422 otherwise, `/etc/passwd` included).
+
+## 246. library.json keeps the databases list · _v0.11.0 (services/library.py remember_database, databases; services/database/info.py remember, create_database, open_database, known)
+
+Home lists databases from the `databases` list of `library.json`: `{id, path, name, opened, count}`, capped at 50. An open moves the database to the top; a count update keeps the order. `open_database` is the one place the routes and the command line open a file, so it always makes sure the records view exists and remembers the database.
+
+## 247. ./formchem db · _v0.11.0 (services/database/dbcli.py USAGE, add_parser, run, create, describe, import_file, search, export, _errors_csv; app/cli.py; formchem, formchem.bat)
+
+The command line opens a database through the same services as the routes, so it takes the lock and a running engine sees the file read-only while it works. `db` goes through the same launcher as `convert` in both dispatchers. Ctrl+C cancels an import job and waits for it to end. `--errors` writes every failed record to a CSV file; `--json` prints the service answer. Exit code 0, 1 for an import that did not finish `done`, 2 for a refused call.
+
+## 248. The nine database tools · _v0.11.0 (services/agent_db.py TOOLS, NAMES, MUTATING, mutating, call; routers/mcp.py AGENT_MODULES, INSTRUCTIONS, WORKFLOW)
+
+Agent modules define tools in the `_tool` shape, frozen `NAMES` and `mutating(name, args)`, and mcp.py walks one `AGENT_MODULES` tuple for the list, the gate and dispatch, so a later module adds one name (562bb07). `db_create`, `db_open`, `db_add_record` and `db_update_record` always ask; `db_import` unless `dry_run`; `db_export` only with a path outside the temporary folder. `db_search` is read-only although it adds an unsaved hit list, which is search history the person sees, pruned at 20. A duplicate without `on_duplicate` is an error listing the duplicates and the three choices. Calls run on a worker thread and write as `agent:[name]`. 60 tools became 69 here and 71 with the notebook.
+
+## 249. The entry hash covers eleven keys · _v0.11.0 (services/notebook/content.py KEYS, HASH_METHOD, canonical, digest, attachment_hashes, of_row)
+
+The hash is SHA-256 over canonical JSON (sorted keys, no spaces, UTF-8) of exactly the eleven keys of DATABASE.md, attachments as their sorted hashes. `of_row` always reads from SQLite, so `date` is a float (a REAL column) in every hash and export; a verifier must hash the JSON export's values as written.
+
+## 250. Signing, and the version kept when a signed entry changes · _v0.11.0 (services/notebook/entries.py sign, after_change, update, version, versions_of)
+
+Signing always records a new `signed` version, also when the entry was already signed and unchanged. The `edited-after-signing` row copies the newest signed version's content and hash (the content as it was signed, not the content just before the edit) and is written only while the status is `signed`, so once per signing. A patch that leaves the hash unchanged is not a change; going back to the signed text keeps `modified`. Attaching a file runs the same rule, because attachment hashes are content.
+
+## 251. Entry search, schemes and stoichiometry · _v0.11.0 (services/notebook/entries.py listing, _haystack, count; services/notebook/scheme.py checked, molecules, cached_molecules, stoichiometry, from_reaction, one_page, fchem, pictures, STOICH_METHOD)
+
+Text search casefolds and needs every word, over title, procedure, observations, tags and product sample ids; newest entry first. Substructure takes SMILES, else SMARTS; each scheme fragment goes through `derive.derive_fragment` to SMILES, and molecules are cached per (database, entry, modified) so an unchanged scheme is never read again (0e0525c). A scheme must pass `package.check` and have one page. Stoichiometry is computed on every read by `reactions.perceive_page` and `stoich.compute`, named with FormChem's and RDKit's versions, never stored. Agents give reaction SMILES or RXN (`from_reaction`) or an open drawing cut to one page (`one_page`).
+
+## 252. Products link entries to records · _v0.11.0 (services/notebook/products.py normalise, resolve, link, entries_for)
+
+Products are normalised to the documented shape, and every product with a compound uid becomes an `entry_compounds` row with its sample ids, cleared when the products are emptied. An unknown uid is refused before anything is written. `entries_for` lists the entries that made a record.
+
+## 253. Entries export as HTML or JSON · _v0.11.0 (services/notebook/export.py to_html, to_json, export, render, _clean_svg, INLINE_LIMIT; services/notebook/markup.py blocks, inline, to_html)
+
+The HTML file is self-contained: the scheme as inline SVG (the window's picture when sent, cleaned of scripts, foreignObject, event attributes and javascript links; otherwise RDKit depictions), the stoichiometry with its method, image attachments up to 4 MB as data URIs, print rules. The markup renderer escapes every character first and knows paragraphs, dash bullets, bold and italic only. JSON is `formchem-entry` version 1 with content, hash, status and every version with its content, so each hash can be recomputed. Without a path the file goes to `Databases/.exports/`.
+
+## 254. The notebook routes and its two tools · _v0.11.0 (routers/notebook.py; services/agent_notebook.py TOOLS, NAMES, MUTATING, mutating, call)
+
+Thin routes under `/api/databases/{db}/entries` with the window key, plus a download route for the browser (a POST, so it can carry the picture) and `scheme.fchem` for Edit Scheme; both added to the contract (c2c1cb7). `nb_add_entry` validates products and record uids before creating, so a refused call writes nothing; it always asks; entries from agents are never signed, because signing is a person's statement. `nb_search` never asks.
+
+## 255. The icon set is sized from the owner's masters · _v0.11.0 (assets/icon_src/build.py, assets/icon_src/masters/; src-tauri/icons; frontend/src/ui/brand.ts, public/favicon.svg, public/splash.html)
+
+The owner supplied six 1024 pixel masters on 5 December 2026 (app icon on dark and light, the card alone with and without shadow). The app master feeds the macOS, Windows and Linux sizes from 64 pixels; the card alone, cropped square, feeds 48 pixels and below so the structure stays readable. The in-app mark, favicon and splash are a vector redraw of the card. Nothing is drawn from SVG any more, so `cairosvg` and its NOTICE row went.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).
@@ -1192,3 +1368,7 @@ No macOS build: the frozen engine carrying `data/names/` and the spectra and NMR
 ## Not verified at 0.10.0
 
 No macOS build: the frozen engine with the `three_d` package (RDKit's force fields and ETKDG were already frozen, but nobody ran a 3D build in the app). The MCP tools ran in process as an in-app agent, not through a real client, so the consent prompt for the five always-gated tools was reasoned about, not clicked. MMFF94s and UFF ran (UFF on a stannane and on ethanol) but were not compared with reference energies. mmCIF was read from hand-written files and the engine path only; a large real mmCIF entry was not tried. `as=file` exports were checked for SDF and PDB; XYZ and V3000 only through the service and the MCP tool. A 14-membered lactone gave 10 conformers from 47 embedded; macrocycle timing was not measured. Large PDB files through File > Import (base64 to the window and back, under the 64 MB read and 50 MB upload limits) were not tried. The race in entry 211 was reasoned about, not provoked. The ligand template table was written from knowledge; the templates exercised (BEN, ACT, FOL) matched their ligands, the others were not compared with a reference. 1DRF in the engine's corpus was copied from a local test folder of another project (the PDB data file only, wwPDB data, CC0); it lives outside the repository.
+
+## Not verified at 0.11.0
+
+No macOS build: the frozen engine with the `database` and `notebook` packages (numpy and RDKit's SubstructLibrary were already frozen, but nobody opened a database in the app). The MCP tools ran over curl with the agent token and in scratch merges, not through `setup/mcp_stdio.py` or a real client; the consent prompt for `db_add_record` and `nb_add_entry` with a window open was not clicked. The 1 million record size of the plan was not tried; 100,000 records were searched in the engine only, on this 2-CPU machine shared with other agents, not on the reference laptop. A read-only second engine was checked through a TestClient process, not against a window. The live `database` broadcast was checked in one window; two windows on one database were not. Lock removal on a crash was reasoned about (stale takeover), not provoked on a second host. The HTML entry export was not printed. `formchem.bat db` was not run (no Windows here). The new icons were checked as files (icns at 1024, ico 16 to 256), not in a built desktop app.
