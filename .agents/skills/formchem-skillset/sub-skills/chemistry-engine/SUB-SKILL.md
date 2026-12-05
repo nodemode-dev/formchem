@@ -1,6 +1,6 @@
 ---
 name: chemistry-engine
-description: "FormChem's chemistry: the RDKit service in backend/app/services/chem (conversion from fragments, sanitising, valence, aromaticity, stereo and CIP, canonical SMILES, CXSMILES, InChI and InChIKey, Hill formula, masses, m/z, elemental analysis, isotope pattern, 2D clean-up and the scored layout: CoordGen and RDKit candidates, layout_score and layout_refine), the /api/chem routes, the derived cache broadcast after every transaction, and the window's local valence, ring and label rules in frontend/src/chem. Use when a computed value is wrong, a warning or valence error appears or is missing, a structure reads upside down or loses atoms, a layout is crowded, crosses bonds or moves the wrong atoms, or a new chemistry computation is added."
+description: "FormChem's chemistry: the RDKit service in backend/app/services/chem (conversion from fragments, sanitising, valence, aromaticity, stereo and CIP, canonical SMILES, CXSMILES, InChI and InChIKey, Hill formula, masses, m/z, elemental analysis, isotope pattern, 2D clean-up and the scored layout: CoordGen and RDKit candidates, layout_score and layout_refine), the /api/chem routes, the derived cache broadcast after every transaction, and the window's local valence, ring and label rules in frontend/src/chem, and from 0.12.0 the HELM reader and writer in services/helm over data/helm_monomers.json. Use when a computed value is wrong, a warning or valence error appears or is missing, a structure reads upside down or loses atoms, a layout is crowded, crosses bonds or moves the wrong atoms, a HELM string is refused or a peptide will not copy as HELM, a monomer is added, or a new chemistry computation is added."
 ---
 
 # Chemistry engine
@@ -29,6 +29,7 @@ Compute everything chemical in one place, from the drawing as the person drew it
 | `frontend/src/canvas/render/valence.ts`, `render/rings.ts` | The renderer's own fast implicit-H table and ring perception, used while drawing |
 | `references/warning-codes.md` | Every warning code, the module that raises it and when. Open before adding or interpreting a warning |
 | Reaction modules (0.5.0) | `chem/geometry.py`, `reactions.py`, `mapping.py`, `balance.py`, `stoich.py`, `rxnio.py`, `scheme.py`, `derive.reaction_checks` and `routers/reactions.py` belong to the `reactions` specialist; they reuse `convert.to_mol` and the rules here |
+| HELM (0.12.0) | `data/helm_monomers.json` (55 monomers written for FormChem, each with `smiles`, `capped`, `attachments`, `source`); `services/helm/monomers.py` (`_monomer` checks every capped form at load, `inline`), `parser.py` (`parse`, positioned `HelmError`, limits), `assemble.py` (`Chem.molzip` over shared map numbers, exported as `build_molecule`), `writer.py` (`CUTS`, `_assign`, `_topology`, `write`), `__init__.py` (`read`, `from_mol` with the InChIKey read-back); `routers/helm.py`, `services/agent_helm.py`, `frontend/src/ui/helm-dialog.ts`, `app/helm-commands.ts`; `docs/HELM.md`; HASHOUT backend 265 to 269, frontend 296 and 297 |
 | Analysis modules (0.6.0) | `chem/stereo.py`, `superatom.py`, `hydrogens.py`, `query.py`, `search.py`, `v3000.py`, `markush.py`, `props.py`, `check.py`, `isotopes.py` and `routers/analysis.py` belong to the `stereo-and-queries` specialist. Here they changed `convert.py` (stereo groups and the chiral flag after perception, query atoms and bare `*` as generics), `perceive.py` (`stereo_unknown`, `undefined_double_bond`, cumulenes skipped, charged atoms judged by the allowed list so Na+ is no valence error) and `derive.content_key` (`FRAGMENT_FIELDS`) |
 
 ## Rules
@@ -49,6 +50,13 @@ Compute everything chemical in one place, from the drawing as the person drew it
 2. Add it to `derive.compute_fragment` if every fragment needs it after every edit; keep it out if it is slow, and expose it as a route instead.
 3. A new derived field is a contract change: add it to the derived cache table in `docs/FORMAT.md` and to `DerivedFragment` in `model.ts` (`document-format`).
 4. Time it: `derive_document` on a 250-atom fragment stays well under 100 ms warm.
+
+## A HELM monomer or a new cut (0.12.0)
+
+1. **Write the monomer yourself** from a textbook structure (`clean-room`): never copy a HELM monomer library, whose licence was never cleared. Give `smiles` with `[*:n]`, the `capped` form with each leaving group put back, `attachments` (R label to `H` or `OH`) and a `source` sentence; mirror-image D forms in full. The loader refuses the whole file when a capped form differs, so run `helm.monomers.library()` in the engine venv after the edit.
+2. **Reading** needs nothing more; **writing** needs the piece to come out of `writer._cuts`. A new bond kind is a `CUTS` row (SMARTS, the two cut atoms, the leaving group each side) and, if it pairs labels unusually, a `PARTNER` entry; cut only bonds that are always between monomers.
+3. **Round-trip check.** A scratch script under `/tmp` reads the HELM, writes it back and compares InChIKeys, for the new monomer and for oxytocin, ApU, a chain of all 20 L and 19 D residues, a head-to-tail cyclic peptide and the two lactam bridges. `from_mol` must never offer HELM that reads back differently.
+4. Update the monomer table in `docs/HELM.md`, the tool description in `agent_helm.py` and the count in NOTICE.md's own-data line.
 
 ## Gate
 
