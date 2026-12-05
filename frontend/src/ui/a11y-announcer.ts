@@ -15,7 +15,7 @@ class LiveAnnouncer implements Announcer {
   private pending = 0;
 
   constructor(host: HTMLElement) {
-    const box = el('<div class="fc-announcer fc-sr-only"></div>');
+    const box = el('<div class="fc-announcer fc-sr-only" translate="no"></div>');
     this.regions = {
       polite: el('<div class="fc-announcer-polite" role="status" aria-live="polite" aria-atomic="true"></div>'),
       assertive: el('<div class="fc-announcer-assertive" role="alert" aria-live="assertive" aria-atomic="true"></div>'),
