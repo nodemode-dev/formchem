@@ -18,6 +18,9 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 - [Names](#names)
 - [NMR and spectra](#nmr-and-spectra)
 - [3D](#3d)
+- [Databases](#databases)
+- [The notebook](#the-notebook)
+- [Live structures and the library](#live-structures-and-the-library)
 
 ## Install and first launch
 
@@ -210,3 +213,31 @@ Select a structure and choose 3D > 3D View (`Mod+3`): a panel floats over the dr
 | Download | PNG, transparent PNG or glTF |
 
 3D > Insert 3D View places a 3D view on the page that keeps its angle and style. 3D > 3D Structure File... (also in Insert, or File > Open) opens PDB and mmCIF files as a protein in cartoon with the ligand in focus and waters hidden; 3D > Extract Ligand... turns a ligand into a structure you can edit. 3D > Export 3D Structure... writes MOL, SD, PDB or XYZ with every hydrogen. Every energy names its force field and version. The spin button turns the model and stops when your system asks for reduced motion. See the wiki's [3D](../.docs/wiki/3D.md) page and [3D.md](3D.md); xtb and CREST are under [xtb and CREST](#xtb-and-crest).
+
+## Databases
+
+A structure database is one `.fcdb` file, an SQLite file that any SQLite browser can open; copying the file copies its records, fields, files, hit lists, saved queries, forms and notebook. File > New Database... makes one in the `Databases` folder of the data folder unless you choose a place, File > Open Database... opens one, and File > Databases (`Shift+Mod+D`) shows and hides the workspace.
+
+- **Views**: Table, Gallery, Form, Plot and Notebook (Database > View As), sharing one selection. The table sorts, resizes, hides and freezes columns, edits a field in place and pages records in as you scroll, so 10,000 records scroll without a stall.
+- **Fields**: Database > Fields... adds text, numbers with units, dates, yes or no, choices, structures, files, links to other records and computed descriptors that name their method.
+- **Adding**: Structure > Add to Database registers what you drew. Database > Database Settings... decides what counts as a duplicate (stereo matched or ignored, salts stripped or kept), and a duplicate offers Open Existing, Add as New Batch or Add Anyway.
+- **Searching**: the search bar takes names, ids, formulas such as `C6-8N1` and SMILES; Structure beside it searches with your drawing (exact, substructure or Tanimoto similarity with scores). Database > Advanced Search... combines terms in All of, Any of and None of groups. Every search becomes a hit list in the left column that you can keep, export or combine (Combine Hit Lists...); Save Query... keeps a query in a folder.
+- **Import and export**: Database > Import Records... reads SD, RD, SMILES, CSV and TSV with a column mapping, a Check for the counts and a report of every bad record; Export Records... writes SD, SMILES or CSV, of everything or a hit list.
+
+The full guide is [DATABASES.md](DATABASES.md), and the file is specified in [DATABASE.md](DATABASE.md). `./formchem db` does the same without the window ([The command line](#the-command-line)).
+
+## The notebook
+
+Every database holds a lab notebook. Database > Notebook > New Notebook Entry... starts an entry with a title, a date, your name and a template (Blank, Reaction, Analysis or Purification). Draw the reaction in a drawing and press New Scheme from Drawing: the stoichiometry fills in from the scheme and names its method. Write the procedure and observations (blank lines, `- ` bullets, `**bold**` and `*italic*`), add products with their sample id, mass, yield and purity and link each to its record, tag the entry, and attach files (up to 50 MB each, with their SHA-256).
+
+Sign Notebook Entry... records your name, the time and a SHA-256 hash of the content and keeps that version; a later change marks the entry "Modified after signing" and the signed version stays readable. Export Notebook Entry... writes a self-contained HTML page or JSON with the hashes. The notebook view finds entries by words and by a substructure of their scheme. Agents can add and find entries but never sign them. See the wiki's [Lab Notebook](../.docs/wiki/Lab-Notebook.md) page.
+
+## Live structures and the library
+
+**The Structure Library** (Window > Structure Library..., or Insert) holds Favourites, Recent, Templates and Live structures in a plain folder of SVG, PNG and molfiles, `~/formchem/Library`, which every Form app reads without FormChem running. Structure > Star Structure adds the selection to Favourites, File > Save as Template to Library... adds a template, and the library inserts, opens or copies any item.
+
+**Live structures.** Edit > Copy as Live Structure (or the same button in the library) puts a structure on the clipboard as a picture with the FormChem drawing inside, for FormDeck, FormTxt or form.md. The other app opens it in FormChem again with a `formai://formchem/edit` link or `./formchem edit-live`; when you save, FormChem writes the new picture back to the library with a higher revision and the other app picks it up. No path is asked.
+
+**Files changed on disk.** When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine.
+
+[LIVE-STRUCTURES.md](LIVE-STRUCTURES.md) is the guide, and [LIVE_STRUCTURES.md](LIVE_STRUCTURES.md) the contract for sibling apps.
