@@ -116,7 +116,7 @@ class ImportDialog extends Dialog {
     setDisabled(this.check, !(p === 'ready' || p === 'checked') || !!this.info?.readonly);
     setDisabled(this.go, !(p === 'ready' || p === 'checked' || p === 'done') || (!!this.info?.readonly && p !== 'done'));
     setText(this.go, p === 'done' ? t('Done') : t('Import'));
-    setText(this.cancel, busy && p !== 'reading' ? t('Stop') : t('Cancel'));
+    setText(this.cancel, busy && p !== 'reading' ? t('Stop') : p === 'done' ? t('Close') : t('Cancel'));
     for (const s of Array.from(this.table.querySelectorAll<HTMLSelectElement>('select'))) setDisabled(s, busy || p === 'done');
     const showReport = (p === 'done' || p === 'checked') && !!this.job?.report.length;
     setHidden(this.report, !showReport);
