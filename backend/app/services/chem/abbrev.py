@@ -290,11 +290,22 @@ def category(label: str) -> str:
     return next((k for k, labels in CATEGORIES.items() if label in labels), "functional")
 
 
+@lru_cache(maxsize=1024)
+def _shape(smiles: str) -> tuple[bool, int]:
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        return False, 0
+    stars = [a for a in mol.GetAtoms() if a.GetAtomicNum() == 0]
+    return any(s.GetNeighbors()[0].GetIsAromatic() for s in stars if s.GetDegree()), len(stars)
+
+
 def library() -> list[dict]:
     rows = {label: {"label": label, "reversed": rev, "smiles": smi, "category": category(label), "source": "builtin"}
             for label, (smi, rev) in ABBREVIATIONS.items()}
     for label, e in user_entries().items():
         rows[label] = {"label": label, "reversed": e["reversed"], "smiles": e["smiles"], "category": e["category"], "source": "user"}
+    for r in rows.values():
+        r["aromatic_unit"], r["attachments"] = _shape(r["smiles"])
     return sorted(rows.values(), key=lambda r: (r["category"], r["label"].lower()))
 
 
