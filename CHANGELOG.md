@@ -56,7 +56,8 @@ Checked in the built window under 4x CPU throttling:
 - New engine services: `live_structures` (the library folder, items, pictures, live drawings and `edit-live`), `file_watch`, `describe` (with its ring and functional group tables), the `helm` package (parser, monomers, assembly, writer) and the `xtb` package (discovery, inputs, runner, jobs, output readers, write-back), with routes in `routers/structures.py`, `describe.py`, `helm.py` and `xtb.py`. The agent token may write to `/api/structures` and nothing else.
 - The window gains the live structure client and drops, the Structure Library dialog, the file changed bar, the accessibility modules under `canvas/a11y/` with the shared announcer and the Structure Summary, the HELM dialog and commands, and the xtb and CREST dialogs and Preferences section.
 - `docs/FORMAT.md` records the program that made an xtb or CREST conformer. New desktop dependency `tauri-plugin-deep-link` 2.6.3 (Apache-2.0 OR MIT) with the crates it brings, listed in `NOTICE.md` and `THIRD-PARTY-NOTICES.txt`.
-- Translations of the new strings into all 25 languages.
+- Translations of the new strings into all 25 languages. A translated pattern with more fixed words now wins over a more general one (`Could not read the HELM: ...` over `Could not read ...: ...`).
+- `./formchem agents sync` reads the agent modules' tools by importing them with the engine's Python, so the generated tool reference and `agents/manifest.json` list all 77 tools.
 
 ## 0.11.0 · 2026-12-05
 
