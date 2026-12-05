@@ -15,7 +15,7 @@ from app.services import model as docmodel
 from app.services import ops as opsmod
 from app.services.store import STORE, StoreError
 from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, export, ligand, measure, method_of,
-                                  minimise, molecule, readers, rectify, scan, stale, structure, surface, terms)
+                                  minimise, molecule, readers, rectify, rotate, scan, stale, structure, surface, terms)
 
 router = APIRouter()
 UPLOAD_LIMIT = 50 * 1024 * 1024
@@ -228,6 +228,22 @@ async def rectify_3d(doc_id: str, body: dict = Body(...)) -> dict:
     rec = out["conformer"]
     ops = [{"op": "set", "path": ["objects", frag["id"], "conformers", {"id": rec["id"]}], "value": rec}]
     done = await commit(doc_id, "Repair Hydrogens", ops, body, s.rev, (frag["id"], stale.signature(frag)))
+    return {**done, "conformer": _brief(rec), "report": out["report"]}
+
+
+@router.post("/api/documents/{doc_id}/3d/rotate", dependencies=GUARD)
+async def rotate_3d(doc_id: str, body: dict = Body(...)) -> dict:
+    s, doc = _snapshot(doc_id)
+    frag = _fragment(doc, body.get("object"))
+    atoms = _atom_list(body, "atoms") or []
+    cid = body.get("conformer") if isinstance(body.get("conformer"), str) else None
+    angle = _number(body, "angle", 0.0, -360, 360) if body.get("angle") is not None else None
+    value = _number(body, "value", 0.0, -180, 180) if body.get("value") is not None else None
+    side = body.get("side") if isinstance(body.get("side"), str) else "smaller"
+    out = await _run(rotate.rotate, frag, molecule.expansions_of(doc), atoms, angle, value, side, cid, _method(body))
+    rec = out["conformer"]
+    ops = [{"op": "set", "path": ["objects", frag["id"], "conformers", {"id": rec["id"]}], "value": rec}]
+    done = await commit(doc_id, "Rotate Bond", ops, body, s.rev, (frag["id"], stale.signature(frag)))
     return {**done, "conformer": _brief(rec), "report": out["report"]}
 
 
