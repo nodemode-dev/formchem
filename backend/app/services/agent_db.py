@@ -272,8 +272,9 @@ def db_add_record(args: dict, agent: str) -> dict:
         r = records.add(d, _structure(args), values, on_dup, actor=f"agent:{agent}")
     except records.DuplicateError as exc:
         found = "\n".join(_row_line(x) for x in exc.duplicates[:10])
-        return _fail(f"This structure is already registered; nothing was added:\n{found}\nCall db_add_record again with on_duplicate existing (use that record), "
-                     "batch (a new batch of it) or new (register anyway).")
+        refused = _fail(f"This structure is already registered; nothing was added:\n{found}\nCall db_add_record again with on_duplicate existing (use that record), "
+                        "batch (a new batch of it) or new (register anyway).")
+        return {**refused, "structuredContent": {"detail": str(exc), "duplicates": exc.duplicates}}
     return _ok(f"Registered as {_row_line(r)[2:]}", r)
 
 

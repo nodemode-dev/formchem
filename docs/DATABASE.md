@@ -198,7 +198,7 @@ All routes need the window key or the agent token, like every other route. `{db}
 | `DELETE /api/databases/{db}/fields/{name}` | | `{deleted: name}` |
 | `GET /api/databases/{db}/records` | `hitlist`, `offset`, `limit` (max 500), `sort`, `desc` | `{total, rows: [Row]}` |
 | `GET /api/databases/{db}/records/{uid}` | | `Record` (with `molfile` and `attachments`) |
-| `POST /api/databases/{db}/records` | `{structure, values?, on_duplicate?}` | `Record`, or 409 `{duplicates: [Row]}` |
+| `POST /api/databases/{db}/records` | `{structure, values?, on_duplicate?}` | `Record`, or 409 `{detail, duplicates: [Row]}` with `duplicates` at the top level |
 | `PATCH /api/databases/{db}/records/{uid}` | `{structure?, values?}` | `Record` |
 | `POST /api/databases/{db}/records/delete` | `{uids}` | `{deleted: n}` |
 | `GET /api/databases/{db}/records/{uid}/thumb.svg` | `size` (64 to 512) | SVG |

@@ -130,6 +130,10 @@ export interface Entry extends EntryRow {
 
 export interface DatabaseChange { t: 'database'; db: string; change: 'records' | 'fields' | 'hitlists' | 'queries' | 'forms' | 'entries' | 'info'; uids?: string[] }
 
+export class DuplicateError extends ApiError {
+  constructor(message: string, readonly duplicates: Row[]) { super(message, 409); }
+}
+
 const base = (db: string): string => `${DATABASES}/${encodeURIComponent(db)}`;
 const viewParam = (): Record<string, string> => {
   const v = viewKey();
@@ -161,7 +165,13 @@ export const databaseApi = {
     get<{ total: number; rows: Row[] }>(`${base(db)}/records${qs(p)}`, signal),
   record: (db: string, uid: string) => get<Record_>(`${base(db)}/records/${encodeURIComponent(uid)}`),
   addRecord: (db: string, structure: StructureInput, values?: Record<string, FieldValue>, on_duplicate?: Rules['on_duplicate']) =>
-    post<Record_>(`${base(db)}/records`, { structure, values, on_duplicate }),
+    request(`${base(db)}/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structure, values, on_duplicate }) }).then(async (r) => {
+      const body = (await r.json().catch(() => ({}))) as { detail?: unknown; duplicates?: unknown };
+      const detail = typeof body.detail === 'string' && body.detail ? body.detail : `HTTP ${r.status}`;
+      if (r.status === 409) throw new DuplicateError(detail, Array.isArray(body.duplicates) ? body.duplicates as Row[] : []);
+      if (!r.ok) throw new ApiError(detail, r.status);
+      return body as unknown as Record_;
+    }),
   updateRecord: (db: string, uid: string, body: { structure?: StructureInput; values?: Record<string, FieldValue> }) =>
     patch<Record_>(`${base(db)}/records/${encodeURIComponent(uid)}`, body),
   deleteRecords: (db: string, uids: string[]) => post<{ deleted: number }>(`${base(db)}/records/delete`, { uids }),

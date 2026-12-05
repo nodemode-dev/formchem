@@ -1,10 +1,10 @@
 import { fragmentsTouched, isEmpty } from '../canvas/selection';
 import type { CanvasView } from '../canvas/view';
 import { commands, type CommandDef } from '../commands/registry';
-import { DATABASES, type Info, type Record_, type Row, type Rules } from '../engine/database-api';
+import { databaseApi, DuplicateError, type Info, type Record_, type Row, type Rules } from '../engine/database-api';
 import { isFragment } from '../engine/model';
 import { t } from '../i18n';
-import { get, request } from '../io/api';
+import { ApiError, get } from '../io/api';
 import { askDuplicate } from '../ui/database/duplicates-dialog';
 import { fieldsDialog } from '../ui/database/fields-dialog';
 import { newDatabaseDialog } from '../ui/database/new-dialog';
@@ -53,21 +53,13 @@ async function drawingMolfile(view: CanvasView): Promise<{ molfile: string; scop
 }
 
 async function addOnce(db: string, molfile: string, onDuplicate?: Rules['on_duplicate']): Promise<AddAnswer> {
-  const res = await request(`${DATABASES}/${encodeURIComponent(db)}/records`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ structure: { molfile }, ...(onDuplicate ? { on_duplicate: onDuplicate } : {}) }),
-  });
-  const body = (await res.json().catch(() => ({}))) as { detail?: unknown; duplicates?: Row[] };
-  if (res.status === 409) {
-    const detail = body.detail as { duplicates?: Row[] } | undefined;
-    return { ok: false, duplicates: body.duplicates ?? detail?.duplicates ?? [] };
+  try {
+    return { ok: true, record: await databaseApi.addRecord(db, { molfile }, undefined, onDuplicate) };
+  } catch (e) {
+    if (e instanceof DuplicateError) return { ok: false, duplicates: e.duplicates };
+    if (e instanceof ApiError && e.status === 423) throw new Error(t('The database is open read-only.'));
+    throw e;
   }
-  if (!res.ok) {
-    const why = typeof body.detail === 'string' ? body.detail : res.status === 423 ? t('The database is open read-only.') : `HTTP ${res.status}`;
-    throw new Error(why);
-  }
-  return { ok: true, record: body as unknown as Record_ };
 }
 
 async function targetDatabase(ws: DbWorkspaceHandle): Promise<Info | null> {
