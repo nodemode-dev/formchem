@@ -7,7 +7,7 @@ from typing import Any
 from rdkit import Chem
 from rdkit.Geometry import Point3D
 
-from app.services.chem import DEFAULT_BOND_LENGTH, abbrev, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, abbrev, condensed, warning
 from app.services.model import ELEMENTS, new_id
 
 BT = Chem.BondType
@@ -42,6 +42,7 @@ class Conversion:
     either: list[int] = field(default_factory=list)
     groups: list[tuple[str, int, list[int]]] = field(default_factory=list)
     chiral: str | None = None
+    attach: dict[str, list[int]] = field(default_factory=dict)
 
     def atom_id(self, idx: int) -> str:
         return self.owner[idx]
@@ -129,22 +130,33 @@ def _add(conv: Conversion, atom: Chem.Atom, owner: str, drawn: bool, pos: tuple[
     return idx
 
 
-def _merge_template(conv: Conversion, owner: str, tmpl: Chem.Mol, pos: tuple[float, float]) -> int:
-    dummy = next(a.GetIdx() for a in tmpl.GetAtoms() if a.GetAtomicNum() == 0)
-    attach = tmpl.GetAtomWithIdx(dummy).GetNeighbors()[0].GetIdx()
+def _merge_template(conv: Conversion, owner: str, tmpl: Chem.Mol, pos: tuple[float, float], used: int = 1,
+                    caps: tuple[str, ...] = ()) -> int:
+    dummies = sorted((a for a in tmpl.GetAtoms() if a.GetAtomicNum() == 0), key=lambda a: (a.GetAtomMapNum() or 0, a.GetIdx()))
+    skip = {a.GetIdx() for a in dummies}
     remap: dict[int, int] = {}
     for a in tmpl.GetAtoms():
-        if a.GetIdx() != dummy:
-            remap[a.GetIdx()] = _add(conv, Chem.Atom(a), owner, False, pos)
+        if a.GetIdx() not in skip:
+            atom = Chem.Atom(a)
+            atom.SetAtomMapNum(0)
+            remap[a.GetIdx()] = _add(conv, atom, owner, False, pos)
     for b in tmpl.GetBonds():
         i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
-        if dummy in (i, j):
+        if i in skip or j in skip:
             continue
         conv.mol.AddBond(remap[i], remap[j], b.GetBondType())
         nb = conv.mol.GetBondBetweenAtoms(remap[i], remap[j])
         nb.SetIsAromatic(b.GetIsAromatic())
         conv.bond_ids.append(None)
-    return remap[attach]
+    points = [remap[d.GetNeighbors()[0].GetIdx()] for d in dummies]
+    for k in range(max(1, used), len(points)):
+        cap = caps[k] if k < len(caps) else ""
+        if cap:
+            ci = _add(conv, Chem.Atom(cap), owner, False, pos)
+            conv.mol.AddBond(points[k], ci, BT.SINGLE)
+            conv.bond_ids.append(None)
+    conv.attach[owner] = points[: max(1, used)]
+    return points[0]
 
 
 def _merge_expansion(conv: Conversion, owner: str, exp: dict, pos: tuple[float, float], expansions: dict | None) -> int | None:
@@ -187,21 +199,39 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
             elif label:
                 smiles = abbrev.resolve(label, a.get("element", "C"), neighbour_elements[aid])
                 if smiles:
-                    idx = _merge_template(conv, aid, abbrev.template(smiles), pos)
+                    idx = _merge_template(conv, aid, abbrev.template(smiles), pos, len(neighbour_elements[aid]), abbrev.caps(label))
             if idx is not None:
                 conv.expanded[aid] = label or a.get("expansion")
-                if len(neighbour_elements[aid]) > 1:
-                    conv.warnings.append(warning("abbreviation_bonds", f"{label} has one attachment point but {len(neighbour_elements[aid])} bonds.", [aid]))
+                points = len(conv.attach.get(aid) or [idx])
+                if len(neighbour_elements[aid]) > points:
+                    conv.warnings.append(warning("abbreviation_bonds", f"{label} has {points} attachment point(s) but {len(neighbour_elements[aid])} bonds.", [aid]))
         if idx is None:
+            if label and a.get("element", "C") in ELEMENTS and not abbrev.element_like(label, a.get("element", "C")) and condensed.empirical(label):
+                a = {**a, "element": "*"}
             idx = _add(conv, _new_atom(a, conv), aid, True, pos)
         conv.index[aid] = idx
     for aid in conv.unknown:
         label = atoms[aid].get("label") or "*"
-        conv.warnings.append(warning("unknown_label", f"The label {label} is not an element or a known abbreviation; it is left out of the formula and masses.", [aid]))
+        if condensed.empirical(label):
+            conv.warnings.append(warning("unknown_label", f"The label {label} looks like a molecular formula with no connectivity; it is kept as text and left out of the formula and masses.", [aid]))
+            continue
+        conv.warnings.append(warning("unknown_label", f"The label {label} is not an element, a known abbreviation or a condensed formula; it is left out of the formula and masses.", [aid]))
+
+    slots: dict[str, list[str]] = {}
+    for bid in sorted(bonds, key=lambda k: (bonds[k].get("z") or 0, k)):
+        for end in ("a", "b"):
+            if len(conv.attach.get(bonds[bid].get(end), ())) > 1:
+                slots.setdefault(bonds[bid][end], []).append(bid)
+
+    def end_index(aid: str | None, bid: str) -> int | None:
+        points = conv.attach.get(aid) if aid in slots else None
+        if not points:
+            return conv.index.get(aid)
+        return points[min(slots[aid].index(bid), len(points) - 1)]
 
     for bid in sorted(bonds):
         b = bonds[bid]
-        ia, ib = conv.index.get(b.get("a")), conv.index.get(b.get("b"))
+        ia, ib = end_index(b.get("a"), bid), end_index(b.get("b"), bid)
         if ia is None or ib is None or ia == ib or conv.mol.GetBondBetweenAtoms(ia, ib) is not None:
             conv.warnings.append(warning("bad_bond", f"Bond {bid} was skipped.", bonds=[bid]))
             continue

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from rdkit import Chem
 
+from app.services.chem import condensed
 from app.services.model import ELEMENTS
 
 ABBREVIATIONS: dict[str, tuple[str, str]] = {
@@ -125,8 +126,10 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
     "sulfonyl": ("Ts", "Ms", "Tf", "Ns", "Bs", "Nf", "OTs", "OMs", "OTf", "NHTs", "SO2Cl", "SO3H", "SO2Me", "SO2Ph"),
 }
 PREFERRED = ("Pr", "Bu", "Ac", "TBS", "CO2H", "Ms")
+CAPS: dict[str, tuple[str, ...]] = {}
 USER_FILE = "abbreviations.json"
 _user: dict = {"key": None, "entries": {}, "errors": []}
+_tokens: dict = {"key": None, "map": None}
 
 ELEMENT_COLLISIONS = {"Ac", "Pr", "Np"}
 
@@ -223,10 +226,46 @@ def library() -> list[dict]:
     return sorted(rows.values(), key=lambda r: (r["category"], r["label"].lower()))
 
 
+def _single_attachment() -> dict[str, str]:
+    key = _user["key"]
+    if _tokens["key"] != key or _tokens["map"] is None:
+        rows = {label: smi for label, (smi, _) in ABBREVIATIONS.items() if smi.count("*") == 1}
+        rows.update({label: e["smiles"] for label, e in user_entries().items() if e["smiles"].count("*") == 1})
+        _tokens.update(key=key, map=rows)
+        _condensed.cache_clear()
+    return _tokens["map"]
+
+
+@lru_cache(maxsize=1024)
+def _condensed(label: str, bonds: int) -> str | None:
+    found = condensed.parse(label, bonds, _single_attachment())
+    return found.smiles if found else None
+
+
+def condensed_smiles(label: str | None, element: str, bonds: int) -> str | None:
+    if not label or label in ELEMENTS or (element != "*" and element_like(label, element)):
+        return None
+    user_entries()
+    _single_attachment()
+    return _condensed(label, max(1, bonds))
+
+
+def kind(label: str | None, element: str, neighbour_elements: list[str]) -> str:
+    if not label:
+        return "none"
+    if element_like(label, element):
+        return "element"
+    if entry(label):
+        return "library" if resolve(label, element, neighbour_elements) else "element"
+    if condensed_smiles(label, element, len(neighbour_elements)):
+        return "condensed"
+    return "empirical" if condensed.empirical(label) else "unknown"
+
+
 def resolve(label: str | None, element: str, neighbour_elements: list[str]) -> str | None:
     found = entry(label) if label else None
     if not found:
-        return None
+        return condensed_smiles(label, element, len(neighbour_elements))
     if label == element and label in ELEMENTS:
         mine = user_entries().get(label)
         if label not in ELEMENT_COLLISIONS and not (mine and mine["prefer"]):
@@ -236,6 +275,12 @@ def resolve(label: str | None, element: str, neighbour_elements: list[str]) -> s
     elif element != "*" and element_like(label, element):
         return None
     return found[0]
+
+
+def caps(label: str | None) -> tuple[str, ...]:
+    if not label or label in user_entries():
+        return ()
+    return CAPS.get(label, ())
 
 
 def reversed_label(label: str) -> str:
