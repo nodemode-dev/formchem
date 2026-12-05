@@ -262,7 +262,7 @@ class ImportDialog extends Dialog {
     list.replaceChildren(...job.report.map((r) => {
       const li = el('<li><span class="fc-dbf-imp-rec"></span><span></span></li>');
       setText(li.children[0], t(`Record ${r.record}`));
-      setText(li.children[1], r.reason);
+      setText(li.children[1], t(r.reason));
       return li;
     }));
   }
