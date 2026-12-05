@@ -13,6 +13,7 @@
 - [3D](3D)
 - [Databases](Databases)
 - [Lab Notebook](Lab-Notebook)
+- [Live Structures](Live-Structures)
 - [Formats and Export](Formats-and-Export)
 - [Clipboard](Clipboard)
 - [Command Line](Command-Line)
