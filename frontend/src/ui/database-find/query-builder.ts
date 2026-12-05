@@ -34,9 +34,9 @@ class GroupEditor {
     setText(o, t('Any of'));
     setText(n, t('None of'));
     setAttr(this.op, 'aria-label', t('How the terms combine'));
-    setText(q(this.root, '[data-add-term] span'), t('Term'));
+    setText(q(this.root, '[data-add-term] span:not(.icon)'), t('Term'));
     setAttr(q(this.root, '[data-add-term]'), 'title', t('Add a term to this group'));
-    setText(q(this.root, '[data-add-group] span'), t('Group'));
+    setText(q(this.root, '[data-add-group] span:not(.icon)'), t('Group'));
     setAttr(q(this.root, '[data-add-group]'), 'title', t('Add a group inside this group'));
     const rm = q<HTMLButtonElement>(this.root, '[data-remove]');
     rm.hidden = isRoot;

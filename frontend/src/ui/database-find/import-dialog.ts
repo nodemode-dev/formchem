@@ -46,7 +46,7 @@ class ImportDialog extends Dialog {
     this.frame.classList.add('fc-dbf-import');
     const fileRow = el('<div class="fc-dbf-imp-row"></div>');
     this.choose = el<HTMLButtonElement>(`<button class="fc-btn fc-btn-sm fc-btn-ghost" type="button">${icon('upload', 14)}<span></span></button>`);
-    setText(q(this.choose, 'span'), t('Choose File...'));
+    setText(q(this.choose, 'span:not(.icon)'), t('Choose File...'));
     const fileText = el('<span class="fc-dbf-imp-filetext"></span>');
     fileText.append(this.fileName, this.fileMeta);
     fileRow.append(this.choose, fileText);

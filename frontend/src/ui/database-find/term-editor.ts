@@ -232,7 +232,7 @@ export class TermEditor {
     if (v.src === 'smarts' && this.node.kind !== 'substructure') v.src = 'smiles';
     const text = input(v.text, t('Structure'), 'text', v.src === 'smarts' ? '[#6]1:[#6]:[#6]:[#6]:[#6]:[#6]:1' : 'c1ccccc1');
     const take = el<HTMLButtonElement>(`<button class="fc-btn fc-btn-sm fc-btn-ghost" type="button">${icon('molecule', 14)}<span></span></button>`);
-    setText(q(take, 'span'), t('Take from Drawing'));
+    setText(q(take, 'span:not(.icon)'), t('Take from Drawing'));
     const label = el('<span class="fc-dbf-term-drawn"></span>');
     const drawnRow = el('<div class="fc-dbf-term-drawrow"></div>');
     drawnRow.append(take, label);

@@ -52,7 +52,7 @@ export function mountQueries(host: HTMLElement, ctx: DbContext): DbPane {
   const rows = q(root, '.fc-dbf-rows');
   const empty = q(root, '.fc-dbf-side-empty');
   const add = q<HTMLButtonElement>(root, '[data-new]');
-  setText(q(add, 'span'), t('New Query...'));
+  setText(q(add, 'span:not(.icon)'), t('New Query...'));
   setAttr(add, 'title', t('Build a query in Advanced Search and save it'));
   setAttr(rows, 'aria-label', t('Saved queries'));
   setText(empty, t('Saved queries appear here. Use Save Query in Advanced Search.'));

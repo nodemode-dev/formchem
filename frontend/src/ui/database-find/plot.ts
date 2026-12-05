@@ -83,14 +83,14 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
   setText(picks[0], t('X'));
   setText(picks[1], t('Y'));
   setText(picks[2], t('Colour'));
-  setText(q(root, '.fc-dbf-plot-fit > span'), t('Fit line'));
+  setText(q(root, '.fc-dbf-plot-fit > span:not(.icon)'), t('Fit line'));
   setAttr(fit.parentElement!, 'title', t('Draw the least squares line and its R squared'));
   const [bRect, bLasso] = Array.from(toolSeg.querySelectorAll<HTMLButtonElement>('button'));
   setAttr(bRect, 'title', t('Rectangle selection'));
   setAttr(bRect, 'aria-label', t('Rectangle selection'));
   setAttr(bLasso, 'title', t('Lasso selection'));
   setAttr(bLasso, 'aria-label', t('Lasso selection'));
-  setText(q(make, 'span'), t('Hit List from Selection'));
+  setText(q(make, 'span:not(.icon)'), t('Hit List from Selection'));
   setAttr(area, 'aria-label', t('Plot'));
   host.appendChild(root);
 
@@ -152,7 +152,7 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
     setDisabled(cSel, !scatter);
     segSet(toolSeg, st.tool);
     setDisabled(make, !selected.size || !info);
-    setText(q(make, 'span'), selected.size ? t(`Hit List from ${count(selected.size)} Selected`) : t('Hit List from Selection'));
+    setText(q(make, 'span:not(.icon)'), selected.size ? t(`Hit List from ${count(selected.size)} Selected`) : t('Hit List from Selection'));
   };
 
   const load = async (): Promise<void> => {

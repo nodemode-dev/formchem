@@ -23,7 +23,7 @@ export function mountHitlists(host: HTMLElement, ctx: DbContext): DbPane {
   const rows = q(root, '.fc-dbf-rows');
   const empty = q(root, '.fc-dbf-side-empty');
   const combine = q<HTMLButtonElement>(root, '[data-combine]');
-  setText(q(combine, 'span'), t('Combine...'));
+  setText(q(combine, 'span:not(.icon)'), t('Combine...'));
   setAttr(combine, 'title', t('Combine two hit lists by union, intersection or difference'));
   setAttr(rows, 'aria-label', t('Hit lists'));
   setText(empty, t('Each search makes a hit list here. The newest 20 are kept unless you save them.'));

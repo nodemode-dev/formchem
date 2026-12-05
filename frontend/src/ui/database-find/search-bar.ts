@@ -48,9 +48,9 @@ export function mountSearchBar(host: HTMLElement, ctx: DbContext, advanced: () =
   const advBtn = q<HTMLButtonElement>(root, '[data-advanced]');
   setAttr(input, 'placeholder', t('Search names, text, formula or SMILES'));
   setAttr(input, 'aria-label', t('Search the database'));
-  setText(q(structBtn, 'span'), t('Structure'));
+  setText(q(structBtn, 'span:not(.icon)'), t('Structure'));
   setAttr(structBtn, 'title', t('Search by the structure in the drawing'));
-  setText(q(advBtn, 'span'), t('Advanced'));
+  setText(q(advBtn, 'span:not(.icon)'), t('Advanced'));
   setAttr(advBtn, 'title', t('Build a query with several terms'));
   host.appendChild(root);
 
