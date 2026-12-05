@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="#features">Features</a> · <a href="#built-for-agents">Agents</a> · <a href="#extensions">Extensions</a> · <a href="#under-the-hood">Under the hood</a> · <a href="#run-it-from-source">Run from source</a>
+  <a href="#features">Features</a> · <a href="#gallery">Gallery</a> · <a href="#built-for-agents">Agents</a> · <a href="#extensions">Extensions</a> · <a href="#under-the-hood">Under the hood</a> · <a href="#run-it-from-source">Run from source</a>
 </p>
 
 <p align="center">
@@ -94,6 +94,23 @@ FormChem draws structures and reactions: draw on the canvas with the mouse or th
     <td width="33%" valign="top"><h3>MCP server</h3>77 tools over HTTP (with an agent token) and stdio: agents open and save drawings, draw from SMILES, reaction SMILES, molfiles or names, build and edit atom by atom by id, read structures back as SMILES, InChIKey, molfiles and names, render what you see, validate, predict NMR, open spectra and pick their peaks, build 3D conformers, scan and measure them, open PDB files and extract ligands, create, import into, search and export databases, add and find notebook entries, keep the structure library, draw from HELM, run xtb and CREST, convert files as the command line does, and run every menu command. Agent Activity lists each call with undo and Stop.</td>
     <td width="33%" valign="top"><h3>The family shell</h3>Home, Preferences, twelve menus with full keyboard use (those that do not fit fold into More menus), Find a Command, the terminal and agent dock, Help and updates, in 26 interface languages.</td>
     <td width="33%" valign="top"><h3>Form extensions</h3>Extensions installed by FormPortal run in a sandboxed frame from the Extensions menu and panel, and ask before they read or change a drawing.</td>
+  </tr>
+</table>
+
+### Gallery
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="assets/screenshots/reaction-stoichiometry.webp" alt="A reaction scheme on the dark page: salicylic acid plus acetic anhydride, with sulfuric acid over the arrow, giving aspirin plus acetic acid; below it the Stoichiometry panel at 10 mmol scale with masses, equivalents, the limiting reagent, a theoretical yield of 1802 mg and a yield of 81.0 percent"><br><b>Reactions and stoichiometry.</b> A scheme read into roles, with amounts, equivalents and the yield worked out as you type.</td>
+    <td width="50%" valign="top"><img src="assets/screenshots/view-3d.webp" alt="The 3D View panel beside a 2D drawing of paclitaxel: the molecule in ball and stick after an MMFF94 conformer search, with the list of conformers and their relative energies in kcal/mol, and the Measure tools for distance, angle and dihedral"><br><b>3D View.</b> Built from the drawing with every stereocentre kept, conformers with their energies, styles, surfaces and measurements.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="assets/screenshots/database.webp" alt="The database workspace showing a structure database of 300 benzamide records as a gallery of structure cards with their numbers and formulas, the open databases, hit lists and saved queries in the left column, and Add Structure, Import and Export in the toolbar"><br><b>Databases.</b> One <code>.fcdb</code> file per database, 300 records imported from an SD file, searched by structure and shown as a gallery, table, form or plot.</td>
+    <td width="50%" valign="top"><img src="assets/screenshots/notebook.webp" alt="A lab notebook entry titled Acetylation of salicylic acid with its date, author and tags, the reaction scheme drawn on white, the stoichiometry table computed from the scheme with its method, and the procedure text, with Sign, Export HTML and Export JSON buttons"><br><b>Lab notebook.</b> An experiment entry with its scheme, the stoichiometry computed from it, the procedure, and signing with a SHA-256 hash.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="assets/screenshots/structure-library.webp" alt="The Structure Library dialog with tabs for Favourites, Recent, Templates and Live, showing twelve starred structures from aspirin and caffeine to quinine and vanillin with their formulas, and buttons to copy as a live structure, delete, unstar, open and insert"><br><b>Structure library.</b> Favourites, recent structures, templates and live structures in a plain folder every Form app reads.</td>
+    <td width="50%" valign="top"><img src="assets/screenshots/home.webp" alt="FormChem's Home: a greeting, Start from a structure with New drawing, Open file and Paste SMILES or name, the file types it opens, recent drawings, and the template library with its categories"><br><b>Home.</b> New drawings, files to open, recent drawings and 206 templates, with Databases, Trash and agent setup in the rail.</td>
   </tr>
 </table>
 
