@@ -158,12 +158,26 @@ async def conformers_3d(doc_id: str, body: dict = Body(...)) -> dict:
     method = _method(body)
     args = (frag, molecule.expansions_of(doc), _number(body, "n", 50, 1, conformers.MAX_N, True), _number(body, "window", 10.0, 0, 1000),
             _number(body, "keep", 10, 1, conformers.MAX_KEEP, True), _number(body, "rmsd", 0.5, 0, 5), method,
-            _number(body, "seed", SEED, 0, 2 ** 31 - 1, True), _number(body, "max_iters", MAX_ITERS, 1, 100000, True))
-    out = await _run(conformers.search, *args)
+            _number(body, "seed", SEED, 0, 2 ** 31 - 1, True), _number(body, "max_iters", MAX_ITERS, 1, 100000, True),
+            _number(body, "threads", conformers.default_threads(), 1, conformers.MAX_THREADS, True))
+    job = body.get("job") if isinstance(body.get("job"), str) and body.get("job") else None
+    cancel = conformers.start_job(job)
+    try:
+        out = await _run(conformers.search, *args, cancel)
+    finally:
+        conformers.finish_job(job)
     records = out["conformers"]
     active = records[0]["id"] if records else None
     done = await commit(doc_id, "Conformers", _replace_ops(frag["id"], records, active), body, s.rev, (frag["id"], stale.signature(frag)))
     return {**done, "conformers": out["table"], "active": active, "report": out["report"]}
+
+
+@router.post("/api/3d/cancel", dependencies=GUARD)
+async def cancel_3d(body: dict = Body(...)) -> dict:
+    job = body.get("job")
+    if not isinstance(job, str) or not job:
+        raise HTTPException(422, "job must be the id the conformer search was started with")
+    return {"job": job, "cancelled": conformers.cancel_job(job)}
 
 
 @router.post("/api/documents/{doc_id}/3d/active", dependencies=GUARD)
