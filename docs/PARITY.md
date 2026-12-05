@@ -846,3 +846,81 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | C-REF-08-AC1 | Every item is an editable vector group | v2 | Full | checked: the glassware templates hold only `group`, `shape` and `line` objects | |
 | C-REF-09 | Teaching mode with exercises | v2 | None | | not built |
 | C-REF-09-AC1 | "Draw (S)-alanine" accepted in any orientation | v2 | None | | not built |
+
+### C6 Integration
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| C-INT-01 | Copy puts PNG, SVG, PDF (macOS), the FormChem format, molfile and SMILES on the clipboard; pictures carry the drawing | v1 | Partial | Copy and Copy as Live Structure write SVG and PNG with the drawing inside, an HTML picture, SMILES and the native drawing (0.7.0, 0.12.0) | no PDF flavour; browsers drop the molfile flavour |
+| C-INT-01-AC1 | Paste into a word processor, reopen on another OS, paste back: same InChIKey and coordinates | v1 | Partial | a picture pasted back gives the same structure and coordinates (0.7.0) | never tried through a word processor or across systems |
+| C-INT-01-AC2 | The picture looks the same in Windows, macOS and Linux office programs | v1 | Partial | SVG carries its font subsets and PNG is rasterised by FormChem (0.7.0) | not tried in office programs |
+| C-INT-02 | Embedding server on Windows; "Re-edit picture" everywhere with update in source | v2 | Partial | a dropped or pasted picture with a drawing opens editable (0.7.0, 0.12.0); live structure Save writes the picture back for Form apps (0.12.0) | the Windows embedding server is a plan non-goal; no update for other office programs |
+| C-INT-02-AC1 | On macOS, dragging an embedded-data picture onto the window opens it | v2 | Partial | drops onto the canvas insert or open the drawing (0.12.0) | dropping from Finder or another app onto the desktop window was not tried |
+| C-INT-03 | Document scanner for embedded structures | v2 | None | | not built |
+| C-INT-03-AC1 | 50 documents indexed and searched by substructure | v2 | None | | not built |
+| C-INT-04 | Slide generator | v2 | None | | not built |
+| C-INT-04-AC1 | 10 molecules give a 10-slide deck | v2 | None | | not built |
+| C-INT-10 | Shared live structure objects in sibling Form apps, updated after editing | v2 | Partial | FormChem's side: `docs/LIVE_STRUCTURES.md`, the `Library/` folder, `formai://formchem/edit`, `edit-live`, 3 MCP tools (0.12.0) | the sibling apps' side is not built |
+| C-INT-10-AC1 | Editing in FormChem updates the sibling's picture within 2 s | v2 | Partial | Save writes the item and raises its revision in 0.47 s (0.12.0 exit) | no sibling app reads it yet |
+| C-INT-10-AC2 | Without FormChem the sibling still shows the picture and exports the molfile | v2 | Partial | every library item has an SVG, a PNG and a molfile on disk (0.12.0) | no sibling app reads it yet |
+| C-INT-20 | Notebook entries with scheme, stoichiometry, procedure, attachments, products and hashed sign-off | v2 | Full | Database > Notebook (`be/services/notebook/`, `fe/ui/notebook/`, 0.11.0) | |
+| C-INT-20-AC1 | A changed signed entry shows "modified after signing" and keeps the signed version | v2 | Full | signing with SHA-256 and the versions list (0.11.0) | |
+| C-INT-21 | Export as HTML bundle, PDF/A and documented JSON | v2 | Partial | Export Notebook Entry... to HTML and JSON (`be/services/notebook/export.py`, 0.11.0) | no PDF/A |
+| C-INT-21-AC1 | The PDF/A passes a validator | v2 | None | | no PDF/A |
+| C-INT-30 | Apache-2.0 web component with an in-browser engine | v2 | None | | not built |
+| C-INT-30-AC1 | Works from a static host with the network blocked | v2 | None | | not built |
+| C-INT-30-AC2 | Set and get in molfile, SMILES and native; SVG and PNG; events; read-only; theming | v2 | None | | not built |
+| C-INT-31 | Web component clipboard with picture metadata | v2 | None | | not built |
+| C-INT-31-AC1 | Desktop copy pastes into the component without an extension | v2 | None | | not built |
+| C-INT-40 | Documents as files; external changes and conflict copies detected; visual merge | v1 | Partial | the file changed bar with Reload and Keep Mine (`be/services/file_watch.py`, `fe/ui/file-changed-bar.ts`, 0.12.0) | no conflict-copy detection and no visual merge |
+| C-INT-40-AC1 | An outside change offers reload or keep within 2 s | v1 | Full | 0.47 to 0.85 s in the 0.12.0 run | |
+| C-INT-41 | Share as a self-contained file or a static HTML page with a 2D and 3D viewer | v1 | Partial | the `.fchem` package is self-contained (0.3.0) | no static HTML viewer page |
+| C-INT-41-AC1 | The HTML page opens offline and rotates in 3D | v1 | None | | no HTML share page |
+| C-INT-42 | Real-time collaboration without a vendor server | v3 | None | | DEV_PLAN non-goal |
+| C-INT-42-AC1 | Two users' substituents both appear | v3 | None | | not built |
+
+### C9 FormChem goes further
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| C-9.1.1 | MCP over stdio and loopback HTTP with a token; writes return the structure and a picture | v1 | Full | `POST /mcp` and `setup/mcp_stdio.py`; the agent token (0.8.0); `agent_out.write_result` | |
+| C-9.1.2 | open_document, new_document, save_document, list_open_documents | v1 | Full | the tools of the same names (0.8.0) | |
+| C-9.1.3 | draw_from_smiles, draw_from_name, draw_from_molfile | v1 | Full | the tools of the same names (0.8.0, 0.9.0) | |
+| C-9.1.4 | get_structure with SMILES, InChI, InChIKey, molfile, formula, masses | v1 | Full | `get_structure` (0.8.0) | |
+| C-9.1.5 | render of an object, selection, page or 3D view | v1 | Partial | `render` through the window's renderer (0.8.0) | no render of the 3D view |
+| C-9.1.6 | validate | v1 | Full | `validate` (0.8.0) | |
+| C-9.1.7 | Edit tools: add_atom, add_bond, set_charge, set_stereo, replace_substructure, delete, clean_layout, align, add_arrow, add_text, add_reaction | v1 | Full | the 14 edit tools (0.8.0) | |
+| C-9.1.8 | compute_properties | v1 | Full | `compute_properties` (0.8.0) | |
+| C-9.1.9 | convert and batch_convert | v1 | Full | the tools of the same names (0.8.0) | |
+| C-9.1.10 | 3D tools: build, conformers, minimise, measure, scan, surface, image | v1 | Partial | `build_3d`, `conformers_3d`, `minimise_3d`, `measure_3d`, `scan_dihedral`, `export_3d` (0.10.0) | no surface tool and no 3D picture |
+| C-9.1.11 | Database tools: create, import, search, get, update, export | v1 | Full | `db_create`, `db_import`, `db_search`, `db_get_record`, `db_update_record`, `db_export` and more (0.11.0) | |
+| C-9.1.12 | One undo per call, confirmation for destructive file operations, an editing indicator and a call log | v1 | Full | one transaction per call; agents never overwrite files or close unsaved drawings; the editing chip with Stop; Agent Activity (0.8.0) | |
+| C-9.1-AC1 | "Draw aspirin and check it" gives the right InChIKey with no user action | v1 | Decision | 0.8.0 exit: BSYNRYMUTXBXSQ-UHFFFAOYSA-N with one Allow once click | the family consent rule asks once before an outside agent first changes a drawing; Always allow removes the click |
+| C-9.1-AC2 | One undo reverts one agent call | v1 | Full | 0.8.0 exit: one Ctrl+Z | |
+| C-9.1-AC3 | HTTP without the token is rejected | v1 | Full | 401 with a message saying where the token is (0.8.0) | |
+| C-9.1-AC4 | The call log lists tool, arguments, duration and status | v1 | Full | Agent Activity rows (0.8.0) | |
+| C-9.2 | Batch command line and in-app dialog: convert, standardise, descriptors, render, deduplicate | v1 | Partial | `./formchem convert`, `batch`, `descriptors`, `render` with `--standardise`; `batch_convert` (0.7.0, 0.8.0) | no in-app batch dialog and no deduplicate step |
+| C-9.2-AC1 | 10,000 SD records to SMILES in under 10 s with failures per record | v1 | Full | about 1.5 s (0.7.0); checked: 2,000 records in 0.08 s with the broken record named | |
+| C-9.2-AC2 | The command line and the MCP batch tool give identical output | v1 | Full | both go through `be/services/batch.py`; integ8 compared them with `diff -r` | |
+| C-9.3 | Autosave every 60 s and on agent calls, version history, an open format | v1 | Full | `be/services/history.py` 60 s and 20 versions, autosave after agent changes (0.3.0, 0.8.0), docs/FORMAT.md | |
+| C-9.3-AC1 | Killing the process mid-edit recovers up to the last autosave | v1 | Full | drawings left open by a crash are offered for recovery (0.3.0) | |
+| C-9.4 | Keyboard 2D and 3D, screen reader summaries, safe palettes, scalable UI, reduced motion, WCAG 2.2 AA | v1 | Partial | keyboard drawing, spoken atoms and Describe Structure, High contrast and Colour-blind safe palettes, reduced motion in 3D (0.10.0, 0.12.0) | no keyboard bond rotation or measurement in 3D; no UI scaling; no WCAG audit |
+| C-9.4-AC1 | Keyboard and screen reader only: ethanol, formula, 3D, a C-O bond length | v1 | Partial | ethanol and its formula by keyboard (0.12.0 exit) | 3D measurement needs a mouse |
+| C-9.5 | Spectra viewer: JCAMP-DX, CSV, vendor-neutral exports; processing; peaks linked to atoms; overlays; vector export; attach to records | v2 | Partial | the spectrum object and Spectrum editor with peak picking, integrals, links, overlays, JCAMP-DX and CSV export (0.9.0); attachments in records and entries (0.11.0) | no CSV import, Fourier transform, phase or baseline correction |
+| C-9.5-AC1 | A JCAMP-DX IR runs wavenumber downwards with the right y label | v2 | Full | 0.9.0 exit: 4000 to 500 left to right, "Transmittance (%)" | |
+| C-9.5-AC2 | 1D proton integrals normalise to a chosen count | v2 | Full | type the value an integral should read (0.9.0) | |
+| C-9.5-AC3 | A peak and its atom light each other | v2 | Full | links both ways (0.9.0) | |
+| C-9.6 | Notebook view with templates, sample ids and search | v2 | Full | entry templates, products linked to records, text and substructure search (0.11.0) | |
+| C-9.6-AC1 | Substructure search across entries finds schemes with the query | v2 | Full | `nb_search` and the Notebook search (0.11.0) | |
+| C-9.7 | Shared structure library visible from every Form app | v2 | Partial | `Library/` with `library.json` and the Structure Library dialog (0.12.0) | sibling apps do not read it yet |
+| C-9.7-AC1 | A structure starred in FormChem appears in a sibling's picker | v2 | Partial | Star Structure writes the Favourites kind (0.12.0) | no sibling picker exists yet |
+| C-9.8 | NMR, acidity and partition with method, version and confidence | v2 | Partial | NMR per-atom confidence, cLogP with its method, names with confidence (0.6.0, 0.9.0) | no acidity estimate (see B-10.6) |
+| C-9.8-AC1 | Hovering a predicted value shows method and version | v2 | Full | property rows and NMR signals carry method and version (0.6.0, 0.9.0) | |
+| C-9.9 | Reaction planning with a local model | v3 | None | | not built |
+| C-9.9-AC1 | Without the model, it explains installing and makes no call | v3 | None | | not built |
+| C-9.9-AC2 | A suggestion inserts as an editable reaction | v3 | None | | not built |
+| C-9.9-AC3 | No suggestion is presented as verified | v3 | None | | not built |
+| C-9.10 | Quantum workflow assistant | v3 | None | | not built |
+| C-9.10-AC1 | Completes offline for 20 atoms with a report | v3 | None | | not built |
+| C-9.11 | Safety and supplier lookups, opt-in, cached | v3 | None | | not built |
+| C-9.11-AC1 | Hazard panel shows source and date and works from cache | v3 | None | | not built |
