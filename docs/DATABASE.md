@@ -227,13 +227,15 @@ All routes need the window key or the agent token, like every other route. `{db}
 | `PUT /api/databases/{db}/forms/{id}` | `Form` | `Form` |
 | `POST /api/databases/{db}/forms/generate` | `{style, name?}` | `Form` |
 | `GET /api/databases/{db}/entries` | `q?`, `substructure?` (SMILES), `offset`, `limit` | `{total, rows: [EntryRow]}` |
-| `POST /api/databases/{db}/entries` | `{title, template?}` | `Entry` |
-| `GET /api/databases/{db}/entries/{uid}` | | `Entry` with `stoichiometry`, `attachments`, `versions` (ids, at, reason) |
+| `POST /api/databases/{db}/entries` | `{title, template?, author?, date?}` | `Entry` |
+| `GET /api/databases/{db}/entries/{uid}` | | `Entry` with `stoichiometry`, `attachments`, `versions` (ids, at, reason) and `hash_method` |
 | `PATCH /api/databases/{db}/entries/{uid}` | any content field | `Entry` |
 | `POST /api/databases/{db}/entries/{uid}/sign` | `{by}` | `Entry` |
 | `GET /api/databases/{db}/entries/{uid}/versions/{id}` | | `{content, hash, at, reason}` |
 | `POST /api/databases/{db}/entries/{uid}/attachments` | as record attachments | `Attachment` |
-| `POST /api/databases/{db}/entries/{uid}/export` | `{format: html or json, path}` | `{path}` |
+| `POST /api/databases/{db}/entries/{uid}/export` | `{format: html or json, path?, picture?}`; `picture` is an SVG of the scheme drawn by the window | `{path}`; without `path` the file goes to `Databases/.exports/` |
+| `POST /api/databases/{db}/entries/{uid}/export/download` | `{format: html or json, picture?}` | the file as a download (browser window) |
+| `GET /api/databases/{db}/entries/{uid}/scheme.fchem` | | the scheme as a `.fchem` package, for Edit Scheme |
 
 A `Form` is `{id, name, style, is_default, items: [{kind, field?, label?, x, y, w, h}]}` with `kind` one of `structure`, `field`, `label`, `frame`, `picture`, `check`, `button` (`action`: a command id), `subform` (`field`: a link field), in points on a 600 point wide canvas. Generating a form for any number of fields lays them out without overlap.
 
