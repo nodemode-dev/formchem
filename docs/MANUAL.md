@@ -21,6 +21,9 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 - [Databases](#databases)
 - [The notebook](#the-notebook)
 - [Live structures and the library](#live-structures-and-the-library)
+- [Accessibility](#accessibility)
+- [HELM](#helm)
+- [xtb and CREST](#xtb-and-crest)
 
 ## Install and first launch
 
@@ -241,3 +244,24 @@ Sign Notebook Entry... records your name, the time and a SHA-256 hash of the con
 **Files changed on disk.** When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine.
 
 [LIVE-STRUCTURES.md](LIVE-STRUCTURES.md) is the guide, and [LIVE_STRUCTURES.md](LIVE_STRUCTURES.md) the contract for sibling apps.
+
+## Accessibility
+
+Everything can be drawn and read from the keyboard. View > Focus Structure (`Alt+Mod+A`) puts the focus ring on the drawing: `Tab` and `Shift+Tab` walk the atoms in reading order, an arrow moves to the bonded atom in that direction, `Mod` or `Alt` with an arrow moves to the bond, `Space` selects, `Enter` then an arrow draws a new bond, and the hover keys change the focused atom or bond. View > Next Atom and Previous Atom are `Alt+Mod+]` and `Alt+Mod+[`.
+
+Each move is spoken through your screen reader ("Oxygen. 1 hydrogen. Single bond to Carbon. Not in a ring. Atom 3 of 3."). View > Describe Structure (`Alt+Mod+S`) speaks and shows the formula, name, charge, ring systems, functional groups and stereocentres, each with its method, with a Copy button.
+
+Element colours (Preferences > Interface, or View > Element Colours) are Standard, High contrast (every element at 7:1 or more on white) or Colour-blind safe (the Okabe-Ito colours); they apply to the canvas, pictures and copies when Colour atoms by element is on. Dialog controls show a 2 pixel keyboard outline, and swatches and tool buttons are at least 24 pixels. On many European Windows keyboards `Ctrl+Alt` is AltGr, so use the View menu or Find a Command for Next Atom and Previous Atom there. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
+
+## HELM
+
+Insert > Biopolymer from HELM... reads a peptide or nucleic acid written in HELM as you type, showing the structure, the number of monomers, the formula and masses with their method, or the character where reading stopped. Try `PEPTIDE1{G.G}$$$$` (glycylglycine) or `RNA1{R(A)P.R(U)}$$$$`. Disulfides, lactam bridges and rings are read; mixtures, BLOBs and repeat ranges are refused with the reason. Edit > Copy As > Copy as HELM writes a drawn peptide or nucleic acid back to HELM, only when that HELM reads back to the same structure. FormChem's 55 monomers are written from textbook structures: the 20 amino acids and their D forms, common unnatural residues, caps, ribose, deoxyribose, phosphate and the five bases. See [HELM.md](HELM.md).
+
+## xtb and CREST
+
+FormChem runs the tight-binding programs xtb and CREST when you have installed them; it never includes or downloads them (they are LGPL-3.0 programs from the Grimme group, at github.com/grimme-lab/xtb and github.com/crest-lab/crest, or conda-forge). Preferences > 3D > Tight-Binding Programs shows the version and path FormChem found for each, takes a path when a program is not on your PATH, and sets the threads per job.
+
+- **3D > Optimise with xtb...**: GFN2-xTB or GFN-FF, the charge, unpaired electrons, an ALPB solvent or the gas phase, and an optimisation or a single point. The result becomes the structure's conformer, with the energy in hartree and kcal/mol, the HOMO-LUMO gap and a label naming the program, its version, the method and the solvent.
+- **3D > Conformer Search with CREST...**: the same settings plus the energy window and how many conformers to keep. Conformers whose stereo no longer matches the drawing are left out and counted.
+
+Each run is one undo step. xtb and CREST were checked with stand-in programs only; see the wiki's [3D](../.docs/wiki/3D.md#xtb-and-crest) page.
