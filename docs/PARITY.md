@@ -158,3 +158,91 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | A-5.7.2 | Alignment, line spacing, bold, italic, underline, colour, sub, sup, Greek picker, formula style | v1 | Partial | runs with `b`, `i`, `u`, `sub`, `sup`, `color`; `align`; `line_spacing`; `formula` (FORMAT.md, `fe/canvas/render/text.ts`) | justified text is drawn left; no character picker; no window control for run styles |
 | A-5.7.3 | Captions attached to a structure move with it | v1 | Full | caption `target` and `offset`, followed in `fe/canvas/tools/transform.ts` (0.5.0) | |
 | A-5.7.4 | Bold compound numbers and Renumber compounds | v1 | Partial | Ctrl-click with the caption tool adds the next number (`caption.number`, 0.5.0) | no Renumber Compounds command |
+
+### A6 Reaction symbols: arrows, plus signs, orbitals
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-6.1.1 | Forward reaction arrow | v1 | Full | arrow `type: "forward"`, Arrows rail group (W) (0.5.0) | |
+| A-6.1.2 | Equilibrium arrow, unbalanced variant at 60 percent | v1 | Full | `equilibrium`, `equilibrium_unbalanced` with `shorter` 0.6 (`fe/canvas/render/arrow.ts`, 0.5.0) | |
+| A-6.1.3 | Reversible (double-headed) arrow with a warning tooltip | v1 | Full | `reversible` (0.5.0) | |
+| A-6.1.4 | Resonance arrow | v1 | Full | `resonance` (0.5.0) | |
+| A-6.1.5 | Retrosynthetic arrow | v1 | Full | `retro` (0.5.0) | |
+| A-6.1.6 | No-go arrow, cross and slash variants | v1 | Full | `nogo_cross`, `nogo_slash` (0.5.0) | |
+| A-6.1.7 | Dashed arrow | v1 | Full | `dashed` (0.5.0) | |
+| A-6.1.8 | Curved electron-pushing arrow, full head | v1 | Full | `curved` (`arrow-curved` tool, `fe/canvas/tools/curved.ts`, 0.5.0) | |
+| A-6.1.9 | Fishhook arrow, barb left or right | v1 | Full | `fishhook` with `half_left`, Shift gives `half_right` (0.5.0) | |
+| A-6.1.10 | Arc arrows for catalytic cycles, 15 to 345 degrees | v1 | Full | `arc` with `bend` 15 to 345 (0.5.0) | |
+| A-6.1.11 | Hollow, filled and no-head variants | v1 | Full | `head`, `tail` each `full`, `half_left`, `half_right`, `open`, `hollow`, `none` (0.5.0) | |
+| A-6.1.12 | Mass fragmentation and dissociation arrows | v1 | Full | `fragmentation`, `dissociation` (0.5.0) | |
+| A-6.2.1 | Default click length 4 bond lengths; style line width | v1 | Full | `ARROW_CLICK_BONDS = 4` in `fe/canvas/tools/arrow.ts` (0.5.0) | |
+| A-6.2.2 | Full head 6 x and 2.5 x line width with a 25 percent notch | v1 | Full | `head_length` 6 lw, `head_width` 2.5 lw, notch at 0.75 of the head length (`fe/canvas/render/arrow.ts`, read in code) | |
+| A-6.2.3 | Angle snapping in 15 degree steps, Alt for free | v1 | Decision | the arrow tool is free and Shift snaps to 15 degrees (0.5.0) | BUILD_NOTES 0.5.0 decision: free by default, as the phase 5 brief asked |
+| A-6.2.4 | Hover handles for ends, bend (with degree readout) and head size | v1 | Partial | end and bend handles in `fe/canvas/tools/handles.ts` (0.5.0) | no head size handles |
+| A-6.3 | Curved arrows anchored to atoms, lone pairs, bonds and forming bonds; 0.15 L gaps; 90 degree default; semantic record | v1 | Full | `anchors.tail` and `anchors.head`, `fe/canvas/render/anchors.ts` `arrowEnds` (0.5.0) | |
+| A-6.4.1 | Plus sign 0.6 bond lengths, snapping to the reaction centre line | v1 | Full | `plus` default size 0.6 L, snaps to the neighbour's centre line (`fe/canvas/tools/plus.ts`, 0.5.0) | |
+| A-6.4.2 | Equals, arrow-equals, heat and light presets, dot and bullet | v1 | Partial | `equals`, `dot`, `bullet` symbols (0.5.0) | no arrow-equals and no heat or hv caption presets |
+| A-6.5 | Orbital palette with filled, hollow, shaded, phase, attached to atoms in 15 degree steps | v1 | Partial | s, p, d, dz2, sp, sigma, pi tools; `atom` attachment; rotation snapped to 15 degrees (`fe/canvas/tools/orbital.ts`, 0.5.0) | no window control for fill or phase (the format has both) |
+| A-6-AC1 | A fishhook anchored to an atom keeps its 0.15 L gap after the atom moves | v1 | Full | anchored ends recomputed from the atom by `arrowEnds` (0.5.0) | |
+| A-6-AC2 | Equilibrium SVG shafts separated by the style's bond spacing within 0.01 pt | v1 | Full | the equilibrium gap is `bondSpacing(style)` in `fe/canvas/render/arrow.ts` (read in code) | |
+
+### A7 Templates, rings, brackets, shapes, tables, TLC, gels, biopolymers
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-7.1.1 | Ring palette 3 to 8, benzene, cyclopentadiene, chair cyclohexane | v1 | Partial | `RING_SPECS` ring3 to ring8 and benzene (`fe/canvas/tools/build.ts`, 0.4.0); cyclopentadiene and two chairs are templates (0.5.0) | cyclopentadiene and chairs are not ring tools |
+| A-7.1.2 | Ring click on empty space, on an atom, on a bond | v1 | Full | `fe/canvas/tools/ring.ts`, `fuseRing`, `substituentRing`, `ringAtPoint` (0.4.0); turn 2 harness: fused naphthalene on the away side | |
+| A-7.1.3 | Drag from an atom or bond rotates the ring around the anchor | v1 | None | | BUILD_NOTES lists ring rotation by drag as not built |
+| A-7.1.4 | Mod+click places an aromatic ring with an inscribed circle | v1 | None | | not built |
+| A-7.1.5 | Shift+click toggles the two Kekule forms | v1 | None | | not built |
+| A-7.2.1 | Built-in template sets (amino acids L and D, sugars, nucleotides, polycycles, 60 aromatic heterocycles, perspective, conformers, glassware, crystal shapes) | v1 | Partial | 206 original templates in 9 categories (`be/data/templates/`, Insert > Template..., 0.5.0) | 47 heterocycles in all; no D amino acids, boat, Newman, sawhorse, stereocentre or crystal shape sets |
+| A-7.2.2 | Template click on a bond or atom fuses by its anchor | v1 | None | templates land in free space (`fe/ui/template-dialog.ts`) | no fusing of a template onto an atom or bond |
+| A-7.2.3 | User templates saved from a selection into a shared folder | v1 | Full | File > Save as Template to Library... (`library-save-template`, 0.12.0); `templates` folder in the data folder (0.5.0) | |
+| A-7.2.4 | Template search by name and by substructure | v1 | Partial | the Template dialog has a search box by name (`fe/ui/template-dialog.ts`) | no substructure search of templates |
+| A-7.3.1 | Square, round, curly and one-sided brackets dragged around content | v1 | Full | `bracket` tools with `shape` and `sides` (0.5.0) | |
+| A-7.3.2 | Polymer brackets: SRU label n, connectivity, the other semantic kinds | v1 | Partial | a bracket crossing two bonds becomes `semantic: "sru"` with label `n`; double-click edits the label (`fe/canvas/tools/bracket.ts`, 0.5.0) | no UI for connectivity or the copolymer, mixture, multiple and other kinds (the format has them) |
+| A-7.3.3 | Bracket cuts crossing bonds at right angles, tilting up to 30 degrees | v1 | None | | brackets never tilt |
+| A-7.3.4 | Charge and state label at the upper right | v1 | Partial | `charge_label` in FORMAT.md | no control sets it |
+| A-7.3.5 | Repeat count from a target average mass | v1 | None | `avg_mass` in FORMAT.md | moved to phase 9 in 0.5.0 and never built |
+| A-7.4.1 | Line, polyline, rectangle, rounded rectangle, ellipse, circle, polygon, Bezier path, pen | v1 | Partial | `shape` (rect, round_rect, ellipse, polygon 3 to 12) and `line` (polyline, smooth) tools (0.5.0) | no free-form path or pen tool; Enter does not finish a polyline |
+| A-7.4.2 | Stroke, dash, colour, fill, gradient, opacity, shadow | v1 | Partial | all drawn from the format (`fe/canvas/render/shape.ts`, `paint.ts`, 0.5.0) | no window control to set them |
+| A-7.5 | Tables 1 to 50, cells with text or structures, Tab navigation, auto-grow | v1 | Partial | `table` tool up to `MAX_GRID = 50` (`fe/canvas/tools/table.ts`); stoichiometry tables (0.5.0) | no cell editing on the canvas (only Find and Replace changes cell text), no Tab or auto-grow |
+| A-7.6.1 | TLC plate: lanes per 20 pt, origin and front lines, spots, live Rf | v1 | Full | `LANE_PT = 20`, `rfAt` in `fe/canvas/tools/tlc.ts`; Rf stored per spot (0.5.0) | |
+| A-7.6.2 | TLC editing: drag spots, add or delete lanes, reorder, Alt-duplicate, resize spots | v1 | None | click adds a spot only | no spot dragging and no lane editing (0.5.0 gap) |
+| A-7.6.3 | Lane labels; Rf exported as annotations | v1 | Partial | `lane.label` and `show_rf` in the format | no control for lane labels; Rf is in the document, not copied to `data` |
+| A-7.6.4 | Gel electrophoresis object with ladder sizes | v1 | None | | no gel object |
+| A-7.6-AC1 | A spot halfway between origin and front shows Rf 0.50 | v1 | Full | `rfAt` from height between origin and front (0.5.0) | |
+| A-7.6-AC2 | Doubling the plate height keeps every Rf | v1 | Full | a spot stores its Rf, so resizing never changes it (FORMAT.md tlc) | |
+| A-7.7.1 | Peptide, DNA, RNA or FASTA entry makes a sequence object | v1 | Partial | HELM entry makes an atom structure (`draw_from_helm`, Insert > Biopolymer from HELM..., 0.12.0) | no FASTA or one-letter entry and no sequence object |
+| A-7.7.2 | Sequence display modes, bead chains, complementary strands, hover names | v1 | None | | not built |
+
+### A8 Rendering rules
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-8.1 | Bond lines: butt caps at labels, round joins, mitres capped at 2 x line width | v1 | Partial | `fe/canvas/render/bond.ts` clips at the label box plus margin (0.4.0) | true mitre joins at implicit carbons are not drawn (round caps instead) |
+| A-8.2 | Double bond placement rules 1 to 8, triple bonds, aromatic circle | v1 | Full | `fe/canvas/render/bond.ts` with ring perception in `fe/chem/rings.ts` (0.4.0) | |
+| A-8.2-AC1 | Benzene's inner lines lie inside and are shorter | v1 | Full | turn 2 renderer screenshot render-benzene | |
+| A-8.2-AC2 | Acetone C=O centred; trans-2-butene offset to the substituent side | v1 | Full | turn 2 renderer screenshots render-labels and render-overview | |
+| A-8.3.1 | Wedge, hashed wedge (at least 3 strokes), plain hash, wavy geometry | v1 | Full | wide end `bold_width * 1.5`, `Math.max(3, ...)` strokes, wavy at amplitude 1.5 lw (`fe/canvas/render/bond.ts`) | |
+| A-8.3.2 | Wedge wide end and bold bond ends cut to meet neighbouring bonds | v1 | Partial | wedges are drawn straight-cut | ends are not extended or cut to meet ring bonds |
+| A-8.3.3 | Misplaced wedge reported without changing the drawing | v1 | Full | `misplaced_wedge` in Check Structure (`be/services/chem/check.py`, 0.6.0); turn 2 chem notes | |
+| A-8.4 | Label alignment, automatic reversal, token reversal of nicknames, forced justification, charges on the right | v1 | Partial | `fe/canvas/render/label.ts`, `reverseLabel` in `fe/chem/label-text.ts`; `atom.label_side` (0.4.0) | no vertical labels; no window control to force a side |
+| A-8.5 | Implicit carbon, collinear C, terminal methyl style, CH4 | v1 | Partial | label rules in `fe/canvas/render/label.ts`; Preferences > Drawing > Show carbon labels (0.4.0) | no allene dot style; "use Me" for terminal methyls is in the format (`terminal_carbon: "me"`) but not offered |
+| A-8.6 | Hydrogen placement in labels | v1 | Partial | hydrogens follow or precede by side (`label.ts`) | the vertical placement for bonds from both sides is not built |
+| A-8.7 | Bond crossings gap behind the upper bond | v1 | Full | crossing gaps by `bond.z` in `fe/canvas/render/bond.ts` (0.4.0) | |
+| A-8.8 | Black on white, element colours optional, UI marks never exported, red emphasis colour | v1 | Partial | Colour atoms by element, element palettes (0.4.0, 0.12.0); marks on their own layer, exports from the model (0.7.0) | no colour picker, so no default emphasis red |
+| A-8.9 | Hairline floor on screen, zoom 10 to 6400 percent, Mod+0 and Mod+1 | v1 | Full | `max(var(--fc-lw), calc(1px / var(--fc-zoom)))` in `fe/styles/canvas.css`; `ZOOM_MIN` 0.05 and `ZOOM_MAX` 64 in `fe/canvas/view.ts`; `zoom-fit`, `zoom-100` (0.4.0) | |
+
+### A9 Drawing style settings
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-9.1 | Style values per document | v1 | Full | the style sheet table in FORMAT.md, `fe/engine/model.ts` `Style` (0.3.0) | |
+| A-9.2 | "Journal standard (1996)" preset as the default, open metric-compatible font | v1 | Full | `STYLE_PRESETS['journal-1996']` 14.4, 0.6, 2.0, 1.6, 2.5, 18, Arimo 10 (`fe/engine/model.ts`); Arimo and Tinos bundled under OFL-1.1 (0.4.0) | |
+| A-9.3 | Large screen, New document, journal variants and the serif variant | v1 | Full | nine presets in `STYLE_PRESETS` (0.4.0) | |
+| A-9.4.1 | Apply style to document, rescaling about each fragment's centre | v1 | None | Preferences > Drawing > Default style sets new drawings only (four of the nine presets) | no command applies a style to an open drawing |
+| A-9.4.2 | Apply style to selection, discard overrides option | v1 | None | | not built |
+| A-9.4.3 | Styles stored in the document; export and import style files | v1 | Partial | `doc.presets` holds user presets (FORMAT.md) | no style file export or import |
+| A-9-AC1 | A new document's style panel shows the nine 1996 values | v1 | Partial | Preferences > Drawing shows the default style with bond length, line width, bold width and label size | no per-document style panel with all nine values |
+| A-9-AC2 | Large screen applied to a 14.4 pt benzene gives 30.0 pt edges and 1.6 pt lines in SVG | v1 | None | | no way to apply a preset to an existing drawing |
