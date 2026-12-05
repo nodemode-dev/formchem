@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass, field
 
 from rdkit import Chem
@@ -210,6 +211,167 @@ def _cip(p: Perception) -> None:
         p.warnings.append(warning("undefined_double_bond", "Stereogenic double bond drawn without a clear E or Z geometry (a substituent lies on the bond's line).", bonds=loose))
 
 
+RANK_DEPTH = 12
+AXIS_MIN_DEGREES = 5.0
+
+
+def _kekule(mol: Chem.Mol) -> Chem.Mol:
+    k = Chem.Mol(mol)
+    try:
+        Chem.Kekulize(k, clearAromaticFlags=True)
+    except Exception:
+        return mol
+    return k
+
+
+def _branch_key(mol: Chem.Mol, root: int, first: int) -> list[list[tuple[int, float]]]:
+    def tag(i: int) -> tuple[int, float]:
+        a = mol.GetAtomWithIdx(i)
+        return (a.GetAtomicNum(), PT.GetMassForIsotope(a.GetAtomicNum(), a.GetIsotope()) if a.GetIsotope() else 0.0)
+    seen = {root, first}
+    frontier = [(first, root)]
+    out = [[tag(first)]]
+    for _ in range(RANK_DEPTH):
+        sphere: list[tuple[int, float]] = []
+        nxt: list[tuple[int, int]] = []
+        for i, parent in frontier:
+            a = mol.GetAtomWithIdx(i)
+            sphere.extend([(1, 0.0)] * a.GetTotalNumHs())
+            for b in a.GetBonds():
+                j = b.GetOtherAtomIdx(i)
+                extra = max(0, int(round(b.GetBondTypeAsDouble())) - 1)
+                if j == parent:
+                    sphere.extend([tag(j)] * extra)
+                    continue
+                sphere.extend([tag(j)] * (1 + extra))
+                if j not in seen:
+                    seen.add(j)
+                    nxt.append((j, i))
+        if not sphere:
+            break
+        out.append(sorted(sphere, reverse=True))
+        frontier = nxt
+    return out
+
+
+def _top(mol: Chem.Mol, end: int, subs: list[int]) -> int | None:
+    if len(subs) == 1:
+        return subs[0] if mol.GetAtomWithIdx(end).GetTotalNumHs() == 1 else None
+    if len(subs) != 2:
+        return None
+    k0, k1 = _branch_key(mol, end, subs[0]), _branch_key(mol, end, subs[1])
+    if k0 == k1:
+        return None
+    return subs[0] if k0 > k1 else subs[1]
+
+
+def _dihedral(p0, p1, p2, p3) -> float:
+    def sub(u, v): return (u[0] - v[0], u[1] - v[1], u[2] - v[2])
+    def dot(u, v): return u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
+    def cross(u, v): return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    b0, b1, b2 = sub(p0, p1), sub(p2, p1), sub(p3, p2)
+    n = dot(b1, b1) ** 0.5 or 1.0
+    b1 = (b1[0] / n, b1[1] / n, b1[2] / n)
+    v = sub(b0, tuple(dot(b0, b1) * c for c in b1))
+    w = sub(b2, tuple(dot(b2, b1) * c for c in b1))
+    return math.degrees(math.atan2(dot(cross(b1, v), w), dot(v, w)))
+
+
+def _cumulated_end(mol: Chem.Mol, start: int) -> tuple[int, list[int]] | None:
+    a = mol.GetAtomWithIdx(start)
+    doubles = [b for b in a.GetBonds() if b.GetBondType() == Chem.BondType.DOUBLE]
+    if len(doubles) != 1:
+        return None
+    chain = [doubles[0].GetIdx()]
+    prev, cur = start, doubles[0].GetOtherAtomIdx(start)
+    while True:
+        atom = mol.GetAtomWithIdx(cur)
+        nxt = [b for b in atom.GetBonds() if b.GetBondType() == Chem.BondType.DOUBLE and b.GetOtherAtomIdx(cur) != prev]
+        if atom.GetDegree() != 2 or len(nxt) != 1 or len(chain) > 12:
+            break
+        chain.append(nxt[0].GetIdx())
+        prev, cur = cur, nxt[0].GetOtherAtomIdx(cur)
+    if len(chain) < 2 or len(chain) % 2:
+        return None
+    return cur, chain
+
+
+def axes(conv: convert.Conversion) -> list[dict]:
+    mol = conv.mol
+    if not mol.GetNumConformers() or not conv.wedged:
+        return []
+    conf = mol.GetConformer()
+    km = _kekule(mol)
+    found: dict[tuple[int, int], dict] = {}
+    for bi in conv.wedged:
+        wb = mol.GetBondWithIdx(bi)
+        end = wb.GetBeginAtomIdx()
+        if mol.GetAtomWithIdx(end).GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED or not conv.bond_ids[bi]:
+            continue
+        sign = 1.0 if wb.GetBondDir() == Chem.BondDir.BEGINWEDGE else -1.0
+        atom = mol.GetAtomWithIdx(end)
+        axis = None
+        if wb.IsInRing() and atom.IsInRing():
+            outs = [b for b in atom.GetBonds() if b.GetBondType() in (Chem.BondType.SINGLE, Chem.BondType.AROMATIC) and not b.IsInRing()
+                    and b.GetOtherAtom(atom).IsInRing() and b.GetIdx() != bi]
+            if len(outs) == 1:
+                other = outs[0].GetOtherAtomIdx(end)
+                axis = ("atropisomer", end, other, outs[0].GetIdx(), [outs[0].GetIdx()], other, end)
+        else:
+            cum = _cumulated_end(mol, end)
+            if cum:
+                other, chain = cum
+                first = mol.GetBondWithIdx(chain[0]).GetOtherAtomIdx(end)
+                last = mol.GetBondWithIdx(chain[-1]).GetOtherAtomIdx(other)
+                axis = ("allene", end, other, min(chain, key=lambda c: conv.bond_ids[c] or ""), chain, first, last)
+        if not axis:
+            continue
+        kind, a_end, b_end, key_bond, chain, a_in, b_in = axis
+        rec = found.setdefault((min(a_end, b_end), max(a_end, b_end)), {"kind": kind, "a": a_end, "b": b_end, "a_in": a_in, "b_in": b_in,
+                                                                        "key": key_bond, "z": {}, "wedges": []})
+        rec["wedges"].append(conv.bond_ids[bi])
+        partner = wb.GetEndAtomIdx()
+        rec["z"][(end, partner)] = sign
+    out = []
+    for rec in found.values():
+        ends = []
+        for end, inner in ((rec["a"], rec["a_in"]), (rec["b"], rec["b_in"])):
+            subs = [n.GetIdx() for n in mol.GetAtomWithIdx(end).GetNeighbors() if n.GetIdx() != inner and n.GetIdx() != (rec["b"] if end == rec["a"] else rec["a"])]
+            ends.append((end, subs, _top(km, end, subs)))
+        if any(top is None for _, _, top in ends):
+            continue
+        if rec["kind"] == "atropisomer" and sum(1 for _, subs, _ in ends for s in subs if mol.GetAtomWithIdx(s).GetDegree() >= 3) < 2:
+            continue
+        length = max((conf.GetAtomPosition(rec["a"]) - conf.GetAtomPosition(s)).Length() for s in ends[0][1]) or 1.0
+        pts = []
+        for end, subs, top in ends:
+            z = rec["z"].get((end, top))
+            if z is None:
+                z = next((-v for (e, s), v in rec["z"].items() if e == end and s != top), 0.0)
+            q = conf.GetAtomPosition(top)
+            pts.append((q.x, q.y, z * length))
+        pa, pb = conf.GetAtomPosition(rec["a"]), conf.GetAtomPosition(rec["b"])
+        angle = _dihedral(pts[0], (pa.x, pa.y, 0.0), (pb.x, pb.y, 0.0), pts[1])
+        if abs(angle) < AXIS_MIN_DEGREES or abs(angle) > 180 - AXIS_MIN_DEGREES:
+            continue
+        out.append({"kind": rec["kind"], "bond": conv.bond_ids[rec["key"]], "label": "P" if angle > 0 else "M",
+                    "atoms": [conv.owner[rec["a"]], conv.owner[rec["b"]]], "wedges": sorted(rec["wedges"])})
+    return out
+
+
+def _axial(p: Perception) -> None:
+    found = axes(p.conv)
+    if not found:
+        return
+    used = {w for ax in found for w in ax["wedges"]}
+    p.conv.warnings = [w for w in p.conv.warnings if not (w.get("code") == "misplaced_wedge" and set(w.get("bonds", [])) <= used)]
+    for ax in found:
+        if ax["bond"]:
+            p.cip[ax["bond"]] = ax["label"]
+    p.warnings.append(warning("axial_stereo", "Axial chirality (M or P) is perceived from the drawing; plain SMILES, InChI and V2000 molfiles do not carry it.",
+                              [a for ax in found for a in ax["atoms"]], [ax["bond"] for ax in found if ax["bond"]]))
+
+
 def _geometry(p: Perception, frag: dict) -> None:
     atoms = frag.get("atoms") or {}
     limit = 0.1 * convert.median_bond_length(frag)
@@ -271,6 +433,7 @@ def perceive(frag: dict, expansions: dict | None = None, conv: convert.Conversio
     _valence(p, ignored)
     _rings(p)
     _cip(p)
+    _axial(p)
     _geometry(p, frag)
     _misc(p)
     p.warnings = conv.warnings + p.warnings
