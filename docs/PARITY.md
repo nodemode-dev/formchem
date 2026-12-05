@@ -568,3 +568,83 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | B-AC13.1 | Every check code is listed with atom references and highlighted | v1 | Full | rows select their atoms (0.6.0) | |
 | B-AC13.2 | Normalising N(=O)=O gives N+(=O)O- and clears the warning | v1 | Full | checked: `standardise_mol(['normalise'])` gives `C[N+](=O)[O-]` | |
 | B-AC13.3 | Clean structure keeps CIP labels and canonical SMILES | v1 | Full | checked on L-alanine | |
+
+### B14 File formats: general rules
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-14.1 | Importers return structured warnings and skip bad records | v1 | Full | report items `{code, count, text, severity, ids}` (`be/services/chem/report.py`), the import note and Details (0.7.0); checked: `./formchem convert` skipped one broken record of 2,000 and named it | |
+| B-14.2 | Exporters declare what they lose before saving | v1 | Full | `formats.loses`, `GET /api/formats` (0.7.0) | |
+| B-14.3 | Read UTF-8, UTF-16 with BOM, Latin-1 and Windows-1252 | v1 | Partial | `io._decode` reads UTF-8 (with or without BOM), else Windows-1252 | no UTF-16 |
+| B-14.4 | LF, CRLF and CR line endings; LF on write | v1 | Full | readers split with `splitlines` (`be/services/chem/io.py`, `stream.py`) | |
+| B-14.5 | Stream SD files of millions of records | v1 | Partial | `be/services/chem/stream.py` `iter_records` for the CLI, `batch_convert` and database import (0.7.0, 0.11.0) | File > Open reads at most 1000 records; never run at a million |
+| B-14.6 | Rescale foreign coordinates to the document bond length, keep the original scale for re-export | v1 | Partial | `convert.from_mol(bond_length=...)` rescales on import (0.3.0) | the original scale is not kept for a faithful re-export |
+
+### B15 File formats in detail
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-15.1 | Molfile V2000 with the M CHG rule, 999 limit, valence field, Sgroups, aliases | v1 | Partial | read and write through RDKit (`be/services/chem/io.py`, 0.7.0); checked: M CHG wins over the atom block | superatom Sgroups are written expanded (`abbreviations_expanded`) and polymer Sgroups are dropped on read |
+| B-15.2 | Molfile V3000 with collections, query attributes, RGROUP, TEMPLATE, coordinate bonds, ENDPTS | v1 | Partial | FormChem's own V3000 query reader and writer (`be/services/chem/v3000.py`, 0.6.0) | no TEMPLATE blocks kept; no ENDPTS for variable attachment |
+| B-15.3 | SD files with data fields round-tripped; grid or table on import | v1 | Full | `io.sd_fields`; File > Import lays out up to 50 records in a table (0.7.0); databases keep every field (0.11.0) | |
+| B-15.4 | RXN V2000 and V3000, RD files with unknown fields kept | v1 | Full | `be/services/chem/rxnio.py`, `rdfio.py` read and write (0.5.0, 0.7.0) | |
+| B-15.5 | SMILES, OpenSMILES, CXSMILES, reaction SMILES | v1 | Full | RDKit readers and writers (0.3.0, 0.7.0) | |
+| B-15.6 | SMARTS import and export with warnings | v1 | Full | `smarts_opaque` and the `smarts_*` notes (0.6.0) | |
+| B-15.7 | InChI import with layout; InChIKey not importable locally | v1 | Full | `io._read_inchi`; InChIKey is write-only (0.7.0) | |
+| B-15.8 | CML read and write, with and without namespace | v1 | Full | `io._read_cml` with `_local` tag names, `be/services/chem/cml.py` (0.7.0) | |
+| B-15.9 | JCAMP-DX import (compressed forms, LINK blocks) and export of predicted spectra with peak tables | v1 | Full | FormChem's own reader and writer in `be/services/spectra/` (0.9.0) | |
+| B-15.10 | HELM import to full atoms with a shipped monomer library; export only when every monomer maps | v1 | Full | `be/services/helm/` with 55 monomers written for FormChem, Copy as HELM (0.12.0) | |
+| B-15.11 | The reference suite's XML format: colour and font tables, pages, nodes, text runs, arrows, steps | v1 | Partial | CDXML read and write through Indigo (`be/services/chem/cdxio.py`, 0.7.0) | colours, fonts, bond length, text line breaks, curved arrows, names, data and R-group members are lost |
+| B-15.12 | The binary format: tag stream, unknown tags preserved | v1 | Partial | CDX read and write through Indigo (0.7.0) | unknown properties are not kept; never tried on a real file from the reference suite |
+| B-15.13 | High-fidelity round trips with a 200-document golden corpus | v1 | Partial | a 14-drawing round-trip corpus (0.7.0) | no golden corpus from the reference suite |
+| B-AC15.1 | An untouched XML document re-saves with identical SMILES and text runs | v1 | Partial | fragments round-trip through Indigo | text fonts, sizes and colours are lost |
+| B-AC15.2 | An abbreviation node round-trips as an abbreviation | v1 | None | | CDXML and molfile exports write abbreviations expanded |
+| B-AC15.3 | A V2000 molfile with M CHG uses only those values | v1 | Full | checked: atom block +3 on C ignored, O gets -1 from M CHG | |
+| B-AC15.4 | A 1200-atom molecule saves as V3000 with a notice | v1 | Full | checked: the molfile is V3000 with a `v3000` note | |
+| B-AC15.5 | One million SD records stream under 1 GB | v1 | Partial | the stream reader; 10,000 records to SMILES in about 1.5 s (0.7.0) | never run at a million records |
+| B-AC15.6 | The import warning list names every dropped feature | v1 | Full | the import report with codes and counts (0.7.0) | |
+
+### B16 Clipboard formats
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-16.1 | Copy: native, reference binary, molfile flavour, text, vector, PNG, HTML with molfile, OLE | v1 | Partial | native drawing, SMILES text, SVG, PNG and an HTML picture carrying the drawing (`fe/app/clip-system.ts`, 0.7.0, 0.12.0) | no binary reference flavour, no molfile clipboard flavour, no EMF or PDF; OLE is a plan non-goal |
+| B-16.2 | PNG and SVG exports embed the structure | v1 | Full | `embedded_source` in SVG metadata, a PNG text chunk and PDF (0.7.0) | |
+| B-16.3 | Paste priority including names behind a confirmation and optional image recognition | v1 | Partial | native, pictures with a drawing, every text format, names through Structure from Name (0.7.0, 0.9.0) | no binary reference flavour; no image recognition plug-in |
+| B-16.4 | Pasted structures in office documents stay editable | v1 | Partial | pictures carry the drawing (0.7.0) | no OLE (plan non-goal); not tried in an office program |
+| B-AC16.1 | Copy then paste into a text editor gives canonical SMILES | v1 | Full | Copy writes SMILES as text (0.7.0) | |
+| B-AC16.2 | A copied PNG pasted back gives the same structure and coordinates | v1 | Full | Copy as PNG keeps the drawing; identical ids and coordinates (0.7.0) | |
+| B-AC16.3 | A pasted IUPAC name asks, then draws | v1 | Full | the paste opens Structure from Name filled in (0.9.0) | |
+
+### B17 Other formats (lower priority)
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-17 | PDB and mmCIF, XYZ, MOL2, commonchem JSON, web editor JSON, SVG, PDF, EPS with data, image DPI | v2 | Partial | PDB and mmCIF readers with ligand bond orders (0.10.0); XYZ export; SVG, PDF, EPS with data (0.7.0) | no XYZ, MOL2 or JSON interchange import |
+
+### B18 Performance, determinism and privacy
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-18.1 | Budgets: valence and mass under 5 ms, CIP 50 ms, SMILES 10 ms, InChI 50 ms, names 500 ms, NMR 1 s | v1 | Partial | a 254-atom derive in 72 ms after an edit, 2 ms cached (turn 2 chem notes) | each budget was never timed on its own |
+| B-18.2 | All computation local; online services opt-in and never sending structures without consent | v1 | Full | no network call in the engine's chemistry; Preferences > Network lists everything that could go online, all off (0.2.0) | |
+| B-18.3 | Determinism tests in CI on three platforms | v1 | Decision | | the owner has not asked for tests (plan question Q6), so CI runs no determinism tests |
+
+### B19 FormChem goes further
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| B-19.1 | Every engine function as a typed MCP tool | v1 | Partial | 77 tools: parse and convert, validate, get_structure, names, properties, NMR, reactions, render (0.12.0) | Standardise and balancing are reachable only through `run_command` |
+| B-19.2 | A "why" view for warnings, CIP labels, properties and NMR peaks | v2 | Partial | property method tooltips (0.6.0); NMR signals carry `rule` and `terms` (0.9.0) | no view for CIP rules or atom-type contributions |
+| B-19.3 | Generated names reparsed and parsed names regenerated | v2 | Partial | generated names are reparsed (0.9.0) | parsed names are not regenerated |
+| B-19.4 | Fidelity report on export | v2 | Full | the "will lose" list and the report share one shape (0.7.0) | |
+| B-19.5 | Chemical diffs between versions | v2 | None | | not built |
+| B-19.6 | Notebook-grade stoichiometry with significant figures and write-up text | v2 | Partial | purity and MW overrides for salts and hydrates (0.5.0) | no significant-figure tracking, stock bookkeeping or write-up text |
+| B-19.7 | Characterisation data checker | v2 | None | | not built |
+| B-19.8 | Pluggable predictors with model cards | v2 | Partial | name engine and NMR predictor registries (0.9.0) | no model cards or local model loading |
+| B-19.9 | Batch and headless command line sharing the app's algorithms | v1 | Full | `./formchem convert`, `batch`, `descriptors`, `render` (0.7.0); checked: 1,999 of 2,000 SD records to SMILES in 0.08 s with the broken record named | |
+| B-19.10 | Privacy by design | v1 | Full | see B-18.2 | |
+| B-19.11 | Published regression corpora | v2 | Decision | | no tests by the owner's rule (Q6) |
+| B-19.12 | Reaction intelligence: mapping confidence, class labels, co-product assistant | v2 | Partial | co-product suggestions in Check Balance (0.5.0) | no confidence or reaction class |
+| B-19.13 | Image to structure plug-in | v2 | None | | not built |
+| B-19.14 | Screen-reader descriptions from the graph | v1 | Partial | Describe Structure: formula, name, ring systems, functional groups, stereo (`be/services/describe.py`, 0.12.0) | no positions ("acid at position 1") in the description |
