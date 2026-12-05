@@ -1,0 +1,24 @@
+@font-face {
+  font-family: 'Arimo';
+  src: url('../../frontend/public/fonts/Arimo-VariableFont_wght.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: block;
+}
+
+.fc-demo .fc-titlebar { grid-template-columns: max-content max-content minmax(0, 1fr) max-content; }
+.fc-demo-brand { cursor: default; }
+.fc-demo-brand:hover { background: transparent; }
+.fc-demo-title { color: var(--text-secondary); font-size: var(--fc-13); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-demo-gap { min-width: 0; }
+.fc-demo .fc-title-tools { gap: var(--space-1); }
+.fc-demo-note { color: var(--text-muted); }
+.fc-demo-link { color: var(--text-secondary); text-decoration: none; }
+.fc-demo-link:hover { color: var(--accent-color); text-decoration: underline; }
+.fc-demo-link:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; border-radius: 3px; }
+.fc-demo-method { margin: var(--space-3) 0 0; color: var(--text-muted); font-size: var(--fc-11); line-height: 1.5; }
+.fc-ap-rows.is-empty { opacity: 0.6; }
+
+@media (max-width: 719px) {
+  .fc-demo-title, .fc-demo-note { display: none; }
+}
