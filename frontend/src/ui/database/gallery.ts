@@ -4,6 +4,7 @@ import { el, escapeHtml, q, setAttr, setClass, setHidden, setStyleVar, setText, 
 import { builtinKeys, builtinLabel, builtinValue, fieldLabel, fieldText } from './columns';
 import type { BuiltinPane, DbInternal } from './internal';
 import type { SourceEvent } from './record-source';
+import { setData } from './internal';
 import { onThumbTheme, setThumb, thumbBox, thumbSrc } from './thumbs';
 
 const TILE_W = 184;
@@ -173,8 +174,8 @@ export class GalleryView implements BuiltinPane {
         tile.caps = caps;
         const db = this.info.db;
         setThumb(tile.thumb, w2.row ? thumbSrc(db, w2.row.uid, THUMB_PX, w2.row.modified) : null);
-        setText(tile.c1, w2.row ? this.caption(w2.row, this.captions[0]) : '');
-        setText(tile.c2, w2.row ? this.caption(w2.row, this.captions[1]) : '');
+        setData(tile.c1, w2.row ? this.caption(w2.row, this.captions[0]) : '');
+        setData(tile.c2, w2.row ? this.caption(w2.row, this.captions[1]) : '');
         setAttr(tile.node, 'aria-label', w2.row ? t(`Record ${w2.row.number}`) : t('Loading'));
       }
       this.mark(tile);

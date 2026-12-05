@@ -5,7 +5,7 @@ import { icon } from '../icons';
 import { toast } from '../toast';
 import { columnPicker, type ColumnPicker, type PickItem } from './column-picker';
 import { builtinKeys, builtinLabel, cellText, clampWidth, columnsFor, editText, fieldLabel, fieldText, methodOf, parseValue, readPrefs, savePrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
-import { errText, type BuiltinPane, type DbInternal } from './internal';
+import { errText, setData, type BuiltinPane, type DbInternal } from './internal';
 import { popMenu } from './menu';
 import type { SourceEvent } from './record-source';
 import { onThumbTheme, setThumb, thumbBox, thumbSrc } from './thumbs';
@@ -287,7 +287,7 @@ export class TableView implements BuiltinPane {
     if (!commit || text === ed.start) return;
     const parsed = parseValue(f, text);
     if (!parsed.ok) { toast(parsed.reason, 'error'); return; }
-    setText(ed.cell.firstElementChild, fieldText(f, parsed.value));
+    setData(ed.cell.firstElementChild, fieldText(f, parsed.value));
     void this.ctx.editValue(ed.uid, f.name, parsed.value).then((ok) => {
       if (ok) return;
       const r = this.active.get(ed.uid);
@@ -551,7 +551,7 @@ export class TableView implements BuiltinPane {
         continue;
       }
       const text = row ? cellText(row, c) : '';
-      setText(cell.firstElementChild, text);
+      setData(cell.firstElementChild, text);
       setAttr(cell, 'title', text.length > 12 ? text : null);
     }
   }

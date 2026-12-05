@@ -113,7 +113,7 @@ body.fc-db-open #overlay-root, body.fc-db-open #toast-root { z-index: var(--z-ho
 .fc-db-cell.is-editing > .fc-db-text { visibility: hidden; }
 .fc-db-editor { position: absolute; inset: 14px 4px; width: calc(100% - 8px); height: auto; min-width: 0; padding: 0 6px; border: 1px solid var(--accent-color); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--text-primary); font: inherit; font-size: var(--fc-13); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 22%, transparent); user-select: text; -webkit-user-select: text; }
 .fc-db-cell[data-align="end"] > input.fc-db-editor { text-align: right; }
-.fc-db-row.is-loading .fc-db-text { display: block; width: 60%; height: 10px; border-radius: 5px; background: var(--surface-2); }
+.fc-db-row.is-loading .fc-db-cell:not([data-key="structure"]) { background-image: linear-gradient(var(--surface-2), var(--surface-2)); background-repeat: no-repeat; background-size: 50% 10px; background-position: 10px center; }
 .fc-db-colpick { position: absolute; top: 3px; right: 6px; z-index: var(--z-local-5); width: 28px; height: 28px; border-radius: var(--radius-md); background: var(--surface-0); box-shadow: -8px 0 8px var(--surface-0); }
 .fc-db-head::after { content: ''; flex: none; width: 40px; }
 .fc-db-picker { position: fixed; display: flex; flex-direction: column; width: 260px; max-height: min(480px, 70vh); padding: 6px; border-radius: var(--radius-lg, 10px); color: var(--text-primary); font-size: var(--fc-13); }

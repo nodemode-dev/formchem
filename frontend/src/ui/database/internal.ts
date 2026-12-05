@@ -21,4 +21,14 @@ export interface BuiltinPane extends DbPane {
   reveal?(uid: string): void;
 }
 
-export const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
+export function setData(node: Element | null, text: string): void {
+  if (!node) return;
+  const first = node.firstChild;
+  if (first && first.nodeType === Node.TEXT_NODE && !first.nextSibling) {
+    if ((first as Text).data !== text) (first as Text).data = text;
+  } else if (node.textContent !== text) {
+    node.textContent = text;
+  }
+}
+
+export const errText =(e: unknown): string => t(e instanceof Error ? e.message : String(e));
