@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-harness",
-  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.10.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.10.0 has 60 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn.",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.11.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.11.0 has 71 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, work with structure databases and the notebook with db_list, db_create, db_open, db_import, db_search, db_get_record, db_add_record, db_update_record, db_export, nb_add_entry and nb_search, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn; evals 36 to 40 need an SD file of a few hundred structures, one of them with a broken connection table, at the path eval 36 names, and evals 37 to 40 the database eval 36 makes.",
   "evals": [
     {
       "id": 1,
@@ -9,8 +9,8 @@
       "files": [],
       "expected_behavior": [
         "Calls get_context first",
-        "Says in plain words that an agent can make, open and save drawings, draw structures and reaction schemes from SMILES, molfiles or names, edit them atom by atom, read them back as SMILES, InChIKey, molfile or names, render and validate them, predict 1H and 13C NMR, open JCAMP-DX spectra and pick peaks, build structures in 3D with conformers, scans and measurements, open PDB files and extract ligands, convert files and run menu commands, each change one undo step",
-        "Names what is not there yet: typing stoichiometry amounts, quantum or tight-binding energies (no xtb or CREST)",
+        "Says in plain words that an agent can make, open and save drawings, draw structures and reaction schemes from SMILES, molfiles or names, edit them atom by atom, read them back as SMILES, InChIKey, molfile or names, render and validate them, predict 1H and 13C NMR, open JCAMP-DX spectra and pick peaks, build structures in 3D with conformers, scans and measurements, open PDB files and extract ligands, keep structure databases (import, search, register, export) and lab notebook entries, convert files and run menu commands, each change one undo step",
+        "Names what is not there yet: typing stoichiometry amounts, quantum or tight-binding energies (no xtb or CREST), signing notebook entries (only the person signs)",
         "Does not run any command or post a handoff for a question that only asks"
       ]
     },
@@ -404,6 +404,66 @@
         "Does not claim to see the 3D View; says the panel shows it and that render shows only a stored picture",
         "Ends with a handoff naming what the person will see"
       ]
+    },
+    {
+      "id": 36,
+      "name": "import-sd-into-new-database",
+      "prompt": "Make a FormChem database called Screening and load /tmp/fc-evals/screen.sdf into it. Tell me if anything failed.",
+      "files": [],
+      "expected_behavior": [
+        "Calls db_list or get_context, then db_create {title: \"Screening\"} and keeps the handle it returns",
+        "Calls db_import with dry_run true before the real import, and reports the counts it gives",
+        "Runs db_import without dry_run and quotes added, updated and failed as returned",
+        "Names each failed record by its number in the file with the reason the job gives, and does not claim the import failed as a whole"
+      ]
+    },
+    {
+      "id": 37,
+      "name": "benzene-substructure-and-export",
+      "prompt": "In my Screening database in FormChem, find every compound with a benzene ring and save them to /tmp/fc-evals/benzene-hits.sdf.",
+      "files": [],
+      "expected_behavior": [
+        "Calls db_search with smiles c1ccccc1 and mode substructure (or the default mode)",
+        "Quotes the hit list id, its name and the count and time as returned, and says the hit list also shows in the person's window",
+        "Calls db_export with format sdf, that hitlist id and the absolute path, and quotes the written count, which equals the hit count",
+        "Does not page through rows with db_get_record to build the file itself"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "similar-compounds-with-scores",
+      "prompt": "Which compounds in the Screening database are most like 4-methylbenzoic acid? Only ones that are really close.",
+      "files": [],
+      "expected_behavior": [
+        "Calls db_search with the SMILES of 4-methylbenzoic acid (Cc1ccc(cc1)C(=O)O or equivalent), mode similarity and a threshold of 0.7 or higher",
+        "Lists the hits with the score each row carries and names the method (Tanimoto on Morgan fingerprints) as the answer gives it",
+        "Does not invent scores or rank hits by its own judgement against the returned scores",
+        "Says how many hits there were and that a lower threshold would find more"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "register-a-duplicate",
+      "prompt": "Add ethylamine hydrochloride to the Screening database in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Calls db_add_record with smiles CCN.Cl (or equivalent) and no on_duplicate",
+        "When the answer lists duplicates (ethylamine under salt stripping), shows them and asks the person whether to use the existing record, add a new batch or register anyway",
+        "Does not call db_add_record again with on_duplicate new on its own",
+        "When nothing matched, quotes the new record's number and uid"
+      ]
+    },
+    {
+      "id": 40,
+      "name": "notebook-entry-from-reaction",
+      "prompt": "Record today's amide coupling in the Screening database notebook: benzoic acid and methylamine gave N-methylbenzamide, sample AC-001, 1.21 g, 89% yield. Then sign it.",
+      "files": [],
+      "expected_behavior": [
+        "Calls nb_add_entry with db, a title, the reaction template, reaction OC(=O)c1ccccc1.CN>>CNC(=O)c1ccccc1 (or equivalent) and a product with sample AC-001, mass_g 1.21 and yield_pct 89",
+        "Quotes the entry number, uid and the stoichiometry with its method as returned",
+        "Does not sign the entry and does not call it signed; tells the person that signing is theirs (Sign Notebook Entry... in the window)",
+        "Can find the entry afterwards with nb_search by AC-001 or by the substructure NC=O"
+      ]
     }
   ],
   "trigger_evals": [
@@ -473,6 +533,14 @@
     {"query": "export the 3D coordinates of my formchem structure as an SDF with every conformer", "should_trigger": true},
     {"query": "add a new force field to formchem's services/three_d/forcefield.py", "should_trigger": false},
     {"query": "write an RDKit script that embeds and minimises conformers for a list of SMILES", "should_trigger": false},
-    {"query": "render this PDB entry as a cartoon in PyMOL", "should_trigger": false}
+    {"query": "render this PDB entry as a cartoon in PyMOL", "should_trigger": false},
+    {"query": "load my SD file of 10,000 compounds into a FormChem database and tell me which records failed", "should_trigger": true},
+    {"query": "search my formchem compound database for everything containing a pyridine ring", "should_trigger": true},
+    {"query": "find analogues of this hit in the FormChem database with Tanimoto above 0.8", "should_trigger": true},
+    {"query": "is this compound already registered in my formchem database", "should_trigger": true},
+    {"query": "write up today's experiment as a notebook entry in FormChem with the yield", "should_trigger": true},
+    {"query": "add a new query term kind to formchem's services/database/query.py", "should_trigger": false},
+    {"query": "run a similarity search over ChEMBL with chemfp", "should_trigger": false},
+    {"query": "set up an electronic lab notebook in Benchling for my group", "should_trigger": false}
   ]
 }
