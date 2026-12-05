@@ -23,8 +23,7 @@ function nameMethod(nm: StructureName): string {
   switch (nm.confidence) {
     case 'high': return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, high confidence.`);
     case 'medium': return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, medium confidence.`);
-    case 'low': return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, low confidence.`);
-    default: return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, ${nm.confidence} confidence.`);
+    default: return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, low confidence.`);
   }
 }
 

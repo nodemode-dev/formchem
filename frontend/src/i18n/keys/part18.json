@@ -322,7 +322,6 @@
 "From the {0} name engine {1}, method {2}, high confidence.",
 "From the {0} name engine {1}, method {2}, medium confidence.",
 "From the {0} name engine {1}, method {2}, low confidence.",
-"From the {0} name engine {1}, method {2}, {3} confidence.",
 "Overall charge plus {0}.",
 "Overall charge minus {0}.",
 "{0} separate molecules or ions.",
