@@ -9,6 +9,7 @@ import { el, escapeHtml, patchList, q, qa, setAttr, setClass, setDisabled, setHi
 import { icon } from '../icons';
 import { toast } from '../toast';
 import { setEngineVersion } from './columns';
+import { FormView } from './form-view';
 import { GalleryView } from './gallery';
 import { errText, type BuiltinPane, type DbInternal } from './internal';
 import { RecordSource } from './record-source';
@@ -124,6 +125,7 @@ class Workspace implements DbWorkspaceHandle {
     void api.version().then((v) => setEngineVersion(typeof v.rdkit === 'string' ? v.rdkit : null)).catch(() => undefined);
     this.registerView({ id: 'table', label: t('Table'), icon: 'table', order: 10, mount: (h) => new TableView(h, this.ctx) });
     this.registerView({ id: 'gallery', label: t('Gallery'), icon: 'sorter', order: 20, mount: (h) => new GalleryView(h, this.ctx) });
+    this.registerView({ id: 'form', label: t('Form'), icon: 'layout', order: 30, mount: (h) => new FormView(h, this.ctx) });
     this.render();
   }
 
