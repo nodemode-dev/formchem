@@ -30,6 +30,7 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 - [The command line](#the-command-line)
 - [Where files live](#where-files-live)
 - [Troubleshooting](#troubleshooting)
+- [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## Install and first launch
 
@@ -379,3 +380,78 @@ Choices that belong to one window (the dark page, the grid, panel positions) are
 **Building the app fails.** `./build_app` writes everything to `build_app.log` and stops with the reason. The usual ones: the Xcode Command Line Tools are missing (`xcode-select --install`); Rust came from Homebrew instead of rustup (`brew uninstall rust`, then https://rustup.rs); WebKitGTK 4.1 is missing on Linux (the script offers to install it); the Tauri CLI and the `tauri` crate differ in major.minor; `THIRD-PARTY-NOTICES.txt` is missing (`python3 setup/notices.py`). `./formchem desktop check` checks the toolchain without building.
 
 **Something else.** Help > System Info shows the versions and folders; Help > Report an Issue... opens the issue page. Preferences > General > Reset All Preferences... puts every preference back without touching drawings or the library.
+
+## Keyboard shortcuts
+
+Every command of the window's command registry that has keys, as the running 0.12.0 window lists them (66 of its 312 commands; the registry is `frontend/src/commands/registry.ts`, filled by `app/commands-shell.ts`, `ui/tool-rail.ts` and the other `*-commands.ts` modules). `Mod` is `Cmd` on macOS and `Ctrl` on Windows and Linux; `Alt` is `Option` on macOS. Help > Keyboard Shortcuts (`Mod+/`) shows the same list in the window, with the macOS symbols. The hover keys and the keyboard cursor are in [Drawing](#drawing) and [Accessibility](#accessibility).
+
+| Group | Command | Keys | Id |
+| --- | --- | --- | --- |
+| File | Home | `Alt+Mod+H` | `home` |
+| File | Save | `Mod+S` | `save` |
+| File | Save As... | `Shift+Mod+S` | `save-as` |
+| File | Print... | `Mod+P` | `print` |
+| File | Preferences... | `Mod+,` | `preferences` |
+| Edit | Undo | `Mod+Z` | `undo` |
+| Edit | Redo | `Shift+Mod+Z`, `Mod+Y` | `redo` |
+| Edit | Cut | `Mod+X` | `cut` |
+| Edit | Copy | `Mod+C` | `copy` |
+| Edit | Paste | `Mod+V` | `paste` |
+| Edit | Paste Special... | `Shift+Mod+V` | `paste-special` |
+| Edit | Duplicate | `Mod+D` | `duplicate` |
+| Edit | Delete | `Delete`, `Backspace` | `delete` |
+| Edit | Select All | `Mod+A` | `select-all` |
+| Edit | Find... | `Mod+F` | `find` |
+| Edit | Find Next | `F3` | `find-next` |
+| Edit | Find Previous | `Shift+F3` | `find-previous` |
+| Edit | Replace... | `Alt+Mod+F` | `replace` |
+| View | Zoom In | `Mod+=` | `zoom-in` |
+| View | Zoom Out | `Mod+-` | `zoom-out` |
+| View | Zoom to Fit | `Mod+0` | `zoom-fit` |
+| View | Actual Size | `Mod+1` | `zoom-100` |
+| View | Focus Structure | `Alt+Mod+A` | `a11y-focus-structure` |
+| View | Describe Structure | `Alt+Mod+S` | `a11y-describe` |
+| View | Next Atom | `Alt+Mod+]` | `a11y-next-atom` |
+| View | Previous Atom | `Alt+Mod+[` | `a11y-previous-atom` |
+| View | Terminal and Claude Code | `` Mod+` `` | `view-terminal` |
+| View | Claude Code | `` Shift+Mod+` `` | `claude-code` |
+| View | Chat with Claude | `Alt+Mod+J` | `agent-chat` |
+| View | Find a Command... | `Shift+Mod+P` | `command-palette` |
+| Arrange | Scale Up 10% | `Alt+Mod+=` | `scale-up` |
+| Arrange | Scale Down 10% | `Alt+Mod+-` | `scale-down` |
+| Arrange | Bring to Front | `Shift+Mod+]` | `bring-front` |
+| Arrange | Bring Forward | `Mod+]` | `bring-forward` |
+| Arrange | Send Backward | `Mod+[` | `send-backward` |
+| Arrange | Send to Back | `Shift+Mod+[` | `send-back` |
+| Arrange | Group | `Mod+G` | `group` |
+| Arrange | Ungroup | `Shift+Mod+G` | `ungroup` |
+| 3D | 3D View | `Mod+3` | `view-3d` |
+| Database | Databases | `Shift+Mod+D` | `show-databases` |
+| Help | FormChem Help | `F1` | `help` |
+| Help | Keyboard Shortcuts | `Mod+/` | `shortcuts` |
+| Tools | Selection | `V` | `tool-select` |
+| Tools | Selection: Next Tool | `Shift+V` | `tool-select-next` |
+| Tools | Lasso | `L` | `tool:lasso` |
+| Tools | Bonds | `B` | `tool-bond` |
+| Tools | Bonds: Next Tool | `Shift+B` | `tool-bond-next` |
+| Tools | Chain | `C` | `tool-chain` |
+| Tools | Rings | `R` | `tool-ring` |
+| Tools | Rings: Next Tool | `Shift+R` | `tool-ring-next` |
+| Tools | Atom Label | `A` | `tool-atom` |
+| Tools | Text | `T` | `tool-text` |
+| Tools | Text: Next Tool | `Shift+T` | `tool-text-next` |
+| Tools | Arrows | `W` | `tool-arrow` |
+| Tools | Arrows: Next Tool | `Shift+W` | `tool-arrow-next` |
+| Tools | Symbols | `P` | `tool-symbol` |
+| Tools | Symbols: Next Tool | `Shift+P` | `tool-symbol-next` |
+| Tools | Brackets | `K` | `tool-bracket` |
+| Tools | Brackets: Next Tool | `Shift+K` | `tool-bracket-next` |
+| Tools | Orbitals | `O` | `tool-orbital` |
+| Tools | Orbitals: Next Tool | `Shift+O` | `tool-orbital-next` |
+| Tools | Shapes | `G` | `tool-shape` |
+| Tools | Shapes: Next Tool | `Shift+G` | `tool-shape-next` |
+| Tools | Eraser | `E` | `tool-eraser` |
+| Tools | Hand | `H` | `tool-hand` |
+| Tools | Zoom | `Z` | `tool-zoom` |
+
+Tool letters work when the pointer is not on an atom or bond; on one, its hover keys win. Holding `Space` pans with any tool, `Mod` with the wheel zooms, and `Escape` closes a menu or dialog or leaves the keyboard cursor.
