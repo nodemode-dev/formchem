@@ -57,7 +57,7 @@ export function mountFileChangedBar(stage: HTMLElement): FileChangedBar {
   reload.addEventListener('click', () => void answer('reload'));
   keep.addEventListener('click', () => void answer('keep'));
 
-  const note = (m: { doc?: unknown; path?: unknown; missing?: unknown }): void => {
+  const note = (m: { readonly [k: string]: unknown } | Pending): void => {
     if (typeof m.doc !== 'string') return;
     pending.set(m.doc, { doc: m.doc, path: typeof m.path === 'string' ? m.path : '', missing: m.missing === true });
     sync();
