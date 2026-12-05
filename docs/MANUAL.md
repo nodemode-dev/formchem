@@ -176,7 +176,7 @@ File > Print... (`Mod+P`) prints the page at real size on paper the size of the 
 
 ## The clipboard
 
-Edit > Copy (`Mod+C`) puts the selection (or the whole page when nothing is selected) on the clipboard as a FormChem drawing, SMILES or reaction SMILES text and PNG and SVG pictures that carry the drawing, as far as the system allows, so a word processor gets a picture, a text editor gets SMILES and FormChem gets the drawing back. Edit > Copy As picks one form: SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, SVG, PNG or CDXML. Edit > Copy Name copies the structure's name.
+Edit > Copy (`Mod+C`) puts the selection (or the whole page when nothing is selected) on the clipboard as a FormChem drawing, SMILES or reaction SMILES text and PNG and SVG pictures that carry the drawing, as far as the system allows, so a word processor gets a picture, a text editor gets SMILES and FormChem gets the drawing back. Edit > Copy As picks one form: SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, HELM, SVG, PNG, a live structure or CDXML. Edit > Copy Name copies the structure's name.
 
 Edit > Paste (`Mod+V`) reads all of these back, and molfile, SDF, RXN, InChI, CDXML and CML text, a chemical name, or a picture; plain text that is none of these becomes a text object. Paste Special... (`Shift+Mod+V`) lets you choose the form. Cut (`Mod+X`) copies and deletes in one undo step. What each system's clipboard can carry is on the wiki's [Clipboard](../.docs/wiki/Clipboard.md) page.
 
@@ -236,7 +236,7 @@ Sign Notebook Entry... records your name, the time and a SHA-256 hash of the con
 
 **The Structure Library** (Window > Structure Library..., or Insert) holds Favourites, Recent, Templates and Live structures in a plain folder of SVG, PNG and molfiles, `~/formchem/Library`, which every Form app reads without FormChem running. Structure > Star Structure adds the selection to Favourites, File > Save as Template to Library... adds a template, and the library inserts, opens or copies any item.
 
-**Live structures.** Edit > Copy as Live Structure (or the same button in the library) puts a structure on the clipboard as a picture with the FormChem drawing inside, for FormDeck, FormTxt or form.md. The other app opens it in FormChem again with a `formai://formchem/edit` link or `./formchem edit-live`; when you save, FormChem writes the new picture back to the library with a higher revision and the other app picks it up. No path is asked.
+**Live structures.** Edit > Copy As > Copy as Live Structure (or the same button in the library) puts a structure on the clipboard as a picture with the FormChem drawing inside, for FormDeck, FormTxt or form.md. The other app opens it in FormChem again with a `formai://formchem/edit` link or `./formchem edit-live`; when you save, FormChem writes the new picture back to the library with a higher revision and the other app picks it up. No path is asked.
 
 **Files changed on disk.** When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine.
 
