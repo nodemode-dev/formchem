@@ -136,6 +136,17 @@ def component_formulas(mol: Chem.Mol) -> list[str]:
     return [formula(p) for p in pieces]
 
 
+def query_refusal(conv: convert.Conversion) -> dict | None:
+    found = [w for w in conv.warnings if w.get("code") == "query_ignored"]
+    if not found:
+        return None
+    atoms = {a for w in found for a in w.get("atoms", [])}
+    bonds = {b for w in found for b in w.get("bonds", [])}
+    text = (f"Plain SMILES cannot hold query features ({len(atoms)} query atom(s), {len(bonds)} query bond(s)), so no SMILES is written; "
+            "export as SMARTS or a V3000 molfile instead.")
+    return warning("query_smiles_refused", text, atoms, bonds)
+
+
 def identifiers(conv: convert.Conversion) -> dict:
     mol = conv.mol
     generic_labels = set(conv.generic)
@@ -145,9 +156,12 @@ def identifiers(conv: convert.Conversion) -> dict:
     for a in shown.GetAtoms():
         if a.GetAtomicNum() == 0 and conv.owner[a.GetIdx()] not in generic_labels and a.HasProp("dummyLabel"):
             a.ClearProp("dummyLabel")
+    refused = query_refusal(conv)
+    if refused:
+        notes.append(refused)
     return {
-        "smiles": smiles(id_mol),
-        "cxsmiles": cxsmiles(id_mol),
+        "smiles": "" if refused else smiles(id_mol),
+        "cxsmiles": "" if refused else cxsmiles(id_mol),
         "inchi": text,
         "inchikey": key,
         "formula": formula(shown),
