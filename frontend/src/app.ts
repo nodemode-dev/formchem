@@ -16,7 +16,7 @@ import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
 import { registerNameCommands } from './app/name-commands';
 import { registerHelmCommands } from './app/helm-commands';
-import { liveActive, mountLiveStructures, saveLive, type LiveDeps } from './app/live-structures';
+import { handleDeepLink, liveActive, mountLiveStructures, saveLive, type LiveDeps } from './app/live-structures';
 import { mountA11y, prepareA11y } from './canvas/a11y';
 import { registerStructureLibrary } from './ui/library-dialog';
 import { mountFileChangedBar } from './ui/file-changed-bar';
@@ -126,6 +126,15 @@ async function openWindow(): Promise<void> {
 async function closeWindow(): Promise<void> {
   if (inTauri()) { await (await tauriWindow()).getCurrentWindow().close(); return; }
   window.close();
+}
+
+async function followDeepLinks(): Promise<void> {
+  const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+  if (getCurrentWebviewWindow().label !== 'main') return;
+  const [{ invoke }, { listen }] = await Promise.all([tauriCore(), import('@tauri-apps/api/event')]);
+  const take = (urls: unknown): void => { if (Array.isArray(urls)) for (const u of urls) if (typeof u === 'string') handleDeepLink(u); };
+  await listen<string[]>('deep-link://new-url', (e) => take(e.payload));
+  take(await invoke<string[] | null>('plugin:deep-link|get_current').catch(() => null));
 }
 
 async function nextWindow(): Promise<void> {
@@ -402,6 +411,7 @@ export function startApp(): ShellHosts {
   live.onStatus((s) => { if (s === 'open' && home?.isOpen()) void home.refresh(); });
   session.onRecent(() => { void home?.refresh(); });
   live.connect();
+  if (inTauri()) void followDeepLinks().catch(() => undefined);
   revealApp();
   window.setTimeout(() => { void checkUpdatesAtStart(); }, 0);
   return h;
