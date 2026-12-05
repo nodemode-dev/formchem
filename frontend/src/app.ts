@@ -50,6 +50,7 @@ import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from 
 import { insertTemplate, templateDialog, type TemplateHooks } from './ui/template-dialog';
 import { applyTheme, readDensity, watchSharedTheme } from './ui/themes';
 import { fitMenuRow, mountTitleTools } from './ui/titlebar';
+import { registerSystemOpen } from './app/system-open';
 import { toast } from './ui/toast';
 import { checkForUpdates, checkUpdatesAtStart } from './ui/updates';
 import { VERSION } from './version';
@@ -412,6 +413,7 @@ export function startApp(): ShellHosts {
   session.onRecent(() => { void home?.refresh(); });
   live.connect();
   if (inTauri()) void followDeepLinks().catch(() => undefined);
+  registerSystemOpen((path) => docs.openPath(path), () => dbws.hide());
   revealApp();
   window.setTimeout(() => { void checkUpdatesAtStart(); }, 0);
   return h;
