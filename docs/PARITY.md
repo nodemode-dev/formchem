@@ -767,3 +767,82 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | C-3D-91-AC1 | Probability 50 to 30 percent shrinks the ellipsoids | v2 | None | | not built |
 | C-3D-92 | CIF to 2D with bond orders and charges | v2 | None | | not built |
 | C-3D-92-AC1 | An organic salt gives cation and anion with charges | v2 | None | | not built |
+
+### C3 The structure database
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| C-DB-01 | One local SQLite file: compounds with identifiers, fingerprints, timestamps, ids; fields; related tables; attachments; audit log | v1 | Full | `.fcdb` (`be/services/database/schema.py`: `compounds`, `fields`, `field_values`, `attachments`, `audit`, docs/DATABASE.md, 0.11.0) | |
+| C-DB-01-AC1 | The file opens in a generic SQLite browser with readable tables | v1 | Full | plain SQLite tables and text columns (0.11.0) | |
+| C-DB-01-AC2 | 1 million compounds under 3 GB | v1 | Partial | measured up to 100,000 records (0.11.0) | never built at a million |
+| C-DB-02 | Field types: numbers with units, text, rich text, dates, booleans, choices, structures, reactions, images, files, links, computed | v1 | Full | `FIELD_TYPES` in `schema.py`; Database > Fields... (0.11.0) | |
+| C-DB-02-AC1 | A computed cLogP field follows a structure edit | v1 | Full | computed descriptors follow the structure (`be/services/database/computed.py`, 0.11.0) | |
+| C-DB-03 | Drag-and-drop forms designer with Generate Form | v2 | Partial | Generate Form in single column, two columns or cards, stored in the `forms` table (`be/services/database/forms.py`, 0.11.0) | no drag-and-drop designer, buttons, subforms or charts |
+| C-DB-03-AC1 | A 12-field schema generates a form with no overlap | v2 | Full | the generated layout stacks every field (`forms.py`) | |
+| C-DB-03-AC2 | Form layouts travel inside the file | v2 | Full | the `forms` table (0.11.0) | |
+| C-DB-04 | Exact (stereo, isotopes, charges, tautomers), substructure with queries and SMARTS, similarity at 0.70 | v1 | Partial | `be/services/database/search.py` exact with stereo, salts, charges and tautomers, substructure screened by pattern fingerprints, Tanimoto similarity (0.11.0) | no isotope option on exact search |
+| C-DB-04-AC1 | Benzene substructure in 100,000 compounds under 1 s, aromatic six-rings only | v1 | Full | 0.45 to 0.54 s on 100,000 records (0.11.0 changelog) | |
+| C-DB-04-AC2 | A higher similarity threshold never adds hits | v1 | Full | hits are filtered by score at the threshold (`search.py`) | |
+| C-DB-04-AC3 | "Ignore stereo" finds both enantiomers, "match stereo" one | v1 | Full | the stereo rule of exact search (0.11.0) | |
+| C-DB-05 | Formula ranges, mass, text (contains, starts, word, regex), numbers, dates, choices, empty; AND, OR, NOT; within a hit list | v1 | Full | `TEXT_MATCHES` and groups in `be/services/database/query.py`, Advanced Search (0.11.0) | |
+| C-DB-05-AC1 | C 6 to 8 and N 1 returns no compound with 0 or 2 N | v1 | Full | formula ranges such as `C6-8H*N1O0-2` (0.11.0) | |
+| C-DB-06 | Reaction search by role with reaction-centre matching | v2 | None | reaction fields search as text only | not built |
+| C-DB-06-AC1 | Amine reactant to amide product finds couplings only | v2 | None | | not built |
+| C-DB-07 | Named hit lists, saved, renamed, combined, exported | v1 | Full | `be/services/database/hitlists.py`, union, intersection, difference (0.11.0) | |
+| C-DB-07-AC1 | 30 and 20 with 5 common intersect to 5 | v1 | Full | set intersection in `hitlists.py` | |
+| C-DB-08 | Saved queries in a tree with last run and count | v2 | Full | saved queries in folders with their last count (`saved.py`, 0.11.0) | |
+| C-DB-08-AC1 | Re-running after adding records shows the new count | v2 | Full | `last_run` and the count are rewritten on each run | |
+| C-DB-09 | Form, table, gallery and plot views | v1 | Full | Table, Gallery, Form, Plot and Notebook views with sorting, resizing, frozen and hidden columns and thumbnails (`fe/ui/database/`, 0.11.0) | |
+| C-DB-09-AC1 | Lasso of 10 scatter points makes a hit list of those 10 | v2 | Full | rectangle or lasso selection becomes a hit list (0.11.0) | |
+| C-DB-10 | Import SD, RD, SMILES, CSV, spreadsheets, drawings; new, append, merge; mapping; error report; streaming, cancellable | v1 | Partial | Import Records... with column mapping, check step, merge and Stop (`be/services/database/imports.py`, 0.11.0) | no spreadsheet (.xlsx) import |
+| C-DB-10-AC1 | 10,000 SD records with 3 bad import 9,997 and name the 3 | v1 | Full | 0.11.0 exit: records 1500, 5000 and 8500 reported | |
+| C-DB-10-AC2 | Merge on identity shows counts before commit | v1 | Full | the check counts added, updated and failed (0.11.0) | |
+| C-DB-11 | Export SD, SMILES, CSV, spreadsheets with images, a PDF report | v1 | Partial | Export Records... to SD (V2000 or V3000), SMILES, CSV (`exports.py`, 0.11.0) | no spreadsheet with pictures and no PDF report |
+| C-DB-11-AC1 | SD export and re-import keeps InChIKeys and fields | v1 | Full | 0.11.0 exit: 2,218 out and back | |
+| C-DB-12 | Duplicate check on add with open, new batch or add anyway | v1 | Full | Structure > Add to Database with the duplicates dialog (0.11.0) | |
+| C-DB-12-AC1 | A hydrochloride with salt stripping offers the free base | v1 | Full | the salts rule strips before matching (`search.py`, 0.11.0) | |
+| C-DB-13 | Clustering and diverse subsets | v2 | None | | not built |
+| C-DB-13-AC1 | A cluster id field and size summary | v2 | None | | not built |
+| C-DB-14 | Single user with file locking (v1); self-hosted sync (v3) | v1 | Full | `.lock` file in `be/services/database/store.py`, read-only for a second holder (0.11.0) | |
+| C-DB-14-AC1 | A second instance gets read-only mode | v1 | Full | "A database another FormChem already has open opens read-only and says why" (0.11.0) | |
+| C-DB-15 | Database performance | v1 | Partial | see C-DB-15-AC1 | not measured at the specified size |
+| C-DB-15-AC1 | A million records open under 3 s; the table scrolls at 60 fps | v1 | Partial | the table pools 25 rows and pages records (0.11.0) | not measured at a million |
+
+### C4 Tables of structures and spreadsheets
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| C-TB-01 | A sheet document with typed columns and structure thumbnails | v1 | None | the database table view is the nearest thing (0.11.0) | no sheet document type |
+| C-TB-01-AC1 | 500 pasted SMILES become 500 structures in under 3 s | v1 | None | | no sheet |
+| C-TB-02 | Descriptor columns with methods in tooltips | v1 | Partial | database computed fields (cLogP, TPSA, donors, acceptors, rotatable bonds, rings, Fsp3) with their method (0.11.0) | only inside a database; no IUPAC name or InChI column choice |
+| C-TB-02-AC1 | Editing a structure recomputes its row | v1 | Partial | true for database records | no sheet |
+| C-TB-03 | Enumeration from a core and substituent lists into a table | v2 | Partial | Enumerate R-Groups... lists and copies the products (0.6.0) | no product table |
+| C-TB-03-AC1 | R1 (3) x R2 (4) gives 12 rows | v2 | Partial | the enumeration counts the Cartesian product | listed in a dialog, not rows of a table |
+| C-TB-04 | Spreadsheet import and export with pictures and SMILES | v1 | Partial | CSV and TSV in and out of databases (0.11.0) | no .xlsx and no pictures in cells |
+| C-TB-04-AC1 | Pictures in cells and SMILES beside them in a spreadsheet program | v1 | None | | not built |
+| C-TB-05 | Spreadsheet add-ins over loopback | v3 | None | | DEV_PLAN non-goal |
+| C-TB-05-AC1 | "FormChem is not running" with a launch button | v3 | None | | not built |
+
+### C5 Reference and teaching tools
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| C-REF-01 | Periodic table window with element properties, colouring, search, insert | v1 | None | `fe/ui/periodic-grid.ts` picks elements for atom lists only | no element data window |
+| C-REF-01-AC1 | Hovering carbon shows weight and two isotopes with abundances | v1 | None | | not built |
+| C-REF-01-AC2 | Each property's source and version in an About panel | v1 | None | | not built |
+| C-REF-02 | Browsable abbreviation table, user additions, expand and contract | v1 | Partial | the Contract Abbreviation dialog lists the library with categories and a search (`fe/ui/abbreviation-dialog.ts`, 0.6.0) | no expanded structure preview; user additions only by editing `abbreviations.json` |
+| C-REF-02-AC1 | A new user abbreviation is available at once | v1 | Partial | the engine reads `abbreviations.json` when it changes (`abbrev.user_entries`) | nothing in the window adds one |
+| C-REF-03 | Constants panel (CODATA) and unit converter | v1 | None | | not built |
+| C-REF-03-AC1 | 1 hartree is 627.5 kcal/mol | v1 | None | | no converter |
+| C-REF-04 | TLC plate tool with co-spots, Rf, vector export | v2 | Partial | TLC plates with lanes, spots and Rf (0.5.0) | spots cannot be dragged; no intensity or co-spot lanes |
+| C-REF-04-AC1 | Dragging a spot updates its Rf; 0 at origin, 1 at front | v2 | Partial | Rf runs 0 at the origin to 1 at the front (`rfAt`) | spots cannot be dragged |
+| C-REF-05 | Gel tool with ladders and log-linear sizes | v2 | None | | not built |
+| C-REF-05-AC1 | A band on a ladder band reports that size | v2 | None | | not built |
+| C-REF-06 | Mass tools: formula, masses, adducts and charge states, isotope plot, elemental analysis, fragmentation sketch | v1 | Partial | Analysis panel properties and isotope stick plot (0.6.0) | no fragmentation sketch; three adducts only |
+| C-REF-06-AC1 | One bromine gives two near-equal peaks 2 apart | v1 | Full | checked: bromobenzene 100.0 and 97.45 | |
+| C-REF-07 | Stoichiometry grid with recomputation, limiting reagent, theoretical yield | v1 | Full | Stoichiometry panel (0.5.0) | |
+| C-REF-07-AC1 | 1.00 mmol limiting and 1.2 equivalents give 1.20 mmol | v1 | Full | the scale and equivalents rule in `be/services/chem/stoich.py` (integ5 values) | |
+| C-REF-08 | Original glassware as editable vector groups | v2 | Full | 11 glassware templates made of groups, shapes and lines (`be/data/templates/glassware.json`, 0.5.0) | |
+| C-REF-08-AC1 | Every item is an editable vector group | v2 | Full | checked: the glassware templates hold only `group`, `shape` and `line` objects | |
+| C-REF-09 | Teaching mode with exercises | v2 | None | | not built |
+| C-REF-09-AC1 | "Draw (S)-alanine" accepted in any orientation | v2 | None | | not built |
