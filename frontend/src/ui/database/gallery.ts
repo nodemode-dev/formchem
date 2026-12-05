@@ -184,7 +184,7 @@ export class GalleryView implements BuiltinPane {
   }
 
   private makeTile(): Tile {
-    const node = el('<div class="fc-db-tile" role="gridcell" hidden><span class="fc-db-tile-cap is-first"></span><span class="fc-db-tile-cap is-second"></span></div>');
+    const node = el('<div class="fc-db-tile" role="gridcell" hidden><span class="fc-db-tile-cap is-first" translate="no"></span><span class="fc-db-tile-cap is-second" translate="no"></span></div>');
     const thumb = thumbBox('is-tile');
     node.prepend(thumb);
     this.body.appendChild(node);

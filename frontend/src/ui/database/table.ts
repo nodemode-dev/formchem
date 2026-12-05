@@ -519,7 +519,7 @@ export class TableView implements BuiltinPane {
     patchList(r.node, this.cols, {
       key: (c) => c.key,
       create: (c) => {
-        const cell = el('<div class="fc-db-cell" role="gridcell"></div>');
+        const cell = el('<div class="fc-db-cell" role="gridcell" translate="no"></div>');
         if (c.key === 'structure') cell.appendChild(thumbBox('is-row'));
         else cell.appendChild(el('<span class="fc-db-text"></span>'));
         return cell;

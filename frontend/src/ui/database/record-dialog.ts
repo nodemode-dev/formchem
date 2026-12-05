@@ -97,13 +97,13 @@ class RecordDetails extends Dialog {
     const facts = BUILTINS.map((k) => ({ k, label: builtinLabel(k), value: r ? builtinValue(r, k) : '' }));
     patchList(this.facts, facts, {
       key: (f) => f.k,
-      create: (f) => { const n = el('<div class="fc-db-rec-fact"><dt></dt><dd><span class="fc-db-rec-val"></span><button class="fc-icon-btn" type="button" data-copy-text></button></dd></div>'); this.fillFact(n, f.label, f.value); return n; },
+      create: (f) => { const n = el('<div class="fc-db-rec-fact"><dt></dt><dd><span class="fc-db-rec-val" translate="no"></span><button class="fc-icon-btn" type="button" data-copy-text></button></dd></div>'); this.fillFact(n, f.label, f.value); return n; },
       update: (n, f) => this.fillFact(n, f.label, f.value),
     });
     const fields = [...info.fields].sort((a, b) => a.position - b.position);
     patchList(this.values, fields, {
       key: (f) => f.name,
-      create: (f) => { const n = el('<div class="fc-db-rec-fact"><dt></dt><dd><span class="fc-db-rec-val"></span></dd></div>'); this.fillValue(n, fieldLabel(f), r ? fieldText(f, r.values?.[f.name]) : ''); return n; },
+      create: (f) => { const n = el('<div class="fc-db-rec-fact"><dt></dt><dd><span class="fc-db-rec-val" translate="no"></span></dd></div>'); this.fillValue(n, fieldLabel(f), r ? fieldText(f, r.values?.[f.name]) : ''); return n; },
       update: (n, f) => this.fillValue(n, fieldLabel(f), r ? fieldText(f, r.values?.[f.name]) : ''),
     });
     const atts = r?.attachments ?? [];

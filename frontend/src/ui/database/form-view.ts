@@ -210,7 +210,7 @@ export class FormView implements BuiltinPane {
           b.control = inp;
           node.appendChild(inp);
         } else {
-          b.text = el('<span class="fc-db-fi-value"></span>');
+          b.text = el('<span class="fc-db-fi-value" translate="no"></span>');
           node.appendChild(b.text);
         }
         if (b.control && field) setAttr(b.control, 'aria-label', fieldLabel(field));
