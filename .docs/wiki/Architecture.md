@@ -2,17 +2,21 @@
 
 ```
 frontend/  vanilla TypeScript and Vite: engine/ (model, ops, document client, session, reactions-api, names-api, nmr-api, spectra-api,
-           three-api, stale), chem/ (valence, rings, formula, stoich, spectrum-ops, elements3d, geom3d, conformer-mol), canvas/ (view, hit
+           three-api, stale, database-api), chem/ (valence, rings, formula, stoich, spectrum-ops, elements3d, geom3d, conformer-mol), canvas/ (view, hit
            testing, tools, spectrum-links, render/ with one module per object kind, spectrum and its data cache and model3d included),
            app/ (menus, shell, canvas, object and reaction commands, documents, window tools, agent-window, agent-calls, agent-activity,
-           name, nmr, spectrum and 3D commands), ui/ (shell, menus, Home, Preferences, tool rail, Analysis and Stoichiometry panels,
+           name, nmr, spectrum, 3D and database commands), ui/ (shell, menus, Home, Preferences, tool rail, Analysis and Stoichiometry panels,
            template library, Agent activity panel, agent chip, name dialog, Spectrum editor, 3D View panel with its viewer, lazy 3Dmol.js
-           loader and dialogs), io/ (glb), dock/, extensions/, styles/
+           loader and dialogs, database/ (the database workspace, table, gallery, form and dialogs), database-find/ (search, query
+           builder, hit lists, saved queries, import, export, plot), notebook/ (the notebook view and entry editor)), io/ (glb), dock/,
+           extensions/, styles/
 backend/   FastAPI engine: core/ (config, guard, window key, seal, agent token), routers/ (system, live, library, commands, documents, chem, reactions,
-           templates, terminal, chat, extensions, mcp, agent_activity, names, nmr, spectra, three_d), services/ (model, ops, store, history,
-           package, importers, templates, agent_out, agent_draw, agent_edits, agent_convert, agent_log, chem/ on RDKit and Indigo, names/ (the
-           name engines), nmr/ (the increment predictor), spectra/ (the JCAMP-DX reader and spectrum service), three_d/ (3D building,
-           conformers, force fields, scans, PDB and mmCIF readers, ligands, the stale-conformer rule)), data/templates/, data/names/
+           templates, terminal, chat, extensions, mcp, agent_activity, names, nmr, spectra, three_d, databases, db_search, notebook),
+           services/ (model, ops, store, history, package, importers, templates, agent_out, agent_draw, agent_edits, agent_convert,
+           agent_log, agent_db, agent_notebook, chem/ on RDKit and Indigo, names/ (the name engines), nmr/ (the increment predictor),
+           spectra/ (the JCAMP-DX reader and spectrum service), three_d/ (3D building, conformers, force fields, scans, PDB and mmCIF
+           readers, ligands, the stale-conformer rule), database/ (the .fcdb store, registration, fields, import, export, search, hit
+           lists, the command line), notebook/ (entries, the content hash, schemes, export)), data/templates/, data/names/
 src-tauri/ the desktop shell; the frozen engine runs from a folder inside the app on macOS and as a sidecar elsewhere
 ```
 
@@ -63,6 +67,18 @@ From 0.10.0 the engine's `services/three_d/` (routes under `/api/documents/{id}/
 - **Stale conformers drop in the same transaction.** Inside `Store.apply_now`, `three_d/stale.py` compares each touched fragment's graph before and after; when the atoms or bonds changed (not just positions or display), it appends unsets of `conformers` and `conformer` to the transaction, so undo brings them back with the old graph. The window's client runs the same rule (`engine/stale.ts`) on its own transactions before sending them, and on the engine's echo it applies a trailing conformer drop it did not send, so both sides agree at once.
 - **Structure files stay as files.** A PDB or mmCIF file read by FormChem's own readers becomes a `model3d` object over the bytes kept as media, so saving, exporting and pasting carry the original file. 3D SD and MOL records become structures whose file coordinates are their conformer.
 - **The window shows, the engine computes.** The 3D View panel loads 3Dmol.js on first use (its own chunk, so startup is unaffected), reads a structure as a molfile with an atom map from the engine (or writes one locally from the stored conformer), and measures in the window with the engine's formulas. A `model3d` on the page is drawn as a PNG snapshot of the view; the panel writes a new snapshot, the camera and the style in one coalesced transaction after the person changes the view, and the renderer keeps the old picture until the new one has loaded, so the page never flashes. Exports and print use the snapshot and need no 3D renderer.
+
+## Databases and the notebook
+
+From 0.11.0 the engine's `services/database/` and `services/notebook/` (routes under `/api/databases`) keep structure databases and lab notebook entries. They live beside the document store, not in it: a database is not a drawing, has no undo stack and is not sent as transactions. ([`docs/DATABASE.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/DATABASE.md), [`docs/DATABASES.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/DATABASES.md))
+
+- **One file, one connection, one lock.** Each open `.fcdb` is a handle (`g` and eight characters) with one SQLite connection and a lock; every write is one `BEGIN IMMEDIATE ... COMMIT` and one audit row, and reads take the same lock. A lock file beside the database makes a second FormChem or the command line open it read-only.
+- **Chemistry enters through one function.** `database/chem.py` `register_values` computes the keys, formula, masses and both fingerprints of every stored structure and of every exact query, so they always agree.
+- **Search screens in memory.** `database/search.py` keeps each database's fingerprints as numpy arrays, refreshed only when the record count, the newest id or the newest audit row moves; substructure hits are screened there and confirmed by an RDKit SubstructLibrary, similarity is computed for every row at once, and every query term is a mask. Every search is stored as a hit list.
+- **Long work runs as jobs.** Imports and large exports run on worker threads in batches of 250 records, each its own transaction, with a report of failed records the window polls.
+- **Everyone hears about it, after the commit.** Each write broadcasts `{t: "database", db, change, uids?}` on the live channel once committed. The window's workspace refetches only the rows or lists the message names; rows are paged in blocks of 100, pooled and keyed by uid, so a 10,000 record table never rebuilds.
+- **The notebook reuses the chemistry.** An entry's scheme is a one-page FormChem document; its stoichiometry is computed on every read by the reaction services, and its content hash covers the scheme, text, products, tags and file hashes, so signing can tell when it changed.
+- **Pictures have their own key.** Database reads need the window key; thumbnails and attachments, loaded by image and link tags, take a second view key that opens only those two routes.
 
 ## Guarding the engine
 
