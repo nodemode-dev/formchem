@@ -205,7 +205,8 @@ def _molblock_mol(block: str, where: str, warnings: list[dict]) -> Chem.Mol | No
     mol = Chem.MolFromMolBlock(block, sanitize=True, removeHs=False, strictParsing=False)
     raw = Chem.MolFromMolBlock(block, sanitize=False, removeHs=False, strictParsing=False)
     if mol is not None:
-        return _fixed(mol, raw, where, warnings)
+        fixed = _fixed(mol, raw, where, warnings)
+        return _contract_superatoms(fixed, where, warnings)
     if raw is None:
         warnings.append(warning("parse_failed", f"{where}: not a readable molfile."))
         return None
@@ -1003,9 +1004,103 @@ def _writable(fragment: dict, expansions: dict | None) -> tuple[Chem.Mol, list[d
     if fragment.get("name"):
         mol.SetProp("_Name", str(fragment["name"]))
     notes = list(conv.warnings)
-    if conv.expanded:
+    kept = _superatom_groups(mol, conv)
+    if len(kept) < len(conv.expanded):
         notes.append(warning("abbreviations_expanded", "Abbreviations are written as their full structures."))
+    elif kept:
+        notes.append(warning("abbreviations_kept", f"{len(kept)} abbreviation{'s are' if len(kept) > 1 else ' is'} written as superatom Sgroups ({', '.join(sorted(set(kept)))}) that other programs show contracted."))
     return mol, notes
+
+
+def _superatom_groups(mol: Chem.RWMol, conv) -> list[str]:
+    labels: list[str] = []
+    for aid, label in sorted(conv.expanded.items()):
+        inside = {i for i, o in enumerate(conv.owner) if o == aid and i < mol.GetNumAtoms()}
+        if not inside or not label:
+            continue
+        crossing = [b for b in mol.GetBonds() if (b.GetBeginAtomIdx() in inside) != (b.GetEndAtomIdx() in inside)]
+        try:
+            sg = Chem.CreateMolSubstanceGroup(mol, "SUP")
+            for i in sorted(inside):
+                sg.AddAtomWithIdx(i)
+            for b in crossing:
+                sg.AddBondWithIdx(b.GetIdx())
+                inner, outer = (b.GetBeginAtomIdx(), b.GetEndAtomIdx()) if b.GetBeginAtomIdx() in inside else (b.GetEndAtomIdx(), b.GetBeginAtomIdx())
+                sg.AddAttachPoint(inner, outer, "1 ")
+            sg.SetProp("LABEL", str(label))
+        except Exception:
+            continue
+        labels.append(str(label))
+    return labels
+
+
+def _contract_superatoms(mol: Chem.Mol, where: str, warnings: list[dict]) -> Chem.Mol:
+    from app.services.chem import abbrev
+    try:
+        groups = [g for g in Chem.GetMolSubstanceGroups(mol) if g.HasProp("TYPE") and g.GetProp("TYPE") == "SUP"]
+    except Exception:
+        return mol
+    if not groups:
+        return mol
+    rw = Chem.RWMol(mol)
+    drop: set[int] = set()
+    done: list[str] = []
+    for g in groups:
+        label = g.GetProp("LABEL") if g.HasProp("LABEL") else ""
+        inside = set(g.GetAtoms())
+        found = abbrev.entry(label) if label else None
+        crossing = [b for b in mol.GetBonds() if (b.GetBeginAtomIdx() in inside) != (b.GetEndAtomIdx() in inside)]
+        if not found or len(crossing) != 1 or inside & drop:
+            continue
+        b = crossing[0]
+        inner = b.GetBeginAtomIdx() if b.GetBeginAtomIdx() in inside else b.GetEndAtomIdx()
+        if abbrev.canonical(_substituent(mol, inside, inner, b.GetBondType())) != abbrev.canonical(found[0]):
+            continue
+        a = rw.GetAtomWithIdx(inner)
+        a.SetAtomicNum(0)
+        a.SetFormalCharge(0)
+        a.SetIsotope(0)
+        a.SetNumExplicitHs(0)
+        a.SetNoImplicit(True)
+        a.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        a.SetIsAromatic(False)
+        rw.GetBondWithIdx(b.GetIdx()).SetIsAromatic(False)
+        a.SetProp("molFileAlias", label)
+        a.SetProp("dummyLabel", label)
+        drop |= inside - {inner}
+        done.append(label)
+    if not done:
+        return mol
+    for idx in sorted(drop, reverse=True):
+        rw.RemoveAtom(idx)
+    out = rw.GetMol()
+    try:
+        Chem.SanitizeMol(out)
+    except Exception:
+        return mol
+    warnings.append(counted("abbreviations_contracted", f"{where}: {len(done)} superatom Sgroup{'s were' if len(done) > 1 else ' was'} read as abbreviation{'s' if len(done) > 1 else ''} ({', '.join(sorted(set(done)))}).", len(done)))
+    return out
+
+
+def _substituent(mol: Chem.Mol, inside: set[int], inner: int, order) -> str:
+    sub = Chem.RWMol()
+    index: dict[int, int] = {}
+    for i in sorted(inside):
+        atom = Chem.Atom(mol.GetAtomWithIdx(i))
+        atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        index[i] = sub.AddAtom(atom)
+    for b in mol.GetBonds():
+        x, y = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
+        if x in inside and y in inside:
+            sub.AddBond(index[x], index[y], b.GetBondType())
+    star = sub.AddAtom(Chem.Atom(0))
+    sub.AddBond(index[inner], star, order)
+    try:
+        out = sub.GetMol()
+        Chem.SanitizeMol(out)
+        return Chem.MolToSmiles(out)
+    except Exception:
+        return ""
 
 
 def to_molfile(fragment: dict, v3000: bool = False, expansions: dict | None = None) -> str:
