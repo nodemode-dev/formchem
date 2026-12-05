@@ -11,6 +11,7 @@
 - [Names](Names)
 - [Spectra and NMR](Spectra-and-NMR)
 - [3D](3D)
+- [Databases](Databases)
 - [Formats and Export](Formats-and-Export)
 - [Clipboard](Clipboard)
 - [Command Line](Command-Line)
