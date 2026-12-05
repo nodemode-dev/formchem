@@ -32,6 +32,8 @@ export interface Style {
   units: Units;
   show_hetero_h: boolean;
   terminal_carbon: TerminalCarbon;
+  allene_dot: boolean;
+  vertical_labels: boolean;
   aromatic_circle: boolean;
   charge_circle: boolean;
   lone_pair: LonePairStyle;
@@ -490,6 +492,8 @@ export function defaultStyle(): Style {
     units: 'pt',
     show_hetero_h: true,
     terminal_carbon: 'line',
+    allene_dot: false,
+    vertical_labels: false,
     aromatic_circle: false,
     charge_circle: false,
     lone_pair: 'dots',

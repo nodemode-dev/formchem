@@ -49,6 +49,8 @@ class Style(TypedDict, total=False):
     units: Literal["pt", "mm", "cm", "in"]
     show_hetero_h: bool
     terminal_carbon: Literal["line", "ch3", "me"]
+    allene_dot: bool
+    vertical_labels: bool
     aromatic_circle: bool
     charge_circle: bool
     lone_pair: Literal["dots", "bar"]
@@ -244,6 +246,8 @@ def default_style() -> Style:
         "units": "pt",
         "show_hetero_h": True,
         "terminal_carbon": "line",
+        "allene_dot": False,
+        "vertical_labels": False,
         "aromatic_circle": False,
         "charge_circle": False,
         "lone_pair": "dots",

@@ -103,6 +103,8 @@ The document has exactly one active style. Every field is optional in the file; 
 | `units` | enum | `"pt"` | lengths shown to the person: `pt`, `mm`, `cm`, `in` (storage is always points) |
 | `show_hetero_h` | boolean | true | show implicit hydrogens on heteroatoms (OH, NH2) |
 | `terminal_carbon` | enum | `"line"` | terminal methyls as bare line ends, `"ch3"` or `"me"` |
+| `allene_dot` | boolean | false | a carbon between two collinear carbon neighbours (an allene centre) is drawn as a dot instead of `C`. Built from 0.14.0 |
+| `vertical_labels` | boolean | false | a label whose bonds all come from directly above or below stacks its hydrogens on the other side (H2 under N), and a label with bonds from both left and right puts them below or above. Built from 0.14.0 |
 | `aromatic_circle` | boolean | false | draw rings whose bonds are all aromatic as a circle instead of a dashed inner line |
 | `charge_circle` | boolean | false | circled charge signs |
 | `lone_pair` | enum | `"dots"` | `"dots"` or `"bar"` |
