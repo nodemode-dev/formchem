@@ -64,7 +64,8 @@ something outside it could get in:
   log, counts.
 - **Databases and notebook entries** (from 0.11.0): records, field values,
   files and notebook entries are private data, so every database route, reads
-  included, needs the window key or the agent token. Thumbnails and
+  included, needs the window key; agents reach databases only through the MCP
+  tools, behind the agent token. Thumbnails and
   attachments, which the window loads through image and link tags that
   cannot send a header, also take a separate view key in the query; it is
   random per engine start, opens only those two picture routes, and the
@@ -74,7 +75,7 @@ something outside it could get in:
   downloads stay in the Databases folder and are deleted after a day (a
   download as soon as it is sent), and only an `.fcdb` that was just uploaded
   can be adopted into that folder. Anything that lets a request without the
-  window key or agent token read records or entries, lets the view key open
+  window key (or an MCP call without the agent token) read records or entries, lets the view key open
   any other route, or lets an upload, download or adopted file reach a path
   outside the Databases folder, counts. A notebook signature is a SHA-256
   hash of the entry's content with a name and time, recorded by FormChem;
