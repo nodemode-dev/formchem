@@ -105,7 +105,7 @@ def _order(conn: sqlite3.Connection, sort: str | None, desc: bool, ranked: bool)
     if not sort:
         return ("", "h.rank" + d + ", c.number, c.batch", []) if ranked else ("", f"c.number{d}, c.batch{d}", [])
     if sort == "score" and ranked:
-        return "", f"h.score IS NULL, h.score{' ASC' if desc else ' DESC'}, h.rank", []
+        return "", f"h.score IS NULL, h.score{d}, h.rank", []
     if sort == "rank" and ranked:
         return "", "h.rank" + d, []
     if sort in SORTS:
