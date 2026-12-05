@@ -12,6 +12,7 @@ import {
 import { objectPath, type Op } from '../engine/ops';
 import { t } from '../i18n';
 import { normaliseHex, pickColour } from '../ui/colour-picker';
+import { promptName } from '../ui/dialogs';
 import { openStyleDialog } from '../ui/style-dialog';
 import { toast } from '../ui/toast';
 import { safeFileName, saveFile } from './save-file';
@@ -498,6 +499,27 @@ function textCommandDefs(view: CanvasView): CommandDef[] {
     align('text-align-right', 'Align Text Right', 'alignRight', 'r'),
     align('text-align-justify', 'Justify Text', 'alignJustify', 'j'),
     {
+      id: 'text-line-spacing', label: () => t('Line Spacing...'), group: 'Text', icon: 'lineSpacing', mutates: true, when: NEED, enabled: hasText,
+      params: { spacing: { type: 'string', description: 'auto (1.2 times the font size) or a fixed distance between baselines in points, such as 14. Without it the person is asked.', example: 'auto' } },
+      description: 'Sets the line spacing of the selected texts and captions: auto (1.2 times the font size) or a fixed distance between baselines in points, as one undo step.',
+      run: async (p) => {
+        const c = view.client;
+        if (!c) return null;
+        const texts = selectedTexts(c.doc, view.selection());
+        if (!texts.length) return null;
+        const now = texts[0].line_spacing;
+        const raw = typeof p?.spacing === 'string' || typeof p?.spacing === 'number'
+          ? String(p.spacing)
+          : await promptName(t('Line Spacing'), typeof now === 'number' ? String(now) : 'auto', t('Set'), t('Points between baselines, or auto'));
+        if (raw === null) return null;
+        const v = raw.trim().toLowerCase();
+        const n = Number.parseFloat(v);
+        if (v !== 'auto' && !(Number.isFinite(n) && n > 0 && n <= 500)) { toast(t(`${raw} is not a line spacing; give auto or a number of points.`), 'error'); return null; }
+        const value = v === 'auto' ? undefined : Math.round(n * 100) / 100;
+        return editTexts(view, t('Line Spacing'), (o) => (o.line_spacing === value ? [] : [{ op: 'set', path: objectPath(o.id, 'line_spacing'), value }])) ? (value ?? 'auto') : null;
+      },
+    },
+    {
       id: 'edit-text-formatted', label: () => t('Edit Text with Formatting'), group: 'Text', icon: 'textBox', when: NEED, enabled: hasText,
       description: 'Opens the selected text or caption in the text editor with its formatting: select characters, then Ctrl or Cmd+minus for subscript, Ctrl or Cmd+Shift+plus for superscript, Ctrl or Cmd+0 for normal, Ctrl or Cmd+B, I, U for bold, italic, underline. A row of Greek letters and symbols sits above the editor. Enter keeps the edit, Escape cancels it.',
       run: () => editFormatted(view),
@@ -599,7 +621,7 @@ export function registerStyleCommands(d: StyleCommandDeps): () => void {
 export const styleCommandIds = (): string[] => [
   'document-style', 'export-style', 'import-style', 'apply-style-document', 'apply-style-selection', 'set-colour',
   'text-bold', 'text-italic', 'text-underline', 'text-subscript', 'text-superscript', 'text-plain', 'text-formula',
-  'text-align-left', 'text-align-centre', 'text-align-right', 'text-align-justify', 'edit-text-formatted',
+  'text-align-left', 'text-align-centre', 'text-align-right', 'text-align-justify', 'text-line-spacing', 'edit-text-formatted',
   'insert-heat', 'insert-light', 'insert-arrow-equals',
   'label-position-auto', 'label-position-left', 'label-position-right', 'label-position-centre', 'label-position-above', 'label-position-below',
 ];
