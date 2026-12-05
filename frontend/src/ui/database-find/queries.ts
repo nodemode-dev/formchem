@@ -5,7 +5,6 @@ import { confirmAction, promptName } from '../dialogs';
 import { el, patchList, q, setAttr, setClass, setHidden, setStyleVar, setText } from '../dom';
 import { icon } from '../icons';
 import { toast } from '../toast';
-import { findIcon } from './find-icons';
 import { openQueryBuilder } from './query-builder';
 import { describeQuery } from './query-text';
 import { cleanFolder, foldersOf } from './save-query-dialog';
@@ -69,7 +68,7 @@ export function mountQueries(host: HTMLElement, ctx: DbContext): DbPane {
 
   const create = (it: Item): HTMLElement => {
     const row = it.kind === 'folder'
-      ? el(`<div class="fc-dbf-row is-folder" role="treeitem" tabindex="-1"><span class="fc-dbf-row-chev">${findIcon('chevron', 12)}</span><span class="fc-dbf-row-icon">${icon('folder', 14)}</span><span class="fc-dbf-row-name"></span><span class="fc-dbf-row-count"></span></div>`)
+      ? el(`<div class="fc-dbf-row is-folder" role="treeitem" tabindex="-1"><span class="fc-dbf-row-chev">${icon('chevronRight', 12)}</span><span class="fc-dbf-row-icon">${icon('folder', 14)}</span><span class="fc-dbf-row-name"></span><span class="fc-dbf-row-count"></span></div>`)
       : el(`<div class="fc-dbf-row is-query" role="treeitem" tabindex="-1"><span class="fc-dbf-row-icon">${icon('find', 14)}</span><span class="fc-dbf-row-text"><span class="fc-dbf-row-name"></span><span class="fc-dbf-row-meta"></span></span>
         <span class="fc-dbf-row-tools">${tool('run', 'play', t('Run'))}${tool('edit', 'pen', t('Open in Advanced Search'))}${tool('rename', 'spelling', t('Rename'))}${tool('move', 'folder', t('Move to a folder'))}${tool('delete', 'delete', t('Delete'))}</span></div>`);
     update(row, it);

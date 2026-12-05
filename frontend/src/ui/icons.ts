@@ -257,6 +257,8 @@ export const ICONS: Record<string, string> = {
   pf3d: L('<path d="M12 3.5l7.5 4.25v8.5L12 20.5l-7.5-4.25v-8.5z"/><path d="M4.5 7.75L12 12l7.5-4.25M12 12v8.5"/>'),
   pfNetwork: L('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/>'),
   lasso: L('<path d="M12 4.5c-4.7 0-8.5 2.4-8.5 5.4s3.8 5.4 8.5 5.4 8.5-2.4 8.5-5.4-3.8-5.4-8.5-5.4z" stroke-dasharray="2.6 2.2"/><path d="M7.2 14.6c-1 1.7-.5 3.6 1.4 4.9"/>'),
+  marquee: L('<rect x="4" y="5.5" width="16" height="13" rx="1.5" stroke-dasharray="2.6 2.2"/>'),
+  trendLine: L(`<path d="M4 19.5L20 5.5"/><circle cx="7" cy="12.5" r="1.3" ${F}/><circle cx="11" cy="15.5" r="1.3" ${F}/><circle cx="15" cy="8" r="1.3" ${F}/><circle cx="18.5" cy="11" r="1.3" ${F}/>`),
   hand: L('<path d="M8 13V6.4a1.4 1.4 0 0 1 2.8 0v5M10.8 11V5a1.4 1.4 0 0 1 2.8 0v6M13.6 11V6a1.4 1.4 0 0 1 2.8 0v6M16.4 12V8.6a1.4 1.4 0 0 1 2.8 0V14c0 3.6-2.6 6.5-6.2 6.5h-1.1c-2.1 0-3.6-.9-4.8-2.5l-3-4.3a1.4 1.4 0 0 1 2.2-1.7L8 14"/>'),
   bondSingle: L('<path d="M5 19L19 5"/>'),
   bondDouble: L('<path d="M3.8 17.2L17.2 3.8M6.8 20.2L20.2 6.8"/>'),

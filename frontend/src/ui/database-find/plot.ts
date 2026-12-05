@@ -6,7 +6,6 @@ import { segOn, segSet } from '../dialogs';
 import { el, q, setAttr, setChecked, setClass, setDisabled, setHidden, setText } from '../dom';
 import { icon } from '../icons';
 import { toast } from '../toast';
-import { findIcon } from './find-icons';
 import { BIN_METHOD, extent, FIT_METHOD, fmtNum, histogram, inPolygon, leastSquares, niceTicks, type Bins } from './plot-math';
 import { count, errText, fieldOptions, fillSelect, onDatabaseChange, plotFields } from './shared';
 
@@ -61,8 +60,8 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
       <label class="fc-dbf-plot-pick"><span></span><select class="fc-input" data-x></select></label>
       <label class="fc-dbf-plot-pick"><span></span><select class="fc-input" data-y></select></label>
       <label class="fc-dbf-plot-pick"><span></span><select class="fc-input" data-c></select></label>
-      <label class="fc-dbf-plot-fit"><input type="checkbox" data-fit>${findIcon('fit', 14)}<span></span></label>
-      <div class="fc-seg fc-dbf-plot-tool" role="group"><button type="button" data-v="rect">${findIcon('marquee', 14)}</button><button type="button" data-v="lasso">${icon('lasso', 14)}</button></div>
+      <label class="fc-dbf-plot-fit"><input type="checkbox" data-fit>${icon('trendLine', 14)}<span></span></label>
+      <div class="fc-seg fc-dbf-plot-tool" role="group"><button type="button" data-v="rect">${icon('marquee', 14)}</button><button type="button" data-v="lasso">${icon('lasso', 14)}</button></div>
       <button class="fc-btn fc-btn-sm fc-btn-primary" type="button" data-make>${icon('plus', 14)}<span></span></button>
     </div>
     <div class="fc-dbf-plot-area" tabindex="0"><div class="fc-dbf-plot-empty"></div></div>
