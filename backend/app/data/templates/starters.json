@@ -1,0 +1,108 @@
+{
+  "category": "starters",
+  "name": "Starter structures",
+  "order": 10,
+  "templates": [
+    { "id": "benzene", "name": "Benzene", "tags": ["arene", "aromatic", "phenyl", "C6H6"], "inchikey": "UHOVQNZJYSORNB-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [2, 1, 2, 1, 2, 1] } },
+    { "id": "toluene", "name": "Toluene", "tags": ["methylbenzene", "arene", "solvent"], "inchikey": "YXFVVABEGXRONW-UHFFFAOYSA-N", "smiles": "Cc1ccccc1" },
+    { "id": "styrene", "name": "Styrene", "tags": ["vinylbenzene", "alkene", "monomer"], "inchikey": "PPBRXRYQALVLMV-UHFFFAOYSA-N", "smiles": "C=Cc1ccccc1" },
+    { "id": "phenol", "name": "Phenol", "tags": ["hydroxybenzene", "alcohol", "arene"], "inchikey": "ISWSIDIOOBJBQZ-UHFFFAOYSA-N", "smiles": "Oc1ccccc1" },
+    { "id": "aniline", "name": "Aniline", "tags": ["aminobenzene", "amine", "arene"], "inchikey": "PAYRUJLWNCNPSJ-UHFFFAOYSA-N", "smiles": "Nc1ccccc1" },
+    { "id": "anisole", "name": "Anisole", "tags": ["methoxybenzene", "ether", "arene"], "inchikey": "RDOXTESZEPMUJZ-UHFFFAOYSA-N", "smiles": "COc1ccccc1" },
+    { "id": "benzoic-acid", "name": "Benzoic acid", "tags": ["carboxylic acid", "arene"], "inchikey": "WPYMKLBDIGXBTP-UHFFFAOYSA-N", "smiles": "OC(=O)c1ccccc1" },
+    { "id": "benzaldehyde", "name": "Benzaldehyde", "tags": ["aldehyde", "arene"], "inchikey": "HUMNYLRZRPPJDN-UHFFFAOYSA-N", "smiles": "O=Cc1ccccc1" },
+    { "id": "acetophenone", "name": "Acetophenone", "tags": ["ketone", "arene"], "inchikey": "KWOLFJPFCHCOCG-UHFFFAOYSA-N", "smiles": "CC(=O)c1ccccc1" },
+    { "id": "benzophenone", "name": "Benzophenone", "tags": ["ketone", "diaryl"], "inchikey": "RWCCWEUUXYIKHB-UHFFFAOYSA-N", "smiles": "O=C(c1ccccc1)c1ccccc1" },
+    { "id": "nitrobenzene", "name": "Nitrobenzene", "tags": ["nitro", "arene"], "inchikey": "LQNUZADURLCDLV-UHFFFAOYSA-N", "smiles": "[O-][N+](=O)c1ccccc1" },
+    { "id": "chlorobenzene", "name": "Chlorobenzene", "tags": ["aryl halide", "arene"], "inchikey": "MVPPADPHJFYWMZ-UHFFFAOYSA-N", "smiles": "Clc1ccccc1" },
+    { "id": "bromobenzene", "name": "Bromobenzene", "tags": ["aryl halide", "arene"], "inchikey": "QARVLSVVCXYDNA-UHFFFAOYSA-N", "smiles": "Brc1ccccc1" },
+    { "id": "benzyl-alcohol", "name": "Benzyl alcohol", "tags": ["alcohol", "arene"], "inchikey": "WVDDGKGOMKODPV-UHFFFAOYSA-N", "smiles": "OCc1ccccc1" },
+    { "id": "benzylamine", "name": "Benzylamine", "tags": ["amine", "arene"], "inchikey": "WGQKYBSKWIADBV-UHFFFAOYSA-N", "smiles": "NCc1ccccc1" },
+    { "id": "benzonitrile", "name": "Benzonitrile", "tags": ["nitrile", "arene"], "inchikey": "JFDZBHWFFUWGJE-UHFFFAOYSA-N", "smiles": "N#Cc1ccccc1" },
+    { "id": "cyclopropane", "name": "Cyclopropane", "tags": ["C3", "cycloalkane", "three-membered"], "inchikey": "LVZWSLJZHVFIQJ-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C"], "orders": [1, 1, 1] } },
+    { "id": "cyclobutane", "name": "Cyclobutane", "tags": ["C4", "cycloalkane", "four-membered"], "inchikey": "PMPVIKIVABFJJI-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C"], "orders": [1, 1, 1, 1] } },
+    { "id": "cyclopentane", "name": "Cyclopentane", "tags": ["C5", "cycloalkane", "five-membered"], "inchikey": "RGSFGYAAUTVSQA-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C"], "orders": [1, 1, 1, 1, 1] } },
+    { "id": "cyclohexane", "name": "Cyclohexane", "tags": ["C6", "cycloalkane", "six-membered"], "inchikey": "XDTMQSROBMDMFD-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [1, 1, 1, 1, 1, 1] } },
+    {
+      "id": "chair", "name": "Cyclohexane (chair)", "tags": ["cyclohexane", "conformation", "chair", "perspective"], "inchikey": "XDTMQSROBMDMFD-UHFFFAOYSA-N",
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "a1": { "id": "a1", "element": "C", "x": 0, "y": 16.4 },
+            "a2": { "id": "a2", "element": "C", "x": 10.8, "y": 9 },
+            "a3": { "id": "a3", "element": "C", "x": 32.4, "y": 20.9 },
+            "a4": { "id": "a4", "element": "C", "x": 43.2, "y": 4.4 },
+            "a5": { "id": "a5", "element": "C", "x": 32.4, "y": 11.9 },
+            "a6": { "id": "a6", "element": "C", "x": 10.8, "y": 0 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1 },
+            "b2": { "id": "b2", "a": "a2", "b": "a3", "order": 1 },
+            "b3": { "id": "b3", "a": "a3", "b": "a4", "order": 1 },
+            "b4": { "id": "b4", "a": "a4", "b": "a5", "order": 1 },
+            "b5": { "id": "b5", "a": "a5", "b": "a6", "order": 1 },
+            "b6": { "id": "b6", "a": "a6", "b": "a1", "order": 1 } } }
+      ]
+    },
+    {
+      "id": "chair-flipped", "name": "Cyclohexane (flipped chair)", "tags": ["cyclohexane", "conformation", "chair", "ring flip"], "inchikey": "XDTMQSROBMDMFD-UHFFFAOYSA-N",
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "a1": { "id": "a1", "element": "C", "x": 43.2, "y": 16.4 },
+            "a2": { "id": "a2", "element": "C", "x": 32.4, "y": 9 },
+            "a3": { "id": "a3", "element": "C", "x": 10.8, "y": 20.9 },
+            "a4": { "id": "a4", "element": "C", "x": 0, "y": 4.4 },
+            "a5": { "id": "a5", "element": "C", "x": 10.8, "y": 11.9 },
+            "a6": { "id": "a6", "element": "C", "x": 32.4, "y": 0 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1 },
+            "b2": { "id": "b2", "a": "a2", "b": "a3", "order": 1 },
+            "b3": { "id": "b3", "a": "a3", "b": "a4", "order": 1 },
+            "b4": { "id": "b4", "a": "a4", "b": "a5", "order": 1 },
+            "b5": { "id": "b5", "a": "a5", "b": "a6", "order": 1 },
+            "b6": { "id": "b6", "a": "a6", "b": "a1", "order": 1 } } }
+      ]
+    },
+    { "id": "cycloheptane", "name": "Cycloheptane", "tags": ["C7", "cycloalkane", "seven-membered"], "inchikey": "DMEGYFMYUHOHGS-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C", "C", "C"], "orders": [1, 1, 1, 1, 1, 1, 1] } },
+    { "id": "cyclooctane", "name": "Cyclooctane", "tags": ["C8", "cycloalkane", "eight-membered"], "inchikey": "WJTCGQSWYFHTAC-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C", "C", "C", "C"], "orders": [1, 1, 1, 1, 1, 1, 1, 1] } },
+    { "id": "cyclohexene", "name": "Cyclohexene", "tags": ["alkene", "six-membered"], "inchikey": "HGCIXCUEYOPUTN-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [2, 1, 1, 1, 1, 1] } },
+    { "id": "cyclopentadiene", "name": "Cyclopentadiene", "tags": ["diene", "Diels-Alder", "five-membered"], "inchikey": "ZSWFCLXCOIISFI-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C"], "orders": [1, 2, 1, 1, 2] } },
+    { "id": "cyclohexa-1-3-diene", "name": "Cyclohexa-1,3-diene", "tags": ["diene", "six-membered"], "inchikey": "MGNZXYYWBUKAII-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C", "C"], "orders": [2, 1, 2, 1, 1, 1] } },
+    { "id": "cycloheptatriene", "name": "Cycloheptatriene", "tags": ["tropylidene", "seven-membered"], "inchikey": "CHVJITGCYZJHLR-UHFFFAOYSA-N", "ring": { "elements": ["C", "C", "C", "C", "C", "C", "C"], "orders": [2, 1, 2, 1, 2, 1, 1] } },
+    { "id": "cyclooctatetraene", "name": "Cyclooctatetraene", "tags": ["COT", "eight-membered", "annulene"], "inchikey": "KDUIUFJBNGTBMD-BONZMOEMSA-N", "ring": { "elements": ["C", "C", "C", "C", "C", "C", "C", "C"], "orders": [2, 1, 2, 1, 2, 1, 2, 1] } },
+    {
+      "id": "cubane", "name": "Cubane", "tags": ["cage", "perspective", "C8H8"], "inchikey": "TXWRERCHRDBNLG-UHFFFAOYSA-N",
+      "objects": [
+        { "id": "f1", "kind": "fragment",
+          "atoms": {
+            "a1": { "id": "a1", "element": "C", "x": 0, "y": 8 },
+            "a2": { "id": "a2", "element": "C", "x": 20, "y": 8 },
+            "a3": { "id": "a3", "element": "C", "x": 20, "y": 28 },
+            "a4": { "id": "a4", "element": "C", "x": 0, "y": 28 },
+            "a5": { "id": "a5", "element": "C", "x": 8, "y": 0 },
+            "a6": { "id": "a6", "element": "C", "x": 28, "y": 0 },
+            "a7": { "id": "a7", "element": "C", "x": 28, "y": 20 },
+            "a8": { "id": "a8", "element": "C", "x": 8, "y": 20 } },
+          "bonds": {
+            "b1": { "id": "b1", "a": "a1", "b": "a2", "order": 1, "z": 2 },
+            "b2": { "id": "b2", "a": "a2", "b": "a3", "order": 1, "z": 2 },
+            "b3": { "id": "b3", "a": "a3", "b": "a4", "order": 1, "z": 2 },
+            "b4": { "id": "b4", "a": "a4", "b": "a1", "order": 1, "z": 2 },
+            "b5": { "id": "b5", "a": "a5", "b": "a6", "order": 1 },
+            "b6": { "id": "b6", "a": "a6", "b": "a7", "order": 1 },
+            "b7": { "id": "b7", "a": "a7", "b": "a8", "order": 1 },
+            "b8": { "id": "b8", "a": "a8", "b": "a5", "order": 1 },
+            "b9": { "id": "b9", "a": "a1", "b": "a5", "order": 1, "z": 1 },
+            "b10": { "id": "b10", "a": "a2", "b": "a6", "order": 1, "z": 1 },
+            "b11": { "id": "b11", "a": "a3", "b": "a7", "order": 1, "z": 1 },
+            "b12": { "id": "b12", "a": "a4", "b": "a8", "order": 1 } } }
+      ]
+    },
+    { "id": "cyclohexanone", "name": "Cyclohexanone", "tags": ["ketone", "six-membered"], "inchikey": "JHIVVAPYMSGYDF-UHFFFAOYSA-N", "smiles": "O=C1CCCCC1" },
+    { "id": "cyclohexanol", "name": "Cyclohexanol", "tags": ["alcohol", "six-membered"], "inchikey": "HPXRVTGHNJAIIH-UHFFFAOYSA-N", "smiles": "OC1CCCCC1" },
+    { "id": "cyclopentanone", "name": "Cyclopentanone", "tags": ["ketone", "five-membered"], "inchikey": "BGTOWKSIORTVQH-UHFFFAOYSA-N", "smiles": "O=C1CCCC1" },
+    { "id": "adamantane", "name": "Adamantane", "tags": ["cage", "diamondoid", "tricyclic"], "inchikey": "ORILYTVJVMAKLC-UHFFFAOYSA-N", "smiles": "C1C2CC3CC1CC(C2)C3" },
+    { "id": "norbornane", "name": "Norbornane", "tags": ["bicyclo[2.2.1]heptane", "bicyclic", "bridged"], "inchikey": "UMRZSTCPUPJPOJ-UHFFFAOYSA-N", "smiles": "C1CC2CCC1C2" },
+    { "id": "trans-decalin", "name": "trans-Decalin", "tags": ["decahydronaphthalene", "bicyclic", "fused"], "inchikey": "NNBZCPXTIHJBJL-MGCOHNPYSA-N", "smiles": "C1CC[C@H]2CCCC[C@@H]2C1" }
+  ]
+}
