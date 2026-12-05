@@ -450,7 +450,7 @@ export function mountLiveDrops(deps: LiveDeps): () => void {
 export function mountLiveStructures(deps: LiveDeps): { dispose(): void } {
   const open = (): boolean => !!deps.view.client && !deps.homeOpen();
   const defs: CommandDef[] = [
-    { id: 'copy-live-structure', label: () => t('Copy As Live Structure'), group: 'Edit', icon: 'link', when: NEED_STRUCTURE,
+    { id: 'copy-live-structure', label: () => t('Copy as Live Structure'), group: 'Edit', icon: 'link', when: NEED_STRUCTURE,
       description: 'Copies the selection, or the whole page, as a live structure for FormDeck, FormTxt, form.md and other Form apps: the picture with the drawing inside, the molfile and SMILES, and adds it to the structure library with the live kind.',
       enabled: open, run: () => copyLiveStructure(deps) },
     { id: 'star-structure', label: () => t('Star Structure'), group: 'Structure', icon: 'pin', when: NEED_STRUCTURE, mutates: false,

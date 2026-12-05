@@ -88,7 +88,7 @@ class LibraryDialog extends Dialog {
     this.status = q(scroll, '.fc-lib-status');
     this.detail = el('<p class="fc-lib-detail"></p>');
     this.body.append(bar, scroll, this.detail);
-    this.copyBtn = this.button(t('Copy As Live Structure'), 'ghost', () => void this.copySelected());
+    this.copyBtn = this.button(t('Copy as Live Structure'), 'ghost', () => void this.copySelected());
     this.deleteBtn = this.button(t('Delete'), 'ghost', () => void this.deleteSelected());
     this.unstarBtn = this.button(t('Unstar'), 'ghost', () => void this.unstarSelected());
     this.openBtn = this.button(t('Open'), '', () => void this.openSelected());
@@ -314,7 +314,7 @@ export function registerStructureLibrary(deps: LibraryDialogDeps): () => void {
   return commands.register({
     id: 'structure-library', label: () => t('Structure Library...'), group: 'Insert', icon: 'database',
     params: { tab: { type: 'string', enum: ['favourite', 'recent', 'template', 'live'], description: 'The list to show first' } },
-    description: 'Opens the shared structure library that every Form app reads: favourites, recent, templates and live structures, with Insert, Open, Unstar, Delete and Copy As Live Structure.',
+    description: 'Opens the shared structure library that every Form app reads: favourites, recent, templates and live structures, with Insert, Open, Unstar, Delete and Copy as Live Structure.',
     run: (p) => openStructureLibrary(deps, typeof p?.tab === 'string' ? p.tab as LibraryKind : undefined),
   });
 }
