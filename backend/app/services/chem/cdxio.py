@@ -189,6 +189,102 @@ def _free_texts(root: ET.Element) -> list[ET.Element]:
     return out
 
 
+def _top_fragments(root: ET.Element) -> list[ET.Element]:
+    out: list[ET.Element] = []
+
+    def walk(el: ET.Element) -> None:
+        for kid in el:
+            if kid.tag == "fragment":
+                out.append(kid)
+            elif kid.tag not in ("n", "t", "colortable", "fonttable"):
+                walk(kid)
+    walk(root)
+    return out
+
+
+def _nodes(fragment: ET.Element) -> list[ET.Element]:
+    return [n for n in fragment.findall("n") if (n.get("NodeType") or "Element") in ("Element", "")]
+
+
+def _same_elements(nodes: list[ET.Element], atoms: list[dict]) -> bool:
+    return len(nodes) == len(atoms) and all(ELEMENTS.index(a.get("element", "C")) + 1 == int(_num(n.get("Element"), 6)) if a.get("element", "C") in ELEMENTS else False
+                                            for n, a in zip(nodes, atoms))
+
+
+def _bond_index(frag: dict) -> dict[frozenset, str]:
+    return {frozenset((b["a"], b["b"])): k for k, b in (frag.get("bonds") or {}).items()}
+
+
+def read_colours(xml: str, fragments: list[dict]) -> int:
+    root = ET.fromstring(xml.encode("utf-8"))
+    colours, _ = _tables(root)
+    tops = _top_fragments(root)
+    if len(tops) != len(fragments):
+        return 0
+    count = 0
+
+    def colour_of(el: ET.Element) -> str | None:
+        raw = el.get("color")
+        if raw is None:
+            return None
+        i = int(_num(raw, 0))
+        rgb = colours[i] if 0 <= i < len(colours) else None
+        return _hex(rgb) if rgb and rgb != (0.0, 0.0, 0.0) else None
+
+    for top, frag in zip(tops, fragments):
+        atoms = list((frag.get("atoms") or {}).values())
+        nodes = _nodes(top)
+        if not _same_elements(nodes, atoms):
+            continue
+        by_node = {n.get("id"): a["id"] for n, a in zip(nodes, atoms)}
+        for n, a in zip(nodes, atoms):
+            c = colour_of(n)
+            if c:
+                a["color"] = c
+                count += 1
+        pairs = _bond_index(frag)
+        for b in top.findall("b"):
+            key = frozenset((by_node.get(b.get("B")), by_node.get(b.get("E"))))
+            c = colour_of(b)
+            if c and key in pairs:
+                frag["bonds"][pairs[key]]["color"] = c
+                count += 1
+    return count
+
+
+def write_order(frag: dict, expansions: dict | None) -> list[dict]:
+    from app.services.chem import perceive
+    conv = perceive.prepare(frag, expansions)
+    if len(conv.owner) != len(frag.get("atoms") or {}) or not all(conv.drawn):
+        return []
+    return [frag["atoms"][o] for o in conv.owner]
+
+
+def write_colours(root: ET.Element, fragments: list[dict], colour_index, orders: list[list[dict]]) -> int:
+    tops = _top_fragments(root)
+    if len(tops) != len(fragments):
+        return 0
+    count = 0
+    for top, frag, atoms in zip(tops, fragments, orders):
+        nodes = _nodes(top)
+        if not _same_elements(nodes, atoms):
+            continue
+        by_node = {n.get("id"): a["id"] for n, a in zip(nodes, atoms)}
+        for n, a in zip(nodes, atoms):
+            rgb = _rgb(a.get("color"))
+            if rgb is not None and rgb != (0.0, 0.0, 0.0):
+                n.set("color", colour_index(rgb))
+                count += 1
+        pairs = _bond_index(frag)
+        for b in top.findall("b"):
+            bid = pairs.get(frozenset((by_node.get(b.get("B")), by_node.get(b.get("E")))))
+            rgb = _rgb((frag["bonds"].get(bid) or {}).get("color")) if bid else None
+            if rgb is not None and rgb != (0.0, 0.0, 0.0):
+                b.set("color", colour_index(rgb))
+                count += 1
+    return count
+
+
 def read_text_runs(xml: str) -> tuple[list[tuple[list[dict], bool]], float]:
     root = ET.fromstring(xml.encode("utf-8"))
     colours, fonts = _tables(root)
@@ -226,10 +322,10 @@ def read_text_runs(xml: str) -> tuple[list[tuple[list[dict], bool]], float]:
     return out, caption
 
 
-def _restyle(xml: str, texts: list[list[dict]], style: dict) -> str:
+def _restyle(xml: str, texts: list[list[dict]], style: dict, fragments: list[dict], orders: list[list[dict]]) -> tuple[str, int]:
     head, sep, body = xml.partition("<CDXML")
     if not sep:
-        return xml
+        return xml, 0
     root = ET.fromstring((sep + body).encode("utf-8"))
     used_ids = [int(v) for el in root.iter() for v in [el.get("id")] if v and v.isdigit()]
     next_id = max(used_ids, default=0) + 1
@@ -291,7 +387,8 @@ def _restyle(xml: str, texts: list[list[dict]], style: dict) -> str:
                 attrs["color"] = colour_index(rgb)
             s = ET.SubElement(t, "s", attrs)
             s.text = text
-    return head + ET.tostring(root, encoding="unicode") + "\n"
+    coloured = write_colours(root, fragments, colour_index, orders)
+    return head + ET.tostring(root, encoding="unicode") + "\n", coloured
 
 
 class _Frame:
@@ -435,11 +532,17 @@ def read(source: str | bytes, is_path: bool, fmt: str, bond_length: float = DEFA
         notes.append(report.item("unsupported_object", n, f"{n} {name}{'s' if n > 1 else ''} could not be read and {'were' if n > 1 else 'was'} left out."))
     texts = [o for o in objects if o["kind"] == "text"]
     styled = False
-    if texts and fmt == "cdxml":
+    xml = None
+    if fmt == "cdxml":
         try:
             xml = Path(source).read_text(encoding="utf-8", errors="replace") if is_path else (source.decode("utf-8", "replace") if isinstance(source, bytes) else str(source))
-            found, _ = read_text_runs(xml)
+            read_colours(xml, fragments)
         except (OSError, ET.ParseError, ValueError):
+            xml = None
+    if texts and xml is not None:
+        try:
+            found, _ = read_text_runs(xml)
+        except (ET.ParseError, ValueError):
             found = []
         if len(found) == len(texts) and all(runs for runs, _ in found):
             for obj, (runs, formula) in zip(texts, found):
@@ -614,17 +717,20 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
                 continue
         if doc is None:
             raise ValueError("the drawing could not be converted")
-    if binary:
-        notes.append(report.item("styles_dropped", 1, "Colours, fonts, bond styles and the page setup are not written; Indigo writes its own defaults."))
-    else:
-        notes.append(report.item("styles_dropped", 1, "Atom and bond colours, bond styles and the page setup are not written; text keeps its fonts, sizes and colours."))
     try:
         out = base64.b64decode(doc.b64cdx()) if binary else doc.cdxml()
     except Exception as exc:
         raise ValueError(f"Indigo cannot write this drawing ({exc})") from exc
-    if not binary:
-        try:
-            out = _restyle(out, written, style)
-        except ET.ParseError:
-            notes.append(report.item("styles_dropped", 1, "Text fonts and colours could not be added to the file."))
+    if binary:
+        notes.append(report.item("styles_dropped", 1, "Colours, fonts, bond styles and the page setup are not written; Indigo writes its own defaults."))
+        return out, notes
+    wanted = sum(1 for f in fragments for part in ("atoms", "bonds") for x in (f.get(part) or {}).values() if x.get("color"))
+    try:
+        orders = [write_order(f, expansions) if wanted else [] for f in fragments]
+        out, coloured = _restyle(out, written, style, fragments, orders)
+    except ET.ParseError:
+        coloured = 0
+        notes.append(report.item("styles_dropped", 1, "Text fonts and colours could not be added to the file."))
+    lost = "Bond styles and the page setup are not written" + ("" if coloured >= wanted else "; atom and bond colours of structures with abbreviations are not written either")
+    notes.append(report.item("styles_dropped", 1, f"{lost}; text keeps its fonts, sizes and colours."))
     return out, notes
