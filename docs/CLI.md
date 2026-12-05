@@ -1,6 +1,6 @@
 # FormChem command line
 
-Four commands convert, describe and draw whole files of structures without opening the window, built from 0.7.0: `convert`, `batch`, `descriptors` and `render`. They run the engine's chemistry in-process from the source tree (the engine's `backend/venv`), with no server and no window. The formats they read and write are described in [FORMATS.md](FORMATS.md). From 0.11.0 a fifth command, `db`, creates, imports into, searches and exports structure databases ([DATABASES.md](DATABASES.md)).
+Four commands convert, describe and draw whole files of structures without opening the window, built from 0.7.0: `convert`, `batch`, `descriptors` and `render`. They run the engine's chemistry in-process from the source tree (the engine's `backend/venv`), with no server and no window. The formats they read and write are described in [FORMATS.md](FORMATS.md). From 0.11.0 a fifth command, `db`, creates, imports into, searches and exports structure databases ([DATABASES.md](DATABASES.md)). From 0.12.0 `edit-live` asks the running FormChem to open a live structure for editing ([LIVE-STRUCTURES.md](LIVE-STRUCTURES.md)).
 
 ## Contents
 
@@ -13,6 +13,7 @@ Four commands convert, describe and draw whole files of structures without openi
 - Failed records and exit codes
 - Speed and parallel jobs
 - db (0.11.0)
+- edit-live (0.12.0)
 - Where the code lives
 - Known limits
 
@@ -194,9 +195,41 @@ wrote 4 records to /tmp/closer11/out.sdf
 
 The SMILES file's names became a `Name` field. At a larger size, 10,000 SD records imported through the same import code in about 34 s on the two-core machine above.
 
+## edit-live (0.12.0)
+
+`./formchem edit-live` is how a sibling Form app, a script or a terminal asks the FormChem that is running to open a structure from the shared structure library as a live drawing. Unlike the other commands it needs FormChem running: it reads the port from `engine.json` in the data folder and sends the request with the agent token, so it works without the window key.
+
+```
+./formchem edit-live ID [--from APP]
+./formchem edit-live --object FILE [--from APP]
+```
+
+- `ID` is a library item id (`s` plus 10 letters or digits), or the path of the item's picture `Library/items/[id].svg`, which is read as its id.
+- `--object FILE` is a live structure object (the JSON a sibling app keeps in its document, [LIVE_STRUCTURES.md](LIVE_STRUCTURES.md)). An object the library does not know, or one with a higher revision than the library's, is added with its own id and revision first.
+- `--from APP` names the app asking; the window shows "Live structure from APP" beside the title.
+
+FormChem opens the structure in a new drawing (or brings it forward when it is already open); saving that drawing writes the item and raises its revision. The exit code is 0 when the structure opened, 1 when FormChem is not running or refused (its reason is printed), and 2 when the argument could not be read.
+
+A session against a running engine with a scratch data folder holding one item, phenol:
+
+```
+$ ./formchem edit-live s7jkf0w3t10 --from FormTxt
+Opened Phenol for editing in FormChem (live structure s7jkf0w3t10, rev 1).
+$ ./formchem edit-live ~/formchem/Library/items/s7jkf0w3t10.svg
+Opened Phenol for editing in FormChem (live structure s7jkf0w3t10, rev 1).
+$ ./formchem edit-live --object phenol.json --from FormDeck
+Opened Phenol for editing in FormChem (live structure s7jkf0w3t10, rev 1).
+$ ./formchem edit-live szzzzzzzzzz
+FormChem refused: The structure library has no item szzzzzzzzzz.
+$ ./formchem edit-live nothing.json
+Could not read nothing.json: No such file or directory.
+```
+
+(`phenol.json` was saved from `GET /api/structures/s7jkf0w3t10/object`; the scratch folder's paths are shortened here; the exit codes were 0, 0, 0, 1 and 2.)
+
 ## Where the code lives
 
-`backend/app/cli.py` parses the arguments (started as `python -m app.cli` from `backend/` by `setup/convert` and `setup/convert.bat`, which `./formchem` and `formchem.bat` call). `backend/app/services/batch.py` holds the runners (`convert_file`, `batch`, `descriptors_file`, `render_file`), `services/chem/records.py` adapts records to the writers, `services/chem/stream.py` reads files record by record without building drawings, `services/chem/standardise.py` holds the steps and `services/chem/depict.py` draws. From 0.8.0 the agent tools `convert` and `batch_convert` call the same runners with the same options (`backend/app/services/agent_convert.py`), so an agent gets byte for byte the output of `./formchem convert` and `./formchem batch`, including `formchem-batch-report.csv`; they never write over an existing file or into a folder that already holds files ([AGENTS.md](AGENTS.md)). The reasons are in `backend/HASHOUT_LOG.md` entries 114, 122 to 128 and 141. `./formchem db` is `backend/app/services/database/dbcli.py`, reached through the same launcher (`app/cli.py` hands it the `db` arguments); its reasons are entry 247.
+`backend/app/cli.py` parses the arguments (started as `python -m app.cli` from `backend/` by `setup/convert` and `setup/convert.bat`, which `./formchem` and `formchem.bat` call). `backend/app/services/batch.py` holds the runners (`convert_file`, `batch`, `descriptors_file`, `render_file`), `services/chem/records.py` adapts records to the writers, `services/chem/stream.py` reads files record by record without building drawings, `services/chem/standardise.py` holds the steps and `services/chem/depict.py` draws. From 0.8.0 the agent tools `convert` and `batch_convert` call the same runners with the same options (`backend/app/services/agent_convert.py`), so an agent gets byte for byte the output of `./formchem convert` and `./formchem batch`, including `formchem-batch-report.csv`; they never write over an existing file or into a folder that already holds files ([AGENTS.md](AGENTS.md)). The reasons are in `backend/HASHOUT_LOG.md` entries 114, 122 to 128 and 141. `./formchem db` is `backend/app/services/database/dbcli.py`, reached through the same launcher (`app/cli.py` hands it the `db` arguments); its reasons are entry 247. `edit-live` is `edit_live` in `backend/app/services/live_structures.py` (entry 261).
 
 ## Known limits
 
@@ -204,3 +237,4 @@ The SMILES file's names became a `Name` field. At a larger size, 10,000 SD recor
 - CDXML, CDX and RD files can be read but not written from the command line, and SMARTS is not offered; File > Export writes all four from a drawing.
 - `formchem.bat` and the process pool on macOS and Windows (the spawn start method) were not run for this version.
 - `./formchem db` cannot add fields, run saved queries or reach the notebook; the window does, and the agent tools reach the notebook. `formchem.bat db` was not run for 0.11.0.
+- `edit-live` was run against the engine on its own (no window, no desktop app); `formchem.bat edit-live` was not run for 0.12.0.
