@@ -83,9 +83,9 @@ body.fc-db-open #overlay-root, body.fc-db-open #toast-root { z-index: var(--z-ho
 .fc-db-hlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fc-db-hcell.is-sortable { cursor: pointer; }
 .fc-db-hcell.is-sortable:hover { color: var(--text-primary); }
-.fc-db-sort { display: inline-grid; flex: none; width: 12px; margin-left: 4px; color: var(--accent-ink); visibility: hidden; transition: transform var(--transition-fast); }
+.fc-db-sort { display: none; flex: none; width: 12px; margin-left: 4px; color: var(--accent-ink); transition: transform var(--transition-fast); }
 .fc-db-hcell.is-sorted { color: var(--text-primary); }
-.fc-db-hcell.is-sorted .fc-db-sort { visibility: visible; }
+.fc-db-hcell.is-sorted .fc-db-sort { display: inline-grid; }
 .fc-db-hcell.is-desc .fc-db-sort { transform: rotate(180deg); }
 .fc-db-resize { position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-local-2); width: 7px; cursor: col-resize; touch-action: none; }
 .fc-db-resize::after { content: ''; position: absolute; top: 8px; bottom: 8px; left: 3px; width: 2px; border-radius: 1px; background: transparent; }
@@ -109,7 +109,18 @@ body.fc-db-open #overlay-root, body.fc-db-open #toast-root { z-index: var(--z-ho
 .fc-db-cell[data-align="center"] { justify-content: center; padding: 0 4px; }
 .fc-db-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fc-db-row.is-loading .fc-db-text { display: block; width: 60%; height: 10px; border-radius: 5px; background: var(--surface-2); }
-.fc-db-table-note { position: absolute; top: 60px; left: 50%; z-index: var(--z-local-4); max-width: 420px; margin: 0; padding: 16px 20px; border: 1px dashed var(--line-2); border-radius: 12px; background: var(--surface-0); color: var(--text-secondary); font-size: var(--fc-13); line-height: 1.5; text-align: center; transform: translateX(-50%); }
+.fc-db-colpick { position: absolute; top: 3px; right: 6px; z-index: var(--z-local-5); width: 28px; height: 28px; border-radius: var(--radius-md); background: var(--surface-0); box-shadow: -8px 0 8px var(--surface-0); }
+.fc-db-head::after { content: ''; flex: none; width: 40px; }
+.fc-db-picker { position: fixed; display: flex; flex-direction: column; width: 260px; max-height: min(480px, 70vh); padding: 6px; border-radius: var(--radius-lg, 10px); color: var(--text-primary); font-size: var(--fc-13); }
+.fc-db-picker[hidden] { display: none; }
+.fc-db-picker-title { padding: 6px 8px 8px; color: var(--text-muted); font-size: var(--fc-11); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.fc-db-picker-list { min-height: 0; overflow-y: auto; }
+.fc-db-picker-row { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: var(--radius-md); cursor: pointer; }
+.fc-db-picker-row:hover { background: var(--surface-1); }
+.fc-db-picker-row input { flex: none; margin: 0; accent-color: var(--accent-color); }
+.fc-db-picker-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-db-picker-group { flex: none; color: var(--text-muted); font-size: var(--fc-11); }
+.fc-db-table-note {position: absolute; top: 60px; left: 50%; z-index: var(--z-local-4); max-width: 420px; margin: 0; padding: 16px 20px; border: 1px dashed var(--line-2); border-radius: 12px; background: var(--surface-0); color: var(--text-secondary); font-size: var(--fc-13); line-height: 1.5; text-align: center; transform: translateX(-50%); }
 .fc-db-table-note[hidden] { display: none; }
 
 .fc-db-thumb { position: relative; display: block; flex: none; overflow: hidden; border-radius: var(--radius-sm); }

@@ -1,10 +1,12 @@
 import { databaseApi, type Info, type Row } from '../../engine/database-api';
 import { t } from '../../i18n';
-import { el, patchList, q, setAttr, setClass, setHidden, setStyleVar, setText, setTitle } from '../dom';
+import { el, escapeHtml, patchList, q, setAttr, setClass, setHidden, setStyleVar, setText, setTitle } from '../dom';
 import { icon } from '../icons';
 import { toast } from '../toast';
-import { cellText, clampWidth, columnsFor, methodOf, readPrefs, savePrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
+import { columnPicker, type ColumnPicker, type PickItem } from './column-picker';
+import { builtinKeys, builtinLabel, cellText, clampWidth, columnsFor, fieldLabel, methodOf, readPrefs, savePrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
 import { errText, type BuiltinPane, type DbInternal } from './internal';
+import { popMenu } from './menu';
 import type { SourceEvent } from './record-source';
 import { onThumbTheme, setThumb, thumbBox, thumbSrc } from './thumbs';
 
@@ -46,6 +48,8 @@ export class TableView implements BuiltinPane {
   private shown = false;
   private readonly offs: Array<() => void> = [];
   private readonly colIds = new Map<string, string>();
+  private readonly pickBtn: HTMLButtonElement;
+  private readonly picker: ColumnPicker;
 
   constructor(host: HTMLElement, protected readonly ctx: DbInternal) {
     this.root = el(MARKUP);
@@ -60,6 +64,11 @@ export class TableView implements BuiltinPane {
     this.offs.push(ctx.source.onChange((e) => this.sourceChanged(e)));
     this.offs.push(ctx.sel.onChange((changed) => this.selectionChanged(changed)));
     this.offs.push(onThumbTheme(() => this.repaintThumbs()));
+    this.pickBtn = el(`<button class="fc-icon-btn fc-db-colpick" type="button" title="${escapeHtml(t('Columns'))}" aria-label="${escapeHtml(t('Columns'))}">${icon('layers', 15)}</button>`);
+    this.root.appendChild(this.pickBtn);
+    this.pickBtn.addEventListener('click', () => this.openPicker());
+    this.picker = columnPicker((key, on) => void this.showColumn(key, on));
+    this.head.addEventListener('contextmenu', (e) => this.headMenu(e));
     this.head.addEventListener('pointerdown', (e) => {
       const handle = (e.target as HTMLElement).closest<HTMLElement>('.fc-db-resize');
       const key = handle?.closest<HTMLElement>('.fc-db-hcell')?.dataset.key;
@@ -161,6 +170,74 @@ export class TableView implements BuiltinPane {
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);
     handle.addEventListener('pointercancel', up);
+  }
+
+  private pickItems(): PickItem[] {
+    const info = this.info;
+    if (!info) return [];
+    const builtins = builtinKeys().filter((k) => k !== 'score' || this.ctx.source.scored).map((k) => ({
+      key: k, label: builtinLabel(k), shown: this.cols.some((c) => c.key === k), group: t('Built in'),
+    }));
+    const fields = [...info.fields].sort((a, b) => a.position - b.position).map((f) => ({ key: `f:${f.name}`, label: fieldLabel(f), shown: !f.hidden, group: t('Field') }));
+    return [...builtins, ...fields];
+  }
+
+  private async showColumn(key: string, on: boolean): Promise<void> {
+    const info = this.info;
+    if (!info) return;
+    if (!key.startsWith('f:')) {
+      this.prefs.shown[key] = on;
+      savePrefs(info, this.prefs);
+      this.columns();
+      this.picker.update(this.pickItems());
+      return;
+    }
+    const f = info.fields.find((x) => `f:${x.name}` === key);
+    if (!f) return;
+    if (info.readonly) { toast(t('This database is open read-only.'), 'error'); this.picker.update(this.pickItems()); return; }
+    f.hidden = !on;
+    this.columns();
+    this.picker.update(this.pickItems());
+    try {
+      await databaseApi.updateField(info.db, f.name, { hidden: !on });
+    } catch (e) {
+      f.hidden = on;
+      this.columns();
+      this.picker.update(this.pickItems());
+      toast(t(`The column was not changed: ${errText(e)}`), 'error');
+    }
+  }
+
+  openPicker(): void {
+    if (this.picker.isOpen()) { this.picker.close(); return; }
+    this.picker.open(this.pickBtn, this.pickItems());
+  }
+
+  private headMenu(e: MouseEvent): void {
+    const cell = (e.target as HTMLElement).closest<HTMLElement>('.fc-db-hcell');
+    const c = this.cols.find((col) => col.key === cell?.dataset.key);
+    if (!c || !this.info) return;
+    e.preventDefault();
+    const i = this.cols.indexOf(c);
+    const q = this.ctx.source.query();
+    const k = sortKeyOf(c);
+    const freeze = (n: number): void => {
+      if (!this.info) return;
+      this.prefs.frozen = n;
+      savePrefs(this.info, this.prefs);
+      this.columns();
+    };
+    popMenu({ x: e.clientX, y: e.clientY }, [
+      { label: t('Sort Ascending'), enabled: () => this.sortable(c), checked: () => q.sort === k && !q.desc, run: () => { this.ctx.source.set({ sort: k, desc: false }); this.patchSort(); } },
+      { label: t('Sort Descending'), enabled: () => this.sortable(c), checked: () => q.sort === k && q.desc, run: () => { this.ctx.source.set({ sort: k, desc: true }); this.patchSort(); } },
+      { label: t('Record Order'), enabled: () => q.sort !== null, run: () => { this.ctx.source.set({ sort: null, desc: false }); this.patchSort(); } },
+      '-',
+      { label: t('Freeze Columns Up to Here'), checked: () => this.prefs.frozen === i + 1, run: () => freeze(i + 1) },
+      { label: t('Unfreeze Columns'), enabled: () => this.prefs.frozen > 0, run: () => freeze(0) },
+      '-',
+      { label: t('Hide Column'), run: () => void this.showColumn(c.key, false) },
+      { label: t('Columns...'), icon: 'layers', run: () => this.openPicker() },
+    ]);
   }
 
   private async saveWidth(col: Column): Promise<void> {
