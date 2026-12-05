@@ -182,6 +182,14 @@ def put(db: store.Database, form_id: int, form: dict, actor: str = "person") -> 
     return made
 
 
+def refresh(conn: sqlite3.Connection, title: str) -> int:
+    field_list = fieldsmod.all_fields(conn)
+    found = conn.execute("SELECT id, style FROM forms WHERE style IN ('single', 'double', 'card')").fetchall()
+    for row in found:
+        conn.execute("UPDATE forms SET layout = ? WHERE id = ?", (json.dumps(layout(row["style"], field_list, title), separators=(",", ":")), row["id"]))
+    return len(found)
+
+
 def drop_field(conn: sqlite3.Connection, name: str) -> None:
     for row in conn.execute("SELECT id, layout FROM forms").fetchall():
         try:

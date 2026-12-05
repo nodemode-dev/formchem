@@ -161,11 +161,18 @@ def add(db: store.Database, spec: dict, actor: str = "person") -> dict:
     with store.writing(db) as conn:
         made = create(conn, spec)
         rebuild_view(conn)
+        _relayout(db, conn)
         store.audit(db, actor, "field-add", None, {"field": made["name"], "type": made["type"]})
     if made["type"] == "computed":
         computed.fill(db, [made["id"]])
     store.notify(db, "fields")
+    store.notify(db, "forms")
     return made
+
+
+def _relayout(db: store.Database, conn: sqlite3.Connection) -> None:
+    from app.services.database import forms
+    forms.refresh(conn, db.meta("title") or "")
 
 
 def _convert_values(conn: sqlite3.Connection, fid: int, old: str, new: str) -> None:
@@ -212,11 +219,16 @@ def change(db: store.Database, name: str, patch: dict, actor: str = "person") ->
         if "position" in patch and isinstance(patch["position"], int) and not isinstance(patch["position"], bool):
             renumber(conn, old["id"], patch["position"])
         rebuild_view(conn)
+        relaid = bool(set(patch) & {"label", "position", "hidden", "type"})
+        if relaid:
+            _relayout(db, conn)
         store.audit(db, actor, "field-change", None, {"field": name, "changed": sorted(k for k in patch if k in EDITABLE)})
         made = find(conn, name)
     if refill:
         computed.fill(db, [made["id"]])
     store.notify(db, "fields")
+    if relaid:
+        store.notify(db, "forms")
     return made
 
 
@@ -228,6 +240,7 @@ def delete(db: store.Database, name: str, actor: str = "person") -> str:
         renumber(conn)
         forms.drop_field(conn, name)
         rebuild_view(conn)
+        _relayout(db, conn)
         store.audit(db, actor, "field-delete", None, {"field": name})
     store.notify(db, "fields")
     store.notify(db, "forms")
