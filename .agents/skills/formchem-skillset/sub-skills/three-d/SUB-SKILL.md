@@ -1,6 +1,6 @@
 ---
 name: three-d
-description: "FormChem's 0.10.0 3D code: the engine package services/three_d (molecule labels, forcefield, build, verify, conformers, minimise, scan, measure, export, structure, pdb, mmcif, molfile3d, ligand, readers, document, stale), routers/three_d.py, the stale-conformer rule in the store and in engine/stale.ts, the window's 3D View panel over a lazily loaded 3Dmol.js (view3d-lib, view3d-viewer, view3d-panel, dialogs, scan plot), the model3d page renderer and its snapshots, the glb writer and the 3D commands. Use when adding a display style, a surface, a force field or method, a structure file reader, a 3D MCP tool or route, fixing a build that loses stereo, a conformer or scan result, a PDB summary or ligand, a 3D object that flashes on the page, or the conformer drop after an edit."
+description: "FormChem's 0.10.0 3D code: the engine package services/three_d (molecule labels, forcefield, build, verify, conformers, minimise, scan, measure, export, structure, pdb, mmcif, molfile3d, ligand, readers, document, stale), routers/three_d.py, the stale-conformer rule in the store and in engine/stale.ts, the window's 3D View panel over a lazily loaded 3Dmol.js (view3d-lib, view3d-viewer, view3d-panel, dialogs, scan plot), the model3d page renderer and its snapshots, the glb writer and the 3D commands, and from 0.12.0 services/xtb (discovery, runner, jobs, parse, writeback) with routers/xtb.py, agent_xtb.py and the xtb dialogs. Use when adding a display style, a surface, a force field or method, an xtb or CREST option, a structure file reader, a 3D MCP tool or route, fixing a build that loses stereo, a conformer or scan result, a PDB summary or ligand, an xtb job that hangs or misreads output, a 3D object that flashes on the page, or the conformer drop after an edit."
 ---
 
 # Three-d
@@ -11,7 +11,7 @@ Change FormChem's 3D without breaking its promises: every energy and measurement
 
 ## Preconditions
 
-`clean-room` loaded (the 3D sections of the clean-room specifications). Licence rule: permissive anywhere; LGPL only as a separate process the person installs (xtb and CREST stay user-installed by path while plan question Q9 is open); GPL and AGPL never (no Open Babel code); gemmi (MPL-2.0) is not vetted. Ligand templates are written for FormChem; the Chemical Component Dictionary is CC0 but nothing was copied from it.
+`clean-room` loaded (the 3D sections of the clean-room specifications). Licence rule: permissive anywhere; LGPL only as a separate process the person installs (xtb and CREST are user-installed by path, plan question Q9's default; never bundle, download or link them); GPL and AGPL never (no Open Babel code); gemmi (MPL-2.0) is not vetted. Ligand templates are written for FormChem; the Chemical Component Dictionary is CC0 but nothing was copied from it.
 
 ## File map
 
@@ -29,7 +29,9 @@ Change FormChem's 3D without breaking its promises: every energy and measurement
 | `frontend/src/canvas/render/model3d.ts` | the page object (snapshot, or a placeholder) |
 | `frontend/src/io/glb.ts`, `chem/elements3d.ts`, `chem/geom3d.ts`, `chem/conformer-mol.ts` | glTF writer, palette and radii, measurement maths, local molfile |
 | `frontend/src/app/view3d-commands.ts`, `app/menus.ts` | `VIEW3D_COMMAND_IDS`, the commands, `DISPLAY_3D`, `SURFACE_3D` |
-| `docs/3D.md`, `docs/FORMAT.md` | the reference; `conformers`, `conformer` and `model3d`. HASHOUT backend 199 to 222, frontend 222 to 244 |
+| `backend/app/services/xtb/` (0.12.0) | `__init__` (methods, levels, limits, settings keys), `solvents` (24 ALPB), `discovery` (`find`, `_locate`, `child_env`), `inputs` (start geometry in label order, `electrons_check`, argv), `runner` (`Process`, own process group, `stop_all`), `jobs` (one at a time, `_collect`, `_prune`), `parse`, `writeback` (`records`, `program`, `label`) |
+| `routers/xtb.py`, `services/agent_xtb.py`, `frontend/src/app/xtb-commands.ts`, `ui/xtb-dialog.ts`, `ui/prefs/xtb.ts` | the xtb routes and `_applier` over `three_d.commit`; the two tools; the client and commands; the dialogs; the Preferences rows |
+| `docs/3D.md`, `docs/FORMAT.md` | the reference; `conformers` (with the xtb `program` record), `conformer` and `model3d`. HASHOUT backend 199 to 222 and 270 to 275, frontend 222 to 244, 298 and 299 |
 
 ## Laws
 
@@ -50,11 +52,19 @@ Change FormChem's 3D without breaking its promises: every energy and measurement
 
 ### A force field or method
 
-Add it to `METHODS` and `forcefield.setup` with its own fallback reason, to `FORCE_FIELDS` in `three-api.ts`, the panel's select, `_FF` in `mcp.py`, and `docs/3D.md`. An external program (xtb) runs as a separate process found by a path the person sets, never bundled or linked, and its energy is stored under its own `method`.
+Add it to `METHODS` and `forcefield.setup` with its own fallback reason, to `FORCE_FIELDS` in `three-api.ts`, the panel's select, `_FF` in `mcp.py`, and `docs/3D.md`. An external program runs as a separate process found by a path the person sets, never bundled or linked, and its energy is stored under its own `method`, as xtb does (below).
+
+### An xtb or CREST option (0.12.0)
+
+1. Constants first: `xtb/__init__.py` (`METHODS`, `OPT_LEVELS`, limits) or `solvents.ALPB` (only solvents xtb documents).
+2. `jobs.options` validates it (422 with the reason), `inputs.xtb_argv` or `crest_argv` passes it; never build a shell string, always an argv list.
+3. Output: a new value is read in `parse.py` from the documented file layout and checked on a hand-written file under `/tmp`; it travels in the job's `conformers` table and, when it belongs with the geometry, in `writeback.program` (then FORMAT.md, `model.ts` `ConformerProgram` and `model.py` in one change).
+4. Expose it: the dialog field in `xtb-dialog.ts` (built once; polling patches text only), the command `params` in `xtb-commands.ts`, the tool schema and `KEYS` in `agent_xtb.py`, `docs/3D.md` and `docs/AGENTS.md`.
+5. Laws that stay: one job at a time; a failed job keeps its folder until it is forgotten; results map back by element order or the job fails (502); write-back goes through `three_d.commit` with the stale signature, so an edit mid-run fails the job instead of storing stale conformers. Check with a stand-in program on a temporary PATH (a script printing `xtb version X` and writing `xtbopt.xyz` and the log lines), never only with a real installation.
 
 ### A structure file reader
 
-A parser returning `Structure` (with `summary` working on it), a `detect` rule and rows in `EXTENSIONS` and `MIMES`, `readers.read`, `document.MODEL_FORMATS` and `importers.MODELS_3D`, `package.EXT_BY_MIME`, the window's `OPEN_EXTENSIONS` and `STRUCTURE_ACCEPT`, and `routers/files.py` `SUFFIXES` so the desktop save accepts it (that list still lacks `.glb`, `.cif`, `.mmcif` and `.ent` at 0.10.0). The bytes stay as media; never rewrite the file.
+A parser returning `Structure` (with `summary` working on it), a `detect` rule and rows in `EXTENSIONS` and `MIMES`, `readers.read`, `document.MODEL_FORMATS` and `importers.MODELS_3D`, `package.EXT_BY_MIME`, the window's `OPEN_EXTENSIONS` and `STRUCTURE_ACCEPT`, and `routers/files.py` `SUFFIXES` so the desktop save accepts it. The bytes stay as media; never rewrite the file.
 
 ### A 3D MCP tool or route
 
