@@ -25,6 +25,8 @@ from app.routers import databases as database_routes
 from app.routers import db_search
 from app.routers import notebook as notebook_routes
 from app.services.database import store as database_store
+from app.routers import structures
+from app.services import file_watch
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -56,7 +58,9 @@ async def lifespan(this: FastAPI):
     terminals.bind(asyncio.get_running_loop())
     database_store.bind(asyncio.get_running_loop())
     history.start()
+    file_watch.ensure_started()
     yield
+    file_watch.stop()
     await chat_engine.stop_all()
     terminals.close_all()
     database_store.close_all()
@@ -92,6 +96,7 @@ app.include_router(three_d.router)
 app.include_router(database_routes.router)
 app.include_router(db_search.router)
 app.include_router(notebook_routes.router)
+app.include_router(structures.router)
 
 _dist = config.dist_dir()
 if _dist is not None:
