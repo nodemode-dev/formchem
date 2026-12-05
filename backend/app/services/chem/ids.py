@@ -136,6 +136,60 @@ def component_formulas(mol: Chem.Mol) -> list[str]:
     return [formula(p) for p in pieces]
 
 
+POLYMER_KINDS = ("sru", "copolymer", "alt", "ran", "blk", "mon", "mer", "multiple")
+
+
+def _counts_of(mol: Chem.Mol, indices: set[int]) -> dict[tuple[int, int], int]:
+    counts: dict[tuple[int, int], int] = {}
+    for i in indices:
+        a = mol.GetAtomWithIdx(i)
+        if not a.GetAtomicNum():
+            continue
+        key = (a.GetAtomicNum(), a.GetIsotope())
+        counts[key] = counts.get(key, 0) + 1
+        if a.GetTotalNumHs():
+            counts[(1, 0)] = counts.get((1, 0), 0) + a.GetTotalNumHs()
+    return counts
+
+
+def bracket_formulas(conv: convert.Conversion, brackets: list[dict]) -> dict | None:
+    from app.services.chem import mass
+    mol = conv.mol
+    out = []
+    taken: set[int] = set()
+    rows = []
+    for br in brackets:
+        kind = br.get("semantic")
+        members = {i for i in range(mol.GetNumAtoms()) if conv.owner[i] in set(br.get("atoms") or [])}
+        if kind not in POLYMER_KINDS or not members or members & taken:
+            continue
+        taken |= members
+        rows.append((br, kind, members))
+    outside = _counts_of(mol, set(range(mol.GetNumAtoms())) - taken)
+    for br, kind, members in rows:
+        unit = _counts_of(mol, members)
+        if kind == "multiple":
+            n = br.get("repeat") or (int(br["label"]) if str(br.get("label", "")).isdigit() else None)
+            if not isinstance(n, int) or n < 1:
+                continue
+            for k, v in unit.items():
+                outside[k] = outside.get(k, 0) + v * n
+            out.append({"bracket": br.get("id"), "kind": kind, "unit_formula": hill(unit), "repeat": n})
+            continue
+        label = str(br.get("label") or "n")
+        out.append({"bracket": br.get("id"), "kind": kind, "unit_formula": hill(unit), "label": label, "formula": f"({hill(unit)}){label}",
+                    "unit_mass": round(sum(mass.unit_weight(z, iso) * c for (z, iso), c in unit.items()), 4),
+                    "mass_note": "per repeat unit"})
+    charge = sum(a.GetFormalCharge() for a in mol.GetAtoms())
+    ends = hill(outside) if outside else ""
+    units = "".join(r["formula"] for r in out if "formula" in r)
+    if not out:
+        return None
+    tail = (("" if abs(charge) == 1 else str(abs(charge))) + ("+" if charge > 0 else "-")) if charge else ""
+    return {"formula": f"{ends}{units}{tail}", "end_groups": ends, "brackets": out,
+            "method": "ids.bracket_formulas: repeat units in parentheses with their label, end groups outside, multiple groups counted N times"}
+
+
 def query_refusal(conv: convert.Conversion) -> dict | None:
     found = [w for w in conv.warnings if w.get("code") == "query_ignored"]
     if not found:

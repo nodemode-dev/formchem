@@ -50,6 +50,9 @@ def _average(z: int, iso: int) -> float:
     return _isotope_mass(z, iso) if iso else standard_weight(z)
 
 
+unit_weight = _average
+
+
 def _mono(z: int, iso: int) -> float:
     return _isotope_mass(z, iso) if iso else PT.GetMostCommonIsotopeMass(z)
 
