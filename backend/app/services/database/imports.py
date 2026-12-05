@@ -78,6 +78,20 @@ def _molblock_of(mol: Chem.Mol) -> str:
     return Chem.MolToMolBlock(drawn)
 
 
+PLAIN_REASONS = (
+    ("Range Error", "a bond names an atom the connection table does not have"),
+    ("Atom line too short", "the connection table ends early or an atom line is cut short"),
+    ("Explicit valence", "an atom has more bonds than its valence allows"),
+)
+
+
+def plain(reason: str) -> str:
+    for start, text in PLAIN_REASONS:
+        if reason.startswith(start):
+            return f"{text} (RDKit: {reason})"
+    return reason
+
+
 def _chem_items(path: Path, fmt: str) -> Iterator[Item]:
     for rec in chemrecords.iter_records(path, fmt):
         number = rec.index + 1
@@ -85,7 +99,7 @@ def _chem_items(path: Path, fmt: str) -> Iterator[Item]:
         data = {str(k): ("" if v is None else str(v)) for k, v in (rec.data or {}).items()}
         name = (rec.name or "").strip()
         if rec.mol is None:
-            yield Item(number, None, name, data, rec.error or "could not be read")
+            yield Item(number, None, name, data, plain(rec.error or "could not be read"))
             continue
         if fmt in ("sdf", "rdf", "molfile") and "M  END" in block:
             structure = {"molfile": chemio.sd_fields(block)[0]}
