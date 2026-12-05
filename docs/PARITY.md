@@ -246,3 +246,126 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | A-9.4.3 | Styles stored in the document; export and import style files | v1 | Partial | `doc.presets` holds user presets (FORMAT.md) | no style file export or import |
 | A-9-AC1 | A new document's style panel shows the nine 1996 values | v1 | Partial | Preferences > Drawing shows the default style with bond length, line width, bold width and label size | no per-document style panel with all nine values |
 | A-9-AC2 | Large screen applied to a 14.4 pt benzene gives 30.0 pt edges and 1.6 pt lines in SVG | v1 | None | | no way to apply a preset to an existing drawing |
+
+### A10 Selection and transformation
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-10.1.1 | Marquee and lasso, fully-inside by default, Alt for touched | v1 | Full | `select` (V) and `lasso` (L) tools, `touch: p.alt` in `fe/canvas/tools/select.ts` (0.4.0) | |
+| A-10.1.2 | Click, Shift+click, double-click fragment, triple-click group or scheme | v1 | Partial | click, Shift toggle and double-click `selectFragment` in `select.ts` (0.4.0) | no triple-click selection of a group or a reaction scheme |
+| A-10.1.3 | Mod+A selects all on the page, Escape clears | v1 | Full | `select-all` (`Mod+A`) (0.4.0) | |
+| A-10.1.4 | Tab cycles objects in reading order; arrows move between atoms | v1 | Full | View > Focus Structure, Tab and arrow navigation in `fe/canvas/a11y/nav.ts` (0.4.0, rebuilt 0.12.0) | |
+| A-10.1.5 | Mod+Alt+Tab toggles the selection tool and the previous tool | v1 | None | | not built |
+| A-10.2.1 | Drag moves, Shift constrains, Mod+drag duplicates | v1 | Full | `mode: 'move'` with `duplicate: p.mod` in `select.ts` (0.4.0) | |
+| A-10.2.2 | Dragging one atom stretches its bonds; Shift rotates it about its one neighbour | v1 | Full | the single-atom branch of the move in `select.ts` (0.4.0) | |
+| A-10.3.1 | Rotation handle in 15 degree steps, free with Shift, angle readout, pivot on a chosen atom | v1 | Partial | rotate handle with `snapAngle(..., 15)` in `select.ts`; turn 2 harness: 40 snaps to 45 (0.4.0) | Alt (not Shift) gives free rotation; no Alt-click pivot atom |
+| A-10.3.2 | Rotate 90 left and right, rotate by an exact angle | v1 | Partial | `rotate-90` (0.4.0) | one direction only; no Rotate by angle dialog |
+| A-10.3.3 | Flip horizontal and vertical inverting wedges, "flip keeps wedges" toggle, status message | v1 | Partial | `flip-horizontal`, `flip-vertical`, `flipSelection` with `invertWedges` (`fe/canvas/tools/transform.ts`, 0.4.0) | `keepWedges` exists in code but no command or option offers it |
+| A-10.3.4 | Labels stay upright when rotating | v1 | Full | labels are drawn from atom positions, never rotated (`fe/canvas/render/label.ts`) | |
+| A-10.4.1 | Corner handles proportional, side handles distort, Scale dialog by percent or bond length | v1 | Partial | corner scale handles (`fe/canvas/tools/scale.ts`), Arrange > Scale... percent or bond length (`scale-selection`, 0.7.0) | no side handles (scaling is uniform from corners only, a 0.7.0 decision) |
+| A-10.4.2 | "Scale text and line widths" off by default | v1 | Decision | Arrange > Scale Labels and Text with Structures (`scale-labels`) is on by default (0.7.0) | the owner's first desktop test asked for structures that grow as a whole; turning it off gives the spec behaviour |
+| A-10.5.1 | Align six ways on the atom centroid | v1 | Full | `align-left` to `align-bottom`; centre and middle use each unit's reference point (`alignSelection` in `transform.ts`, 0.4.0) | |
+| A-10.5.2 | Distribute horizontally or vertically | v1 | Full | `distribute-h`, `distribute-v` (0.4.0) | |
+| A-10-AC1 | Flipping (R)-alanine keeps (R) | v1 | Full | `invertWedges` by default; turn 2 harness: flip inverting and keeping wedges | |
+| A-10-AC2 | Scaling 200 percent doubles bonds and keeps 10 pt labels | v1 | Partial | true with Scale Labels and Text turned off | with the default on, labels grow to 20 pt (see A-10.4.2) |
+
+### A11 Reaction scheme layout
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-11.1 | Scheme inferred from an arrow, or made from a selection, with reactants, products, agents and conditions | v1 | Full | Reaction > Perceive Reactions (`perceive-reactions`, `be/services/chem/reactions.py`, 0.5.0); Set Reaction Roles... (0.6.0) | |
+| A-11.2 | Conditions above and below stay centred on a moved or stretched arrow | v1 | None | roles are object ids on the page (FORMAT.md) | moving an arrow leaves its condition text behind; only captions follow their target |
+| A-11.3 | Arrow auto-stretch to the widest condition plus 2 x 7.2 pt | v1 | None | | not built |
+| A-11.4 | Multi-step numbering (a), (b) and conditions as footnotes | v1 | None | multi-step perception chains steps (0.5.0) | no step letters and no footnote block |
+| A-11.5 | Scheme line wrapping with a dog-leg or repeated component | v1 | None | imported multi-step CDXML is laid out as a chain (0.7.0) | no wrapping |
+| A-11.6 | Space Reaction command | v1 | None | | not built |
+| A-11.7 | Atom mapping display | v1 | Full | Map Atoms and Clear Atom Mapping, map numbers drawn (`map-atoms`, `clear-mapping`, 0.5.0) | |
+| A-11.8 | Validation shown as a badge on the arrow | v1 | Partial | Check Balance... dialog and the derived `reactions` balance slot (0.5.0) | no badge on the arrow |
+| A-11-AC1 | Space Reaction gives equal gaps and one centre line within 0.1 pt | v1 | None | | no Space Reaction |
+| A-11-AC2 | Moving the arrow 30 pt moves its conditions 30 pt | v1 | None | | conditions do not follow the arrow |
+
+### A12 Clean-up and layout
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-12.1 | Clean Up Structure (Shift+Mod+K), selection-aware, rings only when fully selected | v1 | Partial | `clean-structure` through `be/services/chem/layout.py` `clean(frag, ids)` (0.4.0, scored layout 0.7.0) | no `Shift+Mod+K` key; rotation onto 15 degree multiples not checked |
+| A-12.2 | Stereochemistry kept, idempotent, other objects untouched | v1 | Full | `layout.restereo`; checked: L-alanine keeps its CIP label and SMILES after `clean`, a second run moves no atom more than 0.001 pt | |
+| A-12.3 | Generate coordinates from connectivity with ring templates | v1 | Full | Structure > Lay Out Structure (`layout-structure`), CoordGen and RDKit candidates scored by `layout_score.py` (0.4.0, 0.7.0) | |
+| A-12.4 | Overlap check after layout reported | v1 | Partial | the layout scorer counts touching atoms and crossings; Check Structure reports `overlapping_atoms` and `crossing_bonds` | no report is shown after a layout runs |
+| A-12-AC1 | Cleaning an irregular cyclohexane gives a regular hexagon within 0.01 pt | v1 | Full | checked: a cyclohexane jittered by up to 3 pt cleaned to edges of 14.402 to 14.404 pt | |
+| A-12-AC2 | Clean-up twice moves nothing by more than 0.01 pt | v1 | Full | checked: largest move on the second run 0.001 pt | |
+
+### A13 Clipboard, export, printing, embedding
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-13.1.1 | Copy puts native data, SVG, PNG, SMILES, MOL V3000, RXN and caption text on the clipboard | v1 | Partial | Copy writes the native drawing, SMILES text and an HTML picture; Edit > Copy As has SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, SVG, PNG, CDXML; reactions copy as SMILES or RXN (`fe/app/clipboard.ts`, `clip-system.ts`, 0.7.0) | no EMF or PDF flavour; one Copy does not carry every flavour at once |
+| A-13.1.2 | Paste prefers native, then MOL, SDF, RXN, SMILES, InChI, CML, FASTA, CDX, names | v1 | Partial | the paste plan reads native data, pictures with a drawing and every text format, names open Structure from Name (0.7.0, 0.9.0); Paste Special... (0.7.0) | no FASTA |
+| A-13.1.3 | Paste at the pointer, else offset 10 pt | v1 | Full | paste at the pointer as one undo step; Duplicate offsets 10 pt (0.7.0) | |
+| A-13.2.1 | SVG with text as text or paths, PDF 1.7 with PDF/A-2b option, EPS, EMF | v1 | Partial | SVG with WOFF subsets, PDF and EPS from `be/services/pictures/` (0.7.0) | no text-as-paths SVG option, no PDF/A, no EMF |
+| A-13.2.2 | PNG 72 to 1200 dpi with transparency on by default, TIFF, JPEG, WebP, monochrome | v1 | Partial | PNG 72 to 600 dpi with pHYs, transparent or white (`fe/app/picture.ts`, Export Picture..., 0.7.0) | no 1200 dpi, TIFF, JPEG, WebP or monochrome; transparency is off by default (`transparentBackground: false`) |
+| A-13.2.3 | Scope: selection, page, all pages, each page as a file | v1 | Partial | page, selection or each structure as its own file (0.7.0) | no multi-page export (only one page can be drawn) |
+| A-13.2.4 | Native data embedded in SVG, PNG and PDF, with a preference to turn it off | v1 | Full | `embedded_source`, "Keep the editable drawing inside the file", Preferences > Files `embedEditable` (on) (0.7.0) | |
+| A-13.3.1 | Windows OLE embedding server | v1 | Decision | | DEV_PLAN non-goal: no OLE server in this plan; structures travel as pictures and live structures that carry their source |
+| A-13.3.2 | Elsewhere: pictures with embedded data, drop back to edit, Replace in document helper | v1 | Partial | pictures reopen and paste back editable (0.7.0); Copy as Live Structure and `formai://formchem/edit` for Form apps (0.12.0) | no system share or services menu entry and no Replace in document helper for other office programs |
+| A-13.4 | Print with pages, scale, background, crop marks, poster tiling, preview | v1 | Partial | File > Print... at real size, page or selection (`print`, 0.7.0) | no scale, crop marks, tiling or preview |
+| A-13-AC1 | 144 x 72 pt at 300 dpi gives a 600 x 300 PNG with alpha | v1 | Full | `pngSize` rounds points / 72 x dpi in `fe/app/picture.ts`; transparent background keeps alpha | |
+| A-13-AC2 | Dragging that PNG back recreates the same atoms and coordinates | v1 | Full | the embedded drawing reopens with identical ids and coordinates (0.7.0 changelog, fexport) | |
+| A-13-AC3 | Copy then paste into a text editor gives SMILES | v1 | Full | Copy puts SMILES as `text/plain` (0.7.0) | |
+
+### A14 Undo, history and accessibility
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-14.1.1 | Unlimited undo up to 500 steps or 200 MB | v1 | Partial | `HISTORY_LIMIT = 500` in `be/services/store.py` (0.3.0) | no memory cap |
+| A-14.1.2 | One step per gesture, nudges coalesce | v1 | Full | one transaction per gesture, `coalesce` keys merged by `be/services/ops.py` (0.3.0, 0.4.0) | |
+| A-14.1.3 | Agent steps labelled and an "undo all agent changes since" command | v1 | Partial | agent steps labelled with the tool name; Agent Activity undoes the latest call (0.8.0) | no undo of every agent change since a point |
+| A-14.1.4 | Undo history saved with the file on request | v1 | None | 20 saved versions per drawing (`be/services/history.py`) | the undo stack is never written to the file |
+| A-14.1.5 | Selection restored with its step | v1 | Partial | the window keeps its selection across engine transactions | undo does not restore the selection of the step (not found in `fe/engine/client.ts`) |
+| A-14.2.1 | Every tool and command reachable by keyboard | v1 | Full | Find a Command (`command-palette`), menus, tool keys (0.2.0, 0.4.0) | |
+| A-14.2.2 | Keyboard drawing with an atom cursor, Enter plus arrow, hover keys on the cursor atom | v1 | Full | `fe/canvas/a11y/` controller and nav; the focused atom is the hover target (0.12.0) | |
+| A-14.2.3 | Screen reader: accessible name, description, ARIA tree of atoms, announcements | v1 | Partial | the shared announcer and Describe Structure (`fe/ui/a11y-announcer.ts`, `be/services/describe.py`, 0.12.0) | no ARIA tree of atoms; not tried with a real screen reader |
+| A-14.2.4 | "Type a structure" box for SMILES, names or formulas | v1 | Partial | Insert > Structure from SMILES... and Structure from Name (0.3.0, 0.9.0) | two dialogs, no formulas, inserted in free space not at the cursor |
+| A-14.2.5 | High contrast, UI zoom 100 to 200 percent, 24 px targets, hover tolerance 0.3 L and 3 px | v1 | Partial | themes and element palettes (0.12.0); hit test `ATOM_RADIUS = 0.3` bond lengths and a bond tolerance of the drawn half width plus 3 px (`fe/canvas/hit.ts`, 0.4.0); 24 px dialog swatches (0.12.0) | no UI zoom setting independent of the canvas |
+| A-14.2.6 | No information by colour alone; reduced motion | v1 | Full | Check Structure rows carry severity icons and codes; `prefers-reduced-motion` respected (0.6.0, 0.10.0) | |
+| A-14-AC1 | Ethanol, a wedge and a PNG export without a mouse | v1 | Partial | ethanol built keyboard-only at the 0.12.0 exit run | the wedge and the export steps were not run as one keyboard pass |
+| A-14-AC2 | A screen reader announces C2H6O after ethanol | v1 | Full | 0.12.0 exit: "Formula C2H6O. Name: ethanol..." read from the live region | |
+
+### A15 Default key map
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-15.1 | Global Mod keys: N, O, S, Shift+S, P, W, Z, Shift+Z, Y, X, C, V, D, A, G, Shift+G, J, Shift+K, 0, 1, plus, minus, Shift+] and Shift+[ | v1 | Partial | bound in the command catalogue: S, Shift+S, P, Z, Shift+Z, Y, X, C, V, D, A, G, Shift+G, 0, 1, =, -, Shift+], Shift+[ | Mod+N, Mod+O, Mod+W, Mod+J and Shift+Mod+K are not bound |
+| A-15.2 | Tool keys V, L, B, T, A, R, E, C, P; hover keys win; status bar says which applies | v1 | Partial | V, L, B, T, R, E, C bound (`fe/canvas/tools/index.ts`); hover keys take priority (0.4.0) | A is the atom label tool and arrows are W (0.5.0 decision); no pen tool for P; the status bar does not say whether a key will act on the hovered object |
+
+### A16 MCP surface for the canvas
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-16.1 | Document verbs: create, open, save, list pages, page size, style preset, export | v1 | Partial | `new_document`, `open_document`, `save_document`, `list_open_documents`, `render`, `convert`; exports through `run_command` (0.8.0) | no page listing, page size or style preset tools |
+| A-16.2 | Object verbs: list, get, delete, group, z-order, move, rotate, flip, scale, align, distribute | v1 | Partial | `get_atoms`, `delete`, `move`, `scale`, `align`; group, z-order, flip, rotate and distribute through `run_command` (0.8.0) | no object listing with bounding boxes |
+| A-16.3 | Chemistry verbs: fragment from SMILES or MOL, atoms, bonds, labels, charges, lone pairs, bond type, fuse ring, template, clean up, layout | v1 | Partial | `draw_from_smiles`, `draw_from_molfile`, `add_atom`, `add_bond`, `set_atom`, `set_charge`, `set_stereo`, `clean_layout` (0.8.0) | no fuse-ring or attach-template tool |
+| A-16.4 | Reaction verbs: make reaction, conditions, space reaction | v1 | Partial | `add_reaction`, `add_text`, `perceive_reactions` (0.5.0, 0.8.0) | no space reaction |
+| A-16.5 | Annotation verbs: arrows with anchors, brackets, TLC with Rf, tables | v1 | Partial | `add_arrow` (0.8.0) | no bracket, TLC or table tools |
+| A-16.6 | Render a PNG or SVG preview of a region | v1 | Full | `render` through the window's own renderer (0.8.0) | |
+| A-16.7 | Every call returns ids and an undo step | v1 | Full | `agent_out.write_result` (0.8.0) | |
+
+### A17 FormChem goes further
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| A-17.1 | Live style linting against a journal preset | v2 | None | | not built |
+| A-17.2 | Semantic export by default | v1 | Full | `embedEditable` on by default (0.7.0) | |
+| A-17.3 | Agent co-drawing with ghosted proposals and a diff view | v2 | None | the agent marks flash what a call changed (0.8.0) | no proposals to accept or reject |
+| A-17.4 | Natural language commands routed through the MCP verbs | v2 | Partial | the Chat tab runs the MCP tools through a model the person configures (`be/services/chat/`, 0.2.0) | not in the command palette, needs an online model |
+| A-17.5 | Version history on disk with visual diffs | v2 | Partial | 20 versions per drawing (`be/services/history.py`, 0.3.0) | no visual diff |
+| A-17.6 | Real-time collaboration without a vendor cloud | v3 | None | | DEV_PLAN non-goal for this plan |
+| A-17.7 | Scheme from an experimental paragraph | v2 | None | | not built |
+| A-17.8 | Compound numbering across a project | v2 | None | | not built |
+| A-17.9 | Smart paste with inverted colours for dark slides | v2 | None | | not built |
+| A-17.10 | Generated alt text in SVG title and tagged PDF | v2 | Partial | SVG `<title>` carries the drawing title (`fe/app/picture.ts`); Describe Structure writes a summary (0.12.0) | the summary is not embedded in exports |
+| A-17.11 | No flicker in drags, 60 fps to 1000 atoms | v2 | Partial | keyed SVG patching, a one-atom move patches 3 nodes in under 1 ms at 300 atoms (turn 2 render harness) | not measured at 1000 atoms; SVG, not GPU |
+| A-17.12 | Plain open JSON file format with a documented schema | v1 | Full | `docs/FORMAT.md`, `.fchem` with `document.json` (0.3.0) | |
+| A-17.13 | Template libraries as shared documents in a folder | v2 | Partial | templates in the data folder, the shared library (0.5.0, 0.12.0) | no signing or git discovery |
+| A-17.14 | Keyboard-only drawing and screen reader output as first-class tested features | v1 | Partial | keyboard drawing and spoken output (0.12.0) | never run with a real screen reader |
+| A-17.15 | Deterministic export: byte-identical SVG for the same document | v1 | Partial | pictures are drawn from the model, never the live canvas (`fe/app/picture.ts`, 0.7.0) | byte identity was not checked |
