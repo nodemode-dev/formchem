@@ -154,6 +154,21 @@ async def space_reactions(doc_id: str, body: dict = Body(default={})) -> dict:
     return {**await _commit(doc_id, "Space reaction", ops, body, s.rev), "reactions": infos, "method": "FormChem scheme spacing 0.14.0"}
 
 
+@router.post("/api/documents/{doc_id}/reactions/footnotes", dependencies=GUARD)
+async def footnote_conditions(doc_id: str, body: dict = Body(default={})) -> dict:
+    s, doc = _snapshot(doc_id)
+    try:
+        page = reactions.page_of(doc, body.get("page") if isinstance(body.get("page"), str) else None)
+        wanted = body.get("reaction")
+        chosen = next((r for r in page.get("reactions") or [] if isinstance(r, dict) and (wanted is None or r.get("id") == wanted)), None)
+        if chosen is None:
+            raise reactions.NotFound(f"No reaction {wanted} on the page." if wanted else "The page has no reactions yet: perceive reactions first.")
+        ops, info = scheme.footnote_ops(doc, page, chosen, reactions.used_ids(doc))
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    return {**await _commit(doc_id, "Conditions as footnotes", ops, body, s.rev), **info}
+
+
 @router.post("/api/documents/{doc_id}/reactions/stretch", dependencies=GUARD)
 async def stretch_arrows(doc_id: str, body: dict = Body(default={})) -> dict:
     s, doc = _snapshot(doc_id)
