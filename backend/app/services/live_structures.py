@@ -293,7 +293,8 @@ def _title(doc: dict, chem: dict) -> str:
         name = (objects.get(oid) or {}).get("name")
         if isinstance(name, str) and name.strip():
             return name.strip()
-    title = str(doc.get("title") or "").strip()
+    embedded = (doc.get("meta") or {}).get("embedded") if isinstance(doc.get("meta"), dict) else None
+    title = "" if isinstance(embedded, dict) and embedded.get("scope") == "selection" else str(doc.get("title") or "").strip()
     return title if title and title != "Untitled" else chem.get("formula") or chem.get("smiles") or "Structure"
 
 
