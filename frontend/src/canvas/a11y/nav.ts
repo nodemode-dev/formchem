@@ -44,13 +44,19 @@ export function positionOf(order: readonly AtomHit[], h: Hit | null): number {
   return order.findIndex((x) => x.frag === h.frag && x.atom === h.atom);
 }
 
-export function stepAtom(order: readonly AtomHit[], current: Hit | null, back: boolean): AtomHit | null {
+export function stepAtom(order: readonly AtomHit[], current: Hit | null, back: boolean, doc?: FormChemDocument): AtomHit | null {
   if (!order.length) return null;
-  let at = positionOf(order, current);
-  if (at < 0 && current?.kind === 'bond') {
-    const first = order.findIndex((x) => x.frag === current.frag);
-    at = first < 0 ? -1 : first;
+  if (current?.kind === 'bond') {
+    const f = doc?.objects[current.frag];
+    const b = f?.kind === 'fragment' ? f.bonds[current.bond] : undefined;
+    const ends = b ? [positionOf(order, atomHit(current.frag, b.a)), positionOf(order, atomHit(current.frag, b.b))].filter((i) => i >= 0) : [];
+    if (ends.length) {
+      const first = Math.min(...ends);
+      const next = back ? first - 1 : first;
+      return next >= 0 ? order[next] : null;
+    }
   }
+  const at = positionOf(order, current);
   const next = at < 0 ? (back ? order.length - 1 : 0) : at + (back ? -1 : 1);
   return next >= 0 && next < order.length ? order[next] : null;
 }

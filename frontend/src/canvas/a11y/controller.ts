@@ -113,7 +113,7 @@ export class CanvasA11y {
   }
 
   step(back: boolean): boolean {
-    const next = stepAtom(this.order(), this.focus(), back);
+    const next = stepAtom(this.order(), this.focus(), back, this.view.doc);
     if (!next) return false;
     if (document.activeElement !== this.view.root) this.view.focus();
     this.put(next);
@@ -130,7 +130,7 @@ export class CanvasA11y {
     if (e.isComposing || !v.client || document.activeElement !== v.root) return 'pass';
     const mods = e.ctrlKey || e.metaKey || e.altKey;
     if (e.key === 'Tab' && !mods) {
-      const next = stepAtom(this.order(), this.focus(), e.shiftKey);
+      const next = stepAtom(this.order(), this.focus(), e.shiftKey, v.doc);
       if (next) { this.put(next); return 'handled'; }
       if (this.focus()) { v.setKeyCursor(null, false); this.ring.show(null); this.spoken = ''; }
       return this.order().length > 0 ? 'leave' : 'pass';
