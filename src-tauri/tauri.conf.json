@@ -33,7 +33,7 @@
     "targets": "all",
     "category": "Productivity",
     "shortDescription": "Chemical structure drawing",
-    "longDescription": "FormChem is the structure drawing suite of the FormAI family: draw molecules and reactions, keep them in its own .fchem documents, and open common chemistry files such as MOL, SDF, RXN, ChemDraw CDXML and CDX, and SMILES.",
+    "longDescription": "FormChem is the structure drawing suite of the FormAI family: draw molecules and reactions, keep them in its own .fchem documents and .fcdb structure databases, and open common chemistry files such as MOL, SDF, RXN, ChemDraw CDXML and CDX, SMILES, PDB, CIF and mmCIF, and JCAMP-DX spectra.",
     "publisher": "NodeAgentc, Inc.",
     "copyright": "Copyright 2026 NodeAgentc, Inc. Apache-2.0",
     "license": "Apache-2.0",
