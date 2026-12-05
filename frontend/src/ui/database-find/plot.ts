@@ -279,8 +279,13 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
   };
 
   const select = (next: Set<string>, add: boolean): void => {
+    const was = selected;
     selected = add ? new Set([...selected, ...next]) : next;
-    draw();
+    if (st.y === NONE) { draw(); return; }
+    for (const uid of was) if (!selected.has(uid)) dots.get(uid)?.classList.remove('is-selected');
+    for (const uid of selected) if (!was.has(uid)) dots.get(uid)?.classList.add('is-selected');
+    setText(countEl, selected.size ? t(`${count(uids.length)} points, ${count(selected.size)} selected`) : t(`${count(uids.length)} points`));
+    syncBar();
   };
 
   let drag: { pts: Array<[number, number]>; add: boolean; id: number } | null = null;
