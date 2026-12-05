@@ -17,6 +17,7 @@ from app.services.database.store import Database
 ENGINE = f"RDKit {rdkit.__version__}"
 FP_WORDS = chem.FP_BITS // 64
 BACKFILL_BATCH = 400
+BINARY_FROM = 5000
 
 _CACHES: dict[str, "Screen"] = {}
 _CACHES_LOCK = threading.Lock()
@@ -37,6 +38,7 @@ class Screen:
     counts: list[dict] | None = None
     library: object | None = None
     gate: tuple | None = None
+    binary: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def __len__(self) -> int:
@@ -61,7 +63,24 @@ class Screen:
             for s in self.smiles:
                 holder.AddSmiles(s or "")
             self.library = rdSubstructLibrary.SubstructLibrary(holder)
+            if len(self.smiles) >= BINARY_FROM:
+                threading.Thread(target=self._binary_library, name="formchem-db-mols", daemon=True).start()
         return self.library
+
+    def _binary_library(self) -> None:
+        holder = rdSubstructLibrary.CachedMolHolder()
+        for s in self.smiles:
+            m = Chem.MolFromSmiles(s or "", sanitize=False)
+            if m is None:
+                m = Chem.Mol()
+            else:
+                m.UpdatePropertyCache(strict=False)
+                Chem.FastFindRings(m)
+            holder.AddBinary(m.ToBinary())
+        built = rdSubstructLibrary.SubstructLibrary(holder)
+        with self.lock:
+            self.library = built
+            self.binary = True
 
 
 def _popcount(words: np.ndarray) -> np.ndarray:
