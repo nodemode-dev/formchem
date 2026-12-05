@@ -539,6 +539,56 @@ async def save_live(doc_id: str, svg: object = None, png: object = None, width: 
     return item
 
 
+def open_request(id_or_file: str, sibling: str | None = None) -> dict:
+    arg = str(id_or_file or "").strip()
+    body: dict = {"from": sibling} if sibling else {}
+    if ID_PATTERN.fullmatch(arg):
+        return {**body, "id": arg}
+    p = Path(arg).expanduser()
+    if p.suffix.lower() == ".svg" and p.stem and ID_PATTERN.fullmatch(p.stem) and p.parent.name == ITEMS:
+        return {**body, "id": p.stem}
+    try:
+        obj = json.loads(p.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise LibraryError(f"Could not read {p}: {exc.strerror or exc}.") from None
+    except ValueError:
+        raise LibraryError(f"{p.name} is not a live structure object (JSON).") from None
+    return {**body, "object": obj}
+
+
+def edit_live(id_or_file: str, sibling: str | None = None) -> int:
+    import urllib.error
+    import urllib.request
+    from app.core import agent_token
+    try:
+        body = open_request(id_or_file, sibling)
+    except LibraryError as exc:
+        print(str(exc))
+        return 2
+    try:
+        port = int(json.loads(config.discovery_path().read_text(encoding="utf-8"))["port"])
+    except (OSError, ValueError, KeyError, TypeError):
+        print("FormChem is not running. Start it with ./formchem, then run edit-live again.")
+        return 1
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/structures/open", data=json.dumps(body).encode("utf-8"), method="POST",
+                                 headers={"content-type": "application/json", "authorization": f"Bearer {agent_token.value()}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as res:
+            found = json.loads(res.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read().decode("utf-8")).get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        print(f"FormChem refused: {detail or exc.reason}")
+        return 1
+    except (urllib.error.URLError, OSError) as exc:
+        print(f"Could not reach FormChem on port {port}: {exc}")
+        return 1
+    print(f"Opened {found.get('name') or found.get('id')} for editing in FormChem (live structure {found.get('id')}, rev {found.get('rev')}).")
+    return 0
+
+
 def prune(index: dict) -> list[dict]:
     recent = sorted((it for it in index["items"] if "recent" in kinds_of(it)), key=_used, reverse=True)
     for old in recent[RECENT_CAP:]:
