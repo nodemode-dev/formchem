@@ -14,7 +14,7 @@ from app.core import window_key
 from app.services import model as docmodel
 from app.services import ops as opsmod
 from app.services.store import STORE, StoreError
-from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, export, ligand, measure, method_of,
+from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, crystal, export, ligand, measure, method_of,
                                   minimise, molecule, readers, rectify, rotate, scan, stale, structure, surface, terms)
 
 router = APIRouter()
@@ -471,6 +471,31 @@ async def structure_3d(doc_id: str, object: str) -> dict:
     data, name, fmt, _ = _media_source(doc_id, doc, object, None)
     out = await _run(readers.read, data, name, fmt)
     return {**_public(out), "media": obj["source"]["media"]}
+
+
+def _cells(text: str | None) -> tuple[int, int, int]:
+    parts = (text or "1,1,1").split(",")
+    try:
+        found = tuple(int(p) for p in parts)
+    except ValueError:
+        raise HTTPException(422, "cells must be three whole numbers such as 1,1,1")
+    if len(found) != 3:
+        raise HTTPException(422, "cells must be three whole numbers such as 1,1,1")
+    return found
+
+
+@router.get("/api/documents/{doc_id}/3d/crystal")
+async def crystal_3d(doc_id: str, object: str, cells: str | None = None, hide: str | None = None) -> dict:
+    _, doc = _snapshot(doc_id)
+    data, _, _, _ = _media_source(doc_id, doc, object, None)
+    text = structure.decode(data)
+    if not crystal.is_small_molecule(text):
+        raise HTTPException(422, "This model is not a small-molecule CIF (no fractional coordinates).")
+    try:
+        hidden = {int(p) for p in (hide or "").split(",") if p.strip()}
+    except ValueError:
+        raise HTTPException(422, "hide must be disorder part numbers such as 2")
+    return await _run(crystal.pack, text, _cells(cells), hidden)
 
 
 @router.post("/api/documents/{doc_id}/3d/extract-ligand", dependencies=GUARD)

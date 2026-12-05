@@ -178,7 +178,7 @@ def _small_molecule(st: Structure, items: dict[str, str], tags: list[str], rows:
         x, y, z = (sum(m[r][k] * f[k] for k in range(3)) for r in range(3))
         st.atoms.append(Atom(serial=len(st.atoms) + 1, name=label[:4], resname="UNL", chain="A", resseq=1, x=x, y=y, z=z,
                              element=element_of(re.sub(r"[\d+\-]+$", "", symbol), label), het=True))
-    st.warnings.append(warning("cif_asymmetric_unit", "Small-molecule CIF: the asymmetric unit is read from fractional coordinates; symmetry mates are not generated."))
+    st.warnings.append(warning("cif_asymmetric_unit", "Small-molecule CIF: the asymmetric unit is read from fractional coordinates; the 3D View packs the unit cell from its symmetry operations."))
 
 
 def parse(text: str) -> Structure:
