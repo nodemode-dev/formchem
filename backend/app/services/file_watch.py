@@ -92,5 +92,64 @@ async def check() -> list[str]:
     return changed
 
 
+def _session(doc_id: str):
+    from app.services.store import STORE
+    try:
+        s = STORE.get(doc_id)
+    except KeyError:
+        raise WatchError(f"The drawing {doc_id} is not open.", 404) from None
+    if s.path is None:
+        raise WatchError("This drawing has no file on disk.", 409)
+    return s
+
+
+async def reload(doc_id: str) -> dict:
+    from app.services import package
+    from app.services import ops as opsmod
+    from app.services.hub import HUB
+    from app.services.store import STORE
+    s = _session(doc_id)
+    path = s.path
+    try:
+        doc, media = await asyncio.to_thread(package.read, path)
+    except package.PackageError as exc:
+        raise WatchError(str(exc), 422) from None
+    with s.lock:
+        ops: list[dict] = []
+        for key in sorted((set(s.doc) | set(doc)) - set(opsmod.PROTECTED_ROOTS)):
+            if key not in doc:
+                ops.append({"op": "set", "path": [key]})
+            elif key not in s.doc or not opsmod.same_value(s.doc[key], doc[key]):
+                ops.append({"op": "set", "path": [key], "value": doc[key]})
+        for mid, raw in media.items():
+            s.media.setdefault(mid, raw)
+    if ops:
+        await STORE.apply(doc_id, {"label": "Reload from Disk", "ops": ops}, "user")
+    with s.lock:
+        if isinstance(doc.get("modified"), str):
+            s.doc["modified"] = doc["modified"]
+        s.saved_rev = s.rev
+        s.dirty = False
+        rev = s.rev
+    _STATE[doc_id] = {"path": str(path), "stamp": stamp(path), "pending": False}
+    await HUB.broadcast_all({"t": "saved", "doc": doc_id, "rev": rev, "path": str(path), "modified": s.doc.get("modified"), "dirty": False})
+    await HUB.broadcast_all({"t": "file-resolved", "doc": doc_id, "choice": "reload"})
+    return {"doc": doc_id, "choice": "reload", "rev": rev, "changed": len(ops)}
+
+
+async def keep(doc_id: str) -> dict:
+    from app.services.hub import HUB
+    s = _session(doc_id)
+    with s.lock:
+        s.dirty = True
+        rev = s.rev
+    state = _STATE.get(doc_id)
+    if state is not None:
+        state["pending"] = False
+    await HUB.broadcast_all({"t": "saved", "doc": doc_id, "rev": rev, "path": str(s.path), "modified": s.doc.get("modified"), "dirty": True})
+    await HUB.broadcast_all({"t": "file-resolved", "doc": doc_id, "choice": "keep"})
+    return {"doc": doc_id, "choice": "keep", "rev": rev}
+
+
 def pending() -> list[dict]:
     return [{"doc": d, "path": st["path"], "missing": st["stamp"] is None} for d, st in _STATE.items() if st.get("pending")]
