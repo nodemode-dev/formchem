@@ -116,6 +116,7 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
   const yTicks = new Pool(gYT, () => svg('text', 'fc-dbf-plot-tick'));
   const bars = new Pool(gBars, () => svg('rect', 'fc-dbf-plot-col'));
   const dots = new Map<string, SVGCircleElement>();
+  const fills = new WeakMap<SVGCircleElement, string>();
 
   let info: Info | null = null;
   let st = remembered();
@@ -240,7 +241,7 @@ export function mountPlot(host: HTMLElement, ctx: DbContext): DbPane {
         const cv = colors.get(uid);
         const pct = cv === undefined || cHi === cLo ? null : Math.round(((cv - cLo) / (cHi - cLo)) * 100);
         const fill = pct === null ? '' : `color-mix(in srgb, var(--fc-dbf-hot) ${pct}%, var(--fc-dbf-cold))`;
-        if (c.style.fill !== fill) c.style.fill = fill;
+        if (fills.get(c) !== fill) { fills.set(c, fill); c.style.fill = fill; }
         if (c.classList.contains('is-selected') !== selected.has(uid)) c.classList.toggle('is-selected', selected.has(uid));
       }
       for (const [uid, c] of dots) if (!seen.has(uid)) { c.remove(); dots.delete(uid); }
