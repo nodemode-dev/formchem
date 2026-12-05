@@ -209,3 +209,54 @@ def _similarity(s: Screen, t: dict, universe: np.ndarray, stats: dict) -> tuple[
     np.divide(both, either, out=scores, where=either > 0)
     scores = np.round(scores, 6)
     return universe & (scores >= t["threshold"] - 1e-9), scores
+
+
+def _neutral(mol: Chem.Mol, strip: bool) -> Chem.Mol:
+    from rdkit.Chem.MolStandardize import rdMolStandardize
+    out = chem.parent(mol) if strip else Chem.Mol(mol)
+    try:
+        return rdMolStandardize.Uncharger().uncharge(out)
+    except Exception:
+        return out
+
+
+def _canonical(mol: Chem.Mol, stereo: bool) -> str:
+    return Chem.MolToSmiles(Chem.RemoveHs(mol), isomericSmiles=stereo)
+
+
+def _exact(db: Database, s: Screen, t: dict, universe: np.ndarray) -> np.ndarray:
+    rules = db.rules()
+    stereo = (t.get("stereo") or rules["stereo"]) == "match"
+    strip = (t.get("salts") or rules["salts"]) == "strip"
+    loose_charge = t.get("charges") == "ignore" and not strip
+    try:
+        qv = chem.register_values(t["structure"])
+        qmol = chem.mol_from(t["structure"])
+    except chem.StructureError as exc:
+        raise QueryError(str(exc))
+    if loose_charge or not stereo:
+        key = (qv["parent_key"] if strip else qv["skeleton"]).split("-")[0]
+        sql = "SELECT id, smiles FROM compounds WHERE substr(parent_key, 1, 14) = ?" if strip else "SELECT id, smiles FROM compounds WHERE skeleton = ?"
+    else:
+        key = qv["parent_key"] if strip else qv["inchikey"]
+        sql = f"SELECT id, smiles FROM compounds WHERE {'parent_key' if strip else 'inchikey'} = ?"
+    if not key:
+        raise QueryError("No InChIKey could be made for this structure, so exact search cannot compare it.")
+    with db.lock:
+        rows = db.conn.execute(sql, (key,)).fetchall()
+    confirm = loose_charge or t.get("tautomers") == "match"
+    if confirm and rows:
+        if loose_charge:
+            want = _canonical(_neutral(qmol, False), stereo)
+        else:
+            want = _canonical(chem.parent(qmol) if strip else qmol, stereo)
+        kept = []
+        for cid, smiles in rows:
+            m = Chem.MolFromSmiles(smiles or "")
+            if m is None:
+                continue
+            got = _canonical(_neutral(m, False), stereo) if loose_charge else _canonical(chem.parent(m) if strip else m, stereo)
+            if got == want:
+                kept.append((cid, smiles))
+        rows = kept
+    return universe & s.mask_of(r[0] for r in rows)
