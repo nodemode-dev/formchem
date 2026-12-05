@@ -17,12 +17,21 @@ export const looksLikeFormula = (text: string): boolean => FORMULA.test(text.tri
 const structureText = (s: { smiles?: string; smarts?: string; molfile?: string }): string =>
   s.smiles ?? s.smarts ?? (s.molfile ? t('the drawn structure') : '');
 
+function textTerm(field: string, match: string, value: string): string {
+  if (match === 'contains') return t(`${field} contains "${value}"`);
+  if (match === 'starts') return t(`${field} starts "${value}"`);
+  if (match === 'word') return t(`${field} word "${value}"`);
+  if (match === 'equals') return t(`${field} equals "${value}"`);
+  if (match === 'regex') return t(`${field} regex "${value}"`);
+  return `${field} ${match} "${value}"`;
+}
+
 export function describeQuery(q: Query, info: Info | null, depth = 0): string {
   const label = (name: string): string => info?.fields.find((f) => f.name === name)?.label || name;
   if ('op' in q) {
     const parts = q.terms.map((x) => describeQuery(x, info, depth + 1));
     if (q.op === 'not') return t(`not ${parts[0] ?? ''}`);
-    const joined = parts.join(q.op === 'and' ? t(' and ') : t(' or '));
+    const joined = parts.length ? parts.reduce((a, b) => (q.op === 'and' ? t(`${a} and ${b}`) : t(`${a} or ${b}`))) : '';
     return depth ? `(${joined})` : joined;
   }
   switch (q.kind) {
@@ -31,7 +40,7 @@ export function describeQuery(q: Query, info: Info | null, depth = 0): string {
     case 'similarity': return t(`the structure is similar to ${structureText(q.structure)} at ${q.threshold ?? 0.7} or more`);
     case 'formula': return q.mode === 'exact' ? t(`formula exactly ${q.formula}`) : t(`formula contains ${q.formula}`);
     case 'mass': return t(`${label(q.field)} from ${q.min ?? '-'} to ${q.max ?? '-'}`);
-    case 'text': return t(`${label(q.field)} ${q.match} "${q.value}"`);
+    case 'text': return textTerm(label(q.field), q.match, q.value);
     case 'number': return q.cmp === 'between' ? t(`${label(q.field)} between ${q.value} and ${q.value2 ?? ''}`) : t(`${label(q.field)} ${q.cmp} ${q.value}`);
     case 'date': return t(`${label(q.field)} from ${q.from ? new Date(q.from * 1000).toLocaleDateString() : '-'} to ${q.to ? new Date(q.to * 1000).toLocaleDateString() : '-'}`);
     case 'choice': return t(`${label(q.field)} is any of ${q.any.join(', ')}`);
