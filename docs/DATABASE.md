@@ -142,7 +142,7 @@ A saved query stores a query node and a folder path; running it updates `last_ru
 
 ## Import and export
 
-Import reads SD files (V2000 and V3000), RD files, SMILES files (one structure per line, optional name after a space or tab), CSV and TSV with a structure column (SMILES or InChI, detected), and `.fchem` documents (each fragment, or each reaction as an RD-style record). It is streaming and cancellable, runs as a job, and never stops on a bad record: the job's report lists each failed record's number (1-based in the file) and reason. Modes:
+Import reads SD files (V2000 and V3000), RD files, SMILES files (one structure per line, optional name after a space or tab), CSV and TSV with a structure column (SMILES or InChI, detected), and `.fchem` documents (each fragment; reactions are not imported, because a compound row holds one molecule). It is streaming and cancellable, runs as a job, and never stops on a bad record: the job's report lists each failed record's number (1-based in the file) and reason. Modes:
 
 - `new`: every good record becomes a new compound (duplicates follow `rules.on_duplicate`, with `ask` read as `new`).
 - `append`: the same, the name the import dialog shows for an existing database.
@@ -194,7 +194,7 @@ All routes need the window key or the agent token, like every other route, reads
 | `GET /api/databases/{db}` | | `Info`: `{db, path, title, description, count, readonly, rules, fields, forms, entries}` |
 | `PATCH /api/databases/{db}` | `{title?, description?, rules?}` | `Info` |
 | `POST /api/databases/{db}/fields` | `Field` without `id` | `Field` |
-| `PATCH /api/databases/{db}/fields/{name}` | label, unit, digits, choices, position, width, hidden | `Field` |
+| `PATCH /api/databases/{db}/fields/{name}` | label, type, unit, digits, choices, computed, position, width, hidden; a type change converts values between number and text storage and drops them to or from `computed` | `Field` |
 | `DELETE /api/databases/{db}/fields/{name}` | | `{deleted: name}` |
 | `GET /api/databases/{db}/records` | `hitlist`, `offset`, `limit` (max 500), `sort`, `desc` | `{total, rows: [Row]}` |
 | `GET /api/databases/{db}/records/{uid}` | | `Record` (with `molfile` and `attachments`) |
