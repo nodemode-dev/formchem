@@ -108,3 +108,78 @@ def create(db: Database, name: str | None, ids: list[int], scores: dict[int, flo
         out = _row(db, hid)
     store.notify(db, "hitlists")
     return out
+
+
+COMBINE_OPS = ("union", "intersect", "difference")
+_COMBINE_WORDS = {"union": "or", "intersect": "and", "difference": "minus"}
+
+
+def update(db: Database, hid: int, name: str | None = None, saved: bool | None = None, actor: str = "person") -> dict:
+    db.writable()
+    current = get(db, hid)
+    label = _clean_name(name, current["name"]) if name is not None else current["name"]
+    keep = current["saved"] if saved is None else bool(saved)
+    with db.lock:
+        with own_write(db):
+            db.conn.execute("UPDATE hitlists SET name = ?, saved = ? WHERE id = ?", (label, 1 if keep else 0, current["id"]))
+            pruned = _prune(db) if not keep else []
+            store.audit(db, actor, "hitlist.update", None, {"id": current["id"], "name": label, "saved": keep, "pruned": pruned or None})
+        out = _row(db, current["id"])
+    store.notify(db, "hitlists")
+    return out
+
+
+def delete(db: Database, hid: int, actor: str = "person") -> dict:
+    db.writable()
+    current = get(db, hid)
+    with db.lock:
+        with own_write(db):
+            db.conn.execute("DELETE FROM hitlist_items WHERE hitlist = ?", (current["id"],))
+            db.conn.execute("DELETE FROM hitlists WHERE id = ?", (current["id"],))
+            store.audit(db, actor, "hitlist.delete", None, {"id": current["id"], "name": current["name"]})
+    store.notify(db, "hitlists")
+    return {"deleted": current["id"]}
+
+
+def _members(db: Database, hid: int) -> list[int]:
+    with db.lock:
+        return [r[0] for r in db.conn.execute("SELECT compound FROM hitlist_items WHERE hitlist = ? ORDER BY rank", (hid,)).fetchall()]
+
+
+def combine(db: Database, a: int, b: int, op: str, name: str | None = None, actor: str = "person") -> dict:
+    if op not in COMBINE_OPS:
+        raise DatabaseError(f"op is one of {', '.join(COMBINE_OPS)}.", 422)
+    first, second = get(db, a), get(db, b)
+    left, right = _members(db, first["id"]), set(_members(db, second["id"]))
+    if op == "union":
+        seen = set(left)
+        ids = left + [c for c in _members(db, second["id"]) if c not in seen]
+    elif op == "intersect":
+        ids = [c for c in left if c in right]
+    else:
+        ids = [c for c in left if c not in right]
+    terms = [{"kind": "hitlist", "id": first["id"]}, {"kind": "hitlist", "id": second["id"]}]
+    if op == "union":
+        q = {"op": "or", "terms": terms}
+    elif op == "intersect":
+        q = {"op": "and", "terms": terms}
+    else:
+        q = {"op": "and", "terms": [terms[0], {"op": "not", "terms": [terms[1]]}]}
+    label = name or f"{first['name']} {_COMBINE_WORDS[op]} {second['name']}"
+    return create(db, label, ids, None, q, actor)
+
+
+def from_selection(db: Database, uids: list[str], name: str | None = None, actor: str = "person") -> dict:
+    if not isinstance(uids, list) or not all(isinstance(u, str) for u in uids):
+        raise DatabaseError("uids is a list of record uids.", 422)
+    wanted = list(dict.fromkeys(uids))
+    found: dict[str, int] = {}
+    with db.lock:
+        for start in range(0, len(wanted), 500):
+            part = wanted[start:start + 500]
+            marks = ",".join("?" * len(part))
+            found.update({r[1]: r[0] for r in db.conn.execute(f"SELECT id, uid FROM compounds WHERE uid IN ({marks})", part).fetchall()})
+    if wanted and not found:
+        raise DatabaseError("None of those records is in this database.", 404)
+    ids = [found[u] for u in wanted if u in found]
+    return create(db, name or f"Selection of {len(ids)} records", ids, None, None, actor)
