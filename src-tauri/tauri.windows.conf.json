@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../NOTICE.md": "NOTICE.md",
+      "../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt",
+      "icons/documents/fchem.ico": "icons/fchem.ico",
+      "icons/documents/fcdb.ico": "icons/fcdb.ico"
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  }
+}
