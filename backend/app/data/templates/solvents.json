@@ -1,0 +1,30 @@
+{
+  "category": "solvents",
+  "name": "Solvents",
+  "order": 100,
+  "templates": [
+    { "id": "water", "name": "Water", "tags": ["H2O", "protic", "solvent"], "inchikey": "XLYOFNOQVPJJNP-UHFFFAOYSA-N", "smiles": "O" },
+    { "id": "methanol", "name": "Methanol", "tags": ["MeOH", "alcohol", "protic", "solvent"], "inchikey": "OKKJLVBELUTLKV-UHFFFAOYSA-N", "smiles": "CO" },
+    { "id": "ethanol", "name": "Ethanol", "tags": ["EtOH", "alcohol", "protic", "solvent"], "inchikey": "LFQSCWFLJHTTHZ-UHFFFAOYSA-N", "smiles": "CCO" },
+    { "id": "isopropanol", "name": "Isopropanol", "tags": ["2-propanol", "IPA", "alcohol", "solvent"], "inchikey": "KFZMGEQAYNKOFK-UHFFFAOYSA-N", "smiles": "CC(C)O" },
+    { "id": "tert-butanol", "name": "tert-Butanol", "tags": ["t-BuOH", "alcohol", "solvent"], "inchikey": "DKGAVHZHDRPRBM-UHFFFAOYSA-N", "smiles": "CC(C)(C)O" },
+    { "id": "acetone", "name": "Acetone", "tags": ["ketone", "solvent"], "inchikey": "CSCPPACGZOOCGX-UHFFFAOYSA-N", "smiles": "CC(C)=O" },
+    { "id": "acetonitrile", "name": "Acetonitrile", "tags": ["MeCN", "nitrile", "polar aprotic", "solvent"], "inchikey": "WEVYAHXRMPXWCK-UHFFFAOYSA-N", "smiles": "CC#N" },
+    { "id": "dcm", "name": "Dichloromethane", "tags": ["DCM", "CH2Cl2", "chlorinated", "solvent"], "inchikey": "YMWUJEATGCHHMB-UHFFFAOYSA-N", "smiles": "ClCCl" },
+    { "id": "chloroform", "name": "Chloroform", "tags": ["CHCl3", "chlorinated", "solvent"], "inchikey": "HEDRZPFGACZZDS-UHFFFAOYSA-N", "smiles": "ClC(Cl)Cl" },
+    { "id": "carbon-tetrachloride", "name": "Carbon tetrachloride", "tags": ["CCl4", "chlorinated", "solvent"], "inchikey": "VZGDMQKNWNREIO-UHFFFAOYSA-N", "smiles": "ClC(Cl)(Cl)Cl" },
+    { "id": "dmf", "name": "DMF", "tags": ["N,N-dimethylformamide", "polar aprotic", "solvent"], "inchikey": "ZMXDDKWLCZADIW-UHFFFAOYSA-N", "smiles": "CN(C)C=O" },
+    { "id": "dmso", "name": "DMSO", "tags": ["dimethyl sulfoxide", "polar aprotic", "solvent"], "inchikey": "IAZDPXIOMUYVGZ-UHFFFAOYSA-N", "smiles": "CS(C)=O" },
+    { "id": "nmp", "name": "NMP", "tags": ["N-methyl-2-pyrrolidone", "polar aprotic", "solvent"], "inchikey": "SECXISVLQFMRJM-UHFFFAOYSA-N", "smiles": "CN1CCCC1=O" },
+    { "id": "thf", "name": "Tetrahydrofuran", "tags": ["THF", "ether", "solvent"], "inchikey": "WYURNTSHIVDZCO-UHFFFAOYSA-N", "smiles": "C1CCOC1" },
+    { "id": "diethyl-ether", "name": "Diethyl ether", "tags": ["Et2O", "ether", "solvent"], "inchikey": "RTZKZFJDLAIYFH-UHFFFAOYSA-N", "smiles": "CCOCC" },
+    { "id": "mtbe", "name": "Methyl tert-butyl ether", "tags": ["MTBE", "ether", "solvent"], "inchikey": "BZLVMXJERCGZMT-UHFFFAOYSA-N", "smiles": "COC(C)(C)C" },
+    { "id": "dioxane", "name": "1,4-Dioxane", "tags": ["ether", "solvent"], "inchikey": "RYHBNJHYFVUHQT-UHFFFAOYSA-N", "smiles": "C1COCCO1" },
+    { "id": "dme", "name": "1,2-Dimethoxyethane", "tags": ["DME", "glyme", "ether", "solvent"], "inchikey": "XTHFKEDIFFGKHM-UHFFFAOYSA-N", "smiles": "COCCOC" },
+    { "id": "ethyl-acetate", "name": "Ethyl acetate", "tags": ["EtOAc", "ester", "solvent"], "inchikey": "XEKOWRVHYACXOJ-UHFFFAOYSA-N", "smiles": "CCOC(C)=O" },
+    { "id": "hexane", "name": "Hexane", "tags": ["n-hexane", "alkane", "solvent"], "inchikey": "VLKZOEOYAKHREP-UHFFFAOYSA-N", "smiles": "CCCCCC" },
+    { "id": "heptane", "name": "Heptane", "tags": ["n-heptane", "alkane", "solvent"], "inchikey": "IMNFDUFMRHMDMM-UHFFFAOYSA-N", "smiles": "CCCCCCC" },
+    { "id": "acetic-acid", "name": "Acetic acid", "tags": ["AcOH", "acid", "protic", "solvent"], "inchikey": "QTBSBXVTEAMEQO-UHFFFAOYSA-N", "smiles": "CC(=O)O" },
+    { "id": "formic-acid", "name": "Formic acid", "tags": ["HCOOH", "acid", "protic"], "inchikey": "BDAGIHXWWSANSR-UHFFFAOYSA-N", "smiles": "OC=O" }
+  ]
+}
