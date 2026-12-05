@@ -8,7 +8,7 @@ interface Seg { t: string; run: Run; sub: boolean; sup: boolean }
 interface Placed { seg: Seg; x: number; w: number; size: number }
 
 function formulaSplit(run: Run): Seg[] {
-  if (run.sub || run.sup) return [{ t: run.t, run, sub: !!run.sub, sup: !!run.sup }];
+  if (run.sub !== undefined || run.sup !== undefined) return [{ t: run.t, run, sub: !!run.sub, sup: !!run.sup }];
   const out: Seg[] = [];
   const re = /([A-Za-z)\]])([0-9]+)/g;
   let last = 0;

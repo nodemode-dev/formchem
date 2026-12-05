@@ -38,6 +38,7 @@ export function runsToHtml(runs: readonly Run[]): string {
     let html = r.t.split('\n').map(escapeText).join('<br>');
     if (r.sub) html = `<sub>${html}</sub>`;
     if (r.sup) html = `<sup>${html}</sup>`;
+    if (r.sub === false && !r.sup) html = `<span data-normal="1">${html}</span>`;
     if (r.u) html = `<u>${html}</u>`;
     if (r.i) html = `<i>${html}</i>`;
     if (r.b) html = `<b>${html}</b>`;
@@ -51,7 +52,7 @@ export function runsToHtml(runs: readonly Run[]): string {
 }
 
 const sameFlags = (a: Flags, b: Flags): boolean =>
-  !!a.b === !!b.b && !!a.i === !!b.i && !!a.u === !!b.u && !!a.sub === !!b.sub && !!a.sup === !!b.sup && a.color === b.color && a.font === b.font && a.size === b.size;
+  !!a.b === !!b.b && !!a.i === !!b.i && !!a.u === !!b.u && a.sub === b.sub && !!a.sup === !!b.sup && a.color === b.color && a.font === b.font && a.size === b.size;
 
 function cleanFlags(f: Flags): Flags {
   const out: Flags = {};
@@ -60,6 +61,7 @@ function cleanFlags(f: Flags): Flags {
   if (f.u) out.u = true;
   if (f.sub) out.sub = true;
   else if (f.sup) out.sup = true;
+  else if (f.sub === false && f.sup === false) out.sub = false;
   if (f.color) out.color = f.color;
   if (f.font) out.font = f.font;
   if (f.size !== undefined) out.size = f.size;
@@ -94,6 +96,7 @@ export function htmlToRuns(root: Node): Run[] {
     if (node.style.textDecorationLine.includes('underline') || node.style.textDecoration.includes('underline')) next.u = true;
     if (node.style.verticalAlign === 'sub') next.sub = true;
     if (node.style.verticalAlign === 'super') next.sup = true;
+    if (node.dataset.normal) { next.sub = false; next.sup = false; }
     if (node.dataset.color) next.color = node.dataset.color;
     if (node.dataset.font) next.font = node.dataset.font;
     if (node.dataset.size && Number.isFinite(Number(node.dataset.size))) next.size = Number(node.dataset.size);
@@ -251,7 +254,16 @@ export class TextEditor {
     if (!sel || !sel.rangeCount || !this.node.contains(sel.anchorNode)) return false;
     if (cmd === 'subscript' && document.queryCommandState('superscript')) document.execCommand('superscript');
     if (cmd === 'superscript' && document.queryCommandState('subscript')) document.execCommand('subscript');
-    return document.execCommand(cmd);
+    if (cmd !== 'removeFormat') return document.execCommand(cmd);
+    document.execCommand('removeFormat');
+    const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (!range || range.collapsed) return true;
+    const span = document.createElement('span');
+    span.dataset.normal = '1';
+    span.appendChild(range.extractContents());
+    range.insertNode(span);
+    sel.selectAllChildren(span);
+    return true;
   }
 
   destroy(): void {
