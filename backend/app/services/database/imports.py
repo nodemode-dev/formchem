@@ -246,3 +246,238 @@ def preview(db: store.Database, path: str, fmt: str | None = None) -> dict:
     with store.reading(db):
         mapping = default_mapping(db.conn, cols)
     return {"format": kind, "count": total, "columns": cols, "mapping": mapping, "path": str(p), **extra}
+
+
+def _check_mapping(conn, mapping: object, columns: list[dict]) -> dict[str, str]:
+    if mapping is None:
+        return default_mapping(conn, columns)
+    if not isinstance(mapping, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in mapping.items()):
+        raise DatabaseError("mapping must be an object of column to field name, \"\" to skip, or \"+label\" for a new field.", 422)
+    by_name = {f["name"]: f for f in fieldsmod.all_fields(conn)}
+    for col, target in mapping.items():
+        if not target or target.startswith("+"):
+            if target.startswith("+") and not target[1:].strip():
+                raise DatabaseError(f"The new field for {col} needs a label after the +.", 422)
+            continue
+        f = by_name.get(target)
+        if f is None:
+            raise DatabaseError(f"{col} is mapped to {target}, but this database has no such field.", 422)
+        if f["type"] == "computed":
+            raise DatabaseError(f"{col} is mapped to {f['label']}, which is computed from the structure.", 422)
+    return dict(mapping)
+
+
+def _targets(conn, mapping: dict[str, str], types: dict[str, str], create: bool) -> tuple[dict[str, dict], list[str]]:
+    by_name = {f["name"]: f for f in fieldsmod.all_fields(conn)}
+    taken = set(by_name)
+    out: dict[str, dict] = {}
+    made: list[str] = []
+    for col, target in mapping.items():
+        if not target:
+            continue
+        if target.startswith("+"):
+            label = target[1:].strip()
+            ftype = types.get(col, "text")
+            if create:
+                f = fieldsmod.create(conn, {"label": label, "type": ftype})
+                made.append(f["name"])
+            else:
+                f = {"id": None, "name": fieldsmod.slug(label, taken), "label": label, "type": ftype, "choices": None}
+            taken.add(f["name"])
+            by_name[f["name"]] = f
+            out[col] = f
+        else:
+            out[col] = by_name[target]
+    return out, made
+
+
+def _dup_key(reg: dict, rules: dict) -> str:
+    key = reg["parent_key"] if rules.get("salts") == "strip" else reg["inchikey"]
+    return key.split("-")[0] if key and rules.get("stereo") == "ignore" else key
+
+
+def _by_field(conn, f: dict, num, txt) -> int | None:
+    if f.get("id") is None:
+        return None
+    if txt is not None:
+        row = conn.execute("SELECT compound FROM field_values WHERE field = ? AND txt = ? LIMIT 1", (f["id"], txt)).fetchone()
+    else:
+        row = conn.execute("SELECT compound FROM field_values WHERE field = ? AND num = ? LIMIT 1", (f["id"], num)).fetchone()
+    return row[0] if row else None
+
+
+@dataclass
+class _Plan:
+    db: store.Database
+    mode: str
+    key: str | None
+    on_dup: str
+    rules: dict
+    seen: set = field(default_factory=set)
+
+
+def _decide(conn, plan: _Plan, reg: dict, values: list) -> tuple[str, int | None]:
+    if plan.mode == "merge":
+        if plan.key == "structure":
+            ids = records.duplicate_ids(conn, reg, plan.rules)
+            mark = ("s", _dup_key(reg, plan.rules))
+            return ("update", ids[0]) if ids else ("update", None) if mark in plan.seen else ("add", None)
+        keyed = next(((f, n, t) for f, n, t in values if f["name"] == plan.key), None)
+        if keyed is None:
+            return "add", None
+        found = _by_field(conn, *keyed)
+        mark = ("f", keyed[1], keyed[2])
+        return ("update", found) if found else ("update", None) if mark in plan.seen else ("add", None)
+    if plan.on_dup in ("batch", "existing"):
+        ids = records.duplicate_ids(conn, reg, plan.rules)
+        if ids or ("s", _dup_key(reg, plan.rules)) in plan.seen:
+            return ("skip", None) if plan.on_dup == "existing" else ("batch", ids[0] if ids else None)
+    return "add", None
+
+
+def _remember(plan: _Plan, reg: dict, values: list) -> None:
+    plan.seen.add(("s", _dup_key(reg, plan.rules)))
+    if plan.mode == "merge" and plan.key != "structure":
+        keyed = next(((f, n, t) for f, n, t in values if f["name"] == plan.key), None)
+        if keyed is not None:
+            plan.seen.add(("f", keyed[1], keyed[2]))
+
+
+def _flush(job: jobs.Job, plan: _Plan, pending: list) -> None:
+    if not pending:
+        return
+    if job.dry_run:
+        with store.reading(plan.db):
+            for _number, reg, values in pending:
+                action, _ = _decide(plan.db.conn, plan, reg, values)
+                if action in ("add", "batch"):
+                    job.added += 1
+                elif action == "update":
+                    job.updated += 1
+                else:
+                    job.skipped += 1
+                _remember(plan, reg, values)
+        return
+    now = time.time()
+    with store.writing(plan.db) as conn:
+        for number, reg, values in pending:
+            conn.execute("SAVEPOINT record")
+            try:
+                action, target = _decide(conn, plan, reg, values)
+                if action == "update" and target is not None:
+                    records.write_values(conn, target, values)
+                    conn.execute("UPDATE compounds SET modified = ? WHERE id = ?", (now, target))
+                    job.updated += 1
+                elif action == "skip":
+                    job.skipped += 1
+                else:
+                    records.insert(plan.db, conn, reg, values, target if action == "batch" else None, now)
+                    job.added += 1
+                conn.execute("RELEASE record")
+            except Exception as exc:
+                conn.execute("ROLLBACK TO record")
+                conn.execute("RELEASE record")
+                job.fail(number, f"not stored: {exc}")
+    store.notify(plan.db, "records")
+
+
+def _values_of(job: jobs.Job, it: Item, targets: dict[str, dict]) -> list:
+    out = []
+    for col, f in targets.items():
+        raw = it.data.get(col) if col in it.data else (it.name if col == NAME_COLUMN else None)
+        if raw is None or not str(raw).strip():
+            continue
+        try:
+            num, txt = fieldsmod.coerce(f, raw, text=True)
+        except DatabaseError as exc:
+            job.note(it.number, f"stored without this value: {exc}")
+            continue
+        if num is not None or txt is not None:
+            out.append((f, num, txt))
+    return out
+
+
+def _work(job: jobs.Job, db: store.Database, p: Path, kind: str, mapping: dict, types: dict, plan: _Plan, actor: str) -> None:
+    who = "import" if actor == "person" else actor
+    if job.dry_run:
+        with store.reading(db):
+            targets, made = _targets(db.conn, mapping, types, create=False)
+    else:
+        with store.writing(db) as conn:
+            targets, made = _targets(conn, mapping, types, create=True)
+            if made:
+                fieldsmod.rebuild_view(conn)
+                from app.services.database import forms
+                forms.refresh(conn, db.meta("title") or "")
+        if made:
+            store.notify(db, "fields")
+            store.notify(db, "forms")
+    job.detail["created_fields"] = made
+    job.total = _count(p, kind)
+    pending: list = []
+    for it in items(p, kind):
+        if job.cancelled:
+            break
+        job.read += 1
+        if it.structure is None:
+            job.fail(it.number, it.error or "could not be read")
+            continue
+        try:
+            reg = records.register(it.structure)
+        except DatabaseError as exc:
+            job.fail(it.number, str(exc))
+            continue
+        pending.append((it.number, reg, _values_of(job, it, targets)))
+        if len(pending) >= BATCH:
+            _flush(job, plan, pending)
+            pending = []
+    if not job.cancelled:
+        _flush(job, plan, pending)
+    if not job.dry_run:
+        with store.writing(db):
+            store.audit(db, who, "import", None, {"file": str(p), "format": kind, "mode": plan.mode, "read": job.read, "added": job.added,
+                                                  "updated": job.updated, "failed": job.failed, "cancelled": job.cancelled})
+        store.notify(db, "info")
+        info.remember(db, opened=False)
+
+
+def start(db: store.Database, path: str, fmt: str | None = None, mode: str = "new", key: str | None = None, mapping: dict | None = None,
+          dry_run: bool = False, actor: str = "person") -> dict:
+    if not dry_run:
+        db.writable()
+    if mode not in MODES:
+        raise DatabaseError(f"mode must be one of {', '.join(MODES)}.", 422)
+    p = _path(path)
+    kind = format_of(p, fmt)
+    try:
+        cols, _extra = _columns(p, kind)
+    except (ValueError, OSError) as exc:
+        raise DatabaseError(f"{p.name} could not be read: {exc}", 422)
+    with store.reading(db):
+        checked = _check_mapping(db.conn, mapping, cols)
+        names = {f["name"] for f in fieldsmod.all_fields(db.conn)}
+    if mode == "merge":
+        key = key or "structure"
+        new_names = {fieldsmod.slug(t[1:].strip(), names) for t in checked.values() if t.startswith("+")}
+        mapped = {t for t in checked.values() if t and not t.startswith("+")} | new_names
+        if key != "structure" and key not in mapped:
+            raise DatabaseError(f"Merge on {key} needs a column mapped to that field.", 422)
+    rules = db.rules()
+    on_dup = "new" if rules["on_duplicate"] == "ask" else rules["on_duplicate"]
+    plan = _Plan(db, mode, key if mode == "merge" else None, on_dup, rules)
+    types = {c["name"]: c["type"] for c in cols}
+    job = jobs.start("import", db.handle, lambda j: _work(j, db, p, kind, checked, types, plan, actor), dry_run,
+                     {"format": kind, "mode": mode, "key": plan.key, "path": str(p)})
+    return job.as_dict()
+
+
+def job(job_id: str) -> dict:
+    return jobs.get(job_id).as_dict()
+
+
+def cancel(job_id: str) -> dict:
+    return jobs.cancel(job_id).as_dict()
+
+
+def wait(job_id: str, timeout: float | None = None) -> dict:
+    return jobs.wait(job_id, timeout).as_dict()
