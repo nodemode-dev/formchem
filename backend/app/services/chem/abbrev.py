@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -158,7 +159,11 @@ def _attachment_ok(smiles: str) -> bool:
     if mol is None:
         return False
     stars = [a for a in mol.GetAtoms() if a.GetAtomicNum() == 0]
-    return len(stars) == 1 and stars[0].GetDegree() == 1 and mol.GetNumAtoms() > 1
+    if not stars or len(stars) > 4 or mol.GetNumAtoms() <= len(stars) or any(s.GetDegree() != 1 for s in stars):
+        return False
+    if len(stars) == 1:
+        return True
+    return sorted(s.GetAtomMapNum() for s in stars) == list(range(1, len(stars) + 1))
 
 
 def _read_user(path: Path) -> tuple[dict, list[str]]:
@@ -176,7 +181,7 @@ def _read_user(path: Path) -> tuple[dict, list[str]]:
             errors.append(f"entry {row!r:.60} needs a label and a smiles")
             continue
         if not _attachment_ok(smiles):
-            errors.append(f"{label}: the smiles needs exactly one * as its attachment point")
+            errors.append(f"{label}: the smiles needs one * as its attachment point, or [*:1], [*:2] and so on for ordered points")
             continue
         rev = row.get("reversed")
         out[label.strip()] = {"smiles": smiles, "reversed": rev if isinstance(rev, str) and rev else label.strip(),
@@ -204,6 +209,69 @@ def user_entries() -> dict:
 def user_errors() -> list[str]:
     user_entries()
     return list(_user["errors"])
+
+
+LABEL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9()*+-]{0,15}$")
+USER_CATEGORIES = ("user", "alkyl", "aryl", "protecting group", "silyl", "sulfonyl", "functional", "amino acid residue", "nucleobase", "ligand")
+
+
+def _user_rows(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    entries, errors = _read_user(path)
+    if errors and not entries:
+        raise ValueError(f"{USER_FILE} has errors ({errors[0]}); fix or move it before saving new abbreviations")
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    rows = raw.get("abbreviations", raw) if isinstance(raw, dict) else raw
+    if isinstance(rows, dict):
+        rows = [{"label": k, **v} if isinstance(v, dict) else {"label": k, "smiles": v} for k, v in rows.items()]
+    return [r for r in rows if isinstance(r, dict)]
+
+
+def _write_user(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"abbreviations": rows}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    _user["key"] = None
+    _tokens["key"] = None
+
+
+def save_user(label: str, smiles: str, reversed_text: str | None = None, cat: str | None = None, prefer: bool = False, replace: bool = False) -> dict:
+    label = (label or "").strip()
+    if not LABEL_RE.match(label):
+        raise ValueError("the label must start with a letter and be at most 16 letters, digits, ( ) * + or -")
+    if not isinstance(smiles, str) or not _attachment_ok(smiles):
+        raise ValueError("the structure needs one attachment bond (*), or [*:1], [*:2] for ordered points")
+    if label in ELEMENTS and not prefer:
+        raise ValueError(f"{label} is also an element symbol; tick 'prefer the abbreviation' to use it as an abbreviation")
+    path = user_path()
+    if path is None:
+        raise ValueError("there is no data folder to keep the user library in")
+    rows = _user_rows(path)
+    exists = any(r.get("label") == label for r in rows)
+    if exists and not replace:
+        raise ValueError(f"{label} is already in your library; choose replace to overwrite it")
+    rev = (reversed_text or "").strip() or label
+    row = {"label": label, "smiles": canonical(smiles) or smiles, "reversed": rev, "category": cat if cat in USER_CATEGORIES else "user"}
+    if prefer:
+        row["prefer"] = "abbreviation"
+    rows = [r for r in rows if r.get("label") != label] + [row]
+    _write_user(path, rows)
+    return {"label": label, "smiles": row["smiles"], "reversed": rev, "category": row["category"], "source": "user",
+            "replaced": exists, "shadows_builtin": label in ABBREVIATIONS, "path": str(path)}
+
+
+def remove_user(label: str) -> bool:
+    path = user_path()
+    if path is None or not path.exists():
+        return False
+    rows = _user_rows(path)
+    kept = [r for r in rows if r.get("label") != label]
+    if len(kept) == len(rows):
+        return False
+    _write_user(path, kept)
+    return True
 
 
 def entry(label: str) -> tuple[str, str] | None:
@@ -279,6 +347,43 @@ def resolve(label: str | None, element: str, neighbour_elements: list[str]) -> s
     elif element != "*" and element_like(label, element):
         return None
     return found[0]
+
+
+METHOD = f"FormChem abbreviation library ({len(ABBREVIATIONS)} built-in entries) and {condensed.METHOD}"
+
+
+def group_formula(mol: Chem.Mol) -> str:
+    counts: dict[str, int] = {}
+    for a in mol.GetAtoms():
+        if a.GetAtomicNum() == 0:
+            continue
+        counts[a.GetSymbol()] = counts.get(a.GetSymbol(), 0) + 1
+        if a.GetTotalNumHs():
+            counts["H"] = counts.get("H", 0) + a.GetTotalNumHs()
+    order = (["C", "H"] if "C" in counts else []) + sorted(k for k in counts if k not in (("C", "H") if "C" in counts else ()))
+    charge = Chem.GetFormalCharge(mol)
+    sign = "" if not charge else (f"{abs(charge) if abs(charge) > 1 else ''}{'+' if charge > 0 else '-'}")
+    return "".join(f"{k}{counts[k] if counts[k] > 1 else ''}" for k in order) + sign
+
+
+def preview(label: str, smiles: str = "", bonds: int = 1) -> dict | None:
+    from app.services.chem import convert
+    kind = "smiles"
+    if not smiles and label:
+        found = entry(label)
+        if found:
+            smiles, kind = found[0], "library"
+        else:
+            smiles = condensed_smiles(label, "*", bonds) or ""
+            kind = "condensed"
+    mol = Chem.MolFromSmiles(smiles) if smiles else None
+    if mol is None:
+        return None
+    frag = convert.from_mol(Chem.Mol(mol))
+    points = sorted((a.GetAtomMapNum() or 1, a.GetIdx()) for a in mol.GetAtoms() if a.GetAtomicNum() == 0)
+    return {"label": label, "smiles": Chem.MolToSmiles(mol), "kind": kind, "formula": group_formula(mol), "attachments": len(points),
+            "reversed": reversed_label(label) if kind == "library" else label, "category": category(label) if kind == "library" else kind,
+            "fragment": frag, "method": METHOD}
 
 
 def caps(label: str | None) -> tuple[str, ...]:
