@@ -122,6 +122,8 @@ def create(conn: sqlite3.Connection, spec: dict) -> dict:
     label = spec.get("label") if isinstance(spec.get("label"), str) else ""
     name = spec.get("name") if isinstance(spec.get("name"), str) else ""
     taken = {r[0] for r in conn.execute("SELECT name FROM fields")}
+    if not name and not label.strip() and spec.get("type") == "computed" and spec.get("computed") in computed.DESCRIPTORS:
+        label = computed.label(spec["computed"])
     if not name:
         if not label.strip():
             raise DatabaseError("A new field needs a label or a name.", 422)
