@@ -171,7 +171,7 @@ def find(program: str, fresh: bool = False) -> Found:
         raise KeyError(program)
     with _lock:
         hit = _cache.get(program)
-        if hit and not fresh and time.monotonic() - hit[0] < LIFE:
+        if hit and not fresh and hit[1].state == "runs" and time.monotonic() - hit[0] < LIFE:
             return hit[1]
     found = _locate(program)
     with _lock:
