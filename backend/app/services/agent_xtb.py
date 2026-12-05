@@ -37,7 +37,7 @@ TOOLS = [
            "ewin": {"type": "number", "description": "Energy window in kcal/mol (default 6)"}, "keep": {"type": "integer", "description": "Most conformers kept, 1 to 200 (default 20)"},
            "threads": _THREADS, "limit": _LIMIT}),
 ]
-NAMES = {t["name"] for t in TOOLS}
+NAMES = frozenset(t["name"] for t in TOOLS)
 KEYS = ("method", "charge", "uhf", "solvent", "scope", "level", "conformer", "threads", "limit", "ewin", "keep", "single_point")
 
 
@@ -95,3 +95,20 @@ async def crest(doc_id: str, payload: dict) -> dict:
         lines.append(f"- {c['id']}: +{rel:.2f} kcal/mol" + (f", population {100 * pop:.1f}%" if isinstance(pop, (int, float)) else "") + f", {_energy(c)}"
                      if isinstance(rel, (int, float)) else f"- {c['id']}: {_energy(c)}")
     return {"text": "\n".join(lines), "data": job}
+
+
+def mutating(name: str, args: dict) -> bool:
+    return name in NAMES
+
+
+async def call(name: str, args: dict, agent_name: str) -> dict:
+    from app.routers import mcp
+
+    args = args if isinstance(args, dict) else {}
+    run = {"xtb_optimise": optimise, "crest_conformers": crest}.get(name)
+    if run is None:
+        return mcp._fail(f"Unknown tool {name}.")
+    doc_id, _ = await mcp._doc_id(args)
+    _, doc = mcp._drawing({"doc": doc_id})
+    out = await mcp._three_d(mcp.Agent("", agent_name), run, doc_id, body(args, mcp._fragment_of(doc, args)))
+    return mcp._ok(out["text"], out["data"])

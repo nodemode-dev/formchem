@@ -38,7 +38,12 @@ TOOLS = [
           "(format formai-structure): id, rev, name, SMILES, InChIKey, the SVG picture with the FormChem drawing inside, the molfile and the size in points.",
           {"id": {"type": "string", "description": "Library item id (s and 10 letters or digits)"}}, ["id"], read=True),
 ]
-NAMES = {t["name"] for t in TOOLS}
+NAMES = frozenset(t["name"] for t in TOOLS)
+MUTATING = frozenset({"library_add"})
+
+
+def mutating(name: str, args: dict) -> bool:
+    return name in MUTATING
 
 
 def _page_doc(doc: dict, ids: list[str] | None) -> dict:

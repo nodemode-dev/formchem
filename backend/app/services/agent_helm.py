@@ -21,6 +21,12 @@ TOOL = {
     "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
 }
 LABEL = "Draw from HELM"
+TOOLS = [TOOL]
+NAMES = frozenset({TOOL["name"]})
+
+
+def mutating(name: str, args: dict) -> bool:
+    return name in NAMES
 
 
 class HelmToolError(ValueError):
@@ -53,6 +59,13 @@ def summary(found: dict) -> str:
     return (f"Read {chains}" + (f" with {found['connections']} connection{'' if found['connections'] == 1 else 's'}" if found["connections"] else "")
             + f" by {m['reader']} with {m['monomers']}: {found['formula']}, average mass {found['average_mass']:.2f}, monoisotopic mass {found['exact_mass']:.4f} "
             + f"({m['mass']}), InChIKey {found['inchikey'] or 'none'}. " + "".join(f"Note: {w['text']} " for w in found["warnings"][:4]))
+
+
+async def call(name: str, args: dict, agent_name: str) -> dict:
+    from app.routers import mcp
+    if name not in NAMES:
+        return {"content": [{"type": "text", "text": f"Unknown tool {name}."}], "isError": True}
+    return await t_draw_from_helm(mcp.Agent("", agent_name), args if isinstance(args, dict) else {})
 
 
 async def t_draw_from_helm(a, args: dict) -> dict:
