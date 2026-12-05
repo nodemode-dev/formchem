@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { contextMenuOpen } from '../ui/context-menu';
 import { el, isMac, overlayRoot, q, setClass, setHidden, setText } from '../ui/dom';
 import { menuBarOpen, modalOpen } from '../ui/menu';
+import { furnitureOf, FURNITURE_FAMILY, FURNITURE_SIZE } from '../ui/page-furniture';
 import { openCanvasMenu } from './context';
 import { onGridChange, resolveGrid } from './grid';
 import { GridLayer } from './grid-layer';
@@ -147,6 +148,8 @@ const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, N
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+const FURNITURE_CSS = 'style="position:absolute;left:0;right:0;text-align:center;line-height:1;white-space:pre;overflow:hidden;pointer-events:none;transform:translateY(-50%)"';
+
 const ARROW_DIRS: Record<string, number> = { ArrowRight: 0, ArrowUp: 90, ArrowLeft: 180, ArrowDown: 270 };
 
 const angleOf = (from: { x: number; y: number }, to: { x: number; y: number }): number =>
@@ -160,6 +163,9 @@ export class CanvasView {
   readonly renderer: Renderer;
   readonly editor: TextEditor;
   private readonly paper: HTMLElement;
+  private readonly headerEl: HTMLElement;
+  private readonly footerEl: HTMLElement;
+  private furnished = '';
   private readonly grid: GridLayer;
   private readonly overlay: SVGSVGElement;
   private readonly bandPath: SVGPathElement;
@@ -211,6 +217,9 @@ export class CanvasView {
     this.root = el(`<div class="fc-canvas" tabindex="0" role="application" aria-roledescription="${t('drawing canvas')}" aria-label="${t('Drawing')}"><div class="fc-canvas-paper" aria-hidden="true"></div></div>`);
     this.paper = q(this.root, '.fc-canvas-paper');
     this.grid = new GridLayer(this.paper);
+    this.headerEl = el(`<div class="fc-page-header" ${FURNITURE_CSS} hidden></div>`);
+    this.footerEl = el(`<div class="fc-page-footer" ${FURNITURE_CSS} hidden></div>`);
+    this.paper.append(this.headerEl, this.footerEl);
     this.svg =document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('class', 'fc-canvas-svg');
     this.svg.setAttribute('aria-hidden', 'true');
@@ -319,7 +328,8 @@ export class CanvasView {
   }
 
   private onDoc(e: DocEvent): void {
-    if (e.type === 'saved' || e.type === 'dirty' || e.type === 'rejected') return;
+    if (e.type === 'saved') { this.viewDirty = true; this.invalidate(); return; }
+    if (e.type === 'dirty' || e.type === 'rejected') return;
     if (e.type === 'tx' || e.type === 'reset') {
       const doc = this.doc;
       if (!this.pageId || !doc.pages.some((p) => p.id === this.pageId)) {
@@ -362,14 +372,31 @@ export class CanvasView {
     if (!p) return { x: 0, y: 0, w: 612, h: 792 };
     if (p.size !== 'auto') return { x: 0, y: 0, w: p.size.w, h: p.size.h };
     const margin = p.margins ?? 36;
-    let x1 = 0, y1 = 0;
+    let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     for (const id of p.order) {
       const b = objectBounds(this.doc, id);
       if (!b) continue;
+      x0 = Math.min(x0, b.x - margin);
+      y0 = Math.min(y0, b.y - margin);
       x1 = Math.max(x1, b.x + b.w);
       y1 = Math.max(y1, b.y + b.h);
     }
-    return { x: 0, y: 0, w: Math.max(x1 + margin, 4 * margin), h: Math.max(y1 + margin, 4 * margin) };
+    return { x: x0, y: y0, w: Math.max(x1 + margin, 4 * margin) - x0, h: Math.max(y1 + margin, 4 * margin) - y0 };
+  }
+
+  pageIndex(): number {
+    const p = this.page();
+    return p ? this.doc.pages.indexOf(p) : -1;
+  }
+
+  pageCount(): number { return this.doc_ ? this.doc.pages.length : 0; }
+
+  stepPage(delta: number): boolean {
+    const pages = this.doc.pages, at = this.pageIndex();
+    const next = pages[at + delta];
+    if (!this.doc_ || at < 0 || !next) return false;
+    this.setPage(next.id);
+    return true;
   }
 
   style(): Style { return styleFor(this.doc); }
@@ -724,6 +751,7 @@ export class CanvasView {
     const bg = page?.background ?? this.style().background;
     const x = Math.round(this.vp.x + b.x * z), y = Math.round(this.vp.y + b.y * z);
     const w = Math.round(b.w * z), h = Math.round(b.h * z);
+    this.placeFurniture(page, z);
     const key = `${x},${y},${w},${h},${bg},${this.doc_ ? 1 : 0}`;
     if (key === this.placed) return;
     this.placed = key;
@@ -732,6 +760,28 @@ export class CanvasView {
     this.paper.style.height = `${h}px`;
     this.paper.style.backgroundColor = bg;
     this.paper.hidden = !this.doc_;
+  }
+
+  private placeFurniture(page: Page | null, z: number): void {
+    const f = page && this.doc_ ? furnitureOf(this.doc, page, this.doc_.path) : { header: '', footer: '' };
+    const b = this.pageBox();
+    const m = page?.margins ?? 36;
+    const off = Math.max(FURNITURE_SIZE, m / 2);
+    const colour = this.style().foreground;
+    const key = `${f.header}\n${f.footer}\n${z}\n${b.h}\n${off}\n${colour}`;
+    if (key === this.furnished) return;
+    this.furnished = key;
+    const put = (node: HTMLElement, text: string, top: number): void => {
+      setText(node, text);
+      setHidden(node, !text);
+      node.style.top = `${Math.round(top * z)}px`;
+      node.style.fontSize = `${(FURNITURE_SIZE * z).toFixed(2)}px`;
+      node.style.fontFamily = `'${FURNITURE_FAMILY}', Arimo, Arial, sans-serif`;
+      node.style.color = colour;
+      node.style.padding = `0 ${Math.round(m * z)}px`;
+    };
+    put(this.headerEl, f.header, off);
+    put(this.footerEl, f.footer, b.h - off);
   }
 
   private placeGrid(): void {
