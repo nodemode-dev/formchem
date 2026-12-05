@@ -53,10 +53,44 @@
     "linux": {
       "deb": {
         "section": "science",
-        "desktopTemplate": "linux/formchem.desktop"
+        "desktopTemplate": "linux/formchem.desktop",
+        "files": {
+          "/usr/share/mime/packages/ai.nodemode.formchem.xml": "linux/ai.nodemode.formchem.xml",
+          "/usr/share/icons/hicolor/16x16/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-16.png",
+          "/usr/share/icons/hicolor/32x32/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-32.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-48.png",
+          "/usr/share/icons/hicolor/64x64/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-64.png",
+          "/usr/share/icons/hicolor/128x128/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-128.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-256.png",
+          "/usr/share/icons/hicolor/512x512/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-512.png",
+          "/usr/share/icons/hicolor/16x16/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-16.png",
+          "/usr/share/icons/hicolor/32x32/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-32.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-48.png",
+          "/usr/share/icons/hicolor/64x64/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-64.png",
+          "/usr/share/icons/hicolor/128x128/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-128.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-256.png",
+          "/usr/share/icons/hicolor/512x512/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-512.png"
+        }
       },
       "rpm": {
-        "desktopTemplate": "linux/formchem.desktop"
+        "desktopTemplate": "linux/formchem.desktop",
+        "files": {
+          "/usr/share/mime/packages/ai.nodemode.formchem.xml": "linux/ai.nodemode.formchem.xml",
+          "/usr/share/icons/hicolor/16x16/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-16.png",
+          "/usr/share/icons/hicolor/32x32/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-32.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-48.png",
+          "/usr/share/icons/hicolor/64x64/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-64.png",
+          "/usr/share/icons/hicolor/128x128/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-128.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-256.png",
+          "/usr/share/icons/hicolor/512x512/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-512.png",
+          "/usr/share/icons/hicolor/16x16/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-16.png",
+          "/usr/share/icons/hicolor/32x32/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-32.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-48.png",
+          "/usr/share/icons/hicolor/64x64/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-64.png",
+          "/usr/share/icons/hicolor/128x128/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-128.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-256.png",
+          "/usr/share/icons/hicolor/512x512/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-512.png"
+        }
       },
       "appimage": {
         "bundleMediaFramework": false
