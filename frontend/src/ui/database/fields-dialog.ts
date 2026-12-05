@@ -91,6 +91,7 @@ class Fields extends Dialog {
     });
     this.key.addEventListener('input', () => { this.keyTouched = true; this.patchEditor(); });
     this.type.addEventListener('change', () => { this.draft.type = this.type.value as FieldType; this.patchEditor(); });
+    this.computed.addEventListener('change', () => this.patchEditor());
     for (const n of [this.label, this.key, this.unit, this.digits]) n.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); this.save.click(); } });
     this.list.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
