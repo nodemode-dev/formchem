@@ -26,7 +26,10 @@ const FALLBACK_LOGICAL: (f64, f64) = (1323.0, 860.0);
 const MIN_LOGICAL: (f64, f64) = (980.0, 640.0);
 const SCREEN_FRACTION: f64 = 0.9;
 const CASCADE_LOGICAL: f64 = 28.0;
-const OPENABLE: [&str; 7] = ["fchem", "mol", "sdf", "rxn", "cdxml", "cdx", "smi"];
+const OPENABLE: [&str; 30] = [
+    "fchem", "fcdb", "mol", "mdl", "sdf", "sd", "rxn", "rdf", "rd", "smi", "smiles", "cxsmi", "cxsmiles", "sma", "smarts", "inchi", "cml",
+    "cdxml", "cdx", "pdb", "ent", "cif", "mmcif", "jdx", "dx", "jcamp", "svg", "png", "pdf", "eps",
+];
 static NEXT_WINDOW: AtomicUsize = AtomicUsize::new(1);
 
 type EngineStep = Result<CommandEvent, Option<engine_start::Wait>>;
