@@ -25,6 +25,39 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 - The "goes further" lists (spec A 17, spec B 19) are v2, unless an item restates something spec C section 10 or section 9 P0 puts in v1 (agent tools, batch and headless use, the documented open format, local-first privacy, keyboard and screen reader drawing, determinism), which is v1, or a v3 item (real-time collaboration), which is v3.
 - Spec C rows take the slice section 10 gives them, section 9 takes its P0, P1 and P2 marks (v1, v2, v3), and a requirement section 10 does not list takes the slice of its area (C-DB-15 is v1 with the database; C-3D-83, "very large structure streaming", is v3). Where section 10 slices inside one requirement (C-3D-34 "PNG and glTF only", C-3D-62 "1D scan only", C-3D-81 "cartoon and ligand focus", C-DB-09 "table and gallery"), the acceptance criteria for the deferred part carry the later slice.
 
+## Summary
+
+684 rows: 263 from spec A, 182 from spec B and 239 from spec C. Of the 560 v1 rows, 286 are Full (51 percent), 192 Partial, 75 None and 7 Decision, so phase 14 starts from 267 v1 rows that are not yet Full or a written decision. The v1 gaps at the end of this file put them in the order a chemist would miss them.
+
+| Spec | Slice | Full | Partial | None | Decision | Rows |
+| --- | --- | --- | --- | --- | --- | --- |
+| A canvas | v1 | 126 | 87 | 36 | 3 | 252 |
+| A canvas | v2 | 0 | 5 | 5 | 0 | 10 |
+| A canvas | v3 | 0 | 0 | 1 | 0 | 1 |
+| B engine | v1 | 99 | 55 | 14 | 3 | 171 |
+| B engine | v2 | 1 | 6 | 3 | 1 | 11 |
+| B engine | v3 | 0 | 0 | 0 | 0 | 0 |
+| C suite | v1 | 61 | 50 | 25 | 1 | 137 |
+| C suite | v2 | 21 | 20 | 42 | 0 | 83 |
+| C suite | v3 | 0 | 1 | 18 | 0 | 19 |
+
+| Totals | Full | Partial | None | Decision | Rows |
+| --- | --- | --- | --- | --- | --- |
+| Spec A | 126 | 92 | 42 | 3 | 263 |
+| Spec B | 100 | 61 | 17 | 4 | 182 |
+| Spec C | 82 | 71 | 85 | 1 | 239 |
+| v1 | 286 | 192 | 75 | 7 | 560 |
+| v2 | 22 | 31 | 50 | 1 | 104 |
+| v3 | 0 | 1 | 19 | 0 | 20 |
+| All | 308 | 224 | 144 | 8 | 684 |
+
+What the numbers say:
+
+- The chemistry engine (spec B) is the most complete: identifiers, stereo, analysis, names, NMR, reactions, checks and the common file formats are Full and most of them were checked. Its v1 gaps are breadth: condensed formula labels, link nodes, variable attachment, polymer chemistry, atropisomers, the CIP hard set and the reference suite's own formats.
+- The canvas (spec A) draws, labels and exports well, but many editing gestures and commands that chemists use daily are missing: applying a style to a drawing, conditions that move with their arrow, Space Reaction, joining fragments, the atom and bond properties panels, ring and template fusion gestures, and multi-page documents.
+- Spec C's v1 database, batch and agent rows are mostly Full; its v1 gaps sit in 3D (energy terms, constraints, surface areas, bond rotation, CIF packing), the reference tools (periodic table window, constants) and the structure sheet. Most v2 and v3 rows are None, as the plan intends.
+- The eight Decision rows are: the free arrow angle with Shift to snap (A-6.2.3), Scale Labels and Text on by default (A-10.4.2), no Windows OLE server (A-13.3.1), the molfile chiral flag 0 read as absolute (B-5.5.2), NMR increments while plan question Q8 is open (B-12.1.2), no self-written tests by the owner's rule (B-18.3, B-19.11), and the one-time consent click for an outside agent (C-9.1-AC1).
+
 ## Spec A: the drawing and document canvas
 
 ### A2 Document model
@@ -440,7 +473,7 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | B-5.2 | Wavy and crossed bonds mean unknown; optional "?" | v1 | Full | `stereo_unknown`, `unknown_ez` (0.6.0) | |
 | B-5.3 | CIP with the 2013 rules and the 2018 refinements, validated on the hard set | v1 | Partial | RDKit's new CIP labeller (`perceive._cip`, 0.6.0); 14 cases pass including r and s and a CHD centre (integ6) | the published hard validation set was never run |
 | B-5.4 | Labels (R), (S), (E), (Z), enhanced labels, chiral flag text, live | v1 | Full | View > Show Stereochemistry, Show Enhanced Stereo Groups, chiral flag under the structure (`fe/canvas/render/marks-stereo.ts`, 0.6.0) | |
-| B-5.5.1 | ABS, AND n, OR n groups in V3000, CXSMILES and native | v1 | Full | Structure > Enhanced Stereo (0.6.0); checked: OR1 gives `|o1:1|` and a `STEREL1` collection | |
+| B-5.5.1 | ABS, AND n, OR n groups in V3000, CXSMILES and native | v1 | Full | Structure > Enhanced Stereo (0.6.0); checked: OR1 gives the CXSMILES extension `o1:1` and a `STEREL1` collection | |
 | B-5.5.2 | Ungrouped centres: ABS with the chiral flag, else one AND group with a warning | v1 | Decision | a molfile chiral flag of 0 reads absolute (0.6.0) | BUILD_NOTES 0.6.0: the spec's rule would make most imported enantiomers racemic |
 | B-5.5.3 | Non-default InChI option honouring enhanced stereo | v1 | None | | standard InChI only |
 | B-5.6 | Atropisomers: marking, M and P, export mapping | v1 | None | | not perceived (0.10.0 known issue) |
@@ -448,7 +481,7 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | B-AC5.1 | L-alanine (S), its mirror image (R) | v1 | Full | checked | |
 | B-AC5.2 | A CH2D centre gets R or S by Rule 2 and loses it without D | v1 | Full | checked: `[2H]C[C@@H](C)O` is R; propan-2-ol has none | |
 | B-AC5.3 | Passes the hard CIP set (blocker under 98 percent) | v1 | Partial | 14 hand-picked cases pass (integ6) | the hard set itself was not run |
-| B-AC5.4 | ABS to OR1 changes the V3000 collection, the label and CXSMILES | v1 | Full | checked: `|a:1|` becomes `|o1:1|` and V3000 writes `MDLV30/STEREL1` | |
+| B-AC5.4 | ABS to OR1 changes the V3000 collection, the label and CXSMILES | v1 | Full | checked: the CXSMILES extension `a:1` becomes `o1:1` and V3000 writes `MDLV30/STEREL1` | |
 | B-AC5.5 | A wedge on a non-stereogenic carbon gives "misplaced wedge" | v1 | Full | `misplaced_wedge` (turn 2 chem notes) | |
 | B-AC5.6 | (E) and (Z)-2-butene labelled; crossed gives no label and "unknown" | v1 | Full | checked E and Z; `either` gives `unknown_ez` (turn 2 chem notes) | |
 
