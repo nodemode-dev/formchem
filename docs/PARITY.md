@@ -648,3 +648,122 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 | B-19.12 | Reaction intelligence: mapping confidence, class labels, co-product assistant | v2 | Partial | co-product suggestions in Check Balance (0.5.0) | no confidence or reaction class |
 | B-19.13 | Image to structure plug-in | v2 | None | | not built |
 | B-19.14 | Screen-reader descriptions from the graph | v1 | Partial | Describe Structure: formula, name, ring systems, functional groups, stereo (`be/services/describe.py`, 0.12.0) | no positions ("acid at position 1") in the description |
+
+## Spec C: the suite beyond the 2D canvas
+
+### C1 Product level
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| C-PROD-01 | One free edition, nothing gated by tier, account or network | v1 | Full | no licence, account or tier code anywhere in the engine or window | |
+| C-PROD-01-AC1 | Offline install opens, edits, saves, minimises in 3D, searches a database and exports with no sign-in | v1 | Full | every one of these runs in the local engine; 3Dmol.js ships in the bundle (0.10.0) | not run with networking disabled |
+| C-PROD-02 | Native on Windows 10+ (x64, ARM64), macOS 13+ and Linux (self-contained) | v1 | Partial | Tauri 2 shell with macOS, Windows and Flatpak config (`src-tauri/`, 0.1.0); the owner built on macOS arm64 (0.6.0) | no Windows or Linux desktop build has been made or run; ARM64 Windows not configured |
+| C-PROD-02-AC1 | One document saves byte-identical on all three platforms | v1 | Partial | the package writer is deterministic per platform (`be/services/package.py`) | never compared across platforms |
+| C-PROD-02-AC2 | Every feature present on all three platforms or the exception stated | v1 | Partial | the CHANGELOG known issues name the untested desktop paths | no per-platform feature statement |
+| C-PROD-03 | Never stops working because of a date, licence or account | v1 | Full | no expiry or licence check; the updater is off by default (`checkUpdates: false`) | |
+| C-PROD-03-AC1 | Clock ten years ahead gives no warning and no lost feature | v1 | Full | nothing reads the date for permissions (read in code) | |
+| C-PROD-04 | User data in open documented files; sync is a copy | v1 | Full | `.fchem` (docs/FORMAT.md), `.fcdb` SQLite (docs/DATABASE.md), the data folder | |
+| C-PROD-04-AC1 | Deleting sync configuration leaves documents openable | v1 | Full | FormChem keeps no sync configuration; sync is any folder tool | |
+| C-PROD-05 | Network features opt-in, on one settings page, each stating what leaves | v1 | Full | Preferences > Network (0.2.0) | |
+| C-PROD-05-AC1 | Zero outbound requests with defaults during a full pass | v1 | Full | every network preference defaults off (`fe/ui/prefs/store.ts`) | no network log was taken |
+
+### C2 3D modelling
+
+| Id | Requirement | Slice | Score | Evidence | Missing |
+| --- | --- | --- | --- | --- | --- |
+| C-3D-01 | 2D to 3D with hydrogens, wedges, double bonds, enhanced stereo, force-field relaxation, Mod+3 | v1 | Full | 3D > Build 3D from 2D (`build-3d`), `be/services/three_d/build.py` ETKDGv3 plus MMFF94 with stereo verified; 3D View is `Mod+3` (0.10.0) | |
+| C-3D-01-AC1 | (R)-2-butanol builds as R | v1 | Full | checked: expected R, found R, `kept: true` | |
+| C-3D-01-AC2 | trans-2-butene C=C dihedral within 10 degrees of 180 | v1 | Full | checked: 180.0 | |
+| C-3D-01-AC3 | An undefined stereocentre gives a non-blocking notice | v1 | Full | checked: `unspecified_stereo` warning on butan-2-ol | |
+| C-3D-01-AC4 | 150 heavy atoms convert in under 2 s | v1 | Partial | checked: 42 heavy atoms in 0.19 s; Taxol in 0.6 to 2.4 s (0.10.0) | not timed at 150 heavy atoms |
+| C-3D-02 | Live link between 2D and 3D, limit 500 atoms adjustable | v1 | Partial | the 3D View follows the selection (0.10.0) | a 2D edit drops the conformers and the person builds again; no link limit setting |
+| C-3D-02-AC1 | A methyl added in 2D appears in 3D within 1 s | v1 | None | | the 3D view does not rebuild by itself |
+| C-3D-02-AC2 | Rotating a bond in 3D moves no 2D atom | v1 | Full | conformers are separate from 2D coordinates (FORMAT.md `conformers`) | |
+| C-3D-03 | Text to 3D from SMILES, InChI, formula or names, offline first | v1 | Partial | Structure from SMILES and Structure from Name insert in 2D, then Build 3D (0.9.0, 0.10.0) | no single text box to 3D; no formula input |
+| C-3D-03-AC1 | "caffeine" offline gives the structure, else "not resolved offline" | v1 | Full | checked: the offline dictionary gives RYYVLZVUVIJVGH-UHFFFAOYSA-N | |
+| C-3D-04 | Hydrogen and valence repair without moving heavy atoms | v1 | Partial | Build adds hydrogens; Add Explicit Hydrogens in 2D (0.6.0) | no rectify command on a 3D model |
+| C-3D-04-AC1 | Repair restores the formula with heavy-atom RMSD 0 | v1 | None | | no rectify command |
+| C-3D-10 | Conformer ensemble: default 50, up to 5000, ETKDG, fixed or user seed, threads, symmetry-aware RMSD pruning 0.5 | v1 | Partial | 3D > Conformers... (`be/services/three_d/conformers.py` `search`, n 50, seed fixed, `GetBestRMS` at 0.5 Å, 0.10.0) | no user seed, no cap of 5000 offered, single-threaded |
+| C-3D-10-AC1 | The same seed gives identical coordinates | v1 | Full | the seed is fixed (`SEED`) | not run twice |
+| C-3D-10-AC2 | Butane keeps distinct anti and gauche conformers | v1 | Full | checked: 2 conformers, RMSD between them 0.662 Å | |
+| C-3D-10-AC3 | Cancelling returns the conformers so far | v1 | None | | the conformer search cannot be cancelled |
+| C-3D-11 | Conformer table with energies, RMSD, dihedral, populations; play; export SD or XYZ | v1 | Partial | the Conformers dialog lists relative energy and Boltzmann population at 298.15 K; Export 3D Structure writes every conformer to SD or XYZ (0.10.0) | no dihedral column, no temperature or kJ/mol choice, no play control, no export of a selection |
+| C-3D-11-AC1 | Populations sum to 100 percent | v1 | Full | checked: 78.92 and 21.08 | |
+| C-3D-11-AC2 | Three selected conformers export as an SD file of three records with energies | v1 | Partial | the SD export writes every conformer with energy and method fields | no export of a chosen subset |
+| C-3D-20 | Minimise whole or selection, MMFF94 default, UFF fallback, tight binding, method named | v1 | Partial | 3D > Minimise Energy (`minimise-3d`), UFF fallback with the reason (0.10.0); xtb (0.12.0) | no selection-only minimisation with frozen atoms |
+| C-3D-20-AC1 | Sn gives "universal force field used: no organic parameters for Sn" | v1 | Full | checked: `uff_fallback`, "Universal force field used: no MMFF94 parameters..." | |
+| C-3D-20-AC2 | Convergence default 0.01 kcal/mol/Å or 2000 steps, editable | v1 | Partial | checked: `GRADIENT` 0.01, `MAX_ITERS` 2000 | not editable in the window |
+| C-3D-20-AC3 | Show every N steps; 100 atoms under 1 s | v1 | Partial | minimisation reports before and after (0.10.0) | no step animation; not timed at 100 atoms |
+| C-3D-21 | Energy breakdown by force-field term | v1 | None | | only the total energy is reported |
+| C-3D-21-AC1 | Terms sum to the total within 0.01 | v1 | None | | no terms |
+| C-3D-22 | Fixed atoms, distances, angles and dihedrals during minimisation | v1 | Partial | a scan holds its dihedral (`scan._constrained`, 0.10.0) | no constraints the person sets for minimisation |
+| C-3D-22-AC1 | A dihedral fixed at 60 reads 60.0 plus or minus 0.5 | v1 | Partial | scan points hold their angle | no constraint outside a scan |
+| C-3D-23 | Tight-binding refinement as a separate LGPL program | v2 | Full | xtb and CREST found by path, run as separate processes (`be/services/xtb/`, 0.12.0) | |
+| C-3D-23-AC1 | Without the program the item explains how to enable it | v2 | Full | Preferences > 3D > Tight-Binding Programs says where to get it (0.12.0) | |
+| C-3D-23-AC2 | Water O-H 0.95 to 0.98 Å and H-O-H 102 to 106 degrees | v2 | Partial | xtb output is read back as a conformer | only stand-in programs were run |
+| C-3D-24 | Molecular dynamics | v3 | None | | DEV_PLAN non-goal |
+| C-3D-24-AC1 | 1 ps of ethanol at 300 K within 20 K | v3 | None | | not built |
+| C-3D-30 | Lines, licorice, ball and stick, space-filling, cartoon, trace, ribbon, per selection | v1 | Partial | Wire, Stick, Ball and Stick, Space Filling, Cartoon (`fe/ui/view3d-panel.ts`, 0.10.0); ligands in ball and stick inside cartoon | no trace or ribbon; no representation per selection |
+| C-3D-30-AC1 | Switching five modes under 100 ms each | v1 | Partial | the styles switch in the 3Dmol.js viewer | not timed |
+| C-3D-30-AC2 | A 5000-residue protein defaults to cartoon and ligands, above 30 fps | v1 | Partial | the PDB default is cartoon with ligands as ball and stick (0.10.0) | not measured on a large protein |
+| C-3D-31 | Colour by element, chain, residue, structure, B-factor, charge, property or one colour | v1 | Partial | element colours and the ESP surface (0.10.0) | no colour scheme choice in the panel |
+| C-3D-31-AC1 | Partial-charge colouring shows a legend with range and palette | v1 | Full | the ESP legend names the method, version and charge range (0.10.0) | |
+| C-3D-32 | Labels for symbols, indices, charges, CIP, residues; dashed hydrogen bonds | v1 | Partial | measurement labels on the model (`fe/ui/view3d-viewer.ts`) | no atom, charge or CIP labels and no hydrogen bonds |
+| C-3D-32-AC1 | A water dimer shows one dashed hydrogen bond | v1 | None | | no hydrogen bond display |
+| C-3D-33 | Scene hierarchy panel with selection by name, distance and SMARTS | v2 | None | | not built |
+| C-3D-33-AC1 | "Within 5 Å of ligand" selects only those residues | v2 | None | | not built |
+| C-3D-34 | Orthographic and perspective, fit, align, stereo pairs, PNG at any size with transparency, glTF | v1 | Partial | Reset view, Export 3D View as PNG (opaque or transparent) and glTF (`fe/io/glb.ts`, 0.10.0) | PNG only at the on-screen size; no projection, axis alignment or stereo pairs |
+| C-3D-34-AC1 | A 4000 x 4000 PNG with no tiling seams | v1 | None | | no size choice |
+| C-3D-34-AC2 | 3MF opens in a slicer with atom colours | v3 | None | | 3MF is a v3 item |
+| C-3D-40 | van der Waals, solvent-accessible and solvent-excluded surfaces, probe 1.4 Å with a solvent picker and resolution presets | v1 | Partial | 3D > Surface: van der Waals, solvent accessible (1.4 Å), solvent excluded (0.10.0) | no solvent picker or resolution presets |
+| C-3D-40-AC1 | A lone carbon's surface area matches the sphere within 2 percent | v1 | None | | no area is reported |
+| C-3D-40-AC2 | A larger probe strictly increases the accessible area | v1 | None | | no area is reported and the probe is fixed |
+| C-3D-41 | Empirical-charge ESP map labelled approximate | v2 | Full | ESP-mapped surface from Gasteiger charges with a legend that says so (0.10.0) | |
+| C-3D-41-AC1 | Legend with units and method; acetic acid most negative on the oxygens | v2 | Full | the legend names method, version and range (0.10.0) | |
+| C-3D-42 | Quantum surfaces from cube or wavefunction files | v2 | None | | not built |
+| C-3D-42-AC1 | A water HOMO cube shows two lobes at 0.02 with a fast slider | v2 | None | | not built |
+| C-3D-43 | Surface styles, clipping plane, 2D slice panel | v2 | Partial | surface opacity in the model3d object (FORMAT.md) | no mesh or dots, no clipping or slices |
+| C-3D-43-AC1 | A slice through benzene shows a ring contour | v2 | None | | not built |
+| C-3D-44 | Surface area and enclosed volume | v1 | None | | not built |
+| C-3D-44-AC1 | Values with units update when the probe changes | v1 | None | | not built |
+| C-3D-50 | Orbital viewer from wavefunction files | v2 | None | | not built |
+| C-3D-50-AC1 | One HOMO and one LUMO marked, HOMO lower | v2 | None | | not built |
+| C-3D-50-AC2 | Orbital energy diagram exports as SVG | v2 | None | | not built |
+| C-3D-51 | Built-in extended-Hückel quick orbitals | v2 | None | xtb reports the HOMO-LUMO gap only (0.12.0) | no orbitals |
+| C-3D-51-AC1 | Ethylene HOMO is a pi orbital | v2 | None | | not built |
+| C-3D-60 | Distance, angle and dihedral measurements kept as overlays, a table, live | v1 | Partial | 3D > Measure in 3D, ångström to 3 decimals, degrees to 1, signed dihedral (`be/services/three_d/measure.py`, 0.10.0); kept on a 3D object | no measurements table; on a structure without a 3D object they last only while the panel is open |
+| C-3D-60-AC1 | Staggered ethane H-C-C-H near 60 or 180 | v1 | Full | `measure.dihedral` is signed from -180 to 180 (read in code) | |
+| C-3D-60-AC2 | Measurements survive save and reload | v1 | Partial | kept in `model3d.labels` (0.10.0) | lost when the structure has no 3D object |
+| C-3D-61 | Interactive bond rotation, refusing ring bonds | v1 | None | | not built |
+| C-3D-61-AC1 | A ring bond shows "cannot rotate a ring bond" | v1 | None | | not built |
+| C-3D-62 | Dihedral scan, -180 to 180 in 10 degree steps, relaxed or rigid, chart, CSV and multi-structure export | v1 | Partial | 3D > Dihedral Scan... relaxed, defaults -180, 180, 10 (`scan.angles`), plot with minimum and barrier, keep points as conformers (0.10.0) | no rigid scan and no CSV export |
+| C-3D-62-AC1 | Butane: minima near 180 and plus or minus 65, maximum near 0 | v1 | Full | 0.10.0 exit: anti, gauche near plus or minus 65, eclipsed at 0, barrier 5.1 kcal/mol | |
+| C-3D-62-AC2 | A 2D scan at 30 degrees gives a 12 by 12 or 13 by 13 grid | v2 | None | | no 2D scan |
+| C-3D-63 | Geometry tables and a Z-matrix editor | v2 | None | | not built |
+| C-3D-63-AC1 | Editing a bond length in the table moves the model | v2 | None | | not built |
+| C-3D-70 | Input generators for quantum programs with a live preview | v2 | None | the xtb dialog sets method, charge, unpaired electrons and solvent (0.12.0) | no input generator for other programs |
+| C-3D-70-AC1 | Multiplicity 3 for O2 updates the preview | v2 | None | | not built |
+| C-3D-70-AC2 | Odd electrons with multiplicity 1 are refused | v2 | None | | not built |
+| C-3D-71 | Job runner with per-job folder, log, cancel and history | v2 | Partial | xtb and CREST jobs with progress, Cancel Job and the last lines on failure (`be/services/xtb/jobs.py`, 0.12.0) | no other programs; no job history |
+| C-3D-71-AC1 | Cancel stops the child within 5 s | v2 | Partial | `runner.py` kills the process group (taskkill on Windows) | checked with stand-in programs only |
+| C-3D-71-AC2 | Jobs survive a restart as history | v2 | None | | jobs live in memory only |
+| C-3D-72 | Output readers: geometries, energies, orbitals, modes, NMR shielding | v2 | Partial | xtb and CREST outputs read back (`be/services/xtb/parse.py`, 0.12.0) | no other programs, trajectories or vibrational modes |
+| C-3D-72-AC1 | An optimisation loads as a trajectory with an energy chart | v2 | None | | not built |
+| C-3D-72-AC2 | Frequencies listed, animated, with an IR spectrum | v2 | None | | not built |
+| C-3D-73 | Docking front end | v3 | None | | DEV_PLAN non-goal |
+| C-3D-73-AC1 | Poses sorted by score | v3 | None | | not built |
+| C-3D-80 | PDB and mmCIF from disk or by id, compressed mmCIF, altlocs, models, insertion codes, waters, assemblies | v1 | Partial | FormChem's own PDB and mmCIF readers, waters hidden, chains, ligands and altlocs listed (`be/services/three_d/pdb.py`, `mmcif.py`, `structure.py`, 0.10.0) | no download by id, no binary mmCIF, no model player, no altloc switch, no assemblies |
+| C-3D-80-AC1 | A 10-model file shows a model slider; altlocs toggle | v1 | None | | models are counted, not shown one by one |
+| C-3D-81 | Cartoon from records or computed, ligand focus with contacts, sequence strip | v1 | Partial | cartoon with helices and sheets from the file and Focus the ligand (0.10.0) | no residues-within-5 Å view or contacts; the sequence strip is v2 |
+| C-3D-81-AC1 | Clicking a residue in the sequence strip selects it | v2 | None | | no sequence strip |
+| C-3D-82 | Ligand to 2D with dictionary bond orders or inferred, flagged | v2 | Full | 3D > Extract Ligand... with 30 bundled ligands (`be/services/three_d/ligand.py`, 0.10.0) | |
+| C-3D-82-AC1 | Inferred bond orders show "bond orders inferred" | v2 | Full | the toast says "bond orders inferred" (0.10.0) | |
+| C-3D-83 | 100 000 atoms load and rotate interactively | v3 | Partial | 3Dmol.js viewer (0.10.0) | not measured; Import carries at most 50 MB |
+| C-3D-83-AC1 | 100 000 atoms load under 10 s and rotate at 30 fps | v3 | None | | not measured |
+| C-3D-90 | Small-molecule CIF: cell, symmetry, completed molecule, packing | v1 | Partial | small-molecule CIF opens in its unit cell (0.10.0 known issue) | no symmetry operations, completed molecule or packing view |
+| C-3D-90-AC1 | Z = 4 shows four molecules in the cell | v1 | None | | no symmetry mates |
+| C-3D-90-AC2 | Disordered sites drawn distinctly and hidden by part | v1 | None | | not built |
+| C-3D-91 | Displacement ellipsoids | v2 | None | | not built |
+| C-3D-91-AC1 | Probability 50 to 30 percent shrinks the ellipsoids | v2 | None | | not built |
+| C-3D-92 | CIF to 2D with bond orders and charges | v2 | None | | not built |
+| C-3D-92-AC1 | An organic salt gives cation and anion with charges | v2 | None | | not built |
