@@ -41,7 +41,7 @@ body.fc-db-open #overlay-root, body.fc-db-open #toast-root { z-index: var(--z-ho
 .fc-db-bar { display: flex; align-items: center; gap: 12px; min-width: 0; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--line-0); }
 .fc-db-id { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 80px; }
 .fc-db-title { min-width: 0; margin: 0; overflow: hidden; color: var(--text-primary); font-size: 16px; font-weight: 600; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
-.fc-db-ro { border-color: color-mix(in srgb, var(--warning-fill, #eab308) 60%, var(--line-2)) !important; color: var(--text-primary) !important; }
+.fc-db-ro { border-color: color-mix(in srgb, var(--warning-fill) 60%, var(--line-2)) !important; color: var(--text-primary) !important; }
 .fc-db-ro[hidden] { display: none !important; }
 .fc-db-tools { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
 .fc-db-tool { display: flex; align-items: center; min-width: 0; }
