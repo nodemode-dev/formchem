@@ -1,12 +1,40 @@
+import json
+import sys
 from functools import lru_cache
+from pathlib import Path
 
-from rdkit import Chem
+from rdkit import Chem, rdBase
 
+from app.core import config
 from app.services.chem import convert, ids
 
 PT = Chem.GetPeriodicTable()
 ELECTRON_MASS = 0.000548579909
 PRUNE = 1e-4
+WEIGHTS_FILE = "atomic_weights.json"
+
+
+def _weights_path() -> Path:
+    if getattr(sys, "frozen", False):
+        return config.resource_dir() / WEIGHTS_FILE
+    return Path(__file__).resolve().parents[2] / "data" / WEIGHTS_FILE
+
+
+@lru_cache(maxsize=1)
+def weight_table() -> dict:
+    try:
+        raw = json.loads(_weights_path().read_text(encoding="utf-8"))
+        weights = {PT.GetAtomicNumber(s): float(v) for s, v in raw["weights"].items()}
+        return {"table": str(raw["table"]), "year": int(raw["year"]), "source": str(raw["source"]), "weights": weights}
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+        return {"table": "RDKit periodic table", "year": None, "source": "the CIAAW table file was not found; RDKit values used", "weights": {}}
+
+
+def weight_method() -> str:
+    t = weight_table()
+    if not t["weights"]:
+        return f"RDKit {rdBase.rdkitVersion} periodic table (the CIAAW table file is missing)"
+    return f"{t['table']}: standard atomic weights, conventional values where CIAAW gives an interval; elements without a standard weight use RDKit"
 
 
 def _isotope_mass(z: int, iso: int) -> float:
@@ -14,8 +42,12 @@ def _isotope_mass(z: int, iso: int) -> float:
     return m if m > 0 else float(iso)
 
 
+def standard_weight(z: int) -> float:
+    return weight_table()["weights"].get(z) or PT.GetAtomicWeight(z)
+
+
 def _average(z: int, iso: int) -> float:
-    return _isotope_mass(z, iso) if iso else PT.GetAtomicWeight(z)
+    return _isotope_mass(z, iso) if iso else standard_weight(z)
 
 
 def _mono(z: int, iso: int) -> float:
@@ -115,6 +147,8 @@ def properties(conv: convert.Conversion) -> dict:
         "formula": ids.formula(shown),
         "components": ids.component_formulas(shown),
         "mw": round(average_mass(mol), 4),
+        "mw_method": weight_method(),
+        "weights_year": weight_table()["year"],
         "exact_mass": round(exact_mass(mol), 6),
         "charge": charge,
         "mz": round(m, 6) if m is not None else None,

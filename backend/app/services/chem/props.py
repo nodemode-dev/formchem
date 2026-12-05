@@ -5,7 +5,7 @@ from app.services.chem import ENGINE, ids, mass, perceive, warning
 
 ROWS = (
     ("formula", "Formula", "", "ids.formula (Hill order)", "Hill order with charge"),
-    ("mw", "Molecular weight", "g/mol", "mass.average_mass (RDKit periodic table)", "standard atomic weights"),
+    ("mw", "Molecular weight", "g/mol", f"mass.average_mass ({mass.weight_method()})", "standard atomic weights, two decimals"),
     ("exact_mass", "Exact mass", "Da", "mass.exact_mass (most abundant isotopes)", "monoisotopic, electron mass removed per charge"),
     ("clogp", "cLogP", "", "Crippen.MolLogP", "Wildman and Crippen 1999 atom contributions; typical error 0.5 to 0.7 log units"),
     ("mr", "Molar refractivity", "cm3/mol", "Crippen.MolMR", "Wildman and Crippen 1999 atom contributions"),
