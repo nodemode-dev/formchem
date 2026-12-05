@@ -136,11 +136,19 @@ class ImportDialog extends Dialog {
     setClass(this.bar, 'is-idle', !j);
     let say = '';
     if (j) {
-      const head = j.dry_run
-        ? t(`A check of ${count(j.read)} records: ${count(j.added)} would be added, ${count(j.updated)} updated, ${count(j.failed)} would fail.`)
-        : t(`${count(j.read)} records read: ${count(j.added)} added, ${count(j.updated)} updated, ${count(j.failed)} failed.`);
-      say = j.state === 'running' ? (total ? t(`${head} (${Math.round(frac * 100)}% of ${count(total)})`) : head)
-        : j.state === 'cancelled' ? t(`Stopped. ${head}`) : j.state === 'failed' ? t(`The import failed. ${head}`) : head;
+      const [r, a, u, f, pc, all] = [count(j.read), count(j.added), count(j.updated), count(j.failed), Math.round(frac * 100), count(total)];
+      const stage = j.state === 'running' && total ? 'pc' : j.state === 'cancelled' ? 'stopped' : j.state === 'failed' ? 'failed' : 'plain';
+      if (j.dry_run) {
+        say = stage === 'pc' ? t(`A check of ${r} records: ${a} would be added, ${u} updated, ${f} would fail. (${pc}% of ${all})`)
+          : stage === 'stopped' ? t(`Stopped. A check of ${r} records: ${a} would be added, ${u} updated, ${f} would fail.`)
+          : stage === 'failed' ? t(`The import failed. A check of ${r} records: ${a} would be added, ${u} updated, ${f} would fail.`)
+          : t(`A check of ${r} records: ${a} would be added, ${u} updated, ${f} would fail.`);
+      } else {
+        say = stage === 'pc' ? t(`${r} records read: ${a} added, ${u} updated, ${f} failed. (${pc}% of ${all})`)
+          : stage === 'stopped' ? t(`Stopped. ${r} records read: ${a} added, ${u} updated, ${f} failed.`)
+          : stage === 'failed' ? t(`The import failed. ${r} records read: ${a} added, ${u} updated, ${f} failed.`)
+          : t(`${r} records read: ${a} added, ${u} updated, ${f} failed.`);
+      }
     } else if (this.preview) {
       say = t(`${count(this.preview.count)} records in the file. Check counts them before anything is written.`);
     }
