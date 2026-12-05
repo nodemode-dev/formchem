@@ -1,6 +1,6 @@
 # FormChem for agents
 
-From 0.8.0 an agent draws in FormChem directly. The engine's MCP server has 60 tools: it opens and makes drawings, draws structures and reaction schemes from SMILES, molfiles or (from 0.9.0) chemical names, builds and edits them atom by atom by id, reads every structure back in machine form and names it, checks its own work with a picture drawn by the window's own renderer, predicts 1H and 13C NMR spectra, opens JCAMP-DX spectra and picks their peaks and integrals, (from 0.10.0) builds 3D conformers, minimises, scans and measures them, opens PDB, mmCIF and 3D SD files, extracts ligands and exports 3D files, and converts files with the same code as the command line. The person watches every change land in the FormChem window, can undo any agent call in one step, and can stop an agent at any time.
+From 0.8.0 an agent draws in FormChem directly. The engine's MCP server has 71 tools: it opens and makes drawings, draws structures and reaction schemes from SMILES, molfiles or (from 0.9.0) chemical names, builds and edits them atom by atom by id, reads every structure back in machine form and names it, checks its own work with a picture drawn by the window's own renderer, predicts 1H and 13C NMR spectra, opens JCAMP-DX spectra and picks their peaks and integrals, (from 0.10.0) builds 3D conformers, minimises, scans and measures them, opens PDB, mmCIF and 3D SD files, extracts ligands and exports 3D files, (from 0.11.0) creates, imports into, searches and exports structure databases and keeps lab notebook entries in them, and converts files with the same code as the command line. The person watches every change land in the FormChem window, can undo any agent call in one step, and can stop an agent at any time.
 
 This page is the reference for agent authors and for anyone wiring a client. The generated list of every argument is `.claude/skills/formchem-harness/references/tools.md` (`./formchem agents sync` writes it from the server); how to set a client up step by step is in the wiki's Agents page.
 
@@ -19,6 +19,7 @@ This page is the reference for agent authors and for anyone wiring a client. The
 - Example: build acetic acid atom by atom
 - Example: a name, its names and its NMR (0.9.0)
 - Example: ethanol in 3D, and a ligand from a PDB file (0.10.0)
+- Example: a database search and a notebook entry (0.11.0)
 - Where the code lives
 - Known limits
 
@@ -67,6 +68,10 @@ Reading never asks. The first change an outside agent makes asks the person in t
 | `convert` | only with `output` outside the system's temporary folder |
 | `batch_convert` | unless its output folder is inside the temporary folder |
 | `handoff` | only with a `state` |
+| `db_list`, `db_search`, `db_get_record`, `nb_search` | never |
+| `db_create`, `db_open`, `db_add_record`, `db_update_record`, `nb_add_entry` | the first time |
+| `db_import` | unless `dry_run` is true |
+| `db_export` | only with a `path` outside the system's temporary folder |
 
 While an agent changes the drawing the person is looking at, the title bar shows "[agent] is editing" with a Stop button. Stop refuses every further call of that agent name, reads included, with a sentence that tells the agent to ask the person to allow it again; it also withdraws Always allow, so every outside agent is asked again on its next change. A call already running when Stop is pressed finishes. The person lets the agent in again from Agent activity (Allow again); its next change asks first. Stops last until the engine restarts. Agents are known by the MCP `clientInfo` name (or the in-app tab's name), so two sessions with one name stop together.
 
@@ -97,7 +102,7 @@ The values come from the engine's derived cache after the transaction, never ech
 
 ## Which drawing a tool uses
 
-`doc` when given; else the only open drawing; else the drawing the FormChem window shows; else the tool asks for `doc` (an id from `list_open_documents`). `draw_from_smiles`, `draw_from_molfile`, `draw_from_name`, `add_atom` and `add_reaction` make a new drawing when none is open, show it in the window, and close it again when their input cannot be read (`draw_from_name` refuses an unread name before any drawing is made). `open_spectrum` always opens a new drawing. `open_3d_structure` opens into the drawing chosen by the rule above, makes one when none is open, and closes that new drawing again when the file cannot be read. The 0.9.0 NMR and spectrum tools and the 0.10.0 3D tools follow the same rule as the 0.8.0 tools. The 0.5.0 and 0.6.0 tools (the reaction and analysis tools) still need `doc` when several drawings are open.
+`doc` when given; else the only open drawing; else the drawing the FormChem window shows; else the tool asks for `doc` (an id from `list_open_documents`). `draw_from_smiles`, `draw_from_molfile`, `draw_from_name`, `add_atom` and `add_reaction` make a new drawing when none is open, show it in the window, and close it again when their input cannot be read (`draw_from_name` refuses an unread name before any drawing is made). `open_spectrum` always opens a new drawing. `open_3d_structure` opens into the drawing chosen by the rule above, makes one when none is open, and closes that new drawing again when the file cannot be read. The 0.9.0 NMR and spectrum tools and the 0.10.0 3D tools follow the same rule as the 0.8.0 tools. The 0.5.0 and 0.6.0 tools (the reaction and analysis tools) still need `doc` when several drawings are open. The database tools of 0.11.0 work on a database, not a drawing: `db` is a handle from `db_list`, `db_create` or `db_open` and may be left out when exactly one database is open; `nb_add_entry` and `nb_search` always need it.
 
 Coordinates are points, x to the right and y down, on the page; the default bond length is 14.4 points. Ids are the ones the tools return (`fragment`, `atom`, `bond`, `arrow` and so on); they never change while the object exists.
 
@@ -214,6 +219,26 @@ The method is FormChem increments 0.9.0, FormChem's own additive rules with no s
 | `export_3d` | `doc?`, `object?`, `format?` (`mol`, `sdf` default, `pdb`, `xyz`), `conformer?` (an id or `all`; default `all` for sdf, else the shown one), `output?` (absolute path of a new file) | the text with every hydrogen, `format`, `count`, `conformer`, `filename`; with `output`, `written` instead. Never writes over an existing file |
 
 The 3D tools answer with the method and the engine version (`rdkit 2025.09.3`) next to every energy and measurement. `build_3d` compares the CIP labels read back from the 3D coordinates with the drawing's and says which were kept; check that line before using the geometry. A later edit to a structure's atoms or bonds removes its conformers in the same undo step (moves do not), so build again after editing. `extract_ligand` takes bond orders from a table of 30 common ligands and otherwise infers them from the geometry, and the answer says "inferred from the geometry"; check such a ligand's SMILES. `build_3d`, `conformers_3d`, `minimise_3d`, `open_3d_structure` and `extract_ligand` ask the person the first time; `scan_dihedral` only with `store: true`, `export_3d` only with an `output` outside the temporary folder. Methods, limits and the routes behind the tools: [3D.md](3D.md).
+
+### Databases and the notebook (0.11.0)
+
+A database is one `.fcdb` file (see [DATABASES.md](DATABASES.md) and the contract [DATABASE.md](DATABASE.md)). Records are known by `uid` (`c` plus 10 characters), entries by `uid` (`n` plus 10 characters). A structure is `smiles` or `molfile`. Rows carry `uid`, `number`, `batch`, `smiles`, `formula`, `mw`, field `values` and, after a similarity search, `score`.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `db_list` | none | `open` (handle, title, path, count, read-only and why, fields) and `known` (path, name, count, whether the file exists) |
+| `db_create` | `title`, `path?` (absolute; default the Databases folder) | the new, open database's Info (`db`, `path`, `title`, `count`, `readonly`, `rules`, `fields`, `forms`, `entries`) |
+| `db_open` | `path` (absolute `.fcdb`) | Info; opened read-only, with the reason, when another FormChem holds the file |
+| `db_import` | `path` (absolute), `db?`, `format?` (`sdf`, `rdf`, `smiles`, `csv`, `tsv`, `fchem`), `mode?` (`new`, `append`, `merge`), `key?` (`structure` or a field name, for merge), `mapping?` (left out: the detected mapping), `dry_run?`, `wait?` (seconds, 0 to 600, default 60) | the Job: `state`, `read`, `added`, `updated`, `failed`, `report` (each `record` and `reason`; the text shows the first 10), `seconds`; a job still running is reported with its id |
+| `db_search` | `db?`, `smiles?` with `mode?` (`substructure` default, `similarity` with `threshold?` 0 to 1, default 0.7, or `exact`) and `smarts?`, or `query?` (a query node of DATABASE.md); `within?` (hit list id), `name?`, `limit?` (default 20, at most 100) | the hit list (`id`, `name`, `count`, `took_ms`, `screened`, `methods`) and its first `rows`; the person sees it in the window's hit lists |
+| `db_get_record` | `uid`, `db?` | the record: number, batch, SMILES, InChIKey, formula, masses, `molfile`, field values, attachments |
+| `db_add_record` | `smiles` or `molfile`, `db?`, `values?` (by field name), `on_duplicate?` (`ask`, `existing`, `batch`, `new`) | the record; with a duplicate and no `on_duplicate`, an error listing the duplicates (`structuredContent` `{detail, duplicates}`) and the three choices, and nothing added |
+| `db_update_record` | `uid`, `db?`, `smiles?` or `molfile?`, `values?` | the record; computed fields follow the new structure |
+| `db_export` | `format` (`sdf`, `smiles`, `csv`), `db?`, `path?` (absolute; default FormChem's export folder), `hitlist?`, `uids?`, `fields?`, `v3000?`, `structure_as?` (`smiles` or `inchi`, for CSV) | `path`, `written`, `skipped` |
+| `nb_add_entry` | `db`, `title`, `template?` (`blank`, `reaction`, `analysis`, `purification`), `date?` (YYYY-MM-DD), `author?`, `procedure?`, `observations?` (the notebook's markup), `tags?`, `products?` (each `compound` uid, `name`, `sample`, `mass_g`, `yield_pct`, `purity_pct`, `notes`), `reaction?` (reaction SMILES or RXN) or `doc?` (an open drawing whose first page becomes the scheme) | `uid`, `number`, `title`, `date`, `status` (`open`), `hash`, `products` and the `stoichiometry` computed from the scheme with its method |
+| `nb_search` | `db`, `query?` (every word must appear in the title, procedure, observations, tags or sample ids), `substructure?` (SMILES or SMARTS against every structure of each entry's scheme), `limit?` (default 20, at most 200) | `total` and rows (`number`, `uid`, `title`, `date`, `status`, `tags`), newest first; `method` with a substructure |
+
+Every write is recorded in the database's `audit` table as `agent:[client name]` and in Agent activity. Every search, also an agent's, becomes a hit list the person sees (the newest 20 unkept are kept), which is why `db_search` reads but leaves a trace. Agents never sign entries: an agent's entry stays open for a person to read and sign. `nb_add_entry` checks the products and their record uids before it writes, so a refused call adds nothing. A read-only database refuses every write with the reason. Bad records never stop `db_import`; read the report and fix or skip those records. Before relying on a similarity hit, read its `score`; before relying on an exact search, know the database's rules (stereo and salts) from `db_open` or `db_list`.
 
 ### Window commands, extensions and handoffs
 
@@ -347,6 +372,28 @@ From the integration run, in process as an in-app agent. The values are as recor
 
 The C-C bond measured 1.515 Å. `minimise_3d`, `conformers_3d` (one conformer kept: ethanol's rotamers differ only in hydrogens) and `export_3d` as XYZ text and as an SD file ran in the same session, and Agent activity listed every call with the agent's name, each changing call one undo step.
 
+## Example: a database search and a notebook entry (0.11.0)
+
+From the integration run over HTTP with the agent token, on a database of 9,997 records imported from an SD file, with one notebook entry made in the window. The counts and timings are as recorded; the text follows the handlers' format, with handles, uids and the method strings shortened to `...`:
+
+```
+> db_list {}
+< g... "Compounds": 9997 records, ...; /.../Databases/Compounds.fcdb
+> db_search {"smiles": "c1ccccc1"}
+< Hit list ... "Substructure c1ccccc1": 2218 records in 99.5 ms, ... screened. Methods: substructure: ...
+  - c... #1 ...
+  Showing 20 of 2218; db_export {hitlist: ...} writes them all.
+> nb_search {"db": "g...", "substructure": "NC=O"}
+< 2 notebook entries match substructure NC=O.
+  ...
+> nb_search {"db": "g...", "query": "AC-001"}
+< 2 notebook entries match text 'AC-001'.
+> db_add_record {"smiles": "..."}
+< (refused: the call needs the person's approval and no window was open to ask)
+```
+
+`db_add_record` is a writing tool, so an outside agent's first call asks the person in the window; with no window open it was refused, as designed. In the scratch runs before integration, `db_import` of a 5 record SD file with one broken record answered "added 4, failed 1" with the record's number and reason, a duplicate `db_add_record` listed the existing record and, called again with `on_duplicate: "batch"`, added batch 2, and `nb_add_entry` from `OC(=O)c1ccccc1.NC>>CNC(=O)c1ccccc1` answered the stoichiometry with MW 122.123, 31.058 and 135.166.
+
 ## Where the code lives
 
 | Path | What it holds |
@@ -356,6 +403,8 @@ The C-C bond measured 1.515 Å. `minimise_3d`, `conformers_3d` (one conformer ke
 | `backend/app/services/nmr/`, `routers/nmr.py` | the increment predictor and the predicted spectrum object behind `predict_nmr` and `predict_spectrum` |
 | `backend/app/services/spectra/`, `routers/spectra.py` | the JCAMP-DX reader, data, peaks, integrals and export behind the spectrum tools |
 | `backend/app/services/three_d/`, `routers/three_d.py` | building, conformers, minimisation, scans, measurements, structure files, ligands and 3D export behind the 3D tools |
+| `backend/app/services/agent_db.py`, `agent_notebook.py` | the eleven database and notebook tools; `mcp.py` walks them through `AGENT_MODULES` |
+| `backend/app/services/database/`, `services/notebook/` | the database and notebook services the tools and the routes share |
 | `backend/app/services/agent_out.py` | the write result, `render` through the window and its engine fallback, free space |
 | `backend/app/services/agent_draw.py` | structures and reaction schemes from text as one set of ops |
 | `backend/app/services/agent_edits.py` | the edit tools as pure builders `fn(doc, args) -> (ops, info)` |
@@ -366,7 +415,7 @@ The C-C bond measured 1.515 Å. `minimise_3d`, `conformers_3d` (one conformer ke
 | `frontend/src/app/agent-activity.ts`, `ui/agent-activity.ts`, `ui/agent-chip.ts`, `canvas/agent-marks.ts` | Agent activity, the editing chip and the marks |
 | `setup/mcp_stdio.py`, `setup/agents.py` | the stdio relay, `./formchem agents install`, `sync` and `token` |
 
-The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to 164 for the 0.8.0 tools, 165 to 198 for names, NMR and spectra, 199 to 222 for 3D) and `frontend/HASHOUT_LOG.md` (187 to 200, 201 to 221, and 222 to 244).
+The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to 164 for the 0.8.0 tools, 165 to 198 for names, NMR and spectra, 199 to 222 for 3D, 223 to 255 for databases and the notebook, with the tools in 248 and 254) and `frontend/HASHOUT_LOG.md` (187 to 200, 201 to 221, 222 to 244, and 245 to 276).
 
 ## Known limits
 
@@ -380,3 +429,5 @@ The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to
 - Not run for 0.8.0: the macOS desktop app, and real Claude Code or Codex clients (the tools were checked with the stdio transport, curl and a browser window). The ten 0.9.0 tools and the eight 0.10.0 tools were checked in process only, as an in-app agent.
 - There is no tool to choose the shown conformer, add a surface or style a 3D object; `run_command` with `style-ballstick`, `surface-vdw` and the other 3D commands does it while the 3D View is open. `export_3d` writes chemistry files; the PNG and glTF exports of the view are window commands that hand their file to the person.
 - No tight-binding method (xtb, CREST): every energy is a force-field energy.
+- The database tools have no way to add or change fields, save or combine hit lists, run saved queries, plot, or attach files, and the notebook tools cannot change, sign or export an entry; the window does these (and `run_command` reaches its database commands, such as `db-search` with `text`). `db_import` and `db_export` take paths, not uploads.
+- Not run for 0.11.0: the consent prompt of `db_add_record` and `nb_add_entry` with a window open, and the tools through `./formchem mcp` (they ran over HTTP with curl and in scratch runs).
