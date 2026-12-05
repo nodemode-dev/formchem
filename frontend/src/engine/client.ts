@@ -29,6 +29,10 @@ export interface DocumentSnapshot extends DocumentInfo {
 
 export interface SelectionHooks { read(): unknown; restore(selection: unknown): void }
 
+export interface AgentStep { step: Id; label: string; at: string; agent: string | null; steps: number; user_steps: number }
+export interface UndoHistory { doc: Id; steps: number; redo: number; bytes: number; limit_steps: number; limit_bytes: number; agent_steps: AgentStep[] }
+export interface AgentUndoResult { undone: number; agent_steps: number; user_steps: number; rev: number; since: string; agent: string | null }
+
 const STEP_SELECTIONS = 600;
 
 interface Pending { tx: Transaction; via: 'live' | 'rest' | 'unsent' }
@@ -182,6 +186,17 @@ export class EngineDocumentClient implements DocumentClient {
     if (!mark || !this.selectionHooks) return;
     const sel = kind === 'undo' ? mark.before : mark.after;
     if (sel !== undefined) this.selectionHooks.restore(sel);
+  }
+
+  async undoHistory(): Promise<UndoHistory> {
+    return get<UndoHistory>(docUrl(this.id, 'undo-history'));
+  }
+
+  async undoAgentSince(step: Id): Promise<AgentUndoResult> {
+    await this.settle();
+    const res = await post<AgentUndoResult>(docUrl(this.id, 'undo-agent'), this.live.clientId ? { step, client: this.live.clientId } : { step });
+    if (!this.live.connected || res.rev > this.confirmedRev) await this.resync();
+    return res;
   }
 
   async undo(): Promise<boolean> { return this.travel('undo'); }
