@@ -86,7 +86,7 @@ class LibraryDialog extends Dialog {
     this.grid = q(scroll, '.fc-lib-grid');
     setAttr(this.grid, 'aria-label', t('Structures'));
     this.status = q(scroll, '.fc-lib-status');
-    this.detail = el('<p class="fc-lib-detail"></p>');
+    this.detail = el('<p class="fc-lib-detail" translate="no"></p>');
     this.body.append(bar, scroll, this.detail);
     this.copyBtn = this.button(t('Copy as Live Structure'), 'ghost', () => void this.copySelected());
     this.deleteBtn = this.button(t('Delete'), 'ghost', () => void this.deleteSelected());
@@ -153,7 +153,7 @@ class LibraryDialog extends Dialog {
     patchList(this.grid, shown, {
       key: (it) => it.id,
       create: (it) => {
-        const tile = el(`<div class="fc-lib-tile" role="option" tabindex="-1"><span class="fc-lib-thumb"><img alt="" draggable="false" decoding="async"></span><span class="fc-lib-name"></span><span class="fc-lib-sub"></span></div>`);
+        const tile = el(`<div class="fc-lib-tile" role="option" tabindex="-1" translate="no"><span class="fc-lib-thumb"><img alt="" draggable="false" decoding="async"></span><span class="fc-lib-name"></span><span class="fc-lib-sub"></span></div>`);
         this.patchTile(tile, it);
         return tile;
       },
