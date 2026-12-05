@@ -60,13 +60,34 @@
       }
     },
     "fileAssociations": [
-      { "ext": ["fchem"], "name": "FormChem Document", "description": "FormChem structure document", "role": "Editor", "mimeType": "application/x-formchem" },
+      {
+        "ext": ["fchem"],
+        "name": "FormChem Document",
+        "description": "FormChem structure document",
+        "role": "Editor",
+        "mimeType": "application/x-formchem",
+        "contentTypes": ["ai.nodemode.formchem.document"],
+        "exportedType": { "identifier": "ai.nodemode.formchem.document", "conformsTo": ["public.data", "public.content"] }
+      },
+      {
+        "ext": ["fcdb"],
+        "name": "FormChem Database",
+        "description": "FormChem structure database",
+        "role": "Editor",
+        "mimeType": "application/x-formchem-database",
+        "contentTypes": ["ai.nodemode.formchem.database"],
+        "exportedType": { "identifier": "ai.nodemode.formchem.database", "conformsTo": ["public.database", "public.data"] }
+      },
       { "ext": ["mol"], "name": "MDL Molfile", "description": "MDL molfile", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-molfile" },
       { "ext": ["sdf"], "name": "Structure Data File", "description": "MDL structure data file", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-sdfile" },
       { "ext": ["rxn"], "name": "MDL Reaction File", "description": "MDL reaction file", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-rxnfile" },
       { "ext": ["cdxml"], "name": "ChemDraw XML", "description": "ChemDraw XML document", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-cdxml" },
       { "ext": ["cdx"], "name": "ChemDraw Document", "description": "ChemDraw binary document", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-cdx" },
-      { "ext": ["smi"], "name": "SMILES", "description": "SMILES line notation", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-daylight-smiles" }
+      { "ext": ["smi"], "name": "SMILES", "description": "SMILES line notation", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-daylight-smiles" },
+      { "ext": ["pdb"], "name": "Protein Data Bank File", "description": "Protein Data Bank structure", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-pdb" },
+      { "ext": ["cif"], "name": "Crystallographic Information File", "description": "CIF structure", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-cif" },
+      { "ext": ["mmcif"], "name": "Macromolecular CIF", "description": "mmCIF structure", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mmcif" },
+      { "ext": ["jdx", "jcamp"], "name": "JCAMP-DX Spectrum", "description": "JCAMP-DX spectrum", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-jcamp-dx" }
     ],
     "createUpdaterArtifacts": false
   },
