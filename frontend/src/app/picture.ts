@@ -5,8 +5,11 @@ import { union, type Box } from '../canvas/render/geom';
 import { EMPTY_SELECTION } from '../canvas/selection';
 import type { RenderDisplay } from '../canvas/types';
 import type { Derived, FormChemDocument, Id, SpectrumObject } from '../engine/model';
+import { t } from '../i18n';
 import { post } from '../io/api';
-import { embedInPng, embedInSvg } from './embedded-source';
+import type { ExportChoice, PictureFormat } from '../ui/export-dialog';
+import { embedInPng, embedInSvg, sourceText } from './embedded-source';
+import { encodeMonoPng, encodeTiff, jpegWithDensity, thresholdInPlace, type Pixels } from './picture-raster';
 import { toBase64 } from './save-file';
 
 export type PictureBackground = 'transparent' | 'white';
@@ -287,7 +290,13 @@ export function pngSize(pic: Picture, dpi: number): { w: number; h: number; clam
   return { w, h, clamped: k < 1 };
 }
 
-export async function picturePng(pic: Picture, dpi: number, background: PictureBackground, source: FormChemDocument | null): Promise<Uint8Array> {
+export type RasterFormat = 'png' | 'tiff' | 'jpeg' | 'webp';
+export interface RasterOptions { format: RasterFormat; dpi: number; background: PictureBackground; mono?: boolean }
+
+const RASTER_QUALITY = 0.92;
+const JPEG_QUALITY = 0.9;
+
+async function rasterCanvas(pic: Picture, dpi: number, opaque: boolean): Promise<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }> {
   const { w, h, clamped } = pngSize(pic, dpi);
   if (clamped) pic.warnings.push('The picture was made smaller to fit the largest image the window can draw.');
   const url = URL.createObjectURL(new Blob([pic.svg], { type: 'image/svg+xml' }));
@@ -299,21 +308,94 @@ export async function picturePng(pic: Picture, dpi: number, background: PictureB
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('the window cannot draw pictures');
     const paint = (): void => {
       ctx.clearRect(0, 0, w, h);
-      if (background === 'white') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+      if (opaque) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
       ctx.drawImage(img, 0, 0, w, h);
     };
     paint();
     await frame();
     await frame();
     paint();
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
-    if (!blob) throw new Error('the window could not encode the PNG');
-    return embedInPng(new Uint8Array(await blob.arrayBuffer()), source, dpi);
+    return { canvas, ctx };
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+const encode = (canvas: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob | null> => new Promise((r) => canvas.toBlob(r, mime, quality));
+
+export async function pictureRaster(pic: Picture, opts: RasterOptions, source: FormChemDocument | null): Promise<Uint8Array> {
+  const mono = !!opts.mono;
+  const opaque = mono || opts.format === 'jpeg' || opts.background === 'white';
+  const { canvas, ctx } = await rasterCanvas(pic, opts.dpi, opaque);
+  const pixels = (): Pixels => { const d = ctx.getImageData(0, 0, canvas.width, canvas.height); return { data: d.data, width: d.width, height: d.height }; };
+  if (opts.format === 'tiff') return encodeTiff(pixels(), opts.dpi, mono, !opaque);
+  if (opts.format === 'png' && mono) return embedInPng(await encodeMonoPng(pixels()), source, opts.dpi);
+  if (mono) {
+    const px = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    thresholdInPlace({ data: px.data, width: px.width, height: px.height });
+    ctx.putImageData(px, 0, 0);
+  }
+  if (opts.format === 'png') {
+    const blob = await encode(canvas, 'image/png');
+    if (!blob) throw new Error('the window could not encode the PNG');
+    return embedInPng(new Uint8Array(await blob.arrayBuffer()), source, opts.dpi);
+  }
+  const mime = opts.format === 'jpeg' ? 'image/jpeg' : 'image/webp';
+  const blob = await encode(canvas, mime, opts.format === 'jpeg' ? JPEG_QUALITY : RASTER_QUALITY);
+  if (!blob || blob.type !== mime) throw new Error(opts.format === 'jpeg' ? 'the window could not encode the JPEG' : 'this window cannot write WebP pictures; choose PNG or TIFF');
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return opts.format === 'jpeg' ? jpegWithDensity(bytes, opts.dpi) : bytes;
+}
+
+export async function picturePng(pic: Picture, dpi: number, background: PictureBackground, source: FormChemDocument | null): Promise<Uint8Array> {
+  return pictureRaster(pic, { format: 'png', dpi, background }, source);
+}
+
+export const PICTURE_TYPES: Record<PictureFormat, { mime: string; kind: () => string }> = {
+  svg: { mime: 'image/svg+xml', kind: () => t('SVG picture') },
+  png: { mime: 'image/png', kind: () => t('PNG picture') },
+  tiff: { mime: 'image/tiff', kind: () => t('TIFF picture') },
+  jpeg: { mime: 'image/jpeg', kind: () => t('JPEG picture') },
+  webp: { mime: 'image/webp', kind: () => t('WebP picture') },
+  pdf: { mime: 'application/pdf', kind: () => t('PDF document') },
+  eps: { mime: 'application/postscript', kind: () => t('EPS picture') },
+};
+export const PICTURE_EXT: Record<PictureFormat, string> = { svg: 'svg', png: 'png', tiff: 'tif', jpeg: 'jpg', webp: 'webp', pdf: 'pdf', eps: 'eps' };
+const RASTERS = new Set<PictureFormat>(['png', 'tiff', 'jpeg', 'webp']);
+
+export const keepsSource = (c: Pick<ExportChoice, 'format' | 'pdfa'>): boolean => c.format === 'svg' || c.format === 'png' || (c.format === 'pdf' && !c.pdfa) || c.format === 'eps';
+
+function bytesOf(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export interface PictureFile { name: string; mime: string; kind: string; data: Uint8Array | string; warnings: string[] }
+
+export async function pictureFile(doc: FormChemDocument, derived: Derived | null, display: RenderDisplay | undefined, choice: ExportChoice, baseName: string): Promise<PictureFile> {
+  const backend = choice.format === 'pdf' || choice.format === 'eps' || (choice.format === 'svg' && choice.svgText === 'paths');
+  const embed = choice.embed && keepsSource(choice);
+  const pic = await pictureSvg(doc, derived, {
+    scale: choice.scale / 100, margin: choice.margin, background: choice.format === 'jpeg' || choice.mono ? 'white' : choice.background,
+    embedSource: embed && choice.format === 'svg', fonts: choice.format === 'pdf' || choice.format === 'eps' ? 'none' : 'subset', display,
+  });
+  const type = PICTURE_TYPES[choice.format];
+  const base = { name: `${baseName}.${PICTURE_EXT[choice.format]}`, mime: type.mime, kind: type.kind() };
+  if (RASTERS.has(choice.format)) {
+    const data = await pictureRaster(pic, { format: choice.format as RasterFormat, dpi: choice.dpi, background: choice.background, mono: choice.mono }, embed ? doc : null);
+    return { ...base, data, warnings: pic.warnings };
+  }
+  if (!backend) return { ...base, data: pic.svg, warnings: pic.warnings };
+  const format = choice.format === 'pdf' && choice.pdfa ? 'pdfa' : choice.format;
+  const out = await post<{ base64: string; warnings?: string[] }>('/api/pictures/convert', {
+    format, svg: pic.svg, title: doc.title, source: embed && choice.format !== 'svg' ? sourceText(doc) : null,
+  });
+  const data = bytesOf(out.base64);
+  return { ...base, data: choice.format === 'svg' ? new TextDecoder().decode(data) : data, warnings: [...pic.warnings, ...(out.warnings ?? [])] };
 }
