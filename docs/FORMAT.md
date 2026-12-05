@@ -250,6 +250,8 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | `query` | absent | query features (built from 0.6.0): `list` (element symbols, `["C", "N", "O"]`), `not` (true makes `list` a not-list), `generic` (`"A"`, `"AH"`, `"Q"`, `"QH"`, `"X"`, `"XH"`, `"M"`, `"MH"`), `ring_bonds`, `subst` (integers, or `-2` for "as drawn"), `unsat` (boolean), `h_min` (integer), `aromatic` (boolean), `smarts` (the SMARTS text of an atom query the fields above cannot express, kept as it is; SMARTS import writes it, and it wins over the other fields when present) |
 | `note` | absent | a short atom note |
 | `ignore_warnings` | false | suppress valence and check warnings on this atom |
+| `show_number` | false | draw the atom number next to the atom, at 70 percent of the label size in the largest free gap (built from 0.14.0) |
+| `number` | absent | the atom number text, 1 to 8 characters (`"5"`, `"3a"`, `"C7"`); absent shows the atom's 1-based position in the fragment's `atoms` (built from 0.14.0) |
 | `color` | absent | colour override for the label and the atom's marks |
 | `data` | absent | free key-value pairs, kept through every round trip |
 
@@ -475,7 +477,7 @@ The engine checks the document after applying a transaction and rejects the whol
 1. The root has `format` `"formchem"`, `format_version` 1, a string `id`, a `style` object, an `objects` map and a non-empty `pages` list.
 2. Every page, object, atom and bond id matches `^[A-Za-z0-9_-]{1,64}$`; in every map the key equals the record's `id`; and no id appears twice anywhere among pages, objects, atoms and bonds.
 3. Every id in a page `order` or a group's `children` names an object in `objects`; every object appears exactly once among all of them; every object is reachable from a page (no group cycles); every group has at least one child.
-4. Every atom has a valid `element` (one of the 118 symbols, `"*"` or `"R#"`) and finite `x` and `y`; `charge` is an integer from -15 to 15; `isotope` is an integer from 1 to 300; `hydrogens` an integer from 0 to 12; `lone_pairs` 0 to 4; `map` an integer from 1; `rgroup` 1 to 32 and present exactly when `element` is `"R#"`; `radical`, `label_side` and `show_carbon` are among their values.
+4. Every atom has a valid `element` (one of the 118 symbols, `"*"` or `"R#"`) and finite `x` and `y`; `charge` is an integer from -15 to 15; `isotope` is an integer from 1 to 300; `hydrogens` an integer from 0 to 12; `lone_pairs` 0 to 4; `map` an integer from 1; `rgroup` 1 to 32 and present exactly when `element` is `"R#"`; `radical`, `label_side` and `show_carbon` are among their values; `show_number` is a boolean and `number` a string of 1 to 8 characters.
 5. Every bond's `a` and `b` name atoms of the same fragment and differ; no two bonds of a fragment join the same pair of atoms (in either direction); `order`, `stereo`, `double`, `query` and `topology` are among their values.
 
 Rule 5 means deleting an atom must delete its bonds in the same transaction; a transaction that leaves a bond pointing at a missing atom is rejected. Valence problems are never validation errors: they are warnings in the derived cache.

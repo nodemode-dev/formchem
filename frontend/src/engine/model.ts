@@ -123,6 +123,8 @@ export interface Atom {
   query?: AtomQuery;
   note?: string;
   ignore_warnings?: boolean;
+  show_number?: boolean;
+  number?: string;
   color?: Color;
   data?: Record<string, unknown>;
 }
@@ -632,6 +634,8 @@ function checkAtom(id: string, a: Rec, errors: string[]): void {
   if (a.radical !== undefined && !oneOf(a.radical, RADICALS)) errors.push(`atom ${id}: bad radical`);
   if (a.label_side !== undefined && !oneOf(a.label_side, LABEL_SIDES)) errors.push(`atom ${id}: bad label_side`);
   if (a.show_carbon !== undefined && !oneOf(a.show_carbon, SHOW_CARBON)) errors.push(`atom ${id}: bad show_carbon`);
+  if (a.show_number !== undefined && typeof a.show_number !== 'boolean') errors.push(`atom ${id}: bad show_number`);
+  if (a.number !== undefined && !(typeof a.number === 'string' && a.number.length >= 1 && a.number.length <= 8)) errors.push(`atom ${id}: bad number`);
 }
 
 function checkBond(id: string, b: Rec, atoms: Rec, pairs: Map<string, string>, errors: string[]): void {
