@@ -151,7 +151,8 @@ export async function initLanguage(): Promise<void> {
   code = want;
   document.documentElement.lang = locale();
   for (const pair of loaded) if (pair) pair[0].forEach((en, i) => add(en, pair[1][String(i)]));
-  patterns.sort((a, b) => b[0].source.length - a[0].source.length);
+  const literal = (re: RegExp): number => re.source.split('([\\s\\S]*?)').join('').length;
+  patterns.sort((a, b) => literal(b[0]) - literal(a[0]) || b[0].source.length - a[0].source.length);
   document.title = t(document.title);
   walk(document.body);
   new MutationObserver((list) => {
