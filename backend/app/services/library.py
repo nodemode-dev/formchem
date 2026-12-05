@@ -125,6 +125,37 @@ def remember(path: str | Path, name: str | None = None) -> dict:
     return _recent_item(entry) or entry
 
 
+def databases() -> list[dict]:
+    with _LOCK:
+        stored = _read().get("databases")
+    out = []
+    for raw in stored if isinstance(stored, list) else []:
+        if not isinstance(raw, dict) or not isinstance(raw.get("path"), str) or not raw["path"]:
+            continue
+        p = Path(raw["path"]).expanduser()
+        out.append({"path": str(p), "name": str(raw.get("name") or p.stem), "opened": _number(raw.get("opened")),
+                    "count": int(raw["count"]) if isinstance(raw.get("count"), int) else None, "exists": p.is_file()})
+    return out
+
+
+def remember_database(path: str | Path, name: str, count: int | None = None, opened: bool = True) -> None:
+    p = str(Path(path).expanduser().resolve())
+    with _LOCK:
+        data = _read()
+        stored = data.get("databases") if isinstance(data.get("databases"), list) else []
+        old = next((raw for raw in stored if isinstance(raw, dict) and raw.get("path") == p), {})
+        entry = {"id": item_id(f"databases:{p}"), "path": p, "name": name or Path(p).stem,
+                 "opened": time.time() if opened or not isinstance(old.get("opened"), (int, float)) else old["opened"],
+                 "count": count if count is not None else old.get("count")}
+        if old and not opened:
+            data["databases"] = [entry if raw is old else raw for raw in stored]
+        else:
+            rest = [raw for raw in stored if not (isinstance(raw, dict) and raw.get("path") == p)]
+            data["databases"] = [entry, *rest][:RECENT_CAP]
+        data["updated"] = time.time()
+        _write(data)
+
+
 def forget(ids: list[str] | None = None, paths: list[str] | None = None, everything: bool = False) -> dict:
     drop_ids = {str(x) for x in ids or []}
     drop_ids |= {item_id(str(Path(p).expanduser())) for p in paths or [] if isinstance(p, str) and p}
