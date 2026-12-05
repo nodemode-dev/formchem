@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.11.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog, and from 0.9.0 Structure from Name, the Name section, Copy Name and pasting a name, the spectrum object kind with its data cache and page plot, atom links, the Spectrum editor, the spectrum and NMR prediction commands, and from 0.10.0 the 3D View panel over a lazily loaded 3Dmol.js, the model3d page object with its snapshots, measurements, surfaces with ESP, the Conformers and Dihedral Scan dialogs, the glTF writer, structure files in Open and Import, Extract Ligand and Export 3D Structure, and the stale-conformer rule mirrored in the client, and from 0.11.0 the full-window database workspace (virtualised table, gallery, form, the shared selection and record paging, fields, settings, duplicates and record details), search with the query builder, hit lists, saved queries, import, export and the plot, the lab notebook view with its entry editor, Edit Scheme and signing, `.fcdb` in Open and drops, the view key, and the new mark. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.12.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog, and from 0.9.0 Structure from Name, the Name section, Copy Name and pasting a name, the spectrum object kind with its data cache and page plot, atom links, the Spectrum editor, the spectrum and NMR prediction commands, and from 0.10.0 the 3D View panel over a lazily loaded 3Dmol.js, the model3d page object with its snapshots, measurements, surfaces with ESP, the Conformers and Dihedral Scan dialogs, the glTF writer, structure files in Open and Import, Extract Ligand and Export 3D Structure, and the stale-conformer rule mirrored in the client, and from 0.11.0 the full-window database workspace (virtualised table, gallery, form, the shared selection and record paging, fields, settings, duplicates and record details), search with the query builder, hit lists, saved queries, import, export and the plot, the lab notebook view with its entry editor, Edit Scheme and signing, `.fcdb` in Open and drops, the view key, and the new mark, and from 0.12.0 live structures (the library client, Copy as Live Structure, the live drawing and its Save, drops, the deep link), the Structure Library dialog, the file changed bar, accessibility (the key route ahead of the canvas, spoken atoms and bonds, the shared announcer, the focus ring, element palettes, the Structure Summary), the HELM dialog and commands, and the xtb and CREST dialogs and Preferences section. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -81,6 +81,14 @@ src/ui/notebook/            notebook (the view), entry-list, entry-editor, schem
                             attachments-list, versions, markup, notebook-api, commands (registerNotebook) (0.11.0)
 src/app/database-commands.ts  registerDatabaseCommands, Add to Database (0.11.0)
 src/styles/                 also database.css, database-find.css, notebook.css, each imported by its module (0.11.0)
+src/app/live-structures.ts  structuresApi, the live links, Copy as Live Structure, Star, templates, saveLive, drops,
+                            handleDeepLink (0.12.0)
+src/ui/                     also library-dialog.ts (Structure Library), file-changed-bar.ts, a11y-announcer.ts,
+                            structure-summary.ts, helm-dialog.ts, xtb-dialog.ts, prefs/xtb.ts (0.12.0)
+src/canvas/a11y/            index (prepareA11y, mountA11y), controller, nav, speech, elements, ring, palette, commands,
+                            describe-api (0.12.0)
+src/app/                    also helm-commands.ts, xtb-commands.ts (xtbApi, registerXtbCommands) (0.12.0)
+src/styles/                 also library.css, a11y.css, each imported by its modules (0.12.0)
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs, packaged.rs (0.7.0)
 src-tauri/                  tauri.conf.json, tauri.macos.conf.json (0.7.0), capabilities, Info.plist, entitlements.plist, flatpak/
 assets/                     formchem_mark.svg, icon_src/build.py, icon set
@@ -364,6 +372,30 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 274. Two icons and one token from the find module · ui/icons.ts marquee, trendLine; styles/tokens.css --warning-fill
 275. The view key is loaded before the app mounts · io/window-key.ts loadViewKey
 276. The mark, favicon and splash follow the new icon · ui/brand.ts, public/favicon.svg, public/splash.html
+277. One client for the structure routes and the live links · app/live-structures.ts structuresApi, followLiveLinks
+278. Copy as Live Structure is one clipboard write; browsers keep only some flavours · app/live-structures.ts copyLiveStructure, liveHtml
+279. A live drawing saves to its item, also when it closes · app/live-structures.ts saveLive; app/documents.ts DocumentHooks.save
+280. Drops and the live flavour alone on paste · app/live-structures.ts mountLiveDrops
+281. Deep links reach only the main window · app.ts followDeepLinks; app/live-structures.ts handleDeepLink, deepLinkTarget
+282. Star and Save as Template name the structure, not the drawing · app/live-structures.ts addToLibrary, starStructure
+283. The Structure Library is built once and tiles are patched by id · ui/library-dialog.ts; styles/library.css
+284. The file changed bar sits over the stage · ui/file-changed-bar.ts mountFileChangedBar
+285. The accessibility key route runs before the canvas's · canvas/a11y/controller.ts installA11yKeys; index.ts prepareA11y
+286. The focus is the view's keyboard cursor · canvas/a11y/controller.ts CanvasA11y
+287. Spoken atoms use fresh derived data only · canvas/a11y/speech.ts, elements.ts; controller.ts describe
+288. One announcer for the window; the canvas prompts are relayed · ui/a11y-announcer.ts; controller.ts relayCanvasPrompts
+289. Navigation follows the graph · canvas/a11y/nav.ts
+290. The focus ring is one patched path pair · canvas/a11y/ring.ts FocusRing
+291. Two more element palettes in the renderer · canvas/render/atom.ts ELEMENT_PALETTES, setElementPalette
+292. The palette is per device and switches without a flash · canvas/a11y/palette.ts; commands.ts PALETTE_COMMAND_IDS; ui/prefs/sections.ts
+293. The Structure Summary speaks and shows · ui/structure-summary.ts; canvas/a11y/describe-api.ts, commands.ts describeStructure
+294. The accessibility keys and the database workspace · app.ts mount order; canvas/a11y/commands.ts
+295. Hit targets of 24 pixels and focus outlines · styles/a11y.css
+296. The HELM dialog validates as the person types · ui/helm-dialog.ts helmDialog, insertHelmRead
+297. Copy as HELM copies only what reads back · app/helm-commands.ts copyHelm
+298. The xtb and CREST dialogs are built once and polled · ui/xtb-dialog.ts openXtbDialog; app/xtb-commands.ts
+299. The tight-binding Preferences rows refresh when Preferences opens · ui/prefs/xtb.ts; ui/prefs/index.ts
+300. Where the phase 12 commands sit in the menus · app/menus.ts
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -1469,6 +1501,102 @@ The key that opens only thumbnails and attachments (backend log) is fetched righ
 
 The title bar, Home, About and the splash show a vector redraw of the owner's new card (a blue to violet to orange gradient with benzene, an arrow, phenol and spectrum peaks), checked rendered at 512 and 32 pixels, so they match the app icon.
 
+## 277. One client for the structure routes and the live links · _v0.12.0 (app/live-structures.ts structuresApi, LibraryItem, LiveObject, LiveLink, liveLinkOf, onLiveLinks, onLibraryChanged, libraryChanged, followLiveLinks, openLiveStructure, mountLiveStructures)
+
+Every call to `/api/structures` goes through `structuresApi`, typed from LIVE_STRUCTURES.md plus the extra fields the engine sends (`method`, `used`). The window keeps the map of open live drawings from `live-open` messages and `GET /api/structures/links` when the socket opens, so a reload or a second window still knows which drawing is live. No new icon: `link`, `pin`, `template`, `database` and `warning` already existed.
+
+## 278. Copy as Live Structure is one clipboard write; browsers keep only some flavours · _v0.12.0 (app/live-structures.ts copyLiveStructure, picturesOf, snapshotOf, liveHtml, LIVE_MIME, WEB_LIVE_MIME, LIVE_HTML_ATTR)
+
+The copy uses the clipboard writer of 0.7.0 once. The quick flavours are FormChem's own drawing and the HTML, so pasting back into FormChem is native; the rich ones are `web application/x-formai-structure+json`, `image/svg+xml`, `image/png` (512 pixels wide, source in iTXt), `text/html` with an `img` carrying `data-formai-structure` (base64 of the object), the SMILES as text and the molfile. Browsers refuse `chemical/x-mdl-molfile` and accept a custom type only with the `web ` prefix, so native apps see the HTML and the images; a native writer through the Tauri clipboard plugin is the later fix. Pictures come from the export path with the drawing embedded and subset fonts, then go to the engine with the item.
+
+## 279. A live drawing saves to its item, also when it closes · _v0.12.0 (app/live-structures.ts saveLive, liveActive, LiveDeps; app/documents.ts DocumentHooks.save, DocumentActions.close; app.ts registerShellCommands saveDocument, saveAs)
+
+Save follows `liveActive()`: it pictures the page and posts it to the item's save route, which raises rev; Save As makes an ordinary copy with `saveCopy`, so the live link stays. Closing an unsaved live drawing used to answer "Save changes?" with Save As; integ12 added `DocumentHooks.save?(): Promise<boolean> | null`, `close()` calls `this.hooks.save?.() ?? this.save()`, and app.ts passes `saveLive` for a live drawing (0b7241c). The title bar shows "Live structure from" the sibling with a tooltip naming the item and its revision.
+
+## 280. Drops and the live flavour alone on paste · _v0.12.0 (app/live-structures.ts mountLiveDrops, readLiveObject, liveObjectOfTransfer, hasStructure)
+
+0.7.0 already pastes pictures with a drawing inside and the HTML `img`. Added here: drops onto the canvas (a live object, picture files, HTML `img` data URLs) insert at the drop point, or open as a drawing when Alt is held or no drawing is open; other files open through the upload route. A paste listener in the capture phase handles only the live flavour, and only when no FormChem flavour is on the clipboard, so ordinary pastes are untouched.
+
+## 281. Deep links reach only the main window · _v0.12.0 (app.ts followDeepLinks; app/live-structures.ts handleDeepLink, deepLinkTarget)
+
+No npm package: the window calls the plugin's `get_current` command through `@tauri-apps/api` `invoke` and listens for `deep-link://new-url`, and only in the window labelled `main`, because every `doc-N` window would otherwise open the same link. `handleDeepLink` accepts `formai://formchem/edit?id=...&from=...` and lets other `formai` hosts (the extension host's links) pass. Chromium parses the link as host `formchem`, path `/edit`. The shell side is backend entry 277.
+
+## 282. Star and Save as Template name the structure, not the drawing · _v0.12.0 (app/live-structures.ts addToLibrary, starStructure, saveTemplateToLibrary)
+
+Starring water inside the aspirin drawing named the item after the drawing; a selection now skips the drawing title and uses the fragment's name or formula (68ab8f7). Save as Template asks for the name first. Both add the pictures the window drew.
+
+## 283. The Structure Library is built once and tiles are patched by id · _v0.12.0 (ui/library-dialog.ts openStructureLibrary, registerStructureLibrary, copyLiveObject, TABS, matches; styles/library.css)
+
+Tabs, the search box and the buttons are built once; tiles are patched with `patchList` keyed by item id, and an `img` source changes only when rev changes, so a refresh after Star keeps every node (checked with a probe attribute that survived). Tiles have fixed 132 pixel rows and an 88 pixel picture box, white in both themes because item pictures are black ink on transparent. library.css is imported by the three modules that use it, like view3d.css (7695a9c).
+
+## 284. The file changed bar sits over the stage · _v0.12.0 (ui/file-changed-bar.ts mountFileChangedBar, FileChangedBar)
+
+Built once inside `.fc-stage` like the find bar, absolutely placed at the top centre with `--z-local-5`, so it takes no layout space: the canvas rectangle was identical before and after it showed (layout shift 0). It belongs to the stage, so it is not in `#overlay-root`. Reload is disabled when the file is missing. The handler type was widened to the live client's (602366e).
+
+## 285. The accessibility key route runs before the canvas's · _v0.12.0 (canvas/a11y/controller.ts installA11yKeys, KeyResult; canvas/a11y/index.ts prepareA11y, mountA11y; app.ts startApp)
+
+The view listens for keydown on the window in the capture phase and owns Tab, the arrows and Mod with an arrow. Listeners on one target run in registration order, so `prepareA11y()` installs the accessibility route before `mountCanvas`. Handled keys get `preventDefault` only: `stopImmediatePropagation` broke the menu bar's Alt-alone detection (Alt+Arrow then focused the menu bar on Alt keyup). Tab past the last atom returns `leave`, which lets the browser move focus out (no trap) but stops the view's own fragment walk.
+
+## 286. The focus is the view's keyboard cursor · _v0.12.0 (canvas/a11y/controller.ts CanvasA11y, mountCanvasA11y, sync)
+
+The focused atom or bond is the view's existing keyboard cursor (`setKeyCursor`), so the hover keys and Enter-plus-arrow growth act on it with no new canvas API. The controller mirrors the view's armed state for growth (Enter arms, the next plain arrow passes to the view). It speaks again when the focused record changes (a hover key changed it), not on derived updates, so the reader is not chatty.
+
+## 287. Spoken atoms use fresh derived data only · _v0.12.0 (canvas/a11y/speech.ts describeAtom, describeBond, selectedText; canvas/a11y/elements.ts elementName; controller.ts describe)
+
+Implicit hydrogens, CIP labels and aromatic rings come from the derived cache only when its revision equals the client's and nothing is unconfirmed; otherwise the window's own valence is used. Without that, O typed over a methyl was spoken as "Oxygen. 3 hydrogens". Every part is one whole sentence through `t()`, and all 118 element names are spoken words rather than symbols a reader would spell out.
+
+## 288. One announcer for the window; the canvas prompts are relayed · _v0.12.0 (ui/a11y-announcer.ts mountAnnouncer, announce, lastAnnouncement; canvas/a11y/controller.ts relayCanvasPrompts; styles/a11y.css .fc-canvas.has-a11y .fc-canvas-live)
+
+One polite and one assertive live region; a repeated text is cleared for a frame so it is spoken again. The canvas's own live region is hidden so a move is not spoken twice, and its three drawing prompts ("Press an arrow key...", "No room for a bond..." and "No bond in that direction...") are relayed by a MutationObserver (3870f6b).
+
+## 289. Navigation follows the graph · _v0.12.0 (canvas/a11y/nav.ts fragmentsInReadingOrder, atomOrder, stepAtom, moveAtom, moveBond, focusExists, ARROWS)
+
+An arrow moves to the bonded neighbour nearest its direction within 90 degrees; a bond step continues from the bond's far end. Atoms are walked fragment by fragment in reading order. Tab from a focused bond enters the order at the bond's first end, and Shift+Tab goes to the atom before it (f585b76). Pure functions over the document.
+
+## 290. The focus ring is one patched path pair · _v0.12.0 (canvas/a11y/ring.ts FocusRing)
+
+A white halo under an accent stroke, at least 12 pixels in radius, a capsule for bonds; patched in place on viewport changes. Eleven focus moves under 4x throttling added or removed no node in the canvas SVG.
+
+## 291. Two more element palettes in the renderer · _v0.12.0 (canvas/render/atom.ts ELEMENT_PALETTES, setElementPalette, ElementPalette)
+
+The renderer's colours were the `CPK` map in atom.ts (chem/elements.ts `elementColour` is not used there). Standard is that map unchanged. High contrast keeps every element at 7.38:1 or more on white (N 10.9, O 7.4, S 8.9, P 8.2, F and Cl 8.3, Br 11.9, I 12.3). Colour-blind safe takes the Okabe-Ito blue #0072b2 (N), vermillion #d55e00 (O), bluish green #009e73 (halogens) and reddish purple #cc79a7 (P); orange, yellow and sky blue are under 2.4:1 on white, so S, Se, B and Si keep the ink colour.
+
+## 292. The palette is per device and switches without a flash · _v0.12.0 (canvas/a11y/palette.ts PALETTE_KEY, storedPalette, applyPalette, initPalette, watchPalette; canvas/a11y/commands.ts PALETTE_COMMAND_IDS; ui/prefs/sections.ts accessibility)
+
+The choice lives in localStorage `formchem.elementPalette`, like the dark page, and is read before the canvas exists, so the first fills are already right. The renderer's style key does not include the palette, so a change bumps the measure epoch (`measure.reset()`): the renderer re-lays out and patches only the fills that differ, 0 nodes added or removed per switch. The Preferences select carries `data-a11y-palette`, not `data-pref`, because the key is not an engine setting. integ12 added three checked commands for View > Element Colours (4940544); Reset All Preferences clears the key and the running window keeps its palette until reload.
+
+## 293. The Structure Summary speaks and shows · _v0.12.0 (ui/structure-summary.ts openStructureSummary, summaryText, summaryParts; canvas/a11y/describe-api.ts describeFragments; canvas/a11y/commands.ts describeStructure, a11yCommandDefs)
+
+Describe both speaks the summary and opens a dialog with one row per part and its method beneath, focus on the text so a reader reads it, Copy, and Escape back to the canvas. A screen reader may read it twice (the live region, then the focused text); left so, because either alone fails one kind of reader.
+
+## 294. The accessibility keys and the database workspace · _v0.12.0 (app.ts startApp mountDatabaseWorkspace, mountA11y homeOpen; canvas/a11y/commands.ts)
+
+The commands are off while Home or the database workspace shows: the workspace now mounts before `prepareA11y` so the check can see it, after Ctrl+Alt+A and Ctrl+Alt+S reached the hidden canvas behind it (1bdf647). Describe Structure moved from Alt+Mod+D to Alt+Mod+S because macOS takes Option-Command-D for the Dock (6488371); the 312 registered commands share no combination.
+
+## 295. Hit targets of 24 pixels and focus outlines · _v0.12.0 (styles/a11y.css)
+
+Under 24 pixels were the dialog colour swatches and the Preferences colour button (22 by 22); both are 24 now, rail tools keep a 24 pixel minimum, and every dialog control shows a 2 pixel outline on keyboard focus. Checked in the summary dialog, the tool rail at both densities and Preferences at standard density.
+
+## 296. The HELM dialog validates as the person types · _v0.12.0 (ui/helm-dialog.ts helmDialog, helmApi, insertHelmRead, insertHelm, monomerCount, massLine)
+
+It reuses the names dialog's `.fc-nd-*` classes, so there is no new stylesheet, and the masses row reserves its height while empty. The engine answers a syntax error as data, so the dialog marks the character where reading stopped. Insert goes through `placeTemplateOps` and one commit (one undo step), reading again at the new drawing's bond length when a drawing is created. Typing a valid then an invalid string under 4x throttling kept the dialog body at 429.55 pixels.
+
+## 297. Copy as HELM copies only what reads back · _v0.12.0 (app/helm-commands.ts copyHelm, helmCommandDefs, registerHelmCommands)
+
+The engine offers HELM only when it rebuilds to the same InChIKey; otherwise the toast gives the reason and the unmatched piece's formula. The command throws to the caller only when params are passed, as Copy Name does for agents; from a menu it toasts.
+
+## 298. The xtb and CREST dialogs are built once and polled · _v0.12.0 (ui/xtb-dialog.ts openXtbDialog; app/xtb-commands.ts xtbApi, registerXtbCommands, XTB_COMMAND_IDS, jobRunning)
+
+One dialog per kind, built once; polling every 600 ms patches the status line, the progress bar and the log text only. The log has a fixed height and the status line reserves two lines, so the dialog height and the log top stayed the same on every sample during a run. The engine's long not-found text goes to the tooltip and the line keeps one sentence (6348eb2). Closing the dialog does not stop the job: polling continues and a toast reports the end. With params the commands run without the dialog and wait.
+
+## 299. The tight-binding Preferences rows refresh when Preferences opens · _v0.12.0 (ui/prefs/xtb.ts xtbPrefsHtml, mountXtbPrefs; ui/prefs/sections.ts threeD; ui/prefs/index.ts show)
+
+The section sits at the end of 3D and each row shows what the engine found: version and path, a bad path, or where to get the program. `show()` asks for a fresh status, so a program installed while FormChem runs appears.
+
+## 300. Where the phase 12 commands sit in the menus · _v0.12.0 (app/menus.ts COPY_AS, File, View, Insert, Structure, 3D, Window)
+
+Copy As gains Copy as HELM after SMARTS and Copy as Live Structure after PNG (written "Copy as" like its neighbours, 6e5c900); File gains Save as Template to Library; View the four accessibility rows and the Element Colours submenu right after the zoom rows (no Accessibility submenu, so the Preferences note "View > Focus Structure" stays true); Insert gains Biopolymer from HELM after Structure from Name; Structure gains Star Structure; 3D the xtb and CREST rows after Measure; Window gains Structure Library. Edit Live Structure is for agents and links and stays out of the menus.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
@@ -1500,3 +1628,7 @@ The desktop window was not run: the save dialogs of Export 3D View as PNG and gl
 ## Not verified at 0.11.0
 
 The desktop window was not run: the native Database menu, Choose folder and Choose file in New and Open Database, the import and export path pickers, Link File on records and entries, the entry export save dialog, and dropping an `.fcdb` on the desktop window (there is no Tauri drop handler; only Home's HTML drop area in the browser was tried). The in-window menu bar while the workspace shows is covered by it; the gear menu and toolbar carry the commands. Two windows on one database (live messages for a database a window has not opened, the toolbar's entry count after `entries`) were not exercised. A read-only database held by a second engine was not opened in the window. The table was scrolled with 10,000 records, not 100,000. Two databases with the same title look alike in the Open Database list (only the path tooltip differs). The consent prompt for `db_add_record` and `nb_add_entry` with a window open was not clicked. The HTML entry export was not printed. The new strings are English and not keyed on this base; the keying step and translations follow. Entries 245 to 276 were exercised by integ11 in the built window served by the engine in headless Chromium at 1400 by 880 under 4x CPU throttling (a 10,000 record SD import, table and gallery scrolling, benzene and similarity searches, the SD export and re-import, the plot lasso, Add to Database with a duplicate, a computed field, a notebook entry signed and changed, the HTML export, `.fcdb` by drop and by Open), and earlier by dbview, dbfind and notebook on fake engines and harnesses.
+
+## Not verified at 0.12.0
+
+No real screen reader (VoiceOver, NVDA, Orca): only the live region text was read back in Chromium, and spec C 9.4's 3D part (keyboard bond rotation) is not built. The desktop window was not run, so the native menus for the new rows, the macOS key glyphs for Alt+Cmd+[ and ], the native clipboard flavours (WKWebView may refuse `image/svg+xml` and the `web` custom type), dropping from Finder or another app onto the window, and a real `formai://` link through `followDeepLinks` are all unseen; Ctrl+Alt is AltGr on many European Windows layouts, so Ctrl+Alt+[ and ] may not be typeable there. No sibling app pasted a live structure. Reaction items were never copied as live structures. The xtb and CREST dialogs ran against stand-in programs, and their commands with params (no dialog) were type-checked, not driven. The Preferences dialog's hit targets were measured at standard density only. Paste has no HELM path (read from the code); the HELM dialog and `draw_from_helm` are the ways in.
