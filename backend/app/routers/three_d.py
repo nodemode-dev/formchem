@@ -15,7 +15,7 @@ from app.services import model as docmodel
 from app.services import ops as opsmod
 from app.services.store import STORE, StoreError
 from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, export, ligand, measure, method_of,
-                                  minimise, molecule, readers, scan, stale, structure, terms)
+                                  minimise, molecule, readers, rectify, scan, stale, structure, terms)
 
 router = APIRouter()
 UPLOAD_LIMIT = 50 * 1024 * 1024
@@ -202,6 +202,18 @@ async def minimise_3d(doc_id: str, body: dict = Body(...)) -> dict:
     else:
         ops = _replace_ops(frag["id"], [rec], rec["id"])
     done = await commit(doc_id, "Minimise", ops, body, s.rev, (frag["id"], stale.signature(frag)))
+    return {**done, "conformer": _brief(rec), "report": out["report"]}
+
+
+@router.post("/api/documents/{doc_id}/3d/rectify", dependencies=GUARD)
+async def rectify_3d(doc_id: str, body: dict = Body(...)) -> dict:
+    s, doc = _snapshot(doc_id)
+    frag = _fragment(doc, body.get("object"))
+    cid = body.get("conformer") if isinstance(body.get("conformer"), str) else None
+    out = await _run(rectify.rectify, frag, molecule.expansions_of(doc), cid, _method(body))
+    rec = out["conformer"]
+    ops = [{"op": "set", "path": ["objects", frag["id"], "conformers", {"id": rec["id"]}], "value": rec}]
+    done = await commit(doc_id, "Repair Hydrogens", ops, body, s.rev, (frag["id"], stale.signature(frag)))
     return {**done, "conformer": _brief(rec), "report": out["report"]}
 
 
