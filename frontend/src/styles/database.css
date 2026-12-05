@@ -39,8 +39,9 @@ body.fc-db-open #overlay-root, body.fc-db-open #toast-root { z-index: var(--z-ho
 .fc-db-main { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 :root.has-overlay-titlebar .fc-db-main { padding-top: calc(var(--fc-titlebar-h) - 14px); }
 .fc-db-bar { display: flex; align-items: center; gap: 12px; min-width: 0; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--line-0); }
-.fc-db-id { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 80px; }
-.fc-db-title { min-width: 0; margin: 0; overflow: hidden; color: var(--text-primary); font-size: 16px; font-weight: 600; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
+.fc-db-id { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 200px; }
+.fc-db-count { min-width: 92px; }
+.fc-db-title { flex: 0 1 auto; min-width: 96px; margin: 0; overflow: hidden; color: var(--text-primary); font-size: 16px; font-weight: 600; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
 .fc-db-ro { border-color: color-mix(in srgb, var(--warning-fill) 60%, var(--line-2)) !important; color: var(--text-primary) !important; }
 .fc-db-ro[hidden] { display: none !important; }
 .fc-db-tools { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
@@ -52,7 +53,8 @@ body.fc-db-open #overlay-root, body.fc-db-open #toast-root { z-index: var(--z-ho
 .fc-db-seg-btn:disabled { opacity: 0.5; cursor: default; }
 .fc-db-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .fc-db-actions .fc-btn { gap: 6px; }
-@media (max-width: 1100px) { .fc-db-seg-btn > span:not(.icon), .fc-db-actions .fc-btn > span:not(.icon) { display: none; } }
+@media (max-width: 1800px) { .fc-db-seg-btn > span:not(.icon) { display: none; } }
+@media (max-width: 1400px) { .fc-db-actions .fc-btn > span:not(.icon) { display: none; } }
 
 .fc-db-sub { display: flex; align-items: center; gap: 12px; min-width: 0; height: 32px; padding: 0 16px; border-bottom: 1px solid var(--line-0); color: var(--text-secondary); font-size: var(--fc-12); font-variant-numeric: tabular-nums; }
 .fc-db-sub[hidden] { display: none; }
