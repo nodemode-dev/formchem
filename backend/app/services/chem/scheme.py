@@ -1,3 +1,4 @@
+import copy
 import math
 import re
 
@@ -435,7 +436,7 @@ def _place_arrow(sp: _Spacer, step: dict, tail_x: float, cy: float, stretch: boo
 
 
 def space_reaction(doc: dict, page: dict, reaction: dict, used: set[str], boxes: dict[str, geometry.Box] | None = None,
-                   stretch: bool = True) -> tuple[list[dict], dict]:
+                   stretch: bool = True, wrap: float | None = None, wrap_mode: str = "dogleg") -> tuple[list[dict], dict]:
     sp = _Spacer(doc, boxes)
     bl = sp.bl
     steps = []
@@ -458,9 +459,46 @@ def space_reaction(doc: dict, page: dict, reaction: dict, used: set[str], boxes:
     plus_size = PLUS_BONDS * bl
     prev: tuple[str, object] | None = None
     prev_box: geometry.Box | None = None
-    for kind, item in tokens:
+    x_start = x
+    species_h = max((sp.box(t[1])[3] - sp.box(t[1])[1] for t in tokens if t[0] == "species"), default=bl)
+    follow_h = max((sp.box(o)[3] - sp.box(o)[1] for s in steps for o in [*(s.get("agents") or []), *(s.get("conditions") or [])]
+                    if isinstance(o, str) and sp.box(o) is not None), default=0.0)
+    pitch = species_h + 2 * follow_h + ROW_GAP_BONDS * bl
+    rows = 1
+    wrapped: list[dict] = []
+    extra: list[dict] = []
+    renamed: dict[str, dict[str, str]] = {}
+    for n, (kind, item) in enumerate(tokens):
         if kind == "arrow":
-            tail = x + (END_BONDS * bl if prev is not None else 0.0)
+            arrow = sp.objects[item["arrow"]]
+            (tx, ty), (hx, hy) = direction(arrow)
+            length = stretch_length(sp, item, math.hypot(hx - tx, hy - ty)) if stretch else math.hypot(hx - tx, hy - ty)
+            ahead = next((t for t in tokens[n + 1:] if t[0] == "species"), None)
+            ahead_w = (sp.box(ahead[1])[2] - sp.box(ahead[1])[0]) if ahead else 0.0
+            if wrap and prev is not None and prev[0] == "species" and x + 2 * END_BONDS * bl + length + ahead_w > x_start + wrap:
+                last = str(prev[1])
+                lb = sp.box(last)
+                cy += pitch
+                rows += 1
+                x = x_start
+                obj = sp.objects.get(last)
+                if wrap_mode == "repeat" and isinstance(obj, dict) and obj.get("kind") == "fragment":
+                    clone = _claim(copy.deepcopy(obj), used)
+                    ob = sp.boxes.get(last) or geometry.object_box(doc, last, sp.style)
+                    _move(clone, x - ob[0], cy - (ob[1] + ob[3]) / 2)
+                    extra.append(clone)
+                    renamed.setdefault(item["id"], {})[last] = clone["id"]
+                    x += ob[2] - ob[0]
+                else:
+                    lcx = (lb[0] + lb[2]) / 2
+                    top_new = cy - species_h / 2 - follow_h
+                    mid_y = (lb[3] + top_new) / 2
+                    x -= END_BONDS * bl
+                    pts = [[lcx, lb[3] + 0.3 * bl], [lcx, mid_y], [x, mid_y], [x, cy]]
+                    extra.append({"id": fresh_id(used, "o"), "kind": "line", "points": [[round(p[0], 3), round(p[1], 3)] for p in pts]})
+                wrapped.append(item)
+            by_line = bool(extra) and extra[-1].get("kind") == "line" and bool(wrapped) and wrapped[-1] is item
+            tail = x + (END_BONDS * bl if prev is not None and not by_line else 0.0)
             x = _place_arrow(sp, item, tail, cy, stretch, taken)
             prev, prev_box = (kind, item), None
             continue
@@ -487,11 +525,21 @@ def space_reaction(doc: dict, page: dict, reaction: dict, used: set[str], boxes:
         prev = (kind, item)
     ops = sp.flush()
     order = ["pages", {"id": page["id"]}, "order"]
-    for obj in new_pluses:
+    for obj in new_pluses + extra:
         ops.append({"op": "set", "path": ["objects", obj["id"]], "value": obj})
         ops.append({"op": "ins", "path": order, "value": obj["id"]})
+    for st in wrapped:
+        path = ["pages", {"id": page["id"]}, "reactions", {"id": reaction["id"]}, "steps", {"id": st["id"]}]
+        names = renamed.get(st["id"], {})
+        for key in ("reactants", "products"):
+            ids = [names.get(i, i) for i in st.get(key) or []]
+            if ids != (st.get(key) or []):
+                ops.append({"op": "set", "path": [*path, key], "value": ids})
+        if not st.get("explicit"):
+            ops.append({"op": "set", "path": [*path, "explicit"], "value": True})
     placed = {t[1] for t in tokens if t[0] == "species"}
-    return ops, {"reaction": reaction.get("id"), "centre_y": round(cy, 3), "species": len(placed), "arrows": len(steps),
+    return ops, {"reaction": reaction.get("id"), "centre_y": round(cy, 3), "rows": rows, "wrapped": [s["id"] for s in wrapped],
+                 "species": len(placed), "arrows": len(steps),
                  "pluses_added": [o["id"] for o in new_pluses], "pluses_moved": sorted(plus_used),
                  "gap": round(GAP_BONDS * bl, 3), "arrow_gap": round(END_BONDS * bl, 3)}
 
