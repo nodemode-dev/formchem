@@ -7,8 +7,10 @@ import sqlite3
 import string
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Iterator
 
 from app import __version__
 from app.core import config
@@ -224,6 +226,36 @@ def close(handle: str) -> None:
 def close_all() -> None:
     for db in all_open():
         close(db.handle)
+
+
+@contextmanager
+def writing(db: Database) -> Iterator[sqlite3.Connection]:
+    db.writable()
+    with db.lock:
+        db.conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield db.conn
+        except BaseException:
+            db.conn.execute("ROLLBACK")
+            raise
+        db.conn.execute("COMMIT")
+
+
+@contextmanager
+def reading(db: Database) -> Iterator[sqlite3.Connection]:
+    with db.lock:
+        yield db.conn
+
+
+def next_number(db: Database) -> int:
+    row = db.conn.execute("SELECT max(number) FROM compounds").fetchone()
+    try:
+        last = int(db.meta("last_number") or 0)
+    except ValueError:
+        last = 0
+    n = max(last, row[0] or 0) + 1
+    db.set_meta("last_number", str(n))
+    return n
 
 
 def audit(db: Database, actor: str, action: str, target: str | None = None, detail: dict | None = None) -> None:
