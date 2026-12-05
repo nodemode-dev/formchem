@@ -1,6 +1,6 @@
 # Extensions
 
-FormChem is a host of the Form Extension Contract, API 1, the same contract every Form app follows. FormPortal installs extensions, form.ext makes them and runs them in development, formai.studio lists them. The product id is `formchem`, and FormPortal's deep link is `formai://extensions?product=formchem`.
+FormChem is a host of the Form Extension Contract, API 1, the same contract every Form app follows. FormPortal installs extensions, form.ext makes them and runs them in development, formai.tools lists them. The product id is `formchem`, and FormPortal's deep link is `formai://extensions?product=formchem`.
 
 ## How it fits
 
