@@ -516,6 +516,7 @@ function atomCommandDefs(view: CanvasView): CommandDef[] {
     ['label-position-auto', 'Automatic', null, 'Lets FormChem place the label: reversed (HO, H2N) when all bonds come from the right, otherwise left to right.'],
     ['label-position-left', 'Hydrogens Before (H2N)', 'left', 'Forces the labels of the selected atoms to read right to left, with hydrogens before the element (H2N, HO).'],
     ['label-position-right', 'Hydrogens After (NH2)', 'right', 'Forces the labels of the selected atoms to read left to right, with hydrogens after the element (NH2, OH).'],
+    ['label-position-centre', 'Centre Label', 'centre', 'Centres the whole label of the selected atoms on the atom instead of its first element, reading left to right.'],
     ['label-position-above', 'Hydrogens Above', 'above', 'Stacks the hydrogens of the selected atoms above the element symbol (vertical label).'],
     ['label-position-below', 'Hydrogens Below', 'below', 'Stacks the hydrogens of the selected atoms below the element symbol (vertical label).'],
   ];
@@ -600,5 +601,5 @@ export const styleCommandIds = (): string[] => [
   'text-bold', 'text-italic', 'text-underline', 'text-subscript', 'text-superscript', 'text-plain', 'text-formula',
   'text-align-left', 'text-align-centre', 'text-align-right', 'text-align-justify', 'edit-text-formatted',
   'insert-heat', 'insert-light', 'insert-arrow-equals',
-  'label-position-auto', 'label-position-left', 'label-position-right', 'label-position-above', 'label-position-below',
+  'label-position-auto', 'label-position-left', 'label-position-right', 'label-position-centre', 'label-position-above', 'label-position-below',
 ];
