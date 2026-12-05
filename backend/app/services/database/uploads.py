@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from app.core import files
-from app.services.database import store
+from app.services.database import schema, store
 from app.services.database.store import DatabaseError
 
 FOLDER = ".uploads"
@@ -29,6 +29,19 @@ def sweep() -> int:
         except OSError:
             pass
     return gone
+
+
+def adopt(path: str) -> Path:
+    if not isinstance(path, str) or not path.strip():
+        raise DatabaseError("Give the path of the uploaded database.", 422)
+    source = Path(path.strip()).resolve()
+    if source.parent != uploads_dir().resolve() or not source.is_file():
+        raise DatabaseError("Only a database uploaded by this window can be kept.", 422)
+    if source.suffix.lower() != schema.EXTENSION:
+        raise DatabaseError(f"{source.name} is not a FormChem database ({schema.EXTENSION}).", 422)
+    target = files.free_name(store.databases_dir(), source.name)
+    os.replace(source, target)
+    return target
 
 
 def save(name: str, source: BinaryIO) -> Path:

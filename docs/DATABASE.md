@@ -189,7 +189,7 @@ All routes need the window key or the agent token, like every other route, reads
 | --- | --- | --- |
 | `GET /api/databases` | | `{open: [Info], known: [{path, name, opened, count, exists}]}` |
 | `POST /api/databases` | `{path?, title}` | `Info` of the new, open database |
-| `POST /api/databases/open` | `{path}` | `Info` |
+| `POST /api/databases/open` | `{path, adopt?}`; with `adopt: true` the path must be an `.fcdb` just sent to the uploads route, and it moves into the Databases folder first (a browser window has no paths) | `Info` |
 | `POST /api/databases/{db}/close` | | `{closed: true}` |
 | `GET /api/databases/{db}` | | `Info`: `{db, path, title, description, count, readonly, rules, fields, forms, entries}` |
 | `PATCH /api/databases/{db}` | `{title?, description?, rules?}` | `Info` |

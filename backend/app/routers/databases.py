@@ -108,8 +108,10 @@ def create_database(body: dict = Body(default={})) -> dict:
 
 @router.post(f"{BASE}/open", dependencies=GUARD)
 def open_database(body: dict = Body(...)) -> dict:
+    body = _body(body)
     with _errors():
-        return info.describe(info.open_database(_body(body).get("path")))
+        path = str(uploads.adopt(body.get("path"))) if body.get("adopt") is True else body.get("path")
+        return info.describe(info.open_database(path))
 
 
 @router.post(BASE + "/{db}/close", dependencies=GUARD)

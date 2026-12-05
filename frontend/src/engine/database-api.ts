@@ -155,6 +155,10 @@ export const databaseApi = {
   list: () => get<{ open: Info[]; known: KnownDatabase[] }>(DATABASES),
   create: (title: string, path?: string) => post<Info>(DATABASES, { title, path }),
   open: (path: string) => post<Info>(`${DATABASES}/open`, { path }),
+  openUpload: async (file: File) => {
+    const sent = await upload<{ path: string }>(`${DATABASES}/uploads`, [file], 'file');
+    return post<Info>(`${DATABASES}/open`, { path: sent.path, adopt: true });
+  },
   close: (db: string) => post<{ closed: boolean }>(`${base(db)}/close`),
   info: (db: string) => get<Info>(base(db)),
   update: (db: string, body: Partial<Pick<Info, 'title' | 'description' | 'rules'>>) => patch<Info>(base(db), body),
