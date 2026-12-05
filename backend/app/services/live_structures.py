@@ -252,6 +252,130 @@ def engine_pictures(doc: dict, chem: dict) -> tuple[str, bytes | None]:
     return svg, png
 
 
+def png_bytes(raw: object) -> bytes | None:
+    if raw is None or raw == "":
+        return None
+    try:
+        data = base64.b64decode(str(raw), validate=True)
+    except (ValueError, TypeError):
+        raise LibraryError("png must be base64 PNG bytes.", 422) from None
+    if not data.startswith(embedded_source.PNG_SIGNATURE):
+        raise LibraryError("png must be base64 PNG bytes.", 422)
+    return data
+
+
+def _number(value: object) -> float | None:
+    return round(float(value), 1) if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0 else None
+
+
+def store_files(item_id: str, doc: dict, chem: dict, svg: str | None, png: bytes | None, width: object = None, height: object = None) -> dict:
+    if isinstance(svg, str) and svg.strip():
+        svg = source_svg(svg, doc)
+        png = source_png(png, doc) if png else None
+    else:
+        svg, png = engine_pictures(doc, chem)
+        width = height = None
+    w, h = svg_size(svg)
+    out = {"svg": f"{ITEMS}/{item_id}.svg", "width": _number(width) or w, "height": _number(height) or h}
+    if chem.get("molfile"):
+        out["mol"] = f"{ITEMS}/{item_id}.{'rxn' if chem['kind'] == 'reaction' else 'mol'}"
+        write_file(out["mol"], chem["molfile"].encode("utf-8"))
+    if png:
+        out["png"] = f"{ITEMS}/{item_id}.png"
+        write_file(out["png"], png)
+    write_file(out["svg"], svg.encode("utf-8"))
+    return out
+
+
+def _title(doc: dict, chem: dict) -> str:
+    objects = doc.get("objects") or {}
+    for oid in ((doc.get("pages") or [{}])[0].get("order") or []):
+        name = (objects.get(oid) or {}).get("name")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    title = str(doc.get("title") or "").strip()
+    return title if title and title != "Untitled" else chem.get("formula") or chem.get("smiles") or "Structure"
+
+
+def chem_fields(chem: dict) -> dict:
+    return {k: chem[k] for k in ("kind", "smiles", "inchikey", "formula", "mw", "method")}
+
+
+def add(source: object, name: str | None = None, kinds: object = ("favourite",), svg: str | None = None, png: object = None,
+        width: object = None, height: object = None, tags: object = None) -> dict:
+    doc = source_document(source)
+    wanted = clean_kinds(list(kinds) if isinstance(kinds, (list, tuple)) else kinds)
+    if not wanted:
+        raise LibraryError("Give at least one kind for the item.", 422)
+    picture = png_bytes(png)
+    chem = describe(doc)
+    now = model.now_iso()
+    with _LOCK:
+        index = read_index()
+        same = None
+        if "live" not in wanted and chem["smiles"]:
+            same = next((it for it in index["items"] if present(it) and "live" not in kinds_of(it) and it.get("kind") == chem["kind"]
+                         and it.get("smiles") == chem["smiles"]), None)
+        if same is not None:
+            same["kinds"] = [k for k in KINDS if k in kinds_of(same) or k in wanted]
+            same["used"] = now
+            if isinstance(name, str) and name.strip():
+                same["name"] = name.strip()
+            item = same
+        else:
+            item_id = new_id(index)
+            item = {"id": item_id, "name": name.strip() if isinstance(name, str) and name.strip() else _title(doc, chem), "kinds": wanted,
+                    **chem_fields(chem), "rev": 1, **store_files(item_id, doc, chem, svg, picture, width, height),
+                    "created": now, "modified": now, "used": now,
+                    "tags": [str(t) for t in tags if isinstance(t, str)] if isinstance(tags, list) else []}
+            index["items"].insert(0, item)
+        gone = prune(index)
+        write_index(index)
+    for old in gone:
+        drop_files(old)
+    return copy.deepcopy(item)
+
+
+def update(item_id: str, name: object = None, kinds: object = None, tags: object = None, used: bool = False) -> dict:
+    with _LOCK:
+        index = read_index()
+        item = find(index, item_id)
+        if item is None:
+            raise LibraryError(f"The structure library has no item {item_id}.", 404)
+        if name is not None:
+            if not isinstance(name, str) or not name.strip():
+                raise LibraryError("name must be some text.", 422)
+            item["name"] = name.strip()[:200]
+        if kinds is not None:
+            item["kinds"] = clean_kinds(kinds)
+        if tags is not None:
+            if not isinstance(tags, list):
+                raise LibraryError("tags must be a list of text.", 422)
+            item["tags"] = [str(t).strip() for t in tags if isinstance(t, str) and t.strip()]
+        if used:
+            item["kinds"] = [k for k in KINDS if k in kinds_of(item) or k == "recent"]
+            item["used"] = model.now_iso()
+        gone = prune(index)
+        write_index(index)
+    for old in gone:
+        drop_files(old)
+    if any(old.get("id") == item_id for old in gone):
+        return {"deleted": item_id, "id": item_id, "kinds": []}
+    return copy.deepcopy(item)
+
+
+def delete(item_id: str) -> dict:
+    with _LOCK:
+        index = read_index()
+        item = find(index, item_id)
+        if item is None:
+            raise LibraryError(f"The structure library has no item {item_id}.", 404)
+        index["items"] = [it for it in index["items"] if it is not item]
+        write_index(index)
+    drop_files(item)
+    return {"deleted": item_id}
+
+
 def prune(index: dict) -> list[dict]:
     recent = sorted((it for it in index["items"] if "recent" in kinds_of(it)), key=_used, reverse=True)
     for old in recent[RECENT_CAP:]:
