@@ -1,5 +1,5 @@
 import { elementName } from '../canvas/a11y/elements';
-import type { Description, RingSystem } from '../canvas/a11y/describe-api';
+import type { Description, RingSystem, StructureName } from '../canvas/a11y/describe-api';
 import { t } from '../i18n';
 import { copyButtonHtml, copyText, Dialog, flashCopied } from './dialogs';
 import { el, q, setHidden, setText } from './dom';
@@ -9,7 +9,7 @@ const list = (items: string[]): string => items.join(', ');
 function ringSentence(s: RingSystem): string {
   const sizes = list(s.sizes.map(String));
   const n = s.sizes[0];
-  const named = s.name ? t(`Ring system: ${s.name}.`) + ' ' : '';
+  const named = s.name ? t(`Ring system: ${t(s.name)}.`) + ' ' : '';
   let body: string;
   if (s.kind === 'single') body = s.aromatic ? t(`One aromatic ${n}-membered ring.`) : t(`One ${n}-membered ring.`);
   else if (s.kind === 'fused') body = s.aromatic ? t(`An aromatic fused system of ${s.rings} rings, sizes ${sizes}.`) : t(`A fused system of ${s.rings} rings, sizes ${sizes}.`);
@@ -17,6 +17,15 @@ function ringSentence(s: RingSystem): string {
   else body = t(`A bridged system of ${s.rings} rings, sizes ${sizes}.`);
   const hetero = s.hetero.length ? ' ' + t(`Ring atoms include ${list(s.hetero.map(elementName))}.`) : '';
   return named + body + hetero;
+}
+
+function nameMethod(nm: StructureName): string {
+  switch (nm.confidence) {
+    case 'high': return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, high confidence.`);
+    case 'medium': return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, medium confidence.`);
+    case 'low': return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, low confidence.`);
+    default: return t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, ${nm.confidence} confidence.`);
+  }
 }
 
 export interface SummaryParts {
@@ -35,7 +44,7 @@ export function summaryParts(d: Description): SummaryParts {
   const parts = d.components > 1 ? t(`${d.components} separate molecules or ions.`) : '';
   const systems = d.rings.systems;
   const rings = !systems.length ? t('No rings.') : (systems.length > 1 ? t(`${systems.length} ring systems.`) + ' ' : '') + systems.map(ringSentence).join(' ');
-  const items = d.groups.items.map((g) => (g.count > 1 ? t(`${g.name} (${g.count})`) : g.name));
+  const items = d.groups.items.map((g) => (g.count > 1 ? t(`${t(g.name)} (${g.count})`) : t(g.name)));
   const groups = items.length ? t(`Functional groups: ${list(items)}.`) : t('No functional groups from the FormChem table.');
   const centres = d.stereo.centres.map((s) => (s.label ? t(`${elementName(s.element)} ${s.label}`) : t(`${elementName(s.element)} without a configuration`)));
   const bonds = d.stereo.double_bonds.map((b) => b.label ?? t('undefined'));
@@ -52,11 +61,11 @@ export function summaryParts(d: Description): SummaryParts {
     groups,
     stereo: stereoParts.join(' '),
     methods: {
-      formula: t(`${d.formula.method}, ${d.formula.version}.`),
-      name: nm ? t(`From the ${nm.engine} name engine ${nm.version}, method ${nm.method}, ${nm.confidence} confidence.`) : t('No name was found for this structure.'),
-      rings: t(`${d.rings.method}, ${d.rings.version}.`),
-      groups: t(`${d.groups.method}, ${d.groups.version}.`),
-      stereo: t(`${d.stereo.method}, ${d.stereo.version}.`),
+      formula: `${t(d.formula.method)}, ${d.formula.version}.`,
+      name: nm ? nameMethod(nm) : t('No name was found for this structure.'),
+      rings: `${t(d.rings.method)}, ${d.rings.version}.`,
+      groups: `${t(d.groups.method)}, ${d.groups.version}.`,
+      stereo: `${t(d.stereo.method)}, ${d.stereo.version}.`,
     },
   };
 }
@@ -81,7 +90,7 @@ class SummaryDialog extends Dialog {
       ['formula', t('Formula')], ['name', t('Name')], ['charge', t('Charge')], ['rings', t('Rings')], ['groups', t('Functional groups')], ['stereo', t('Stereo')],
     ];
     for (const [key, label] of labels) {
-      const row = el('<div class="fc-a11y-summary-row"><div class="fc-a11y-summary-k"></div><div class="fc-a11y-summary-v"><div class="fc-a11y-summary-text"></div><div class="fc-note fc-a11y-summary-method"></div></div></div>');
+      const row = el('<div class="fc-a11y-summary-row"><div class="fc-a11y-summary-k"></div><div class="fc-a11y-summary-v" translate="no"><div class="fc-a11y-summary-text"></div><div class="fc-note fc-a11y-summary-method"></div></div></div>');
       setText(q(row, '.fc-a11y-summary-k'), label);
       this.rows.set(key, { row, value: q(row, '.fc-a11y-summary-text'), method: q(row, '.fc-a11y-summary-method') });
       this.box.appendChild(row);
