@@ -445,7 +445,7 @@ class Store:
             out["coalesce"] = key[:LABEL_LIMIT]
         return out
 
-    def apply_now(self, doc_id: str, tx: object, origin: str) -> dict:
+    def apply_now(self, doc_id: str, tx: object, origin: str, agent: str | None = None) -> dict:
         if origin not in OUTSIDE_ORIGINS:
             raise opsmod.OpError(f"origin {origin} cannot send a transaction")
         s = self.get(doc_id)
@@ -460,7 +460,7 @@ class Store:
             top = s.undo[-1] if s.chain and s.undo else None
             merged = opsmod.coalesce(top, done) if top is not None else None
             if merged is None:
-                s.undo.append(done)
+                s.undo.append({**done, "agent": agent} if agent and origin == "agent" else done)
             elif merged["ops"]:
                 s.undo[-1] = merged
             else:
@@ -487,7 +487,7 @@ class Store:
             return {"tx": done, "rev": s.rev, "changed": True, "merged": None}
 
     async def apply(self, doc_id: str, tx: object, origin: str = "user", agent: str | None = None, client: str | None = None) -> dict:
-        result = self.apply_now(doc_id, tx, origin)
+        result = self.apply_now(doc_id, tx, origin, agent)
         if result["changed"]:
             await self._applied(doc_id, result, client, agent)
         return {"tx": result["tx"], "rev": result["rev"], "merged": result["merged"]}
@@ -497,6 +497,42 @@ class Store:
         if result is not None:
             await self._applied(doc_id, result, client, None)
         return result
+
+    def agent_steps(self, doc_id: str) -> list[dict]:
+        s = self.get(doc_id)
+        with s.lock:
+            out = []
+            depth = 0
+            users = 0
+            for entry in reversed(s.undo):
+                depth += 1
+                if entry.get("origin") != "agent":
+                    users += 1
+                    continue
+                out.append({"step": entry["id"], "label": entry.get("label") or "Edit", "at": entry.get("at"), "agent": entry.get("agent"),
+                            "steps": depth, "user_steps": users})
+            return out
+
+    async def undo_agent_since(self, doc_id: str, step: str, client: str | None = None) -> dict:
+        found = next((a for a in self.agent_steps(doc_id) if a["step"] == step), None)
+        if found is None:
+            raise StoreError("That agent step is no longer in the undo history.")
+        s = self.get(doc_id)
+        done = 0
+        users = 0
+        while done < found["steps"]:
+            with s.lock:
+                top = s.undo[-1] if s.undo else None
+            if top is None:
+                break
+            users += top.get("origin") != "agent"
+            result = await self.undo(doc_id, client)
+            if result is None:
+                break
+            done += 1
+            if top.get("id") == step:
+                break
+        return {"undone": done, "agent_steps": done - users, "user_steps": users, "rev": s.rev, "since": found["at"], "agent": found["agent"]}
 
     async def redo(self, doc_id: str, client: str | None = None) -> dict | None:
         result = self.travel_now(doc_id, False)
