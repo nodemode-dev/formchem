@@ -24,6 +24,10 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 - [Accessibility](#accessibility)
 - [HELM](#helm)
 - [xtb and CREST](#xtb-and-crest)
+- [Agents](#agents)
+- [Extensions](#extensions)
+- [Preferences](#preferences)
+- [The command line](#the-command-line)
 
 ## Install and first launch
 
@@ -265,3 +269,61 @@ FormChem runs the tight-binding programs xtb and CREST when you have installed t
 - **3D > Conformer Search with CREST...**: the same settings plus the energy window and how many conformers to keep. Conformers whose stereo no longer matches the drawing are left out and counted.
 
 Each run is one undo step. xtb and CREST were checked with stand-in programs only; see the wiki's [3D](../.docs/wiki/3D.md#xtb-and-crest) page.
+
+## Agents
+
+Claude Code, Codex, Cursor, Antigravity or any MCP client can work in the window you have open, through FormChem's MCP server: 77 tools that make and open drawings, draw from SMILES, molfiles, reaction SMILES, names and HELM, edit atom by atom, read structures back, render what you see, predict NMR, work on spectra, build in 3D, run xtb and CREST, search and fill databases, add notebook entries, keep the structure library, convert files and run every menu command.
+
+**Connecting.** From the source folder:
+
+```sh
+./formchem agents install   # .mcp.json (Claude Code), .codex/config.toml, .cursor/mcp.json and Antigravity's
+                            # ~/.gemini/config/mcp_config.json, here and in the folder you ran it from, plus the skills
+./formchem agents token     # the token for the HTTP endpoint (Authorization: Bearer <token>)
+./formchem mcp              # the MCP server over stdio, for Claude Desktop and other clients
+./formchem claude           # Claude Code in this terminal with FormChem's tools attached
+```
+
+The HTTP endpoint is `http://127.0.0.1:8220/mcp` (the desktop app's own port when you use the app) and needs the agent token; stdio needs none. Window > Agents and MCP... shows the setup lines with the token filled in, for any other client. The `.mcp.json` files hold the token, so keep them out of version control. Restart the agent and ask, for example, "Draw aspirin in FormChem and check it."
+
+**Asking you first.** Reading is always allowed. The first time an outside agent wants to change something, the window asks: Deny, Allow once, or Always allow all outside agents; Preferences > Plugins > Outside Agents turns the permission off again, and only the window can change it. While an agent edits, the title bar shows its name with a Stop button. Every call is one undo step labelled with the tool, and Window > Agent Activity lists every call with undo for the latest one.
+
+**In the window.** View > Terminal and Claude Code (`` Mod+` ``) opens the dock with terminals and a Claude Code tab (`` Shift+Mod+` ``); View > Chat with Claude (`Alt+Mod+J`) opens the chat panel; Preferences > Plugins finds the Claude Code, Codex, Cursor and Antigravity programs or takes their paths.
+
+Every tool with its arguments and results is in [AGENTS.md](AGENTS.md); the wiki's [Agents](../.docs/wiki/Agents.md) and [Agent Activity](../.docs/wiki/Agent-Activity.md) pages cover the configs and the panel.
+
+## Extensions
+
+FormChem hosts Form extensions (Form Extension Contract, API 1). FormPortal installs them and form.ext runs them from a folder while you make them; FormChem picks them up within 2 seconds. They appear in the Extensions menu (between Window and Help), the Extensions panel beside the Analysis panel, and Find a Command. Each runs in a sandboxed frame and asks once, listing its permissions, before it reads or changes a drawing, opens or saves files or reaches the internet; a new version that asks for more is asked again. Extensions > Manage in FormPortal (also in Preferences > Plugins) opens FormPortal. A refused extension shows its reason in the panel. For authors: [EXTENSIONS.md](EXTENSIONS.md).
+
+## Preferences
+
+File > Preferences... (`Mod+,`, or the gear in the title bar) opens a dialog with a rail of sections.
+
+| Section | What it sets |
+| --- | --- |
+| General | save drawings automatically, and how often (10 to 3600 seconds, 60 by default); Reset All Preferences... |
+| Interface | theme and accent (shared with the other Form apps on this device), the dark page, element colours, language (26) and density; on macOS, whether the menus sit in the window or the system menu bar |
+| Drawing | the default style, bond length, line and bold widths, label size; whether labels and text scale with structures; colour atoms by element and carbon labels; the default grid, its spacing, major lines, strength and snapping |
+| Chemistry | valence warnings, implicit hydrogens, stereo labels, aromatic rings as alternating bonds or a circle, and expanding abbreviations on paste |
+| 3D | the default display, force field (MMFF94 or UFF) and quality; the xtb and CREST programs and threads |
+| Files | the default export resolution, keeping the editable drawing in exported pictures, a transparent background |
+| Network | what may leave this computer, each off by default: looking up names online, checking for updates at start, fetching optional tools |
+| Plugins | outside agents' permission, Manage Extensions, the Claude Code program and folder, the Codex, Cursor and Antigravity programs, and the update check |
+
+## The command line
+
+The `./formchem` dispatcher in the source folder (`formchem.bat` on Windows) runs FormChem's tools without the window:
+
+| Command | What it does |
+| --- | --- |
+| `./formchem convert IN OUT` | converts a structure file between SD, SMILES, CXSMILES, InChI, molfile, RXN, CML, CDXML, CDX and `.fchem`, with optional standardising (`--standardise`) and a report of every record that failed (`--errors FILE`) |
+| `./formchem batch DIR --to FMT` | converts every structure file in a folder, with `formchem-batch-report.csv` |
+| `./formchem descriptors IN --csv OUT` | calculated properties of every record as CSV, each column naming its method |
+| `./formchem render IN --out DIR` | one picture per record in the journal style (SVG, or PNG at 300 dpi) |
+| `./formchem db create`, `info`, `import`, `search`, `export` | structure databases without the window |
+| `./formchem edit-live ID` | opens a live structure from the library in the running FormChem |
+| `./formchem cli list`, `describe`, `run` | the window's command catalogue; `run` needs the window open and asks there |
+| `./formchem doctor`, `install`, `build`, `serve`, `desktop dev`, `desktop build` | checks, installs and builds |
+
+`./formchem help` lists everything. A run never stops on a bad record; it exits 1 only when nothing was written. Speeds, formats and exit codes are in [CLI.md](CLI.md).
