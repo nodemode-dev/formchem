@@ -6,16 +6,17 @@ import type { DocumentClient } from '../engine/client-api';
 import { isFragment, type FormChemDocument } from '../engine/model';
 import { session } from '../engine/session';
 import { t } from '../i18n';
-import { del, get, post, request } from '../io/api';
+import { del, get, post, request, upload } from '../io/api';
 import { live } from '../io/live';
-import { promptName } from '../ui/dialogs';
+import { anyDialogOpen, promptName } from '../ui/dialogs';
 import { setHidden, setText, setTitle } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { flashHint } from '../ui/status';
 import { toast } from '../ui/toast';
 import type { ClipboardApi } from './clipboard';
-import { htmlFlavour, toBase64Text, writeClipboard, type RichFlavours } from './clip-system';
-import { sourceText, subsetDocument } from './embedded-source';
+import { dataUrlBlob, htmlFlavour, imageFromHtml, toBase64Text, writeClipboard, type RichFlavours } from './clip-system';
+import { CLIP_MIME } from './clip-data';
+import { extractFromSvg, extractSource, sourceText, subsetDocument } from './embedded-source';
 import { picturePng, pictureSvg } from './picture';
 import { toBase64 } from './save-file';
 
@@ -328,6 +329,123 @@ function mountLiveBadge(slot: HTMLElement): () => void {
   return () => { for (const off of offs) off(); badge.remove(); };
 }
 
+const PICTURE_FILE = /\.(svg|png|pdf|eps)$/i;
+const typing = (n: Element | null): boolean =>
+  n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement || (n instanceof HTMLElement && n.isContentEditable);
+
+export function readLiveObject(text: string | null | undefined): LiveObject | null {
+  if (!text) return null;
+  try {
+    const raw = JSON.parse(text) as Partial<LiveObject> | null;
+    return raw && raw.format === 'formai-structure' && typeof raw.id === 'string' && typeof raw.svg === 'string' ? raw as LiveObject : null;
+  } catch { return null; }
+}
+
+export function liveObjectOfTransfer(dt: DataTransfer | null): LiveObject | null {
+  if (!dt) return null;
+  for (const type of [LIVE_MIME, WEB_LIVE_MIME]) {
+    const found = readLiveObject(dt.getData(type));
+    if (found) return found;
+  }
+  const html = dt.getData('text/html');
+  const m = html ? new RegExp(`${LIVE_HTML_ATTR}="([A-Za-z0-9+/=\\s]+)"`).exec(html) : null;
+  if (m) {
+    try {
+      const bin = atob(m[1].replace(/\s+/g, ''));
+      return readLiveObject(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    } catch { return null; }
+  }
+  return readLiveObject(dt.getData('text/plain'));
+}
+
+async function sourceOfLive(obj: LiveObject): Promise<FormChemDocument | null> {
+  return extractFromSvg(obj.svg)?.doc ?? null;
+}
+
+export function mountLiveDrops(deps: LiveDeps): () => void {
+  const root = deps.view.root;
+  const insertAt = async (doc: FormChemDocument, x: number, y: number, label: string): Promise<boolean> => {
+    const at = deps.view.client ? deps.view.toDoc(x, y) : null;
+    const done = await deps.clip.insert(doc, { label, keepStyle: true, ...(at ? { spot: () => at } : {}) });
+    return !!done;
+  };
+  const openFile = async (file: File): Promise<void> => {
+    try {
+      const info = await upload<{ id: string }>('/api/documents/upload', [file], 'file');
+      const client = await session.attach(info.id);
+      session.activate(client.id);
+      deps.leaveHome?.();
+    } catch (e) {
+      toast(`${t('Could not open')} ${file.name}: ${errText(e)}`, 'error');
+    }
+  };
+  const wanted = (dt: DataTransfer | null): boolean =>
+    !!dt && Array.from(dt.types).some((type) => type === 'Files' || type === LIVE_MIME || type === WEB_LIVE_MIME || type === 'text/html');
+  const onOver = (e: DragEvent): void => {
+    if (!wanted(e.dataTransfer)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  };
+  const onDrop = (e: DragEvent): void => {
+    const dt = e.dataTransfer;
+    if (!wanted(dt) || !dt) return;
+    const obj = liveObjectOfTransfer(dt);
+    const pictures = Array.from(dt.files).filter((f) => PICTURE_FILE.test(f.name) || /^image\//.test(f.type));
+    const others = Array.from(dt.files).filter((f) => !pictures.includes(f));
+    const htmlImage = !obj && !dt.files.length ? imageFromHtml(dt.getData('text/html')) : null;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!obj && !dt.files.length && !htmlImage) return;
+    const openInstead = e.altKey || !deps.view.client || deps.homeOpen();
+    const { clientX: x, clientY: y } = e;
+    void (async () => {
+      if (htmlImage) {
+        const blob = await dataUrlBlob(htmlImage);
+        const found = blob ? await extractSource(blob) : null;
+        if (!found || !blob) { toast(t('The dropped picture has no FormChem drawing inside.'), 'error'); return; }
+        if (openInstead) await openFile(new File([blob], blob.type === 'image/png' ? 'Picture.png' : 'Picture.svg', { type: blob.type }));
+        else await insertAt(found.doc, x, y, t('Insert Picture Drawing'));
+        return;
+      }
+      if (obj) {
+        if (openInstead) { await openLiveStructure({ object: obj }); return; }
+        const doc = await sourceOfLive(obj);
+        if (doc) await insertAt(doc, x, y, t('Insert Live Structure'));
+        else toast(t('The dropped live structure has no FormChem drawing inside.'), 'error');
+        return;
+      }
+      for (const file of pictures) {
+        const found = await extractSource(file);
+        if (!found) { toast(t(`${file.name} has no FormChem drawing inside.`), 'error'); continue; }
+        if (openInstead) await openFile(file);
+        else await insertAt(found.doc, x, y, t('Insert Picture Drawing'));
+      }
+      for (const file of others) await openFile(file);
+    })();
+  };
+  const onPaste = (e: ClipboardEvent): void => {
+    if (e.defaultPrevented || typing(document.activeElement) || anyDialogOpen() || deps.homeOpen() || !deps.view.client) return;
+    const dt = e.clipboardData;
+    if (!dt || dt.types.includes(CLIP_MIME) || dt.types.includes(`web ${CLIP_MIME}`)) return;
+    const obj = liveObjectOfTransfer(dt);
+    if (!obj) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    void sourceOfLive(obj).then(async (doc) => {
+      if (!doc) { toast(t('The pasted live structure has no FormChem drawing inside.'), 'error'); return; }
+      await deps.clip.insert(doc, { label: t('Paste Live Structure'), keepStyle: true });
+    });
+  };
+  root.addEventListener('dragover', onOver);
+  root.addEventListener('drop', onDrop);
+  document.addEventListener('paste', onPaste, { capture: true });
+  return () => {
+    root.removeEventListener('dragover', onOver);
+    root.removeEventListener('drop', onDrop);
+    document.removeEventListener('paste', onPaste, { capture: true });
+  };
+}
+
 export function mountLiveStructures(deps: LiveDeps): { dispose(): void } {
   const open = (): boolean => !!deps.view.client && !deps.homeOpen();
   const defs: CommandDef[] = [
@@ -353,7 +471,8 @@ export function mountLiveStructures(deps: LiveDeps): { dispose(): void } {
   const offCommands = commands.register(...defs);
   const offLinks = followLiveLinks(() => deps.leaveHome?.());
   const offBadge = deps.docSlot ? mountLiveBadge(deps.docSlot) : () => undefined;
-  return { dispose: () => { offCommands(); offLinks(); offBadge(); } };
+  const offDrops = mountLiveDrops(deps);
+  return { dispose: () => { offCommands(); offLinks(); offBadge(); offDrops(); } };
 }
 
 export function followLiveLinks(onOpened?: () => void): () => void {
