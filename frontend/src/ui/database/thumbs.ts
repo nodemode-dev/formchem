@@ -2,7 +2,8 @@ import { databaseApi } from '../../engine/database-api';
 import { el, setAttr, setClass } from '../dom';
 import { isLightTheme, SETTINGS_EVENT } from '../themes';
 
-export const thumbTheme = (): 'dark' | 'light' => (isLightTheme() ? 'light' : 'dark');
+export const thumbTheme = (): 'dark' | 'light' =>
+  (document.body ? document.body.classList.contains('theme-light') : isLightTheme()) ? 'light' : 'dark';
 
 export function thumbSrc(db: string, uid: string, size: number, modified: number): string {
   const url = databaseApi.thumbUrl(db, uid, size, Math.round(modified * 1000) / 1000);
