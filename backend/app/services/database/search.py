@@ -2,6 +2,7 @@ import json
 import os
 import re
 import threading
+import time
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -389,8 +390,121 @@ def _empty(db: Database, s: Screen, t: dict, universe: np.ndarray, fields: dict)
 
 
 def hitlist_ids(db: Database, hid: int) -> list[int]:
+    from app.services.database import hitlists
     from app.services.database.store import DatabaseError
+    hitlists._scratch(db)
     with db.lock:
         if db.conn.execute("SELECT 1 FROM hitlists WHERE id = ?", (hid,)).fetchone() is None:
             raise DatabaseError(f"There is no hit list {hid} in this database.", 404)
         return [r[0] for r in db.conn.execute("SELECT compound FROM hitlist_items WHERE hitlist = ? ORDER BY rank", (hid,)).fetchall()]
+
+
+STRUCTURE_FIRST_LAST = {"exact": 1, "similarity": 2, "substructure": 3}
+FIELD_TERMS = {"text": _text, "number": _number, "date": _date, "choice": _choice, "empty": _empty}
+
+
+def _cost(node: dict) -> int:
+    if "op" in node:
+        return max(_cost(t) for t in node["terms"])
+    return STRUCTURE_FIRST_LAST.get(node["kind"], 0)
+
+
+def _merge(a: np.ndarray | None, b: np.ndarray | None) -> np.ndarray | None:
+    if a is None:
+        return b
+    if b is None:
+        return a
+    return np.maximum(a, b)
+
+
+def _evaluate(db: Database, s: Screen, node: dict, universe: np.ndarray, fields: dict, stats: dict) -> tuple[np.ndarray, np.ndarray | None]:
+    if "op" in node:
+        op = node["op"]
+        if op == "not":
+            inner, _ = _evaluate(db, s, node["terms"][0], universe, fields, stats)
+            return universe & ~inner, None
+        terms = sorted(node["terms"], key=_cost)
+        scores = None
+        if op == "and":
+            mask = universe
+            for t in terms:
+                if not mask.any():
+                    break
+                mask, sc = _evaluate(db, s, t, mask, fields, stats)
+                scores = _merge(scores, sc)
+            return mask, scores
+        mask = np.zeros(len(s), dtype=bool)
+        for t in terms:
+            rest = universe & ~mask
+            if not rest.any():
+                break
+            got, sc = _evaluate(db, s, t, rest, fields, stats)
+            mask |= got
+            scores = _merge(scores, sc)
+        return mask, scores
+    kind = node["kind"]
+    stats.setdefault("kinds", set()).add(kind)
+    if kind == "substructure":
+        return _substructure(s, node, universe, stats), None
+    if kind == "similarity":
+        return _similarity(s, node, universe, stats)
+    if kind == "exact":
+        return _exact(db, s, node, universe), None
+    if kind == "formula":
+        return _formula(s, node, universe), None
+    if kind == "mass":
+        return _mass(db, s, node, universe), None
+    if kind == "hitlist":
+        return universe & s.mask_of(hitlist_ids(db, node["id"])), None
+    return FIELD_TERMS[kind](db, s, node, universe, fields), None
+
+
+def _match(db: Database, node: dict, within_ids: list[int] | None, fields: dict) -> tuple[list[int], dict[int, float] | None, dict]:
+    s = screen(db)
+    universe = np.ones(len(s), dtype=bool) if within_ids is None else s.mask_of(within_ids)
+    stats: dict = {}
+    mask, scores = _evaluate(db, s, node, universe, fields, stats)
+    idx = np.flatnonzero(mask)
+    if scores is not None:
+        idx = idx[np.lexsort((s.order[idx], -scores[idx]))]
+    else:
+        idx = idx[np.argsort(s.order[idx], kind="stable")]
+    ids = [int(i) for i in s.ids[idx]]
+    by_id = {int(s.ids[i]): float(scores[i]) for i in idx} if scores is not None else None
+    return ids, by_id, stats
+
+
+def matching_ids(db: Database, q: dict, within_ids: list[int] | None = None) -> tuple[list[int], dict[int, float] | None]:
+    fields = fields_of(db)
+    node = query.normalise(q, {k: v[1] for k, v in fields.items()})
+    ids, scores, _ = _match(db, node, within_ids, fields)
+    return ids, scores
+
+
+def methods_for(kinds: set) -> dict:
+    out = {}
+    if kinds & {"substructure"}:
+        out["screen"] = f"{chem.SCREEN_METHOD}, {ENGINE}"
+        out["substructure"] = f"RDKit SubstructLibrary match, {ENGINE}"
+    if "similarity" in kinds:
+        out["similarity"] = SIMILARITY_METHOD
+    if "exact" in kinds:
+        out["exact"] = f"Standard InChIKey, {ENGINE}"
+    return out
+
+
+def run(db: Database, q: dict, within: int | None = None, name: str | None = None, actor: str = "person") -> dict:
+    from app.services.database import hitlists
+    started = time.perf_counter()
+    fields = fields_of(db)
+    node = query.normalise(q, {k: v[1] for k, v in fields.items()})
+    within_ids = hitlist_ids(db, int(within)) if within is not None else None
+    ids, scores, stats = _match(db, node, within_ids, fields)
+    took = (time.perf_counter() - started) * 1000.0
+    label = name or query.name_of(node)
+    if within is not None and not name:
+        label = f"{label} within hit list {int(within)}"
+    stored = node if within is None else {"op": "and", "terms": [{"kind": "hitlist", "id": int(within)}, node]}
+    made = hitlists.create(db, label, ids, scores, stored, actor)
+    return {**made, "took_ms": round(took, 1), "screened": stats.get("screened"), "candidates": stats.get("candidates"),
+            "methods": methods_for(stats.get("kinds") or set())}
