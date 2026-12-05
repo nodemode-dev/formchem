@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="#features">Features</a> · <a href="#gallery">Gallery</a> · <a href="#built-for-agents">Agents</a> · <a href="#extensions">Extensions</a> · <a href="#under-the-hood">Under the hood</a> · <a href="#run-it-from-source">Run from source</a>
+  <a href="#features">Features</a> · <a href="#gallery">Gallery</a> · <a href="#built-for-agents">Agents</a> · <a href="#extensions">Extensions</a> · <a href="#under-the-hood">Under the hood</a> · <a href="#run-it-from-source">Run from source</a> · <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
 <p align="center">
@@ -171,6 +171,23 @@ cd formchem
 > **Status:** in development, in a public repository since 5 December 2026. This version draws, checks and analyses structures and reactions, with stereochemistry, query structures and calculated properties, from 0.7.0 reads and writes the common chemistry files, exports pictures, prints, copies and pastes, and converts files on the command line, from 0.8.0 lets agents draw, edit, check and convert directly, from 0.9.0 reads and writes chemical names, predicts NMR spectra and opens JCAMP-DX spectra, from 0.10.0 builds structures in 3D, searches conformers, opens PDB and mmCIF files and extracts their ligands, from 0.11.0 keeps structure databases and a lab notebook, and from 0.12.0 shares live structures and a structure library with the other Form apps, works from the keyboard with spoken atoms, reads and writes HELM, and runs xtb and CREST you install; desktop builds, file associations, demos and the manual come next. The 0.7.0 to 0.12.0 desktop apps have not been run on a Mac yet, 0.8.0's agent tools were checked over stdio and HTTP, 0.9.0's and 0.10.0's in process and 0.11.0's and 0.12.0's over HTTP, not yet with a real Claude Code or Codex client, the NMR accuracy figures rest on approximate reference shifts, the 3D View ran on software WebGL only, no sibling app has opened a live structure yet, no real screen reader has been run, and xtb and CREST were checked with stand-in programs only. Nothing is built or released for download yet.
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to FormCompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`.docs/BRANCHING.md`](.docs/BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
+
+## Build it yourself
+
+The desktop app builds from this repository on the system it is for. Released builds come from FormCompiler, which signs them; a build you make is unsigned and has no update key.
+
+**macOS and Linux.** `./build_app` (the same as `./formchem desktop build`) does everything from a fresh clone and writes `build_app.log`:
+
+1. Checks the system: the Xcode Command Line Tools on macOS; on Linux WebKitGTK 4.1 and the Tauri build packages, which it offers to install with apt-get (Fedora gets the dnf line). Then Python 3.12+, Node 20.19+, and Rust from rustup, which it offers to install when missing (`--yes` answers for you). It stops when rustc and cargo come from different installs or rustc builds for the wrong architecture.
+2. Creates `backend/venv` and installs the engine's packages and PyInstaller (`requirements*.txt`, the macOS files on a Mac), and runs `npm ci` in `frontend/`; both are skipped when nothing changed since the last build (`--reinstall` forces them). It checks that the Tauri CLI and every Tauri plugin share major.minor with their crates in `Cargo.lock`.
+3. Builds the window (`npm run build`) and freezes the engine with PyInstaller, with the built window, the notices and the template library inside, and RDKit, Indigo and fontTools collected. On macOS the engine is a folder copied to `src-tauri/engine`, flattened so the bundle can carry it and signed when `APPLE_SIGNING_IDENTITY` is set; on Linux it is one file, `src-tauri/binaries/formchem-engine-<target>`, which must pass `--selfcheck`.
+4. Bundles with Tauri: `FormChem.app` and a `.dmg` on macOS (registered with Launch Services so `.fchem` files show the icon), a `.deb`, `.rpm` and AppImage on Linux, under `src-tauri/target/release/bundle/`. `--bundles`, `--debug`, `--target`, `--clean` and `--config FILE|JSON` (extra Tauri config, as FormCompiler passes it) change that.
+
+The same steps one at a time: `./formchem install` (the venv with the engine's packages, plus the optional ones unless `--lite`, and `npm install`), `./formchem install-desktop` (PyInstaller into the venv, then it stops with the next step if Rust or WebKitGTK is missing, installs the Tauri CLI if needed and runs `./formchem desktop check`), and `./formchem desktop build`.
+
+**Windows.** `build_app.bat` does the same from a fresh clone (`--yes` installs Rust with winget, `--open` opens the output folder), logging to `build_app.log`. Step by step: `formchem.bat install`, `formchem.bat install-desktop` (PyInstaller and the Tauri CLI, then the toolchain check), and `formchem.bat desktop build`, which builds the window, freezes a one-file engine without a console window that must pass `--selfcheck`, and bundles an `.msi` and an NSIS `.exe` installer in `src-tauri\target\release\bundle`.
+
+You need Python 3.12+, Node 20.19+ and Rust everywhere, plus Xcode's Command Line Tools on macOS, WebKitGTK 4.1 on Linux, and WebView2 on Windows (part of Windows 11). The first build compiles several hundred Rust crates. [`.docs/wiki/Desktop.md`](.docs/wiki/Desktop.md) explains the shell and the engine folder, and the manual's [Troubleshooting](docs/MANUAL.md#troubleshooting) and the wiki's [Troubleshooting](.docs/wiki/Troubleshooting.md) list every stop with its fix.
 
 ## Repository
 
