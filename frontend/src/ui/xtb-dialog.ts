@@ -168,8 +168,12 @@ class XtbDialog extends Dialog {
   private paintProgram(): void {
     const f = this.found;
     if (!f) return;
-    setText(this.program, f.state === 'runs' ? t(`${f.title} ${f.version ?? ''} at ${f.path ?? ''}`) : t(f.message));
-    setAttr(this.program, 'title', f.banner || null);
+    const text = f.state === 'runs' ? t(`${f.title} ${f.version ?? ''} at ${f.path ?? ''}`)
+      : f.state === 'broken' ? t(`${f.title} at ${f.path ?? ''} does not start; see Preferences > 3D.`)
+        : f.state === 'bad_setting' ? t(`The ${f.title} path in Preferences > 3D is not a program that can run.`)
+          : t(`${f.title} was not found on PATH or at a path in Preferences > 3D.`);
+    setText(this.program, text);
+    setAttr(this.program, 'title', f.state === 'runs' ? f.banner || null : t(f.message));
   }
 
   private paintButtons(): void {
