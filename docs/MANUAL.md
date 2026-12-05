@@ -28,6 +28,8 @@ In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `
 - [Extensions](#extensions)
 - [Preferences](#preferences)
 - [The command line](#the-command-line)
+- [Where files live](#where-files-live)
+- [Troubleshooting](#troubleshooting)
 
 ## Install and first launch
 
@@ -327,3 +329,53 @@ The `./formchem` dispatcher in the source folder (`formchem.bat` on Windows) run
 | `./formchem doctor`, `install`, `build`, `serve`, `desktop dev`, `desktop build` | checks, installs and builds |
 
 `./formchem help` lists everything. A run never stops on a bad record; it exits 1 only when nothing was written. Speeds, formats and exit codes are in [CLI.md](CLI.md).
+
+## Where files live
+
+Everything FormChem keeps is in one data folder: `~/formchem` (on Windows `%USERPROFILE%\formchem`), or the folder `FORMCHEM_DATA_DIR` names. The desktop app and `./formchem` from the source folder use the same one, so only one of them can run on it at a time.
+
+| In the data folder | What it holds |
+| --- | --- |
+| `Drawings/` | drawings saved without a chosen place |
+| `Autosave/`, `Versions/` | recovery copies of unsaved drawings, and the last 20 saved versions of each drawing |
+| `Imports/` | copies of files a browser window opened, so the engine can read them |
+| `Databases/` | new `.fcdb` databases (and a `.lock` beside each open one) |
+| `Library/` | the shared structure library: `library.json` and `items/` with an SVG, PNG and molfile per item |
+| `templates/` | templates you saved |
+| `Logs/` | `formchem-engine.log` (rotated at 1 MB, three kept) and, for the desktop app, `formchem-engine-errors.log` |
+| `Agent log/` | every agent call, for Agent Activity |
+| `Agent/`, `Chat/` | the folder Claude Code starts in, and the chat panel's conversations |
+| `settings.json` | the engine's preferences |
+| `library.json` | Home's recent drawings and lists |
+| `abbreviations.json` | abbreviations you added |
+| `agent-token` | the token for the HTTP MCP endpoint |
+| `commands-catalogue.json` | the window's command list, for `./formchem cli` and agents |
+| `engine.json`, `engine.lock` | the running engine's address, and the lock that keeps a second engine off the folder |
+
+Choices that belong to one window (the dark page, the grid, panel positions) are kept in the window's own storage. The theme and accent are shared with the other Form apps on the device. Extensions live in FormPortal's folder ([EXTENSIONS.md](EXTENSIONS.md#running-an-extension)).
+
+## Troubleshooting
+
+**The desktop app says it could not start.** The message names the reason and the log, `~/formchem/Logs/formchem-engine.log`:
+
+- *its engine program is missing*: install the app again.
+- *another copy of its engine holds its data folder*: another FormChem (the app, or `./formchem` from the source folder) is running on the same data folder. Quit it, or give one of them its own folder with `FORMCHEM_DATA_DIR`. An engine left running without its app is stopped by the next start.
+- *it waited 90 seconds*, or *its engine stopped with code ...*: read the last lines in the message and the log, then run `./formchem doctor` if you have the source folder, and report it with Help > Report an Issue....
+
+**The window stays blank or says the engine is not ready.** In the browser, check that `./formchem` is still running in its terminal. The engine accepts one browser window per run: for a second one, stop and start it again.
+
+**A port is in use.** `./formchem doctor` says which. Set `FORMCHEM_PORT` for the engine; the window's port 5220 is fixed while developing.
+
+**An agent cannot connect, or says no window is open.** Start FormChem first. After an update, run `./formchem agents install` again so the configs carry the current token (`./formchem agents token` prints it). An agent that changes nothing may have been denied: Preferences > Plugins > Outside Agents.
+
+**The 3D View stays empty.** It needs WebGL. In a browser, turn on hardware acceleration; on Linux, install your GPU's Mesa drivers.
+
+**Optimise with xtb says the program was not found.** Preferences > 3D > Tight-Binding Programs shows whether xtb and CREST were found; give their paths there.
+
+**A database opens read-only.** Another FormChem has it open (a `.lock` file sits beside it). Close it there; a lock left by a process that is gone is taken over.
+
+**`.fchem` files do not show FormChem's icon on macOS.** `./build_app` registers the app it built; Finder may need a relaunch (Option+right-click Finder in the Dock, Relaunch).
+
+**Building the app fails.** `./build_app` writes everything to `build_app.log` and stops with the reason. The usual ones: the Xcode Command Line Tools are missing (`xcode-select --install`); Rust came from Homebrew instead of rustup (`brew uninstall rust`, then https://rustup.rs); WebKitGTK 4.1 is missing on Linux (the script offers to install it); the Tauri CLI and the `tauri` crate differ in major.minor; `THIRD-PARTY-NOTICES.txt` is missing (`python3 setup/notices.py`). `./formchem desktop check` checks the toolchain without building.
+
+**Something else.** Help > System Info shows the versions and folders; Help > Report an Issue... opens the issue page. Preferences > General > Reset All Preferences... puts every preference back without touching drawings or the library.
