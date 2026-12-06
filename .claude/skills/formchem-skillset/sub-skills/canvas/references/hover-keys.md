@@ -40,6 +40,10 @@ Every hover key commits one transaction. Two-letter elements and charge keys car
 | . | toggle a radical dot |
 | : | add a lone pair (cycles 0 to 4) |
 | Enter | type a label (opens the text editor at the atom) |
+| ' | show or hide the atom number: writes `show_number` and an explicit `number` (0.14.0) |
+| / | Atom Properties through the panel `setHoverPanels` registered (0.14.0) |
+| = | the abbreviation picker with a drawn preview; condensed labels read by the engine (0.14.0) |
+| Enter with nothing hovered | reopen the label box at the last atom a hover key touched, with the last label (0.14.0; type-checked, not driven) |
 | Space | revert to implicit carbon |
 | Delete, Backspace | delete the atom and its bonds |
 
@@ -60,14 +64,17 @@ Every hover key commits one transaction. Two-letter elements and charge keys car
 | Shift+3 to Shift+8 | fuse a saturated ring of that size |
 | Shift+B | fuse a benzene ring |
 | Delete, Backspace | delete the bond and any bare carbon left alone |
+| / | Bond Properties (0.14.0) |
+
+While the first letter of a two-letter element waits, `onPendingElement` reports the reading and `PendingTip` (in `ui/atom-properties.ts`) shows it near the pointer. While an atom or bond is hovered the status bar says its keys act on it (`setHint`, written only on change).
 
 ## Tool keys (nothing hovered)
 
 The rail registers one command per group (`tool-select` V, `tool-bond` B, `tool-chain` C, `tool-ring` R, `tool-atom` A, `tool-text` T, `tool-eraser` E, `tool-hand` H, `tool-zoom` Z), `tool-[group]-next` on Shift plus the group key to cycle inside a group, and `tool:[id]` for every tool with its own `keys` (L for the lasso). A group key picks the group's tool that has no key of its own, so V means select even after L picked the lasso. `ToolDef.keys` are tool-switch keys only; hover keys never go there.
 
-## Keys left free
+## Keys outside the map
 
-Atom `'` (atom numbers), `/` (properties panel) and `=` (abbreviation picker) return false today so the canvas can bind them when that UI lands.
+From 0.14.0 Help > Keyboard Shortcuts shows both hover tables and a Key conflicts section (command keys shared by two commands, and tool letters that are also hover keys). The map is fixed, not editable (PARITY A-5.1.9). `Mod+J` and `` Mod+` `` belong to the terminal dock (`dock-adapter.ts` `isDockChord`), arrows nudge the selection unless the keyboard cursor was placed by Tab or Focus Structure, and the browser keeps `Mod+N`, `Mod+W` and `Shift+Mod+J` in a tab. The full bound-key list is the wiki page Keyboard Shortcuts.
 
 ## Changing the map
 

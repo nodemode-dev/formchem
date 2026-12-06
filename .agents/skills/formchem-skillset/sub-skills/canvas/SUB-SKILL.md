@@ -47,6 +47,19 @@ Let the person draw at the speed of thought while the document stays the only tr
 
 **The document is the state.** Selection and hover live in the view; everything else is read from `client.view` (the mirror with any preview applied). Implicit hydrogens and double bond sides come from local rules until `derived` for the current revision arrives (`chemistry-engine`).
 
+## Gestures, labels and styles (0.14.0)
+
+| Path | Role |
+| --- | --- |
+| `tools/build.ts` `BOND_KINDS`, `isFull`, `valenceRoom`, `isCrowded`, `RingSpec.shape`, `toggleKekule`, `ringThrough`; `tools/ring.ts` `circleRing`, `RING_DRAG_STEP`; `tools/bond.ts` `cycleOrder`; `tools/modes.ts` | quadruple, hollow, plain hashed and crossed bonds (no format change), clicks that stop at full valence with a hint, the crowded flag under 60 degrees, cyclopentadiene and chair rings, Mod+click circle, Shift+click Kekule, ring drag in 15 degree steps, double-click order cycling as one undo step, remembered Fixed Bond Length, Flip Keeps Wedges and Smart Guides |
+| `tools/select.ts` `drillTarget`, `parentSelection`, `integralIn`, `schemeSelection`, `rotateDraft`, `smartGuides`, `joinAtoms`, `NUDGE`; `canvas/a11y/controller.ts` | drill-down, Escape up, integral groups, triple-click, the Alt+click pivot, guides for non-chemical drags, Join Atoms (`Shift+Mod+J`, since the dock keeps `Mod+J`), nudges 1, Alt 10, Shift 0.1 pt after a pointer click |
+| `tools/hotkeys.ts` `setHoverPanels`, `onPendingElement`; `ui/atom-properties.ts`, `bond-properties.ts`, `periodic-grid.ts` `ELEMENT_TOOL_DEF`; `render/atom.ts` | hover `'`, `/`, `=` and Enter-with-nothing-hovered without importing a dialog; the pending element tip; atom numbers from `show_number` and `number` (the window writes `number` explicitly; the renderer passes no index) |
+| `app/style-commands.ts` `applyStyleDraft`, `parseStyleFile`; `ui/style-dialog.ts`, `colour-picker.ts` | journal styles applied to a document (each fragment rescaled about its own centre) or a selection (`style` overrides), `.fcstyle` files, the emphasis red |
+| `render/label.ts` `verticalSide`, `LabelModel.centred`; `render/bond.ts` `mitreHalves`, `wedgeCorner`; `render/text.ts`; `text-editor.ts` `openRuns`; `tools/label.ts` | vertical labels and the allene dot (style values), centred labels, butt caps with mitre kites capped at 2 x line width, cut wedge and bold ends, justified text, the normal override, the formatted editor for texts and captions (atom labels stay plain strings) |
+| `tools/draft.ts` `moveAtoms`, `BULK_MOVE`; `render/renderer.ts` `SWEEP_AT` | one atoms op for 8 or more moved atoms and one crossing sweep past 48 dirty bonds (a 2,083-atom nudge went from 12.3 s to 0.8 s) |
+
+Rules: a key added here goes into `references/hover-keys.md` and must not clash (Help > Keyboard Shortcuts lists conflicts, and the map is fixed by PARITY A-5.1.9); a new style value is a contract change in FORMAT.md, `model.ts` and `model.py` together. Reasons: `frontend/HASHOUT_LOG.md` 313 to 332 and 350.
+
 ## Adding a tool
 
 1. Implement `Tool` in `canvas/tools/[name].ts` against `ToolContext` only; add a `ToolDef` to `TOOLS` with a canonical group (`select`, `bond`, `chain`, `ring`, `atom`, `text`, `eraser`, `hand`, `zoom`) and an icon the rail draws.
