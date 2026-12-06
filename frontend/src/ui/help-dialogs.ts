@@ -111,7 +111,7 @@ export function hoverRows(): KeyItem[] {
 
 export function keyConflicts(all: CatalogueEntry[]): KeyRowItem[] {
   const hover = new Map<string, string[]>();
-  for (const r of HOVER_KEY_MAP) for (const k of hoverTokens(r.keys)) if (/^[A-Z]$|^Shift\+[A-Z0-9]$/.test(k)) hover.set(k, [...(hover.get(k) ?? []), `${r.target}: ${r.action}`]);
+  for (const r of HOVER_KEY_MAP) for (const k of hoverTokens(r.keys)) if (/^[A-Z]$|^Shift\+[A-Z0-9]$/.test(k)) hover.set(k, [...(hover.get(k) ?? []), r.target === 'atom' ? t(`atom: ${t(r.action)}`) : t(`bond: ${t(r.action)}`)]);
   const byKey = new Map<string, string[]>();
   for (const c of all) for (const k of c.keys) byKey.set(k, [...(byKey.get(k) ?? []), c.label.replace(/\.\.\.$/, '')]);
   const out: KeyRowItem[] = [];
