@@ -68,7 +68,7 @@ class ConstantsDialog extends Dialog {
     for (const c of CONSTANTS) {
       const tr = el(`<tr><td></td><td translate="no"></td><td translate="no"></td></tr>`);
       const cells = tr.querySelectorAll('td');
-      cells[0].textContent = t(`${c.name} (${c.symbol})`);
+      cells[0].textContent = `${t(c.name)} (${c.symbol})`;
       cells[1].textContent = sig(c.value, 11);
       cells[2].textContent = c.unit;
       cells[0].title = t(c.note);
