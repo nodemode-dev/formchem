@@ -296,7 +296,7 @@ function gestureCommands(view: CanvasView, open: () => boolean): { defs: Command
       id: 'attach-template', label: () => t('Attach Template'), group: 'Structure', mutates: true,
       description: 'Puts a template from GET /api/templates into the active drawing as one undo step: on atom it merges the template\'s attachment atom (its * atom, or its least connected atom) into that atom; on bond it fuses the template\'s first ring bond onto that bond; otherwise it places it centred at x, y (points). Scaled to the drawing bond length. Returns the new atom ids.',
       params: {
-        id: { type: 'string', description: 'Template id, such as benzene or boc', example: 'boc' },
+        id: { type: 'string', description: 'Template id, such as benzene or pyridine', example: 'pyridine' },
         atom: { type: 'string', description: 'Atom id (or fragment/atom) to attach at' },
         bond: { type: 'string', description: 'Bond id (or fragment/bond) to fuse onto' },
         x: { type: 'number', description: 'Page x in points when neither atom nor bond is given' },
