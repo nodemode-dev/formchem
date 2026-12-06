@@ -19,6 +19,7 @@ import { TableTool } from './table';
 import { TemplateTool } from './template';
 import { TlcTool } from './tlc';
 import { HandTool, ZoomTool } from './view';
+import { ELEMENT_TOOL_DEF } from '../../ui/periodic-grid';
 
 const bond = (kind: BondKindId, label: string, icon: string, keys?: string[]): ToolDef => ({
   id: `bond-${kind}`,
@@ -84,6 +85,7 @@ export const TOOLS: ToolDef[] = [
   ring('chair-flipped', 'Chair cyclohexane, flipped', 'ringChairFlipped'),
   { id: 'template', label: 'Template', icon: 'template', group: 'template', create: () => new TemplateTool() },
   { id: 'label', label: 'Atom label', icon: 'atomLabel', group: 'atom', keys: ['A'], create: () => new LabelTool() },
+  ELEMENT_TOOL_DEF,
   { id: 'text', label: 'Text', icon: 'textBox', group: 'text', keys: ['T'], create: () => new TextTool() },
   { id: 'caption', label: 'Caption', icon: 'captions', group: 'text', create: () => new CaptionTool('caption') },
   { id: 'eraser', label: 'Eraser', icon: 'eraser', group: 'eraser', keys: ['E'], create: () => new EraserTool() },
