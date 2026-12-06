@@ -151,9 +151,15 @@ def _atomic_number(symbol: str) -> int:
     except RuntimeError:
         return 0
 CHARGE_TAIL = re.compile(r"([+-])(\d*)$|(\d+)([+-])$")
+SPACED_CHARGE = re.compile(r"^(.*\S)\s+(\d*)([+-])$")
 
 
 def parse_formula(text: str) -> tuple[dict[tuple[int, int], int], int]:
+    spaced = SPACED_CHARGE.match(text.strip())
+    if spaced:
+        counts, _ = parse_formula(spaced.group(1))
+        n = int(spaced.group(2) or 1)
+        return counts, n if spaced.group(3) == "+" else -n
     body = text.strip().replace(" ", "")
     charge = 0
     tail = CHARGE_TAIL.search(body)
