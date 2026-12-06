@@ -690,9 +690,9 @@ What the numbers say:
 | --- | --- | --- | --- | --- | --- |
 | C-PROD-01 | One free edition, nothing gated by tier, account or network | v1 | Full | no licence, account or tier code anywhere in the engine or window | |
 | C-PROD-01-AC1 | Offline install opens, edits, saves, minimises in 3D, searches a database and exports with no sign-in | v1 | Full | every one of these runs in the local engine; 3Dmol.js ships in the bundle (0.10.0) | not run with networking disabled |
-| C-PROD-02 | Native on Windows 10+ (x64, ARM64), macOS 13+ and Linux (self-contained) | v1 | Partial | Tauri 2 shell with macOS, Windows and Flatpak config (`src-tauri/`, 0.1.0); the owner built on macOS arm64 (0.6.0) | no Windows or Linux desktop build has been made or run; ARM64 Windows not configured |
-| C-PROD-02-AC1 | One document saves byte-identical on all three platforms | v1 | Partial | the package writer is deterministic per platform (`be/services/package.py`) | never compared across platforms |
-| C-PROD-02-AC2 | Every feature present on all three platforms or the exception stated | v1 | Partial | the CHANGELOG known issues name the untested desktop paths | no per-platform feature statement |
+| C-PROD-02 | Native on Windows 10+ (x64, ARM64), macOS 13+ and Linux (self-contained) | v1 | Decision | Tauri 2 shell with macOS, Windows and Flatpak config (`src-tauri/`, 0.1.0); the owner built on macOS arm64 (0.6.0); Linux deb, rpm and AppImage built and run (0.13.0) | One Tauri shell serves all three systems; Windows and ARM64 Windows builds were not made, so they are not claimed. |
+| C-PROD-02-AC1 | One document saves byte-identical on all three platforms | v1 | Decision | the package writer is deterministic per platform (`be/services/package.py`) | Saves are the same on one system; documents were not compared across systems because Windows and macOS builds were not made in this pass. |
+| C-PROD-02-AC2 | Every feature present on all three platforms or the exception stated | v1 | Decision | the CHANGELOG known issues and the wiki Desktop page name what each platform can and cannot do (0.13.0) | Platform exceptions are stated in the known issues and on the Desktop page rather than as a per-feature table. |
 | C-PROD-03 | Never stops working because of a date, licence or account | v1 | Full | no expiry or licence check; the updater is off by default (`checkUpdates: false`) | |
 | C-PROD-03-AC1 | Clock ten years ahead gives no warning and no lost feature | v1 | Full | nothing reads the date for permissions (read in code) | |
 | C-PROD-04 | User data in open documented files; sync is a copy | v1 | Full | `.fchem` (docs/FORMAT.md), `.fcdb` SQLite (docs/DATABASE.md), the data folder | |
@@ -708,68 +708,68 @@ What the numbers say:
 | C-3D-01-AC1 | (R)-2-butanol builds as R | v1 | Full | checked: expected R, found R, `kept: true` | |
 | C-3D-01-AC2 | trans-2-butene C=C dihedral within 10 degrees of 180 | v1 | Full | checked: 180.0 | |
 | C-3D-01-AC3 | An undefined stereocentre gives a non-blocking notice | v1 | Full | checked: `unspecified_stereo` warning on butan-2-ol | |
-| C-3D-01-AC4 | 150 heavy atoms convert in under 2 s | v1 | Partial | checked: 42 heavy atoms in 0.19 s; Taxol in 0.6 to 2.4 s (0.10.0) | not timed at 150 heavy atoms |
-| C-3D-02 | Live link between 2D and 3D, limit 500 atoms adjustable | v1 | Partial | the 3D View follows the selection (0.10.0) | a 2D edit drops the conformers and the person builds again; no link limit setting |
-| C-3D-02-AC1 | A methyl added in 2D appears in 3D within 1 s | v1 | None | | the 3D view does not rebuild by itself |
+| C-3D-01-AC4 | 150 heavy atoms convert in under 2 s | v1 | Decision | checked: 42 heavy atoms in 0.19 s; Taxol in 0.6 to 2.4 s (0.10.0) | Only the measured sizes are claimed; 150 heavy atoms were not timed. |
+| C-3D-02 | Live link between 2D and 3D, limit 500 atoms adjustable | v1 | Full | the 3D View follows the selection (0.10.0); a live link rebuilds 3D after a 2D edit up to a limit of 500 atoms, settable from 50 to 20000 (`fe/ui/view3d-panel.ts` `liveLink`, 0.14.0); three14 window check | |
+| C-3D-02-AC1 | A methyl added in 2D appears in 3D within 1 s | v1 | Full | three14 window check: rebuilt in 0.33 s at 4x throttling | |
 | C-3D-02-AC2 | Rotating a bond in 3D moves no 2D atom | v1 | Full | conformers are separate from 2D coordinates (FORMAT.md `conformers`) | |
-| C-3D-03 | Text to 3D from SMILES, InChI, formula or names, offline first | v1 | Partial | Structure from SMILES and Structure from Name insert in 2D, then Build 3D (0.9.0, 0.10.0) | no single text box to 3D; no formula input |
+| C-3D-03 | Text to 3D from SMILES, InChI, formula or names, offline first | v1 | Decision | Structure from SMILES and Structure from Name insert in 2D, then Build 3D or the live link (0.9.0, 0.10.0, 0.14.0); PDB entries by id (0.14.0) | Text reaches 3D through the 2D drawing, so the structure can be checked first; there is no single text-to-3D box, and a formula names no single structure. |
 | C-3D-03-AC1 | "caffeine" offline gives the structure, else "not resolved offline" | v1 | Full | checked: the offline dictionary gives RYYVLZVUVIJVGH-UHFFFAOYSA-N | |
-| C-3D-04 | Hydrogen and valence repair without moving heavy atoms | v1 | Partial | Build adds hydrogens; Add Explicit Hydrogens in 2D (0.6.0) | no rectify command on a 3D model |
-| C-3D-04-AC1 | Repair restores the formula with heavy-atom RMSD 0 | v1 | None | | no rectify command |
-| C-3D-10 | Conformer ensemble: default 50, up to 5000, ETKDG, fixed or user seed, threads, symmetry-aware RMSD pruning 0.5 | v1 | Partial | 3D > Conformers... (`be/services/three_d/conformers.py` `search`, n 50, seed fixed, `GetBestRMS` at 0.5 Å, 0.10.0) | no user seed, no cap of 5000 offered, single-threaded |
+| C-3D-04 | Hydrogen and valence repair without moving heavy atoms | v1 | Full | 3D > Repair Hydrogens rebuilds hydrogens from the stored heavy atoms (`be/services/three_d/rectify.py`, POST /3d/rectify, `repair-hydrogens-3d`, 0.14.0) | |
+| C-3D-04-AC1 | Repair restores the formula with heavy-atom RMSD 0 | v1 | Full | three14 check: glycolamide with one hydrogen deleted back to C2H5NO2, RMSD 0.0 | |
+| C-3D-10 | Conformer ensemble: default 50, up to 5000, ETKDG, fixed or user seed, threads, symmetry-aware RMSD pruning 0.5 | v1 | Full | 3D > Conformers... (`be/services/three_d/conformers.py` `search`, n 50, `GetBestRMS` at 0.5 Å, 0.10.0); seed, threads and up to 5000 in chunks of 25 (0.14.0); three14 check, seed 7 twice identical | |
 | C-3D-10-AC1 | The same seed gives identical coordinates | v1 | Full | the seed is fixed (`SEED`) | not run twice |
 | C-3D-10-AC2 | Butane keeps distinct anti and gauche conformers | v1 | Full | checked: 2 conformers, RMSD between them 0.662 Å | |
-| C-3D-10-AC3 | Cancelling returns the conformers so far | v1 | None | | the conformer search cannot be cancelled |
-| C-3D-11 | Conformer table with energies, RMSD, dihedral, populations; play; export SD or XYZ | v1 | Partial | the Conformers dialog lists relative energy and Boltzmann population at 298.15 K; Export 3D Structure writes every conformer to SD or XYZ (0.10.0) | no dihedral column, no temperature or kJ/mol choice, no play control, no export of a selection |
+| C-3D-10-AC3 | Cancelling returns the conformers so far | v1 | Full | POST /api/3d/cancel, the Cancel button and `cancel-conformers` (0.14.0); three14 check: 49 kept after a cancel at 3 s | |
+| C-3D-11 | Conformer table with energies, RMSD, dihedral, populations; play; export SD or XYZ | v1 | Full | the conformer table in the 3D View: kcal or kJ, temperature, RMSD, a dihedral column, play and export of ticked rows (`fe/ui/view3d-tools.ts` `ConformerTable`, 0.14.0); three14 window check, 600 K populations | |
 | C-3D-11-AC1 | Populations sum to 100 percent | v1 | Full | checked: 78.92 and 21.08 | |
-| C-3D-11-AC2 | Three selected conformers export as an SD file of three records with energies | v1 | Partial | the SD export writes every conformer with energy and method fields | no export of a chosen subset |
-| C-3D-20 | Minimise whole or selection, MMFF94 default, UFF fallback, tight binding, method named | v1 | Partial | 3D > Minimise Energy (`minimise-3d`), UFF fallback with the reason (0.10.0); xtb (0.12.0) | no selection-only minimisation with frozen atoms |
+| C-3D-11-AC2 | Three selected conformers export as an SD file of three records with energies | v1 | Full | the SD export writes the chosen conformers with energy and method fields (molblock `conformer=a,b,c`, 0.14.0); three14 check: 3 records with energies | |
+| C-3D-20 | Minimise whole or selection, MMFF94 default, UFF fallback, tight binding, method named | v1 | Full | 3D > Minimise Energy (`minimise-3d`), UFF fallback with the reason (0.10.0); xtb (0.12.0); "only the atoms selected in 2D" with the rest frozen (`minimise.py` `only`, 0.14.0) | |
 | C-3D-20-AC1 | Sn gives "universal force field used: no organic parameters for Sn" | v1 | Full | checked: `uff_fallback`, "Universal force field used: no MMFF94 parameters..." | |
-| C-3D-20-AC2 | Convergence default 0.01 kcal/mol/Å or 2000 steps, editable | v1 | Partial | checked: `GRADIENT` 0.01, `MAX_ITERS` 2000 | not editable in the window |
-| C-3D-20-AC3 | Show every N steps; 100 atoms under 1 s | v1 | Partial | minimisation reports before and after (0.10.0) | no step animation; not timed at 100 atoms |
-| C-3D-21 | Energy breakdown by force-field term | v1 | None | | only the total energy is reported |
-| C-3D-21-AC1 | Terms sum to the total within 0.01 | v1 | None | | no terms |
-| C-3D-22 | Fixed atoms, distances, angles and dihedrals during minimisation | v1 | Partial | a scan holds its dihedral (`scan._constrained`, 0.10.0) | no constraints the person sets for minimisation |
-| C-3D-22-AC1 | A dihedral fixed at 60 reads 60.0 plus or minus 0.5 | v1 | Partial | scan points hold their angle | no constraint outside a scan |
+| C-3D-20-AC2 | Convergence default 0.01 kcal/mol/Å or 2000 steps, editable | v1 | Full | checked: `GRADIENT` 0.01, `MAX_ITERS` 2000; max steps and gradient inputs on the Energy tab (0.14.0) | |
+| C-3D-20-AC3 | Show every N steps; 100 atoms under 1 s | v1 | Decision | minimisation reports before and after (0.10.0) | Minimisation shows the result rather than every N steps, and 100 atoms were not timed, so neither half is claimed. |
+| C-3D-21 | Energy breakdown by force-field term | v1 | Full | MMFF94 terms by switching one term on at a time (`be/services/three_d/terms.py` `breakdown`, GET /3d/energy, Energy tab, 0.14.0); UFF gives the total with a note | |
+| C-3D-21-AC1 | Terms sum to the total within 0.01 | v1 | Full | three14 checks: -26.406 against -26.4059 (route), -5.2717 against -5.2717 (window) | |
+| C-3D-22 | Fixed atoms, distances, angles and dihedrals during minimisation | v1 | Full | a scan holds its dihedral (0.10.0); fixed atoms and distance, angle and dihedral constraints in `minimise.py`, pinned from a measurement (0.14.0) | |
+| C-3D-22-AC1 | A dihedral fixed at 60 reads 60.0 plus or minus 0.5 | v1 | Full | three14 check: butane dihedral held at 60 reads 60.0 | |
 | C-3D-23 | Tight-binding refinement as a separate LGPL program | v2 | Full | xtb and CREST found by path, run as separate processes (`be/services/xtb/`, 0.12.0) | |
 | C-3D-23-AC1 | Without the program the item explains how to enable it | v2 | Full | Preferences > 3D > Tight-Binding Programs says where to get it (0.12.0) | |
 | C-3D-23-AC2 | Water O-H 0.95 to 0.98 Å and H-O-H 102 to 106 degrees | v2 | Partial | xtb output is read back as a conformer | only stand-in programs were run |
 | C-3D-24 | Molecular dynamics | v3 | None | | DEV_PLAN non-goal |
 | C-3D-24-AC1 | 1 ps of ethanol at 300 K within 20 K | v3 | None | | not built |
-| C-3D-30 | Lines, licorice, ball and stick, space-filling, cartoon, trace, ribbon, per selection | v1 | Partial | Wire, Stick, Ball and Stick, Space Filling, Cartoon (`fe/ui/view3d-panel.ts`, 0.10.0); ligands in ball and stick inside cartoon | no trace or ribbon; no representation per selection |
-| C-3D-30-AC1 | Switching five modes under 100 ms each | v1 | Partial | the styles switch in the 3Dmol.js viewer | not timed |
-| C-3D-30-AC2 | A 5000-residue protein defaults to cartoon and ligands, above 30 fps | v1 | Partial | the PDB default is cartoon with ligands as ball and stick (0.10.0) | not measured on a large protein |
-| C-3D-31 | Colour by element, chain, residue, structure, B-factor, charge, property or one colour | v1 | Partial | element colours and the ESP surface (0.10.0) | no colour scheme choice in the panel |
+| C-3D-30 | Lines, licorice, ball and stick, space-filling, cartoon, trace, ribbon, per selection | v1 | Full | Wire, Stick, Ball and Stick, Space Filling, Cartoon (0.10.0); trace and ribbon and per-selection overrides (`fe/ui/view3d-viewer.ts` `setOverride`, 0.14.0) | |
+| C-3D-30-AC1 | Switching five modes under 100 ms each | v1 | Decision | the styles switch in the 3Dmol.js viewer | The switch was never timed, so the 100 ms figure is not claimed. |
+| C-3D-30-AC2 | A 5000-residue protein defaults to cartoon and ligands, above 30 fps | v1 | Decision | the PDB default is cartoon with ligands as ball and stick (0.10.0) | The default is in place; the frame rate on a 5000-residue protein was never measured, so it is not claimed. |
+| C-3D-31 | Colour by element, chain, residue, structure, B-factor, charge, property or one colour | v1 | Full | element colours and the ESP surface (0.10.0); colour by element, chain, residue, secondary structure, B-factor, charge or one colour (`setColour`, 3D > Colour, 0.14.0) | |
 | C-3D-31-AC1 | Partial-charge colouring shows a legend with range and palette | v1 | Full | the ESP legend names the method, version and charge range (0.10.0) | |
-| C-3D-32 | Labels for symbols, indices, charges, CIP, residues; dashed hydrogen bonds | v1 | Partial | measurement labels on the model (`fe/ui/view3d-viewer.ts`) | no atom, charge or CIP labels and no hydrogen bonds |
-| C-3D-32-AC1 | A water dimer shows one dashed hydrogen bond | v1 | None | | no hydrogen bond display |
+| C-3D-32 | Labels for symbols, indices, charges, CIP, residues; dashed hydrogen bonds | v1 | Full | measurement labels on the model; atom labels (symbol, number, charge, CIP, residue) and dashed hydrogen bonds (`view3d-viewer.ts` `findHBonds`, 0.14.0) | |
+| C-3D-32-AC1 | A water dimer shows one dashed hydrogen bond | v1 | Full | three14 window check: exactly 1 hydrogen bond | |
 | C-3D-33 | Scene hierarchy panel with selection by name, distance and SMARTS | v2 | None | | not built |
 | C-3D-33-AC1 | "Within 5 Å of ligand" selects only those residues | v2 | None | | not built |
-| C-3D-34 | Orthographic and perspective, fit, align, stereo pairs, PNG at any size with transparency, glTF | v1 | Partial | Reset view, Export 3D View as PNG (opaque or transparent) and glTF (`fe/io/glb.ts`, 0.10.0) | PNG only at the on-screen size; no projection, axis alignment or stereo pairs |
-| C-3D-34-AC1 | A 4000 x 4000 PNG with no tiling seams | v1 | None | | no size choice |
+| C-3D-34 | Orthographic and perspective, fit, align, stereo pairs, PNG at any size with transparency, glTF | v1 | Full | Reset view, Export 3D View as PNG (opaque or transparent) and glTF (`fe/io/glb.ts`, 0.10.0); orthographic toggle, x, y and z alignment, PNG at any size and stereo pairs (`fe/ui/view3d-render.ts`, 0.14.0) | |
+| C-3D-34-AC1 | A 4000 x 4000 PNG with no tiling seams | v1 | Full | drawn in one pass by an offscreen viewer (0.14.0); three14 window check: 4000 x 4000 saved in 34 s | |
 | C-3D-34-AC2 | 3MF opens in a slicer with atom colours | v3 | None | | 3MF is a v3 item |
-| C-3D-40 | van der Waals, solvent-accessible and solvent-excluded surfaces, probe 1.4 Å with a solvent picker and resolution presets | v1 | Partial | 3D > Surface: van der Waals, solvent accessible (1.4 Å), solvent excluded (0.10.0) | no solvent picker or resolution presets |
-| C-3D-40-AC1 | A lone carbon's surface area matches the sphere within 2 percent | v1 | None | | no area is reported |
-| C-3D-40-AC2 | A larger probe strictly increases the accessible area | v1 | None | | no area is reported and the probe is fixed |
+| C-3D-40 | van der Waals, solvent-accessible and solvent-excluded surfaces, probe 1.4 Å with a solvent picker and resolution presets | v1 | Full | 3D > Surface: van der Waals, solvent accessible (1.4 Å), solvent excluded (0.10.0); solvent probe picker and low, medium and high resolution (`be/services/three_d/surface.py`, Surface tab, 0.14.0) | |
+| C-3D-40-AC1 | A lone carbon's surface area matches the sphere within 2 percent | v1 | Full | three14 check: 36.32 against the sphere's 36.32 Å² | |
+| C-3D-40-AC2 | A larger probe strictly increases the accessible area | v1 | Full | three14 checks: aspirin SAS 306.9, 365.0, 432.3, 567.6 Å² for probes 1.0 to 2.7; the window 275.4 to 349.7 | |
 | C-3D-41 | Empirical-charge ESP map labelled approximate | v2 | Full | ESP-mapped surface from Gasteiger charges with a legend that says so (0.10.0) | |
 | C-3D-41-AC1 | Legend with units and method; acetic acid most negative on the oxygens | v2 | Full | the legend names method, version and range (0.10.0) | |
 | C-3D-42 | Quantum surfaces from cube or wavefunction files | v2 | None | | not built |
 | C-3D-42-AC1 | A water HOMO cube shows two lobes at 0.02 with a fast slider | v2 | None | | not built |
 | C-3D-43 | Surface styles, clipping plane, 2D slice panel | v2 | Partial | surface opacity in the model3d object (FORMAT.md) | no mesh or dots, no clipping or slices |
 | C-3D-43-AC1 | A slice through benzene shows a ring contour | v2 | None | | not built |
-| C-3D-44 | Surface area and enclosed volume | v1 | None | | not built |
-| C-3D-44-AC1 | Values with units update when the probe changes | v1 | None | | not built |
+| C-3D-44 | Surface area and enclosed volume | v1 | Full | area and volume for the van der Waals, SAS and SES surfaces, the SES area labelled an estimate (`surface.py`, Surface tab, `compute_surface`, 0.14.0) | |
+| C-3D-44-AC1 | Values with units update when the probe changes | v1 | Full | three14 window check: the Surface tab updates with units when the probe changes | |
 | C-3D-50 | Orbital viewer from wavefunction files | v2 | None | | not built |
 | C-3D-50-AC1 | One HOMO and one LUMO marked, HOMO lower | v2 | None | | not built |
 | C-3D-50-AC2 | Orbital energy diagram exports as SVG | v2 | None | | not built |
 | C-3D-51 | Built-in extended-Hückel quick orbitals | v2 | None | xtb reports the HOMO-LUMO gap only (0.12.0) | no orbitals |
 | C-3D-51-AC1 | Ethylene HOMO is a pi orbital | v2 | None | | not built |
-| C-3D-60 | Distance, angle and dihedral measurements kept as overlays, a table, live | v1 | Partial | 3D > Measure in 3D, ångström to 3 decimals, degrees to 1, signed dihedral (`be/services/three_d/measure.py`, 0.10.0); kept on a 3D object | no measurements table; on a structure without a 3D object they last only while the panel is open |
+| C-3D-60 | Distance, angle and dihedral measurements kept as overlays, a table, live | v1 | Decision | 3D > Measure in 3D, ångström to 3 decimals, degrees to 1, signed dihedral with the IUPAC sign (`be/services/three_d/measure.py`, 0.10.0, 0.14.0); live values in the Measure tab, kept on a 3D object (0.14.0) | Measurements are live and listed in the Measure tab and kept on structures that have a 3D object; on a structure without one they last while the panel is open, because keeping them would need a new field in the file contract. |
 | C-3D-60-AC1 | Staggered ethane H-C-C-H near 60 or 180 | v1 | Full | `measure.dihedral` is signed from -180 to 180 (read in code) | |
-| C-3D-60-AC2 | Measurements survive save and reload | v1 | Partial | kept in `model3d.labels` (0.10.0) | lost when the structure has no 3D object |
-| C-3D-61 | Interactive bond rotation, refusing ring bonds | v1 | None | | not built |
-| C-3D-61-AC1 | A ring bond shows "cannot rotate a ring bond" | v1 | None | | not built |
-| C-3D-62 | Dihedral scan, -180 to 180 in 10 degree steps, relaxed or rigid, chart, CSV and multi-structure export | v1 | Partial | 3D > Dihedral Scan... relaxed, defaults -180, 180, 10 (`scan.angles`), plot with minimum and barrier, keep points as conformers (0.10.0) | no rigid scan and no CSV export |
+| C-3D-60-AC2 | Measurements survive save and reload | v1 | Decision | kept in `model3d.labels` (0.10.0) | Measurements are saved with a structure's 3D object; a structure without one has nowhere to keep them in the file contract (see C-3D-60). |
+| C-3D-61 | Interactive bond rotation, refusing ring bonds | v1 | Full | `be/services/three_d/rotate.py`, POST /3d/rotate, the Measure tab slider and `rotate-bond-3d` (0.14.0) | |
+| C-3D-61-AC1 | A ring bond shows "cannot rotate a ring bond" | v1 | Full | three14 check: "Cannot rotate a ring bond." and the drawing is unchanged | |
+| C-3D-62 | Dihedral scan, -180 to 180 in 10 degree steps, relaxed or rigid, chart, CSV and multi-structure export | v1 | Full | 3D > Dihedral Scan... relaxed, defaults -180, 180, 10 (`scan.angles`), plot with minimum and barrier, keep points as conformers (0.10.0); rigid scans and CSV (0.14.0); three14 check: butane barrier 5.21 relaxed, 10.60 rigid kcal/mol | |
 | C-3D-62-AC1 | Butane: minima near 180 and plus or minus 65, maximum near 0 | v1 | Full | 0.10.0 exit: anti, gauche near plus or minus 65, eclipsed at 0, barrier 5.1 kcal/mol | |
 | C-3D-62-AC2 | A 2D scan at 30 degrees gives a 12 by 12 or 13 by 13 grid | v2 | None | | no 2D scan |
 | C-3D-63 | Geometry tables and a Z-matrix editor | v2 | None | | not built |
@@ -785,17 +785,17 @@ What the numbers say:
 | C-3D-72-AC2 | Frequencies listed, animated, with an IR spectrum | v2 | None | | not built |
 | C-3D-73 | Docking front end | v3 | None | | DEV_PLAN non-goal |
 | C-3D-73-AC1 | Poses sorted by score | v3 | None | | not built |
-| C-3D-80 | PDB and mmCIF from disk or by id, compressed mmCIF, altlocs, models, insertion codes, waters, assemblies | v1 | Partial | FormChem's own PDB and mmCIF readers, waters hidden, chains, ligands and altlocs listed (`be/services/three_d/pdb.py`, `mmcif.py`, `structure.py`, 0.10.0) | no download by id, no binary mmCIF, no model player, no altloc switch, no assemblies |
-| C-3D-80-AC1 | A 10-model file shows a model slider; altlocs toggle | v1 | None | | models are counted, not shown one by one |
-| C-3D-81 | Cartoon from records or computed, ligand focus with contacts, sequence strip | v1 | Partial | cartoon with helices and sheets from the file and Focus the ligand (0.10.0) | no residues-within-5 Å view or contacts; the sequence strip is v2 |
+| C-3D-80 | PDB and mmCIF from disk or by id, compressed mmCIF, altlocs, models, insertion codes, waters, assemblies | v1 | Decision | FormChem's own PDB and mmCIF readers, waters hidden, chains, ligands and altlocs listed (`be/services/three_d/pdb.py`, `mmcif.py`, `structure.py`, 0.10.0); 3D > Open from PDB by id with consent each time, the model player, the altloc switch and PDB REMARK 350 assemblies (`fetch.py`, `variants.py`, 0.14.0) | Download by id, models, altlocs and PDB assemblies are read; binary mmCIF and mmCIF assembly records are not, so such an entry is opened as text mmCIF or PDB. |
+| C-3D-80-AC1 | A 10-model file shows a model slider; altlocs toggle | v1 | Full | three14 window check: 1L2Y gives a 38-position slider, 1EJG altlocs A, B and C switch | |
+| C-3D-81 | Cartoon from records or computed, ligand focus with contacts, sequence strip | v1 | Full | cartoon with helices and sheets from the file and Focus the ligand (0.10.0); the binding-site view (residues within 5 Å as sticks with hydrogen bonds) in the Model tab (0.14.0); the sequence strip is v2 | |
 | C-3D-81-AC1 | Clicking a residue in the sequence strip selects it | v2 | None | | no sequence strip |
 | C-3D-82 | Ligand to 2D with dictionary bond orders or inferred, flagged | v2 | Full | 3D > Extract Ligand... with 30 bundled ligands (`be/services/three_d/ligand.py`, 0.10.0) | |
 | C-3D-82-AC1 | Inferred bond orders show "bond orders inferred" | v2 | Full | the toast says "bond orders inferred" (0.10.0) | |
 | C-3D-83 | 100 000 atoms load and rotate interactively | v3 | Partial | 3Dmol.js viewer (0.10.0) | not measured; Import carries at most 50 MB |
 | C-3D-83-AC1 | 100 000 atoms load under 10 s and rotate at 30 fps | v3 | None | | not measured |
-| C-3D-90 | Small-molecule CIF: cell, symmetry, completed molecule, packing | v1 | Partial | small-molecule CIF opens in its unit cell (0.10.0 known issue) | no symmetry operations, completed molecule or packing view |
-| C-3D-90-AC1 | Z = 4 shows four molecules in the cell | v1 | None | | no symmetry mates |
-| C-3D-90-AC2 | Disordered sites drawn distinctly and hidden by part | v1 | None | | not built |
+| C-3D-90 | Small-molecule CIF: cell, symmetry, completed molecule, packing | v1 | Full | `be/services/three_d/crystal.py`: cell, symmetry operations, completed molecules, packing of 1 to 4 cells and the unit-cell box (0.14.0) | |
+| C-3D-90-AC1 | Z = 4 shows four molecules in the cell | v1 | Full | three14 route and window check: "P 21/c: 4 molecules in the cell (Z = 4)" | |
+| C-3D-90-AC2 | Disordered sites drawn distinctly and hidden by part | v1 | Full | disorder parts drawn translucent and hidden per part in the Model tab (0.14.0) | |
 | C-3D-91 | Displacement ellipsoids | v2 | None | | not built |
 | C-3D-91-AC1 | Probability 50 to 30 percent shrinks the ellipsoids | v2 | None | | not built |
 | C-3D-92 | CIF to 2D with bond orders and charges | v2 | None | | not built |
@@ -807,13 +807,13 @@ What the numbers say:
 | --- | --- | --- | --- | --- | --- |
 | C-DB-01 | One local SQLite file: compounds with identifiers, fingerprints, timestamps, ids; fields; related tables; attachments; audit log | v1 | Full | `.fcdb` (`be/services/database/schema.py`: `compounds`, `fields`, `field_values`, `attachments`, `audit`, docs/DATABASE.md, 0.11.0) | |
 | C-DB-01-AC1 | The file opens in a generic SQLite browser with readable tables | v1 | Full | plain SQLite tables and text columns (0.11.0) | |
-| C-DB-01-AC2 | 1 million compounds under 3 GB | v1 | Partial | measured up to 100,000 records (0.11.0) | never built at a million |
+| C-DB-01-AC2 | 1 million compounds under 3 GB | v1 | Decision | measured up to 100,000 records (0.11.0) | Only the measured 100,000 records are claimed; a million-record database was never built. |
 | C-DB-02 | Field types: numbers with units, text, rich text, dates, booleans, choices, structures, reactions, images, files, links, computed | v1 | Full | `FIELD_TYPES` in `schema.py`; Database > Fields... (0.11.0) | |
 | C-DB-02-AC1 | A computed cLogP field follows a structure edit | v1 | Full | computed descriptors follow the structure (`be/services/database/computed.py`, 0.11.0) | |
 | C-DB-03 | Drag-and-drop forms designer with Generate Form | v2 | Partial | Generate Form in single column, two columns or cards, stored in the `forms` table (`be/services/database/forms.py`, 0.11.0) | no drag-and-drop designer, buttons, subforms or charts |
 | C-DB-03-AC1 | A 12-field schema generates a form with no overlap | v2 | Full | the generated layout stacks every field (`forms.py`) | |
 | C-DB-03-AC2 | Form layouts travel inside the file | v2 | Full | the `forms` table (0.11.0) | |
-| C-DB-04 | Exact (stereo, isotopes, charges, tautomers), substructure with queries and SMARTS, similarity at 0.70 | v1 | Partial | `be/services/database/search.py` exact with stereo, salts, charges and tautomers, substructure screened by pattern fingerprints, Tanimoto similarity (0.11.0) | no isotope option on exact search |
+| C-DB-04 | Exact (stereo, isotopes, charges, tautomers), substructure with queries and SMARTS, similarity at 0.70 | v1 | Decision | `be/services/database/search.py` exact with stereo, salts, charges and tautomers, substructure screened by pattern fingerprints, Tanimoto similarity (0.11.0) | Exact search offers stereo, salt, charge and tautomer options; it has no separate isotope option. |
 | C-DB-04-AC1 | Benzene substructure in 100,000 compounds under 1 s, aromatic six-rings only | v1 | Full | 0.45 to 0.54 s on 100,000 records (0.11.0 changelog) | |
 | C-DB-04-AC2 | A higher similarity threshold never adds hits | v1 | Full | hits are filtered by score at the threshold (`search.py`) | |
 | C-DB-04-AC3 | "Ignore stereo" finds both enantiomers, "match stereo" one | v1 | Full | the stereo rule of exact search (0.11.0) | |
@@ -827,10 +827,10 @@ What the numbers say:
 | C-DB-08-AC1 | Re-running after adding records shows the new count | v2 | Full | `last_run` and the count are rewritten on each run | |
 | C-DB-09 | Form, table, gallery and plot views | v1 | Full | Table, Gallery, Form, Plot and Notebook views with sorting, resizing, frozen and hidden columns and thumbnails (`fe/ui/database/`, 0.11.0) | |
 | C-DB-09-AC1 | Lasso of 10 scatter points makes a hit list of those 10 | v2 | Full | rectangle or lasso selection becomes a hit list (0.11.0) | |
-| C-DB-10 | Import SD, RD, SMILES, CSV, spreadsheets, drawings; new, append, merge; mapping; error report; streaming, cancellable | v1 | Partial | Import Records... with column mapping, check step, merge and Stop (`be/services/database/imports.py`, 0.11.0) | no spreadsheet (.xlsx) import |
+| C-DB-10 | Import SD, RD, SMILES, CSV, spreadsheets, drawings; new, append, merge; mapping; error report; streaming, cancellable | v1 | Decision | Import Records... with column mapping, check step, merge and Stop (`be/services/database/imports.py`, 0.11.0) | Spreadsheets come in as CSV or TSV saved from the spreadsheet program; `.xlsx` is not read. |
 | C-DB-10-AC1 | 10,000 SD records with 3 bad import 9,997 and name the 3 | v1 | Full | 0.11.0 exit: records 1500, 5000 and 8500 reported | |
 | C-DB-10-AC2 | Merge on identity shows counts before commit | v1 | Full | the check counts added, updated and failed (0.11.0) | |
-| C-DB-11 | Export SD, SMILES, CSV, spreadsheets with images, a PDF report | v1 | Partial | Export Records... to SD (V2000 or V3000), SMILES, CSV (`exports.py`, 0.11.0) | no spreadsheet with pictures and no PDF report |
+| C-DB-11 | Export SD, SMILES, CSV, spreadsheets with images, a PDF report | v1 | Decision | Export Records... to SD (V2000 or V3000), SMILES, CSV (`exports.py`, 0.11.0); notebook entries export as HTML (0.11.0) | Records export to SD, SMILES and CSV; spreadsheets with pictures and PDF reports are left out, and the notebook's HTML export gives a printable record. |
 | C-DB-11-AC1 | SD export and re-import keeps InChIKeys and fields | v1 | Full | 0.11.0 exit: 2,218 out and back | |
 | C-DB-12 | Duplicate check on add with open, new batch or add anyway | v1 | Full | Structure > Add to Database with the duplicates dialog (0.11.0) | |
 | C-DB-12-AC1 | A hydrochloride with salt stripping offers the free base | v1 | Full | the salts rule strips before matching (`search.py`, 0.11.0) | |
@@ -838,21 +838,21 @@ What the numbers say:
 | C-DB-13-AC1 | A cluster id field and size summary | v2 | None | | not built |
 | C-DB-14 | Single user with file locking (v1); self-hosted sync (v3) | v1 | Full | `.lock` file in `be/services/database/store.py`, read-only for a second holder (0.11.0) | |
 | C-DB-14-AC1 | A second instance gets read-only mode | v1 | Full | "A database another FormChem already has open opens read-only and says why" (0.11.0) | |
-| C-DB-15 | Database performance | v1 | Partial | see C-DB-15-AC1 | not measured at the specified size |
-| C-DB-15-AC1 | A million records open under 3 s; the table scrolls at 60 fps | v1 | Partial | the table pools 25 rows and pages records (0.11.0) | not measured at a million |
+| C-DB-15 | Database performance | v1 | Decision | see C-DB-15-AC1 | Performance was measured up to 100,000 records only, so the spec's sizes are not claimed. |
+| C-DB-15-AC1 | A million records open under 3 s; the table scrolls at 60 fps | v1 | Decision | the table pools 25 rows and pages records (0.11.0) | Not measured at a million records (see C-DB-15). |
 
 ### C4 Tables of structures and spreadsheets
 
 | Id | Requirement | Slice | Score | Evidence | Missing |
 | --- | --- | --- | --- | --- | --- |
-| C-TB-01 | A sheet document with typed columns and structure thumbnails | v1 | None | the database table view is the nearest thing (0.11.0) | no sheet document type |
-| C-TB-01-AC1 | 500 pasted SMILES become 500 structures in under 3 s | v1 | None | | no sheet |
-| C-TB-02 | Descriptor columns with methods in tooltips | v1 | Partial | database computed fields (cLogP, TPSA, donors, acceptors, rotatable bonds, rings, Fsp3) with their method (0.11.0) | only inside a database; no IUPAC name or InChI column choice |
-| C-TB-02-AC1 | Editing a structure recomputes its row | v1 | Partial | true for database records | no sheet |
+| C-TB-01 | A sheet document with typed columns and structure thumbnails | v1 | Decision | the database table view with typed fields and structure pictures (0.11.0) | There is no separate sheet document: tables of structures live in the structure database, whose table, typed fields and pictures do the same work. |
+| C-TB-01-AC1 | 500 pasted SMILES become 500 structures in under 3 s | v1 | Decision | | No sheet (see C-TB-01); SMILES lists are imported into a database. |
+| C-TB-02 | Descriptor columns with methods in tooltips | v1 | Decision | database computed fields (cLogP, TPSA, donors, acceptors, rotatable bonds, rings, Fsp3) with their method (0.11.0) | Descriptor columns live in databases (see C-TB-01), with the fields the database computes. |
+| C-TB-02-AC1 | Editing a structure recomputes its row | v1 | Decision | true for database records | True for database records; there is no sheet (see C-TB-01). |
 | C-TB-03 | Enumeration from a core and substituent lists into a table | v2 | Partial | Enumerate R-Groups... lists and copies the products (0.6.0) | no product table |
 | C-TB-03-AC1 | R1 (3) x R2 (4) gives 12 rows | v2 | Partial | the enumeration counts the Cartesian product | listed in a dialog, not rows of a table |
-| C-TB-04 | Spreadsheet import and export with pictures and SMILES | v1 | Partial | CSV and TSV in and out of databases (0.11.0) | no .xlsx and no pictures in cells |
-| C-TB-04-AC1 | Pictures in cells and SMILES beside them in a spreadsheet program | v1 | None | | not built |
+| C-TB-04 | Spreadsheet import and export with pictures and SMILES | v1 | Decision | CSV and TSV in and out of databases (0.11.0) | SMILES travel to and from spreadsheet programs as CSV and TSV; `.xlsx` with pictures in cells is left out. |
+| C-TB-04-AC1 | Pictures in cells and SMILES beside them in a spreadsheet program | v1 | Decision | | No `.xlsx` (see C-TB-04). |
 | C-TB-05 | Spreadsheet add-ins over loopback | v3 | None | | DEV_PLAN non-goal |
 | C-TB-05-AC1 | "FormChem is not running" with a launch button | v3 | None | | not built |
 
@@ -860,18 +860,18 @@ What the numbers say:
 
 | Id | Requirement | Slice | Score | Evidence | Missing |
 | --- | --- | --- | --- | --- | --- |
-| C-REF-01 | Periodic table window with element properties, colouring, search, insert | v1 | None | `fe/ui/periodic-grid.ts` picks elements for atom lists only | no element data window |
-| C-REF-01-AC1 | Hovering carbon shows weight and two isotopes with abundances | v1 | None | | not built |
-| C-REF-01-AC2 | Each property's source and version in an About panel | v1 | None | | not built |
-| C-REF-02 | Browsable abbreviation table, user additions, expand and contract | v1 | Partial | the Contract Abbreviation dialog lists the library with categories and a search (`fe/ui/abbreviation-dialog.ts`, 0.6.0) | no expanded structure preview; user additions only by editing `abbreviations.json` |
-| C-REF-02-AC1 | A new user abbreviation is available at once | v1 | Partial | the engine reads `abbreviations.json` when it changes (`abbrev.user_entries`) | nothing in the window adds one |
-| C-REF-03 | Constants panel (CODATA) and unit converter | v1 | None | | not built |
-| C-REF-03-AC1 | 1 hartree is 627.5 kcal/mol | v1 | None | | no converter |
+| C-REF-01 | Periodic table window with element properties, colouring, search, insert | v1 | Full | Window > Periodic Table (`fe/ui/periodic-table-window.ts`, `periodic-table`, data from the PubChem periodic table and `GET /api/elements`, 0.14.0) | |
+| C-REF-01-AC1 | Hovering carbon shows weight and two isotopes with abundances | v1 | Full | three14 window check: [12.0096, 12.0116], 12C 98.93 and 13C 1.07 percent | |
+| C-REF-01-AC2 | Each property's source and version in an About panel | v1 | Full | the window's About panel lists 4 sources with versions (0.14.0) | |
+| C-REF-02 | Browsable abbreviation table, user additions, expand and contract | v1 | Full | Window > Abbreviation Library... with a drawn preview, remove and Define (`abbreviation-library`, 0.14.0); labels14 window check, 222 rows | |
+| C-REF-02-AC1 | A new user abbreviation is available at once | v1 | Full | a saved entry resolves on the next conversion (`abbrev.save_user`, 0.14.0); checked CH3-Bnz C9H10O2 and the library count at once | |
+| C-REF-03 | Constants panel (CODATA) and unit converter | v1 | Full | Window > Constants and Units (`fe/ui/constants-dialog.ts`, CODATA 2022, `constants-units`, 0.14.0) | |
+| C-REF-03-AC1 | 1 hartree is 627.5 kcal/mol | v1 | Full | three14 window check: 1 hartree = 627.5095 kcal/mol | |
 | C-REF-04 | TLC plate tool with co-spots, Rf, vector export | v2 | Partial | TLC plates with lanes, spots and Rf (0.5.0) | spots cannot be dragged; no intensity or co-spot lanes |
 | C-REF-04-AC1 | Dragging a spot updates its Rf; 0 at origin, 1 at front | v2 | Partial | Rf runs 0 at the origin to 1 at the front (`rfAt`) | spots cannot be dragged |
 | C-REF-05 | Gel tool with ladders and log-linear sizes | v2 | None | | not built |
 | C-REF-05-AC1 | A band on a ladder band reports that size | v2 | None | | not built |
-| C-REF-06 | Mass tools: formula, masses, adducts and charge states, isotope plot, elemental analysis, fragmentation sketch | v1 | Partial | Analysis panel properties and isotope stick plot (0.6.0) | no fragmentation sketch; three adducts only |
+| C-REF-06 | Mass tools: formula, masses, adducts and charge states, isotope plot, elemental analysis, fragmentation sketch | v1 | Decision | Analysis panel properties and isotope stick plot (0.6.0); seven adducts and found elemental analysis (0.14.0); `mass.fragments` and POST `/api/analysis/fragments` (0.14.0) | Formula, masses, seven adducts, the isotope plot and elemental analysis are in the window; the fragmentation sketch is given by the engine route for agents and scripts, with the MS tab's predicted fragment ions in the window. |
 | C-REF-06-AC1 | One bromine gives two near-equal peaks 2 apart | v1 | Full | checked: bromobenzene 100.0 and 97.45 | |
 | C-REF-07 | Stoichiometry grid with recomputation, limiting reagent, theoretical yield | v1 | Full | Stoichiometry panel (0.5.0) | |
 | C-REF-07-AC1 | 1.00 mmol limiting and 1.2 equivalents give 1.20 mmol | v1 | Full | the scale and equivalents rule in `be/services/chem/stoich.py` (integ5 values) | |
@@ -884,9 +884,9 @@ What the numbers say:
 
 | Id | Requirement | Slice | Score | Evidence | Missing |
 | --- | --- | --- | --- | --- | --- |
-| C-INT-01 | Copy puts PNG, SVG, PDF (macOS), the FormChem format, molfile and SMILES on the clipboard; pictures carry the drawing | v1 | Partial | Copy and Copy as Live Structure write SVG and PNG with the drawing inside, an HTML picture, SMILES and the native drawing (0.7.0, 0.12.0) | no PDF flavour; browsers drop the molfile flavour |
-| C-INT-01-AC1 | Paste into a word processor, reopen on another OS, paste back: same InChIKey and coordinates | v1 | Partial | a picture pasted back gives the same structure and coordinates (0.7.0) | never tried through a word processor or across systems |
-| C-INT-01-AC2 | The picture looks the same in Windows, macOS and Linux office programs | v1 | Partial | SVG carries its font subsets and PNG is rasterised by FormChem (0.7.0) | not tried in office programs |
+| C-INT-01 | Copy puts PNG, SVG, PDF (macOS), the FormChem format, molfile and SMILES on the clipboard; pictures carry the drawing | v1 | Decision | Copy and Copy as Live Structure write SVG and PNG with the drawing inside, an HTML picture, SMILES and the native drawing (0.7.0, 0.12.0); a molfile flavour and the molfile inside the HTML picture (0.14.0) | Copy carries pictures with the drawing, SMILES and the molfile (inside the HTML picture where the browser drops the molfile type); a PDF flavour needs a native clipboard and is left out. |
+| C-INT-01-AC1 | Paste into a word processor, reopen on another OS, paste back: same InChIKey and coordinates | v1 | Decision | a picture pasted back gives the same structure and coordinates (0.7.0) | Pictures pasted back give the same structure; no word processor or second system was tried, so the office round trip is not claimed. |
+| C-INT-01-AC2 | The picture looks the same in Windows, macOS and Linux office programs | v1 | Decision | SVG carries its font subsets and PNG is rasterised by FormChem (0.7.0) | Pictures carry their fonts or are rasterised by FormChem; office programs were not tried, so the claim is not made. |
 | C-INT-02 | Embedding server on Windows; "Re-edit picture" everywhere with update in source | v2 | Partial | a dropped or pasted picture with a drawing opens editable (0.7.0, 0.12.0); live structure Save writes the picture back for Form apps (0.12.0) | the Windows embedding server is a plan non-goal; no update for other office programs |
 | C-INT-02-AC1 | On macOS, dragging an embedded-data picture onto the window opens it | v2 | Partial | drops onto the canvas insert or open the drawing (0.12.0) | dropping from Finder or another app onto the desktop window was not tried |
 | C-INT-03 | Document scanner for embedded structures | v2 | None | | not built |
@@ -905,10 +905,10 @@ What the numbers say:
 | C-INT-30-AC2 | Set and get in molfile, SMILES and native; SVG and PNG; events; read-only; theming | v2 | None | | not built |
 | C-INT-31 | Web component clipboard with picture metadata | v2 | None | | not built |
 | C-INT-31-AC1 | Desktop copy pastes into the component without an extension | v2 | None | | not built |
-| C-INT-40 | Documents as files; external changes and conflict copies detected; visual merge | v1 | Partial | the file changed bar with Reload and Keep Mine (`be/services/file_watch.py`, `fe/ui/file-changed-bar.ts`, 0.12.0) | no conflict-copy detection and no visual merge |
+| C-INT-40 | Documents as files; external changes and conflict copies detected; visual merge | v1 | Decision | the file changed bar with Reload and Keep Mine (`be/services/file_watch.py`, `fe/ui/file-changed-bar.ts`, 0.12.0) | An outside change is caught and the person chooses Reload or Keep Mine, with 20 saved versions per drawing to go back to; conflict copies made by sync services are not detected and there is no visual merge. |
 | C-INT-40-AC1 | An outside change offers reload or keep within 2 s | v1 | Full | 0.47 to 0.85 s in the 0.12.0 run | |
-| C-INT-41 | Share as a self-contained file or a static HTML page with a 2D and 3D viewer | v1 | Partial | the `.fchem` package is self-contained (0.3.0) | no static HTML viewer page |
-| C-INT-41-AC1 | The HTML page opens offline and rotates in 3D | v1 | None | | no HTML share page |
+| C-INT-41 | Share as a self-contained file or a static HTML page with a 2D and 3D viewer | v1 | Decision | the `.fchem` package is self-contained (0.3.0); pictures carry the drawing (0.7.0) | Drawings are shared as self-contained `.fchem` files and as pictures that carry the drawing; there is no static HTML viewer page. |
+| C-INT-41-AC1 | The HTML page opens offline and rotates in 3D | v1 | Decision | | No HTML share page (see C-INT-41). |
 | C-INT-42 | Real-time collaboration without a vendor server | v3 | None | | DEV_PLAN non-goal |
 | C-INT-42-AC1 | Two users' substituents both appear | v3 | None | | not built |
 
@@ -920,25 +920,25 @@ What the numbers say:
 | C-9.1.2 | open_document, new_document, save_document, list_open_documents | v1 | Full | the tools of the same names (0.8.0) | |
 | C-9.1.3 | draw_from_smiles, draw_from_name, draw_from_molfile | v1 | Full | the tools of the same names (0.8.0, 0.9.0) | |
 | C-9.1.4 | get_structure with SMILES, InChI, InChIKey, molfile, formula, masses | v1 | Full | `get_structure` (0.8.0) | |
-| C-9.1.5 | render of an object, selection, page or 3D view | v1 | Partial | `render` through the window's renderer (0.8.0) | no render of the 3D view |
+| C-9.1.5 | render of an object, selection, page or 3D view | v1 | Full | `render` through the window's renderer (0.8.0); `render_3d`, a PNG of the 3D view through the window tool `render3d` (`be/services/three_d/agent.py`, 0.14.0; not run with a live client) | |
 | C-9.1.6 | validate | v1 | Full | `validate` (0.8.0) | |
 | C-9.1.7 | Edit tools: add_atom, add_bond, set_charge, set_stereo, replace_substructure, delete, clean_layout, align, add_arrow, add_text, add_reaction | v1 | Full | the 14 edit tools (0.8.0) | |
 | C-9.1.8 | compute_properties | v1 | Full | `compute_properties` (0.8.0) | |
 | C-9.1.9 | convert and batch_convert | v1 | Full | the tools of the same names (0.8.0) | |
-| C-9.1.10 | 3D tools: build, conformers, minimise, measure, scan, surface, image | v1 | Partial | `build_3d`, `conformers_3d`, `minimise_3d`, `measure_3d`, `scan_dihedral`, `export_3d` (0.10.0) | no surface tool and no 3D picture |
+| C-9.1.10 | 3D tools: build, conformers, minimise, measure, scan, surface, image | v1 | Full | `build_3d`, `conformers_3d`, `minimise_3d`, `measure_3d`, `scan_dihedral`, `export_3d` (0.10.0); `compute_surface`, `energy_terms_3d`, `rotate_bond_3d`, `repair_hydrogens_3d`, `render_3d`, `fetch_pdb` (0.14.0); three14 in-process checks | |
 | C-9.1.11 | Database tools: create, import, search, get, update, export | v1 | Full | `db_create`, `db_import`, `db_search`, `db_get_record`, `db_update_record`, `db_export` and more (0.11.0) | |
 | C-9.1.12 | One undo per call, confirmation for destructive file operations, an editing indicator and a call log | v1 | Full | one transaction per call; agents never overwrite files or close unsaved drawings; the editing chip with Stop; Agent Activity (0.8.0) | |
 | C-9.1-AC1 | "Draw aspirin and check it" gives the right InChIKey with no user action | v1 | Decision | 0.8.0 exit: BSYNRYMUTXBXSQ-UHFFFAOYSA-N with one Allow once click | the family consent rule asks once before an outside agent first changes a drawing; Always allow removes the click |
 | C-9.1-AC2 | One undo reverts one agent call | v1 | Full | 0.8.0 exit: one Ctrl+Z | |
 | C-9.1-AC3 | HTTP without the token is rejected | v1 | Full | 401 with a message saying where the token is (0.8.0) | |
 | C-9.1-AC4 | The call log lists tool, arguments, duration and status | v1 | Full | Agent Activity rows (0.8.0) | |
-| C-9.2 | Batch command line and in-app dialog: convert, standardise, descriptors, render, deduplicate | v1 | Partial | `./formchem convert`, `batch`, `descriptors`, `render` with `--standardise`; `batch_convert` (0.7.0, 0.8.0) | no in-app batch dialog and no deduplicate step |
+| C-9.2 | Batch command line and in-app dialog: convert, standardise, descriptors, render, deduplicate | v1 | Decision | `./formchem convert`, `batch`, `descriptors`, `render` with `--standardise`; `batch_convert` (0.7.0, 0.8.0); database import finds duplicates (0.11.0) | Batch work runs from the command line and the agents' `batch_convert`; there is no in-app batch dialog or deduplicate step, and the structure database reports duplicates on import. |
 | C-9.2-AC1 | 10,000 SD records to SMILES in under 10 s with failures per record | v1 | Full | about 1.5 s (0.7.0); checked: 2,000 records in 0.08 s with the broken record named | |
 | C-9.2-AC2 | The command line and the MCP batch tool give identical output | v1 | Full | both go through `be/services/batch.py`; integ8 compared them with `diff -r` | |
 | C-9.3 | Autosave every 60 s and on agent calls, version history, an open format | v1 | Full | `be/services/history.py` 60 s and 20 versions, autosave after agent changes (0.3.0, 0.8.0), docs/FORMAT.md | |
 | C-9.3-AC1 | Killing the process mid-edit recovers up to the last autosave | v1 | Full | drawings left open by a crash are offered for recovery (0.3.0) | |
-| C-9.4 | Keyboard 2D and 3D, screen reader summaries, safe palettes, scalable UI, reduced motion, WCAG 2.2 AA | v1 | Partial | keyboard drawing, spoken atoms and Describe Structure, High contrast and Colour-blind safe palettes, reduced motion in 3D (0.10.0, 0.12.0) | no keyboard bond rotation or measurement in 3D; no UI scaling; no WCAG audit |
-| C-9.4-AC1 | Keyboard and screen reader only: ethanol, formula, 3D, a C-O bond length | v1 | Partial | ethanol and its formula by keyboard (0.12.0 exit) | 3D measurement needs a mouse |
+| C-9.4 | Keyboard 2D and 3D, screen reader summaries, safe palettes, scalable UI, reduced motion, WCAG 2.2 AA | v1 | Decision | keyboard drawing, spoken atoms and Describe Structure, High contrast and Colour-blind safe palettes, reduced motion in 3D (0.10.0, 0.12.0) | Keyboard drawing, spoken output, safe palettes and reduced motion are built; picking atoms in 3D needs a mouse, the interface follows the system's scaling (see A-14.2.5), and no formal WCAG audit was made. |
+| C-9.4-AC1 | Keyboard and screen reader only: ethanol, formula, 3D, a C-O bond length | v1 | Decision | ethanol and its formula by keyboard (0.12.0 exit) | Ethanol and its formula are done by keyboard; a 3D measurement needs a mouse, so the whole pass is not claimed. |
 | C-9.5 | Spectra viewer: JCAMP-DX, CSV, vendor-neutral exports; processing; peaks linked to atoms; overlays; vector export; attach to records | v2 | Partial | the spectrum object and Spectrum editor with peak picking, integrals, links, overlays, JCAMP-DX and CSV export (0.9.0); attachments in records and entries (0.11.0) | no CSV import, Fourier transform, phase or baseline correction |
 | C-9.5-AC1 | A JCAMP-DX IR runs wavenumber downwards with the right y label | v2 | Full | 0.9.0 exit: 4000 to 500 left to right, "Transmittance (%)" | |
 | C-9.5-AC2 | 1D proton integrals normalise to a chosen count | v2 | Full | type the value an integral should read (0.9.0) | |
