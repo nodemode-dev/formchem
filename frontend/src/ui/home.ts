@@ -3,6 +3,7 @@ import { get, post } from '../io/api';
 import { brandMark, PRODUCT_NAME } from './brand';
 import { el, escapeHtml, q, qa, setAttr, setClass, setHidden, setText } from './dom';
 import { EMPTY_LIBRARY, homeIcon, patchCards, type Library, type LibraryItem, type ListKind } from './home-cards';
+import { mountHomeDemos, type HomeDemos } from './home-demos';
 import { homeTemplatesSection } from './home-templates';
 import { icon } from './icons';
 import { loadTemplates } from './template-dialog';
@@ -114,7 +115,7 @@ ${navItem('trash', 'delete', 'Trash')}
 </div>
 </section>
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Recent drawings')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="recent">${x('See all')}</button></header>${grid('recent', RECENT_ON_START, EMPTY_RECENT)}</section>
-<section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Demos')}</h2></header><p class="fc-home-empty">${x('Demos arrive with the drawing tools')}</p></section>
+<div class="fc-home-demos-host" data-demos-host></div>
 <div class="fc-home-tl-host" data-tl-host="start"></div>
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Databases')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="databases">${x('See all')}</button></header>${grid('databases', RECENT_ON_START, EMPTY_DATABASES, runButton('new-database', 'plus', 'New Database...', ' fc-btn-sm fc-home-empty-act'))}</section>
 </div>
@@ -145,12 +146,14 @@ export class Home {
   private lib: Library = EMPTY_LIBRARY;
   private loaded = false;
   private seq = 0;
+  private readonly demos: HomeDemos;
 
   constructor(host: HTMLElement, private readonly hooks: HomeHooks) {
     this.root = el(markup());
     host.appendChild(this.root);
     this.sidePanel();
     this.wire();
+    this.demos = mountHomeDemos(q(this.root, '[data-demos-host]'));
     const insert = (id: string): void => this.hooks.openTemplate?.(id);
     homeTemplatesSection(q(this.root, '[data-tl-host="start"]'), { insert, limit: 12 });
     homeTemplatesSection(q(this.root, '[data-tl-host="page"]'), { insert, title: false });
@@ -225,6 +228,11 @@ export class Home {
   }
 
   current(): HomeView { return this.view; }
+
+  showDemos(): void {
+    this.open('start');
+    this.demos.reveal();
+  }
 
   async refresh(): Promise<void> {
     const n = ++this.seq;
