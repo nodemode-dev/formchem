@@ -305,6 +305,15 @@ class AboutDialog extends Dialog {
     this.body.appendChild(el(`<p class="fc-note">${h('Source:')} ${link(REPO, 'github.com/nodemode-dev/formchem')} · ${h('Downloads:')} ${link(DOWNLOADS, 'formai.tools/download')}</p>`));
     this.body.appendChild(el(`<p class="fc-note">${h('Apache License 2.0.')} Copyright 2026 NodeAgentc, Inc. · ${link(LICENCE, t('Licence'))}</p>`));
     this.body.appendChild(el(`<p class="fc-note">${h('Credits: FormChem is built on open-source components. Each one with its licence is listed in NOTICE.md beside the app.')}</p>`));
+    this.body.appendChild(el(`<details class="fc-dlg-notices"><summary>${h('Data sources')}</summary><ul class="fc-note">${[
+      'Standard atomic weights: CIAAW 2024 (Atomic Weights 2021, Gd, Lu and Zr revised 2024)',
+      'NMR shift increments: FormChem 0.9.0, own data',
+      'IR band table: FormChem 0.14.0, textbook ranges',
+      'EI fragment rules: FormChem 0.14.0',
+      'Solvent residual peaks: Fulmer et al., Organometallics 2010, 29, 2176',
+      'Liquid densities: FormChem 0.14.0, handbook values',
+      'Periodic table data: PubChem (NCBI), public domain; physical constants: CODATA 2022',
+    ].map((s) => `<li>${h(s)}</li>`).join('')}</ul></details>`));
     this.notices = el<HTMLDetailsElement>(`<details class="fc-dlg-notices"><summary>${h('Third-party notices')}</summary><pre class="fc-dlg-notices-text" tabindex="0"></pre></details>`);
     this.noticesText = q(this.notices, '.fc-dlg-notices-text');
     this.notices.addEventListener('toggle', () => { if (this.notices.open) this.loadNotices(); });
