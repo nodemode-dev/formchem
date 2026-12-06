@@ -472,9 +472,8 @@ function textCommandDefs(view: CanvasView): CommandDef[] {
     id, label: () => t(label), group: 'Text', icon, mutates: true, description, when: NEED, enabled: hasText, checked: () => allOn(f), ...(FLAG_KEYS[f] ? { keys: FLAG_KEYS[f] } : {}),
     run: () => editTexts(view, t(label), (o) => [{ op: 'set', path: objectPath(o.id, 'runs'), value: toggleRunFlag(o.runs, f) }]),
   });
-  const align = (id: string, label: string, icon: string, a: Align): CommandDef => ({
-    id, label: () => t(label), group: 'Text', icon, mutates: true, when: NEED, enabled: hasText,
-    description: `Sets the alignment of the selected texts and captions to ${label.toLowerCase()}${a === 'j' ? ' (lines that wrap fill the text width; the last line of a paragraph stays left)' : ''}.`,
+  const align = (id: string, label: string, icon: string, a: Align, description: string): CommandDef => ({
+    id, label: () => t(label), group: 'Text', icon, mutates: true, when: NEED, enabled: hasText, description,
     checked: () => !!view.client && hasText() && selectedTexts(view.client.doc, view.selection()).every((o) => (o.align ?? 'l') === a),
     run: () => editTexts(view, t('Text Alignment'), (o) => ((o.align ?? 'l') === a ? [] : [{ op: 'set', path: objectPath(o.id, 'align'), value: a }])),
   });
@@ -500,10 +499,10 @@ function textCommandDefs(view: CanvasView): CommandDef[] {
         return editTexts(view, t('Formula Style'), (o) => (!!o.formula === on ? [] : [{ op: 'set', path: objectPath(o.id, 'formula'), value: on || undefined }]));
       },
     },
-    align('text-align-left', 'Align Text Left', 'alignLeft', 'l'),
-    align('text-align-centre', 'Centre Text', 'alignCenter', 'c'),
-    align('text-align-right', 'Align Text Right', 'alignRight', 'r'),
-    align('text-align-justify', 'Justify Text', 'alignJustify', 'j'),
+    align('text-align-left', 'Align Text Left', 'alignLeft', 'l', 'Sets the alignment of the selected texts and captions to align text left.'),
+    align('text-align-centre', 'Centre Text', 'alignCenter', 'c', 'Sets the alignment of the selected texts and captions to centre text.'),
+    align('text-align-right', 'Align Text Right', 'alignRight', 'r', 'Sets the alignment of the selected texts and captions to align text right.'),
+    align('text-align-justify', 'Justify Text', 'alignJustify', 'j', 'Sets the alignment of the selected texts and captions to justify text (lines that wrap fill the text width; the last line of a paragraph stays left).'),
     {
       id: 'text-line-spacing', label: () => t('Line Spacing...'), group: 'Text', icon: 'lineSpacing', mutates: true, when: NEED, enabled: hasText,
       params: { spacing: { type: 'string', description: 'auto (1.2 times the font size) or a fixed distance between baselines in points, such as 14. Without it the person is asked.', example: 'auto' } },
