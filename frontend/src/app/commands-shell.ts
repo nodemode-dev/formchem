@@ -21,6 +21,7 @@ export interface ShellCommandDeps {
   agents(): unknown;
   about(): unknown;
   help(): unknown;
+  demos(): unknown;
   shortcuts(): unknown;
   whatsNew(): unknown;
   systemInfo(): unknown;
@@ -123,7 +124,6 @@ const LATER: Record<string, string> = {
   '0.3.0': 'Arrives in 0.3.0 with documents',
   '0.4.0': 'Arrives in 0.4.0 with the drawing canvas',
   '0.5.0': 'Arrives in 0.5.0 with reactions and annotations',
-  '0.13.0': 'Arrives in 0.13.0 with the demos',
 };
 
 function later(id: string, label: string, group: string, version: string, icon?: string, note?: string): CommandDef {
@@ -182,7 +182,7 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'help', label: () => t('FormChem Help'), group: 'Help', keys: ['F1'], icon: 'info', run: () => deps.help() },
     { id: 'whats-new', label: () => t("What's New"), group: 'Help', run: () => deps.whatsNew() },
     { id: 'shortcuts', label: () => t('Keyboard Shortcuts'), group: 'Help', keys: ['Mod+/'], run: () => deps.shortcuts() },
-    later('demos', 'Demos', 'Help', '0.13.0'),
+    { id: 'demos', label: () => t('Demos'), group: 'Help', icon: 'flask', description: 'Shows Home scrolled to the Demos: prepared drawings (aspirin, a two-step synthesis with its mechanism, enantiomers, a 3D structure, a structure with its NMR spectrum) that each open as a new unsaved copy. GET /api/demos lists them.', run: () => deps.demos() },
     { id: 'help-github', label: () => t('FormChem on GitHub'), group: 'Help', icon: 'link', run: () => deps.helpGithub() },
     { id: 'report-issue', label: () => t('Report an Issue...'), group: 'Help', run: () => deps.reportIssue() },
     { id: 'check-for-updates', label: () => t('Check for Updates...'), group: 'Help', icon: 'refresh', run: () => deps.checkUpdates() },

@@ -323,6 +323,7 @@ export function startApp(): ShellHosts {
     agents: agentsDialog,
     about: aboutDialog,
     help: helpDialog,
+    demos: () => home?.showDemos(),
     shortcuts: shortcutsDialog,
     whatsNew: whatsNewDialog,
     systemInfo: systemInfoDialog,
