@@ -1,6 +1,7 @@
-import { isFragment, type Id, type Point, type TextObject } from '../../engine/model';
+import { isFragment, type Id, type Point, type Run, type TextObject } from '../../engine/model';
 import { objectPath } from '../../engine/ops';
 import type { Hit, Tool, ToolContext, ToolPointer } from '../types';
+import type { ViewToolContext } from '../view';
 import { elementPatch } from './build';
 import { commitDraft, draftFor, freshTextId, textOf } from './common';
 import type { AtomRef } from './draft';
@@ -32,9 +33,24 @@ export function newLabelledAtom(ctx: ToolContext, at: Point): void {
   });
 }
 
+const sameRuns = (a: readonly Run[], b: readonly Run[]): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 export function editTextObject(ctx: ToolContext, oid: Id): boolean {
   const o = ctx.client.doc.objects[oid];
   if (!o || (o.kind !== 'text' && o.kind !== 'caption')) return false;
+  const editor = (ctx as Partial<ViewToolContext>).view?.editor;
+  if (editor) {
+    editor.openRuns([o.x, o.y], o.runs, (runs) => {
+      if (!runs) return;
+      const d = draftFor(ctx, [oid]);
+      const cur = d.doc.objects[oid];
+      if (!cur || (cur.kind !== 'text' && cur.kind !== 'caption') || sameRuns(cur.runs, runs)) return;
+      if (!runs.some((r) => r.t.trim())) d.removeObject(oid);
+      else d.push({ op: 'set', path: objectPath(oid, 'runs'), value: runs });
+      commitDraft(ctx, 'Edit text', d);
+    });
+    return true;
+  }
   const before = textOf(o);
   ctx.editText([o.x, o.y], before, (text) => {
     if (text === null || text === before) return;
@@ -52,6 +68,16 @@ export function editTextObject(ctx: ToolContext, oid: Id): boolean {
 }
 
 export function newTextObject(ctx: ToolContext, at: Point): void {
+  const editor = (ctx as Partial<ViewToolContext>).view?.editor;
+  if (editor) {
+    editor.openRuns(at, [], (runs) => {
+      if (!runs || !runs.some((r) => r.t.trim())) return;
+      const d = draftFor(ctx);
+      d.addObject({ id: freshTextId(), kind: 'text', x: at[0], y: at[1], runs } satisfies TextObject);
+      commitDraft(ctx, 'Add text', d);
+    });
+    return;
+  }
   ctx.editText(at, '', (text) => {
     if (text === null || !text.trim()) return;
     const d = draftFor(ctx);
