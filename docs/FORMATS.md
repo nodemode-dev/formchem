@@ -11,6 +11,7 @@ How FormChem reads and writes chemistry files and pictures, what each format kee
 - 3D files (0.10.0)
 - Databases (0.11.0)
 - HELM and live structures (0.12.0)
+- Opening files from the system (0.13.0)
 - Reports
 - HTTP API
 - The window
@@ -159,6 +160,22 @@ A live structure is a structure that other Form apps keep as a picture with the 
 | the clipboard | Copy as Live Structure: the object as `web application/x-formai-structure+json` (browsers allow custom types only with the `web ` prefix), `image/svg+xml`, `image/png`, `text/html` (an `img` with the SVG as a data URL and the object's base64 in `data-formai-structure`), `text/plain` (SMILES) and FormChem's own drawing |
 
 Because the item SVG and PNG are pictures with the drawing inside, File > Open reads them and dropping them on the canvas inserts their drawing, like any FormChem picture. A drawing opened as a live structure saves to its library item; Save As writes an ordinary `.fchem`.
+
+## Opening files from the system (0.13.0)
+
+In the desktop app a file you double-click, open with FormChem or send to it while it runs opens as File > Open opens it: the same 30 extensions (`OPENABLE` in `src-tauri/src/main.rs`, `OPEN_EXTENSIONS` in `frontend/src/app/documents.ts`), the same import report, a drawing for structure and picture files, a drawing with the spectrum for JCAMP-DX, a drawing with the 3D object for PDB and mmCIF, and the database workspace for `.fcdb`. These types are registered with the system:
+
+| Extension | Role | MIME type |
+| --- | --- | --- |
+| `.fchem` | Editor (FormChem's own) | `application/x-formchem` |
+| `.fcdb` | Editor (FormChem's own) | `application/x-formchem-database` |
+| `.mol`, `.sdf`, `.rxn` | Viewer, Alternate | `chemical/x-mdl-molfile`, `chemical/x-mdl-sdfile`, `chemical/x-mdl-rxnfile` |
+| `.cdxml`, `.cdx` | Viewer, Alternate | `chemical/x-cdxml`, `chemical/x-cdx` |
+| `.smi` | Viewer, Alternate | `chemical/x-daylight-smiles` |
+| `.pdb`, `.cif`, `.mmcif` | Viewer, Alternate | `chemical/x-pdb`, `chemical/x-cif`, `chemical/x-mmcif` |
+| `.jdx`, `.jcamp` | Viewer, Alternate | `chemical/x-jcamp-dx` |
+
+Viewer with rank Alternate puts FormChem in Open With without taking the type from the program that owns it. On Linux the `.deb` and `.rpm` install a MIME package that recognises `.fchem` by its zip entry and `.fcdb` by its SQLite application id, so both are typed even without their extension. `.helm` is not registered: FormChem reads HELM notation, not HELM files. Document icons per platform are on the wiki's Desktop page.
 
 ## Reports
 
