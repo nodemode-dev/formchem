@@ -116,7 +116,7 @@ Click the page once (or `Tab` to it) and press `Enter`: a keyboard cursor lands 
 
 ### Structures without drawing
 
-Insert > Structure from SMILES, Structure from Name ([Names](#names)), Biopolymer from HELM ([HELM](#helm)), Template... (the 260 molecules) and Glassware...; the periodic table picker (Structure > Periodic Table..., `Shift+Mod+E`) sets the atom tool's element and keeps your recent elements; Paste of any structure text ([The clipboard](#the-clipboard)); File > Open or File > Import... for chemistry files ([Formats](#formats)).
+Insert > Structure from SMILES, Structure from Name ([Names](#names)), Biopolymer from HELM ([HELM](#helm)), Template... (the 260 molecules) and Glassware...; the periodic table picker (Structure > Atoms > Periodic Table..., `Shift+Mod+E`) sets the atom tool's element and keeps your recent elements; Paste of any structure text ([The clipboard](#the-clipboard)); File > Open or File > Import... for chemistry files ([Formats](#formats)).
 
 ### Tidy and arrange
 
