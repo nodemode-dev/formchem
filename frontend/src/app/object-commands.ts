@@ -4,7 +4,8 @@ import { alignSelection, distributeSelection, type AlignHow } from '../canvas/to
 import type { CommandDef } from '../commands/registry';
 import { selectionKey, type Selection } from '../canvas/types';
 import type { DocumentClient } from '../engine/client-api';
-import { isFragment, newId, type FormChemDocument, type GroupObject, type Id } from '../engine/model';
+import { objectBounds } from '../canvas/tools/common';
+import { isFragment, newId, resolveStyle, type CaptionObject, type FormChemDocument, type GroupObject, type Id } from '../engine/model';
 import { objectPath, pagePath, type Op, type Path } from '../engine/ops';
 import { t } from '../i18n';
 
@@ -167,6 +168,61 @@ export function distributeObjects(client: DocumentClient, sel: Selection, axis: 
   return !d.empty && client.commit(t('Distribute'), d.ops) !== null;
 }
 
+const NUMBER_PATTERN = /^(\d+)(.*)$/;
+
+function readingKey(doc: FormChemDocument, c: CaptionObject): { x: number; y: number } {
+  const target = c.target ? doc.objects[c.target] : undefined;
+  const box = target ? objectBounds(doc, target) : null;
+  return box ? { x: box.x + box.w / 2, y: box.y + box.h / 2 } : { x: c.x, y: c.y };
+}
+
+export function renumberOps(doc: FormChemDocument, rowBand: number): Op[] {
+  const ops: Op[] = [];
+  const next = new Map<string, string>();
+  let n = 0;
+  for (const page of doc.pages) {
+    const ids = new Set<Id>();
+    const walk = (id: Id, depth: number): void => {
+      const o = doc.objects[id];
+      if (!o || depth > 32) return;
+      if (o.kind === 'caption' && o.number?.auto) ids.add(id);
+      else if (o.kind === 'group') for (const c of o.children) walk(c, depth + 1);
+    };
+    for (const id of page.order) walk(id, 0);
+    const items = [...ids].map((id) => { const c = doc.objects[id] as CaptionObject; return { c, k: readingKey(doc, c) }; });
+    items.sort((a, b) => a.k.y - b.k.y);
+    const rows: (typeof items)[] = [];
+    for (const it of items) {
+      const row = rows[rows.length - 1];
+      if (row && it.k.y - row[0].k.y <= rowBand) row.push(it);
+      else rows.push([it]);
+    }
+    for (const row of rows) {
+      row.sort((a, b) => a.k.x - b.k.x);
+      for (const { c } of row) {
+        const m = NUMBER_PATTERN.exec(c.number!.value.trim());
+        const base = m ? m[1] : c.number!.value;
+        const suffix = m ? m[2] : '';
+        const key = `${page.id}\u0000${base}`;
+        if (!next.has(key) || !suffix) next.set(key, String(++n));
+        const value = `${next.get(key)}${suffix}`;
+        if (value === c.number!.value) continue;
+        ops.push({ op: 'set', path: objectPath(c.id, 'number'), value: { ...c.number!, value } });
+        const first = c.runs[0] ?? { t: '', b: true };
+        ops.push({ op: 'set', path: objectPath(c.id, 'runs'), value: [{ ...first, t: value }] });
+      }
+    }
+  }
+  return ops;
+}
+
+export function renumberCompounds(client: DocumentClient): number | null {
+  const doc = client.doc;
+  const ops = renumberOps(doc, resolveStyle(doc).bond_length * 2);
+  if (!ops.length) return 0;
+  return client.commit(t('Renumber Compounds'), ops) ? ops.length / 2 : null;
+}
+
 export interface ObjectCommandHost {
   readonly client: DocumentClient | null;
   selection(): Selection;
@@ -194,6 +250,17 @@ export function objectCommandDefs(host: ObjectCommandHost, enabled: () => boolea
     z('send-back', 'Send to Back', 'sendBack', ['Shift+Mod+['], 'back'),
     { id: 'group', label: () => t('Group'), group: 'Arrange', icon: 'group', keys: ['Mod+G'], mutates: true, when: NEED, enabled, run: pick(groupSelection) },
     { id: 'ungroup', label: () => t('Ungroup'), group: 'Arrange', icon: 'ungroup', keys: ['Shift+Mod+G'], mutates: true, when: NEED, enabled, run: pick(ungroupSelection) },
+    {
+      id: 'renumber-compounds', label: () => t('Renumber Compounds'), group: 'Arrange', icon: 'numberList', mutates: true,
+      description: 'Renumbers the automatic bold compound numbers in reading order (page by page, rows top to bottom, left to right within a row) as one undo step, keeping letter suffixes together (1a, 1b stay one compound). Hand-typed numbers are left alone.',
+      when: 'Open a drawing first', enabled: () => !!host.client,
+      run: () => {
+        const c = host.client;
+        if (!c) return null;
+        const n = renumberCompounds(c);
+        return n === null ? null : t(`Renumbered ${n} compound numbers.`);
+      },
+    },
   ];
 }
 
