@@ -82,6 +82,10 @@ Change FormChem's names, NMR prediction and spectra without breaking the three p
 
 Write it from the published rules, not from another reader. Report what you repair or skip through `issues.py` with a code, a line and a sentence; add a synthetic file that exercises it to the scratch corpus (outside the repo) and confirm every existing corpus file still reads identically, and that `export.py` output re-reads with an empty report.
 
+### The predicted spectra tables (0.14.0)
+
+`frontend/src/ui/analysis-spectra.ts` (its own `styles/analysis-spectra.css`) is the Analysis panel's 1H, 13C, IR and MS section, mounted by the NMR lines in `ui/analysis-panel.ts`: one four-column table patched by key through `patchList`, 22 px rows, the solvent select kept in place (hidden) on IR and MS so the section keeps its 376 px height; results cached per fragment content and mode (64 entries). 13C shows the DEPT-135 phase from the attached hydrogens. Solvent residual and water peaks come from Fulmer et al. (Organometallics 2010) as italic reference rows; the solvent never changes a predicted shift. `backend/app/services/spectra/ir_bands.py` (about 25 SMARTS groups with textbook ranges; a specific group suppresses a general one) and `ms_fragments.py` (alpha, C-X, benzylic, allylic, McLafferty, common losses; one ion per formula, labelled indicative) are FormChem's own rule tables, routed from `routers/reactions.py` (`/api/chem/ir-bands`, `/api/chem/ms-fragments`) and the MCP tools `predict_ir_bands` and `predict_ms_fragments`. A new band or rule is a textbook fact written in FormChem's own SMARTS, never a copied table, and keeps its method name. Gate additions: switching tabs and solvents adds no layout shift and only the changed rows; ethyl acetate gives the ester C=O band and its EI ions. Reasons: `backend/HASHOUT_LOG.md` 308, `frontend/HASHOUT_LOG.md` 345.
+
 ## Gate
 
 - [ ] Every new or changed value still carries method and version, and refusals still refuse.
