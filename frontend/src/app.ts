@@ -18,9 +18,7 @@ import { registerNameCommands } from './app/name-commands';
 import { registerAnnotationCommands } from './app/annotation-commands';
 import { registerPageCommands } from './app/page-commands';
 import { registerStyleCommands } from './app/style-commands';
-import { registerConstants } from './ui/constants-dialog';
 import { registerGlasswareCommands } from './ui/glassware-dialog';
-import { registerPeriodicTable } from './ui/periodic-table-window';
 import { registerHelmCommands } from './app/helm-commands';
 import { handleDeepLink, liveActive, mountLiveStructures, saveLive, type LiveDeps } from './app/live-structures';
 import { mountA11y, prepareA11y } from './canvas/a11y';
@@ -258,8 +256,6 @@ export function startApp(): ShellHosts {
   registerNameCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
   registerHelmCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
   registerGlasswareCommands({ hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
-  registerPeriodicTable();
-  registerConstants();
   const liveDeps: LiveDeps = { view: canvas.view, clip, homeOpen: () => !!home?.isOpen(), display: canvasDisplay, docSlot: h.docSlot, leaveHome: () => leaveHome() };
   mountLiveStructures(liveDeps);
   registerStructureLibrary({ clip, leaveHome: () => leaveHome() });
