@@ -334,7 +334,8 @@ export class SurfacePane {
       setText(q(row, '[data-v="area"]'), m ? m[key].area.toFixed(1) : '');
       setText(q(row, '[data-v="volume"]'), m ? m[key].volume.toFixed(1) : '');
     }
-    setText(this.foot, m ? [t(`Probe ${m.probe} Å, ${m.resolution} resolution`), t('areas by Shrake-Rupley dots (SES area from grid faces), volumes from grid points'), m.radii, m.engine, note].filter(Boolean).join(' · ') : note);
+    const probe = !m ? '' : m.resolution === 'low' ? t(`Probe ${m.probe} Å, low resolution`) : m.resolution === 'high' ? t(`Probe ${m.probe} Å, high resolution`) : t(`Probe ${m.probe} Å, medium resolution`);
+    setText(this.foot, m ? [probe, t('areas by Shrake-Rupley dots (SES area from grid faces), volumes from grid points'), m.radii, m.engine, note].filter(Boolean).join(' · ') : note);
   }
 }
 
