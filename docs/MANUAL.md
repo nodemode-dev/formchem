@@ -1,6 +1,6 @@
 # FormChem manual
 
-FormChem draws chemical structures and reactions, works out what they are, and keeps them in drawings, databases and a lab notebook on your own computer. It has no account and sends nothing anywhere unless you turn it on. This manual takes you from installing it to every part of the window, and links to the specialised pages where a topic has one. It describes FormChem 0.13.0.
+FormChem draws chemical structures and reactions, works out what they are, and keeps them in drawings, databases and a lab notebook on your own computer. It has no account and sends nothing anywhere unless you turn it on. This manual takes you from installing it to every part of the window, and links to the specialised pages where a topic has one. It describes FormChem 0.14.0.
 
 In this manual `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, and `Alt` is `Option` on macOS. Menu paths are written File > Save. Every menu item is also in Find a Command (`Shift+Mod+P`).
 
@@ -76,7 +76,7 @@ Home opens at start and with File > Home (`Alt+Mod+H`). It is the place to begin
 - **Start**: New drawing, Open file, and Paste SMILES or name, which opens Structure from SMILES. Drop a chemistry file anywhere on the panel to open it; the chips list what opens (FCHEM, MOL, SDF, RXN, SMILES, CDXML, CDX, CML, CIF, PDB, JDX).
 - **Recent drawings**: the drawings you opened or saved, newest first. See all shows every one.
 - **Demos**: five prepared drawings with a preview each: aspirin, aspirin in two steps with its curved-arrow mechanism, the alanine and ibuprofen enantiomers with R and S labels, cholesterol in 3D with three conformers, and benzocaine with its predicted 1H NMR spectrum. Click one to open it as a new drawing; your changes stay in the copy until you save it somewhere. Help > Demos brings you here. Three more demos run in a browser with nothing installed: open `demos/drawing/index.html`, `demos/reactions/index.html` or `demos/3d/index.html` from the source folder.
-- **Templates**: the 206 templates (rings, polycycles, heterocycles, amino acids, sugars, nucleotides, protecting groups, reagents and solvents, glassware), searchable; click one to insert it into the open drawing, or into a new one when none is open.
+- **Templates**: 260 whole molecules to start from, in ten categories (starter structures, heterocycles, polycyclic aromatics, amino acids, sugars, nucleobases and nucleosides, common drugs, natural products, reagents and catalysts, solvents), searchable by name, tag or InChIKey; click one to insert it into the open drawing, or into a new one when none is open. The library holds only starter structures and whole, real molecules; groups such as Boc live in the abbreviation library, and glassware is under Insert > Glassware....
 - **Databases**: your structure databases ([Databases](#databases)).
 - **Trash**: drawings you deleted from Home wait here until you restore them or delete them for good.
 - **Agents**: how to connect Claude Code, Codex, Cursor or Antigravity ([Agents](#agents)).
@@ -95,9 +95,9 @@ Press a tool's letter with the pointer away from atoms and bonds, or click it on
 | Key | Tool | What it does |
 | --- | --- | --- |
 | `V`, `L` | Selection, Lasso | select, move, rotate (the round handle) and scale (the corner handles) |
-| `B` | Bonds | single, double, triple, wedge, hashed wedge, wavy, bold, dashed, dative, aromatic |
+| `B` | Bonds | single, double, triple, quadruple, wedge, hashed wedge, hollow wedge, plain hashed, wavy, bold, dashed, dative, crossed double, aromatic; a click grows a bond until the atom is full, and a double-click on a bond cycles single, double, triple |
 | `C` | Chain | drag out a zig-zag chain; type digits while dragging to set its length |
-| `R` | Rings | benzene and rings of 3 to 8; click a bond to fuse, an atom for a spiro ring |
+| `R` | Rings | benzene, cyclopentadiene, rings of 3 to 8 and two chairs; click a bond to fuse, an atom for a spiro ring, drag from an atom to turn the ring, `Mod`+click for benzene with a circle, `Shift`+click to swap a ring's Kekule form. The Template tool sits in this group: pick a template and click an atom to attach it or a bond to fuse it |
 | `A` | Atom Label | type a label: elements, charges, abbreviations such as OMe or CO2H |
 | `T` | Text | text blocks, and tables, TLC plates, images and captions in its flyout |
 | `W`, `P`, `K`, `G`, `O` | Arrows, Symbols, Brackets, Shapes, Orbitals | the annotation tools ([Annotations](../.docs/wiki/Annotations.md)) |
@@ -108,7 +108,7 @@ Zoom with `Mod` and the wheel, or View > Zoom In (`Mod+=`), Zoom Out (`Mod+-`), 
 
 ### Hover keys
 
-Point at an atom or a bond without clicking and press a key: `O`, `N`, `S` and the other element letters change the atom (`L` is chlorine, `Shift+B` bromine, two letters within 600 ms make a two-letter symbol), `1` to `9` grow a carbon chain, `Shift+3` to `Shift+8` a ring, `Alt+B` a phenyl, `+` and `-` the charge, `.` a radical; on a bond `1`, `2`, `3` set the order, `W` and `H` wedge and hash, `C`, `L`, `R` place a double bond. While the pointer rests on an atom or bond its hover keys win over the tool letters. The whole table is on the wiki's [Drawing](../.docs/wiki/Drawing.md#hover-keys) page.
+Point at an atom or a bond without clicking and press a key: `O`, `N`, `S` and the other element letters change the atom (`L` is chlorine, `Shift+B` bromine, two letters within 600 ms make a two-letter symbol), `1` to `9` grow a carbon chain, `Shift+3` to `Shift+8` a ring, `Alt+B` a phenyl, `+` and `-` the charge, `.` a radical; on a bond `1`, `2`, `3` set the order, `W` and `H` wedge and hash, `C`, `L`, `R` place a double bond. From 0.14.0: `'` shows or hides the atom number, `/` opens Atom Properties (or Bond Properties on a bond), `=` opens the abbreviation picker, and `Enter` with nothing under the pointer reopens the last label at the last atom; while you type two letters a tip shows which element you have so far. While the pointer rests on an atom or bond its hover keys win over the tool letters, and the status bar says so; Help > Keyboard Shortcuts lists the hover keys and every key that clashes. The whole table is on the wiki's [Drawing](../.docs/wiki/Drawing.md#hover-keys) page.
 
 ### Drawing with the keyboard
 
@@ -116,15 +116,19 @@ Click the page once (or `Tab` to it) and press `Enter`: a keyboard cursor lands 
 
 ### Structures without drawing
 
-Insert > Structure from SMILES, Structure from Name ([Names](#names)), Biopolymer from HELM ([HELM](#helm)) and Template... (the 206 templates); Paste of any structure text ([The clipboard](#the-clipboard)); File > Open or File > Import... for chemistry files ([Formats](#formats)).
+Insert > Structure from SMILES, Structure from Name ([Names](#names)), Biopolymer from HELM ([HELM](#helm)), Template... (the 260 molecules) and Glassware...; the periodic table picker (Structure > Periodic Table..., `Shift+Mod+E`) sets the atom tool's element and keeps your recent elements; Paste of any structure text ([The clipboard](#the-clipboard)); File > Open or File > Import... for chemistry files ([Formats](#formats)).
 
 ### Tidy and arrange
 
-Structure > Clean Up Structure tidies bond lengths and angles near what you drew, and Lay Out Structure draws it afresh with FormChem's layout, which tries several layouts and keeps the one with the fewest touching labels and crossing bonds. Arrange has the stacking order (`Mod+]`, `Mod+[`, with `Shift` for front and back), align, distribute, Rotate 90 Degrees, Group (`Mod+G`) and Ungroup (`Shift+Mod+G`), and Scale... with Scale Up 10% (`Alt+Mod+=`) and Scale Down 10% (`Alt+Mod+-`) to make structures larger or smaller on the sheet. Edit has Duplicate (`Mod+D`), Find (`Mod+F`, `F3`, `Shift+F3`) and Replace (`Alt+Mod+F`).
+Structure > Clean Up Structure (`Shift+Mod+K`) tidies bond lengths and angles near what you drew, and Lay Out Structure draws it afresh with FormChem's layout, which tries several layouts and keeps the one with the fewest touching labels and crossing bonds; afterwards a note says whether any new overlap appeared. Structure > Join Atoms (`Shift+Mod+J`) merges two selected atoms of different structures, and Fixed Bond Length and Flip Keeps Wedges are switches there. Arrange has the stacking order (`Mod+]`, `Mod+[`, with `Shift` for front and back), align, distribute, Rotate (90 degrees either way, or by an angle), Group (`Mod+G`), Ungroup (`Shift+Mod+G`) and Integral Group, Renumber Compounds, and Scale... with Scale Up 10% (`Alt+Mod+=`) and Scale Down 10% (`Alt+Mod+-`) to make structures larger or smaller on the sheet. Edit has Duplicate (`Mod+D`), Find (`Mod+F`, `F3`, `Shift+F3`) and Replace (`Alt+Mod+F`). With the selection tool a second click on a group selects inside it and `Escape` goes back up, a triple-click selects the whole group or reaction scheme, `Alt`+click on an atom sets the point a rotation turns about, `Shift` rotates freely, and the arrow keys nudge 1 pt (`Alt` 10 pt, `Shift` 0.1 pt). View > Smart Guides lines up shapes and text as you drag them.
 
 ### The page, grids and styles
 
-The page is dark by default (View > Dark Page); exports, printing and copies always keep the real colours. View > Grid picks lines, dots, crosses, isometric or hexagonal grids and Grid Settings..., and Snap to Grid puts new atoms on grid points (hold `Alt` to place freely). View > Show Rulers adds rulers and guides. New drawings take their style from Preferences > Drawing: Journal standard (1996), Journal variant B, Large screen or New document, with your own bond length, line widths and label size on top. More on the wiki's [Drawing](../.docs/wiki/Drawing.md) and [Grid and Page](../.docs/wiki/Grid-and-Page.md) pages.
+The page is dark by default (View > Dark Page); exports, printing and copies always keep the real colours. View > Grid picks lines, dots, crosses, isometric or hexagonal grids and Grid Settings...; the grid starts hidden. Snap to Grid snaps shapes, arrows and text, and atoms too when Snap Atoms to Grid is also on (hold `Alt` to place freely). View > Show Rulers adds rulers and guides. New drawings take their style from Preferences > Drawing: Journal standard (1996), Journal variant B, Large screen or New document, with your own bond length, line widths and label size on top.
+
+Format > Document Style... shows the drawing's nine style values in the unit you choose, with terminal methyls as Me, the allene dot, vertical labels and the circle options. Apply to Document rescales every structure about its own centre to the style's bond length; Apply to Selection gives just the selection a different style; Export Style... and Import Style... carry a style as a `.fcstyle` file. Format also has Object Style... (stroke, fill, gradient, opacity, shadow, orbital fill and phase), Colour... (the emphasis red first), Text (bold `Mod+B`, italic `Mod+I`, underline `Mod+U`, subscript, superscript, normal, formula, alignment and Line Spacing...) and Label Position. Texts and captions open in the formatted editor, where those keys work on the selected characters; `Enter` finishes and `Shift+Enter` starts a new line.
+
+**Pages.** A drawing can have several pages, shown as tabs in the strip under the canvas: View > Pages and the strip's menu add, duplicate, delete and move pages, and `Mod+PageDown` and `Mod+PageUp` step through them. File > Page Setup... sets the size and orientation of one page or all, poster tiles, an auto-grow canvas, the margins and a header and footer with `{page}`, `{pages}`, `{file}` and `{date}`; Fit Page to Drawing shrinks a page to the drawing plus its margin. Tables are edited on the canvas (`Tab` to the next cell; auto-grow adds rows), and TLC spots drag, duplicate with `Alt`, resize with `Shift` and delete, with lane labels and Rf values kept. More on the wiki's [Drawing](../.docs/wiki/Drawing.md) and [Grid and Page](../.docs/wiki/Grid-and-Page.md) pages.
 
 ### Saving
 
@@ -137,7 +141,9 @@ Draw the reactants, a reaction arrow (`W`, or Reaction > Add Reaction Arrow) and
 - **Perceive Reactions** reads every arrow on the page into steps with reactants, products, reagents and conditions. Running it again changes nothing that did not move. When it reads a role wrongly, select the objects and use **Set Reaction Roles...**; roles you set by hand are kept.
 - **Map Atoms** numbers each reactant atom with the product atom it becomes and marks the bonds that break, form or change; Clear Atom Mapping removes them.
 - **Check Balance...** and **Balance Reaction** compare the atoms on both sides and suggest coefficients.
-- **Stoichiometry Panel** (Reaction or View) opens a grid under the page: type a mass, volume with density, concentration, equivalents or purity for each reactant, the scale in mmol and the isolated mass, and it works out the moles, the limiting reagent, the theoretical yield and the yield. Insert Stoichiometry Table puts it on the page as a table.
+- **Space Reaction** puts a scheme on one line with even gaps and its arrows stretched to their conditions; on a page too narrow it wraps onto the next row with a dog-leg line (or, with Space Reaction, Repeat Structure at Wraps, by repeating the structure). Conditions and reagents move with their arrow and stay centred while you drag an arrow end; **Fit Arrows to Conditions** stretches arrows by themselves, and Perceive Reactions does it too. **Conditions as Footnotes** letters each step (a), (b) and moves its conditions into one footnote under the scheme.
+- **Set Atom Map Number...** numbers the selected atoms by hand, and **Reacting Centre** marks a bond as formed, broken, changed in order or stereo, or unchanged. The canvas draws those marks, coefficients before their species, and a badge on the arrow: a green tick when the step is balanced and fully mapped, amber with the mapped count otherwise.
+- **Stoichiometry Panel** (Reaction or View) opens a grid under the page: type a mass, volume with density, concentration, equivalents or purity for each reactant, the scale in mmol and the isolated mass, and it works out the moles, the limiting reagent, the theoretical yield and the yield. For 65 common solvents and reagents the density comes from FormChem's table when you leave it empty. Copy the grid as text or save it as CSV. Insert Stoichiometry Table puts it on the page as a table.
 - **Copy and export**: reaction SMILES, RXN (V2000 or V3000) and the other reaction forms are under Reaction's Copy and Export submenus.
 - **Annotations**: fifteen arrow kinds, including curved electron-pushing arrows anchored to atoms and bonds, plus brackets, shapes, tables, TLC plates, orbitals and captions ([Annotations](../.docs/wiki/Annotations.md)).
 
@@ -145,19 +151,21 @@ The wiki's [Reactions](../.docs/wiki/Reactions.md) page covers each command, and
 
 ## Stereochemistry and queries
 
-View > Show Stereochemistry labels stereocentres (R), (S), (r), (s) and double bonds (E), (Z) by the CIP rules. Structure > Assign Wedges redraws wedges the way the chemistry reads them. Enhanced stereo groups (abs, AND, OR) and the chiral flag are set from the Structure menu or an atom's right-click menu, and View > Show Enhanced Stereo Groups shows them under the labels.
+View > Show Stereochemistry labels stereocentres (R), (S), (r), (s) and double bonds (E), (Z) by the CIP rules, and from 0.14.0 atropisomer and allene axes (M), (P) from their wedges. Structure > Assign Wedges redraws wedges the way the chemistry reads them. Enhanced stereo groups (abs, AND, OR) and the chiral flag are set from the Structure menu or an atom's right-click menu, and View > Show Enhanced Stereo Groups shows them under the labels.
 
-Abbreviations such as OMe, Boc or Ph (a library of 106) contract and expand without losing an atom (Structure > Expand Abbreviation and Contract Abbreviation...). Query structures use atom lists (Structure > Atom List...), generic atoms (A, Q, X, M), query bonds and R-groups (Define R-Group..., Enumerate R-Groups...), drawn as purple tags; Edit > Find Substructure... searches the page by selection or SMARTS. See the wiki's [Stereo and Queries](../.docs/wiki/Stereo-and-Queries.md) page and [ANALYSIS.md](ANALYSIS.md).
+Abbreviations such as OMe, Boc or Ph (a library of 221 with amino acid residues, nucleobases and ligands) contract and expand without losing an atom (Structure > Expand Abbreviation and Contract Abbreviation...). Typed condensed labels such as CH2CH2OH, HOCH2, (CH2)3CH3 or C(O)NHMe become chemistry too, and a molecular formula typed on an atom stays text with a note. Structure > Define Abbreviation... adds your own from a selection or SMILES, and Window > Abbreviation Library... browses, previews and removes them. Query structures use atom lists (Structure > Atom List...), generic atoms (A, Q, X, M), query bonds and R-groups (Define R-Group..., Enumerate R-Groups...), drawn as purple tags; Edit > Find Substructure... searches the page by selection or SMARTS. See the wiki's [Stereo and Queries](../.docs/wiki/Stereo-and-Queries.md) page and [ANALYSIS.md](ANALYSIS.md).
 
 ## Analysis
 
 The Analysis panel (the Analysis button in the title bar, View > Analysis Panel or Analysis > Show Analysis) follows the selection, or the whole page when nothing is selected:
 
 - **Name**: the common and systematic names, each with how it was found ([Names](#names)).
-- **Properties**: formula, molecular weight, exact mass, m/z, elemental analysis, cLogP, tPSA, molar refractivity, H-bond donors and acceptors, rotatable bonds and the rule of five. Hover a row to read its method; every number names where it comes from.
-- **Isotope pattern**: the pattern as sticks, the monoisotopic mass and the m/z of [M+H]+, [M+Na]+ and [M-H]-.
+- **Properties**: formula, molecular weight (CIAAW 2024 standard atomic weights), exact mass, m/z, elemental analysis, cLogP, tPSA, molar refractivity, H-bond donors and acceptors, rotatable bonds, the rule of five, Veber and Ghose, and the InChIKey with a note on what InChI cannot tell apart. A structure with repeat-unit brackets shows its polymer formula, such as (C2H4)n. Hover a row to read its method; every number names where it comes from.
+- **Elemental analysis: found**: type the values you measured; each shows its difference from the calculated value, flagged when it is over 0.4.
+- **Isotope pattern**: the pattern as sticks, the monoisotopic mass and the m/z of [M+H]+, [M+Na]+, [M+K]+, [M+NH4]+, [M-H]-, [M+Cl]- and [M+HCOO]-.
+- **Predicted spectra**: 1H and 13C peak tables in journal style (13C with its DEPT-135 phase) with a solvent choice that adds only the solvent's residual and water peaks and a journal line to copy, characteristic IR bands by functional group, and indicative EI fragment ions with their neutral losses.
 
-The panel's Copy buttons, and Analysis > Copy Analysis, put the values with their methods on the clipboard as text. Structure > Check Structure opens a panel of errors, warnings and notes with a code each; click a row to select its atoms, or Fix to repair wedges and abbreviations. Structure > Standardise... cleans salts, charges, functional groups and tautomers with a preview. The rows and methods are listed on the wiki's [Analysis](../.docs/wiki/Analysis.md) page.
+The panel's Copy buttons, and Analysis > Copy Analysis, put the values with their methods on the clipboard as text. Structure > Check Structure opens a panel of errors, warnings and notes with a code each; click a row to select its atoms, or Fix to repair wedges, abbreviations and a pentavalent nitrogen (drawn charge-separated). Structure > Standardise... cleans salts, charges, functional groups and tautomers with a preview. The rows and methods are listed on the wiki's [Analysis](../.docs/wiki/Analysis.md) page.
 
 ## Formats
 
@@ -168,6 +176,7 @@ File > Open (`.fchem` and the files below) opens a file as a new drawing; droppi
 | Structures | MDL molfile V2000 and V3000 (`.mol`), SD (`.sdf`, up to 1000 records on opening), SMILES and CXSMILES (`.smi`), SMARTS, InChI, CML, CDXML and CDX |
 | Reactions | RXN, RD (`.rdf`), reaction SMILES, CML schemes; a reaction opens as a drawn scheme |
 | Pictures | SVG, PNG, PDF and EPS files that FormChem exported open again as the drawing inside them |
+| Sequences | FASTA (`.fasta`, `.fa`, or pasted) opens as peptide, DNA or RNA structures |
 | 3D | PDB and mmCIF open as a 3D object; SD and molfiles with 3D coordinates keep them as a conformer ([3D](#3d)) |
 | Spectra | JCAMP-DX (`.jdx`, `.dx`, `.jcamp`) opens as a spectrum object ([NMR and spectra](#nmr-and-spectra)) |
 
@@ -177,17 +186,17 @@ A file from another program opens as a new, unsaved drawing. When something was 
 
 File > Export (also the Export button in the title bar) writes pictures and chemistry files:
 
-- **Pictures**: PNG (72 to 600 dpi), SVG (labels as text, with embedded subsets of the Arimo and Tinos label fonts), PDF and EPS, for the whole page, the selection or each structure as its own file, with a transparent or white background, at a scale and margin you choose. Export Picture... opens the dialog with every choice; Preferences > Files sets the default resolution and background.
+- **Pictures**: PNG (72 to 1200 dpi, or one-bit line art), TIFF, JPEG, WebP, SVG (labels as text, with embedded subsets of the Arimo and Tinos label fonts, or as outlines), PDF, PDF/A-2b for archives, and EPS, for the whole page, the selection or each structure as its own file, with a transparent (the default) or white background, at a scale and margin you choose. Export Picture... opens the dialog with every choice; Preferences > Files sets the default resolution and background. TIFF, JPEG and WebP cannot carry the drawing, and PDF/A leaves it out.
 - **The drawing inside**: with "Keep the editable drawing inside the file" on (the default), the picture carries the drawing, so File > Open or Paste on the picture gives you the drawing back to edit.
 - **Chemistry files**: Export as CDXML..., Molfile... and SMILES..., and every format above through the reaction and 3D menus, agents and the command line. Each export says what the format could not keep, for example enhanced stereo in SMILES or text in a molfile.
 
 Pictures are drawn from the drawing, never from the screen: the dark page, the grid and the selection never show in them. In the desktop app every export shows the system's save dialog; in a browser the file downloads.
 
-File > Print... (`Mod+P`) prints the page at real size on paper the size of the page, or only the selection when there is one. More on the wiki's [Formats and Export](../.docs/wiki/Formats-and-Export.md) page.
+File > Print... (`Mod+P`) opens the Print dialog: paper (the page's own size, Letter or A4), scale (fit, 100 percent or your own), tiling across several sheets with crop marks, and a preview; the page's header and footer are printed with it. It prints the current page, or only the selection when there is one. More on the wiki's [Formats and Export](../.docs/wiki/Formats-and-Export.md) page.
 
 ## The clipboard
 
-Edit > Copy (`Mod+C`) puts the selection (or the whole page when nothing is selected) on the clipboard as a FormChem drawing, SMILES or reaction SMILES text and PNG and SVG pictures that carry the drawing, as far as the system allows, so a word processor gets a picture, a text editor gets SMILES and FormChem gets the drawing back. Edit > Copy As picks one form: SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, HELM, SVG, PNG, a live structure or CDXML. Edit > Copy Name copies the structure's name.
+Edit > Copy (`Mod+C`) puts the selection (or the whole page when nothing is selected) on the clipboard as a FormChem drawing, SMILES or reaction SMILES text and PNG and SVG pictures that carry the drawing, plus a molfile for other chemistry programs, as far as the system allows, so a word processor gets a picture, a text editor gets SMILES and FormChem gets the drawing back. Edit > Copy As picks one form: SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, HELM, SVG, PNG, a live structure or CDXML. Edit > Copy Name copies the structure's name.
 
 Edit > Paste (`Mod+V`) reads all of these back, and molfile, SDF, RXN, InChI, CDXML and CML text, a chemical name, or a picture; plain text that is none of these becomes a text object. Paste Special... (`Shift+Mod+V`) lets you choose the form. Cut (`Mod+X`) copies and deletes in one undo step. What each system's clipboard can carry is on the wiki's [Clipboard](../.docs/wiki/Clipboard.md) page.
 
@@ -222,6 +231,8 @@ Select a structure and choose 3D > 3D View (`Mod+3`): a panel floats over the dr
 | Scan... | a relaxed dihedral scan with the energy plot, its minimum and barrier |
 | Measure | click two, three or four atoms for a distance, angle or dihedral |
 | Download | PNG, transparent PNG or glTF |
+
+From 0.14.0 the panel's side column has tabs. **Conformers** has the table (kcal or kJ, temperature, RMSD, a dihedral, play, export of the ticked rows); the search takes a seed, threads and up to 5000 and can be cancelled. **Measure** keeps live measurements and a slider that turns a bond (ring bonds are refused). **Energy** minimises only what you selected in 2D, with fixed atoms and constraints, and splits the energy into force-field terms. **Surface** gives areas and volumes with a solvent probe. **Model** has colour schemes, trace and ribbon, labels, hydrogen bonds, the binding site, model frames, alternate locations and assemblies. A live link rebuilds 3D after you edit in 2D; 3D > Repair Hydrogens in 3D fixes hydrogens without moving heavy atoms; 3D > Open from PDB by ID... downloads an entry after asking; small-molecule CIF files open packed with their symmetry. PNG exports take any size, and stereo pairs.
 
 3D > Insert 3D View places a 3D view on the page that keeps its angle and style. 3D > 3D Structure File... (also in Insert, or File > Open) opens PDB and mmCIF files as a protein in cartoon with the ligand in focus and waters hidden; 3D > Extract Ligand... turns a ligand into a structure you can edit. 3D > Export 3D Structure... writes MOL, SD, PDB or XYZ with every hydrogen. Every energy names its force field and version. The spin button turns the model and stops when your system asks for reduced motion. See the wiki's [3D](../.docs/wiki/3D.md) page and [3D.md](3D.md); xtb and CREST are under [xtb and CREST](#xtb-and-crest).
 
@@ -276,7 +287,7 @@ Each run is one undo step. xtb and CREST were checked with stand-in programs onl
 
 ## Agents
 
-Claude Code, Codex, Cursor, Antigravity or any MCP client can work in the window you have open, through FormChem's MCP server: 77 tools that make and open drawings, draw from SMILES, molfiles, reaction SMILES, names and HELM, edit atom by atom, read structures back, render what you see, predict NMR, work on spectra, build in 3D, run xtb and CREST, search and fill databases, add notebook entries, keep the structure library, convert files and run every menu command.
+Claude Code, Codex, Cursor, Antigravity or any MCP client can work in the window you have open, through FormChem's MCP server: 104 tools that make and open drawings, set up pages, space reaction schemes, draw from SMILES, molfiles, reaction SMILES, names and HELM, edit atom by atom, read structures back, render what you see, predict NMR, work on spectra, build in 3D, run xtb and CREST, search and fill databases, add notebook entries, keep the structure library, convert files and run every menu command.
 
 **Connecting.** From the source folder:
 
@@ -384,11 +395,14 @@ Choices that belong to one window (the dark page, the grid, panel positions) are
 
 ## Keyboard shortcuts
 
-Every command of the window's command registry that has keys, as the running 0.12.0 window lists them (66 of its 312 commands; the registry is `frontend/src/commands/registry.ts`, filled by `app/commands-shell.ts`, `ui/tool-rail.ts` and the other `*-commands.ts` modules). `Mod` is `Cmd` on macOS and `Ctrl` on Windows and Linux; `Alt` is `Option` on macOS. Help > Keyboard Shortcuts (`Mod+/`) shows the same list in the window, with the macOS symbols. The hover keys and the keyboard cursor are in [Drawing](#drawing) and [Accessibility](#accessibility).
+Every command of the window's command registry that has keys, as the running 0.14.0 window lists them (78 of its 422 commands; the registry is `frontend/src/commands/registry.ts`, filled by `app/commands-shell.ts`, `ui/tool-rail.ts` and the other `*-commands.ts` modules). `Mod` is `Cmd` on macOS and `Ctrl` on Windows and Linux; `Alt` is `Option` on macOS. Help > Keyboard Shortcuts (`Mod+/`) shows the same list in the window, with the macOS symbols. The hover keys and the keyboard cursor are in [Drawing](#drawing) and [Accessibility](#accessibility).
 
 | Group | Command | Keys | Id |
 | --- | --- | --- | --- |
 | File | Home | `Alt+Mod+H` | `home` |
+| File | New Drawing | `Mod+N` | `new-document` |
+| File | Open... | `Mod+O` | `open` |
+| File | Close Drawing | `Mod+W` | `close-document` |
 | File | Save | `Mod+S` | `save` |
 | File | Save As... | `Shift+Mod+S` | `save-as` |
 | File | Print... | `Mod+P` | `print` |
@@ -406,6 +420,15 @@ Every command of the window's command registry that has keys, as the running 0.1
 | Edit | Find Next | `F3` | `find-next` |
 | Edit | Find Previous | `Shift+F3` | `find-previous` |
 | Edit | Replace... | `Alt+Mod+F` | `replace` |
+| Tools | Switch Between Selection and Last Tool | `Alt+Mod+Tab` | `toggle-select-tool` |
+| Text | Bold | `Mod+B` | `text-bold` |
+| Text | Italic | `Mod+I` | `text-italic` |
+| Text | Underline | `Mod+U` | `text-underline` |
+| Structure | Clean Up Structure | `Shift+Mod+K` | `clean-structure` |
+| Structure | Join Atoms | `Shift+Mod+J` | `join-atoms` |
+| Structure | Periodic Table... | `Shift+Mod+E` | `periodic-table-tool` |
+| Page | Next Page | `Mod+PageDown` | `next-page` |
+| Page | Previous Page | `Mod+PageUp` | `previous-page` |
 | View | Zoom In | `Mod+=` | `zoom-in` |
 | View | Zoom Out | `Mod+-` | `zoom-out` |
 | View | Zoom to Fit | `Mod+0` | `zoom-fit` |
@@ -455,4 +478,4 @@ Every command of the window's command registry that has keys, as the running 0.1
 | Tools | Hand | `H` | `tool-hand` |
 | Tools | Zoom | `Z` | `tool-zoom` |
 
-Tool letters work when the pointer is not on an atom or bond; on one, its hover keys win. Holding `Space` pans with any tool, `Mod` with the wheel zooms, and `Escape` closes a menu or dialog or leaves the keyboard cursor.
+Tool letters work when the pointer is not on an atom or bond; on one, its hover keys win. Holding `Space` pans with any tool, `Mod` with the wheel zooms, and `Escape` closes a menu or dialog or leaves the keyboard cursor. The arrow keys nudge the selection 1 pt (`Alt` 10 pt, `Shift` 0.1 pt) unless the keyboard cursor is in a structure. `Mod+J` belongs to the terminal dock, so Join Atoms is `Shift+Mod+J`; in a browser tab the browser keeps `Mod+N`, `Mod+W` and `Shift+Mod+J`, which work in the desktop app, and the system may keep `Alt+Mod+Tab`.
