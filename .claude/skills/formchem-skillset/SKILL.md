@@ -101,6 +101,7 @@ formchem-skillset/
   SKILL.md                 this router, the subsystem map and the laws in short
   references/repo-laws.md  each law with its reason and exact format
   references/dependency-graph.md  which module may import which
+  references/running.md    the commands for running, checking and scratch engines
   EVALS.json               evaluation prompts and the trigger tests (should and should not load)
   sub-skills/              engine, document-format, chemistry-engine, reactions, stereo-and-queries, formats-and-export,
                            clipboard, command-line, names-and-spectra, three-d, databases, family-integration, canvas, annotations,
@@ -120,19 +121,7 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's folder; `references
 
 ## Running it
 
-```text
-./formchem install                  backend venv (backend/venv) and frontend packages
-./formchem                          engine 127.0.0.1:8220 and Vite on 5220 together
-./formchem backend | frontend       one side
-./formchem serve                    built frontend served by the engine (FORMCHEM_DIST)
-./formchem doctor                   toolchain, installs and ports
-./formchem convert IN OUT           the conversion command line (also batch, descriptors, render; docs/CLI.md)
-./formchem agents sync --check      tools reference, skills mirror and agents/manifest.json in step
-cd frontend && npx tsc --noEmit     type-check
-backend/venv/bin/python -m compileall -q backend/app setup
-```
-
-Scratch engines: `FORMCHEM_PORT=[port] FORMCHEM_DATA_DIR=[scratch]/data venv/bin/python -m uvicorn app.main:app --port [port]` from `backend/`; never point a check at `~/formchem`, the person's data folder.
+`./formchem` starts the engine (8220) and Vite (5220); `references/running.md` has every command a change needs (install, serve, doctor, convert, `agents sync --check`, `counts --check`, the type-check) and how to run a scratch engine that never touches `~/formchem`.
 
 ## Done means
 
