@@ -30,15 +30,25 @@ Running it again keeps the same reaction ids, your amounts and coefficients, and
 
 When perception reads a role wrongly (water drawn after the arrow that should count as a reagent, a catalyst structure on the line), select the structures or text and choose Reaction > Set Reaction Roles.... The dialog lists the step's members and the selected objects, one row each with a role: Reactant, Product, Agent, Condition or None. Apply changes them as one undo step and marks the step's roles as set by hand, so Perceive Reactions keeps them from then on. Coefficients and stoichiometry amounts of an object that left its side are removed in the same step. Structures, text, captions, groups, pictures, shapes and tables can take a role; the arrow cannot. The command works on the step touching the selection, and perceives the page first when it has no step. Agents run it without the dialog: `run_command {id: "set-reaction-roles", params: {role: "agent", objects: [...]}}`.
 
+## Space Reaction, fitting arrows and footnotes (0.14.0)
+
+- **Space Reaction** (Reaction menu) lays the scheme out on the first arrow's centre line: arrows horizontal, the species centred on that line, 14.4 pt between a structure and an arrow and 7.2 pt around a plus sign, plus signs added where they are missing. It uses the boxes the window draws, so long labels get their real width. When a row would run past the page width (minus margins) the next step starts one row lower, joined by a dog-leg line from under the last structure into the arrow; **Space Reaction, Repeat Structure at Wraps** repeats that structure at the start of the new row instead. Auto-grow pages do not wrap.
+- **Conditions follow their arrow.** Moving, rotating, flipping or scaling an arrow takes its reagents and conditions along in the same undo step, and dragging an arrow end keeps them centred.
+- **Arrows stretch to their conditions**: to the widest reagent or condition plus 7.2 pt each side, moving what comes after along so the gaps stay. Perceive Reactions does this, Space Reaction does it, and **Fit Arrows to Conditions** does it by itself. It does not happen on every keystroke, because roles are only read again by Perceive.
+- **Conditions as Footnotes** letters the steps (a), (b) above their arrows and moves each step's conditions, formatting kept, into one footnote under the scheme: "(a) H2SO4 (cat.), toluene, reflux, 12 h". Running it again changes nothing.
+- Conditions the engine places (agents, imported schemes) start at the arrow's tail and span its length; in 0.13.0 they started at its middle. A scheme row no longer starts with a stray plus sign.
+
 ## Map Atoms
 
 Reaction > Map Atoms numbers each reactant atom with the product atom it becomes and marks the bonds that break, form or change order (it perceives first when the page has no step yet). The toast says whether every atom was mapped. Clear Atom Mapping removes the numbers and marks. Map numbers show next to the atoms.
+
+From 0.14.0 **Set Atom Map Number...** (also on an atom's right-click menu) numbers the selected atoms by hand, counting up from the number you type (0 or empty clears), and **Reacting Centre** (Reaction menu, or a bond's right-click menu) marks a bond as formed, broken, changed in order, changed in stereo, unchanged or none. The canvas draws the marks in teal: two bars across a formed bond, a cross on a broken one, a circle for an order change, a dashed circle for a stereo change, a thin bar for unchanged. The marks and map numbers are written to RXN V3000. A badge on each arrow shows a green tick when the step is balanced and fully mapped, and amber with the mapped count (such as 22/23) otherwise; the badge is on screen only, never in pictures.
 
 A command acts on the step whose arrow or structures you selected, or the first step on the page.
 
 ## Check and balance
 
-Reaction > Check Balance... opens a dialog with the count of each element on both sides, the charge and the mass. When the step is not balanced it suggests coefficients (such as 2 A + B) or a missing co-product such as water or HCl. Balance Reaction, or the Balance button in the dialog, writes the coefficients. Reagents drawn above the arrow are not counted.
+Reaction > Check Balance... opens a dialog with the count of each element on both sides, the charge and the mass. When the step is not balanced it suggests coefficients (such as 2 A + B) or a missing co-product such as water or HCl. Balance Reaction, or the Balance button in the dialog, writes the coefficients, and from 0.14.0 coefficients over 1 are drawn before their species. Reagents drawn above the arrow are not counted.
 
 A resonance arrow between two structures that are not resonance forms (different formula, charge or skeleton) shows a warning.
 
@@ -54,6 +64,8 @@ What you type is stored in the drawing; everything else is worked out. Typing a 
 
 Example: 1.00 g benzoic acid with 1.2 equiv thionyl chloride at 1.64 g/mL gives 8.19 mmol and 9.83 mmol, so 0.713 mL of thionyl chloride.
 
+From 0.14.0 you need not type the density of a common liquid: FormChem's table of 65 neat solvents and reagents (densities at 20 to 25 °C to three significant figures, matched by structure) shows it as the density's grey placeholder, and writes it into the row when you enter a mass, volume or equivalents for it, so the example above works with no density typed. The grid's Copy button puts it on the clipboard as tab-separated text and Save as CSV writes a CSV file, with the columns Component, Formula, Role, MW, Equiv, mmol, Mass, Volume, Density, Purity, Limiting and Yield.
+
 ## Copy, export, paste and open
 
 - Reaction > Copy Reaction As > SMILES or RXN puts the step on the clipboard, with its map numbers.
@@ -65,7 +77,7 @@ Coefficients have no place in reaction SMILES or RXN and are left out.
 
 ## For agents
 
-Four MCP tools: `perceive_reactions`, `map_reaction` (with `mode: "clear"` to remove a mapping), `export_reaction` and `reaction_stoichiometry`. The first two change the drawing and ask you first, like any agent change. See [Agents](Agents).
+Four MCP tools: `perceive_reactions`, `map_reaction` (with `mode: "clear"` to remove a mapping), `export_reaction` and `reaction_stoichiometry`, and from 0.14.0 `space_reaction`, `fit_arrows_to_conditions`, `conditions_as_footnotes` and `balance_reaction`. Those that change the drawing ask you first, like any agent change; `perceive_reactions` does not stretch arrows. See [Agents](Agents).
 
 ## Known limits
 
@@ -73,3 +85,4 @@ Four MCP tools: `perceive_reactions`, `map_reaction` (with `mode: "clear"` to re
 - A step whose atoms come from a reagent drawn above the arrow reads as unbalanced.
 - A `.smi` file with reaction SMILES does not open as a reaction; paste its text with Insert Reaction from Clipboard.
 - Perception reads top-level objects only (a group counts as one) and reads a bent arrow by its ends.
+- Wrapped steps keep the roles they had, because their geometry no longer says what they are; move them back and use Set Reaction Roles... if a later edit needs new roles.
