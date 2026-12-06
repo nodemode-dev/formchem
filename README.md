@@ -110,7 +110,7 @@ FormChem draws structures and reactions: draw on the canvas with the mouse or th
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="assets/screenshots/structure-library.webp" alt="The Structure Library dialog with tabs for Favourites, Recent, Templates and Live, showing twelve starred structures from aspirin and caffeine to quinine and vanillin with their formulas, and buttons to copy as a live structure, delete, unstar, open and insert"><br><b>Structure library.</b> Favourites, recent structures, templates and live structures in a plain folder every Form app reads.</td>
-    <td width="50%" valign="top"><img src="assets/screenshots/home.webp" alt="FormChem's Home: a greeting, Start from a structure with New drawing, Open file and Paste SMILES or name, the file types it opens, recent drawings, and the template library with its categories"><br><b>Home.</b> New drawings, files to open, recent drawings and 206 templates, with Databases, Trash and agent setup in the rail.</td>
+    <td width="50%" valign="top"><img src="assets/screenshots/home.webp" alt="FormChem's Home on the dark theme: a greeting, Start from a structure with New drawing, Open file and Paste SMILES or name, the file types it opens, recent drawings, and the Demos section with previews of aspirin, aspirin in two steps, the enantiomers, cholesterol in 3D and benzocaine with its NMR spectrum; the rail lists Templates with 260"><br><b>Home.</b> New drawings, files to open, recent drawings and the five demos, with the 260 whole-molecule templates, Databases, Trash and agent setup in the rail.</td>
   </tr>
 </table>
 
