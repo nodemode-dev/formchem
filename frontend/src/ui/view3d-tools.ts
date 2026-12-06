@@ -307,7 +307,7 @@ export class SurfacePane {
       const o = document.createElement('option');
       o.value = s.key;
       o.dataset.probe = String(s.probe);
-      o.textContent = t(`${s.name} (${s.probe.toFixed(2)} Å)`);
+      o.textContent = `${t(s.name)} (${s.probe.toFixed(2)} Å)`;
       this.solvent.appendChild(o);
     }
   }
