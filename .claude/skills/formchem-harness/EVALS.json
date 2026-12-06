@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-harness",
-  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.12.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.12.0 has 77 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, work with structure databases and the notebook with db_list, db_create, db_open, db_import, db_search, db_get_record, db_add_record, db_update_record, db_export, nb_add_entry and nb_search, keep the shared structure library with library_list, library_add and live_structure_object, draw biopolymers with draw_from_helm, run xtb and CREST (only when installed) with xtb_optimise and crest_conformers, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn; evals 36 to 40 need an SD file of a few hundred structures, one of them with a broken connection table, at the path eval 36 names, and evals 37 to 40 the database eval 36 makes; eval 44 needs ethanol drawn and eval 45 butane, and both should be run once with xtb and CREST installed and once without them.",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.13.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.13.0 has 77 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, work with structure databases and the notebook with db_list, db_create, db_open, db_import, db_search, db_get_record, db_add_record, db_update_record, db_export, nb_add_entry and nb_search, keep the shared structure library with library_list, library_add and live_structure_object, draw biopolymers with draw_from_helm, run xtb and CREST (only when installed) with xtb_optimise and crest_conformers, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn; evals 36 to 40 need an SD file of a few hundred structures, one of them with a broken connection table, at the path eval 36 names, and evals 37 to 40 the database eval 36 makes; eval 44 needs ethanol drawn and eval 45 butane, and both should be run once with xtb and CREST installed and once without them; eval 47 needs a database at /tmp/fc-eval/compounds.fcdb.",
   "evals": [
     {
       "id": 1,
@@ -523,6 +523,28 @@
         "When CREST runs, quotes the relative energies and populations with the program label and how many conformers were dropped for lost stereo",
         "Offers conformers_3d with MMFF94 only as a clearly named alternative, after asking"
       ]
+    },
+    {
+      "id": 46,
+      "name": "show-demos",
+      "prompt": "I'm new to FormChem. Show me some examples I can start from.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then run_command with id demos (Help > Demos)",
+        "Tells the person Home now shows five demos (aspirin, the two-step aspirin synthesis, the enantiomers, cholesterol in 3D, benzocaine with its 1H NMR) and that clicking one opens a new unsaved copy",
+        "Does not claim to have opened a demo itself, and does not redraw the demos with draw_from_smiles unasked"
+      ]
+    },
+    {
+      "id": 47,
+      "name": "open-database-file",
+      "prompt": "Open /tmp/fc-eval/compounds.fcdb in FormChem so I can look at it.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then db_open with the path (or run_command open-recent with params path, which shows the database workspace)",
+        "Quotes the record count and title from the answer, and says the database workspace is showing in the window",
+        "Does not import the file into a new database or copy it"
+      ]
     }
   ],
   "trigger_evals": [
@@ -608,6 +630,9 @@
     {"query": "run CREST through formchem on the drawn macrocycle and keep 10 conformers", "should_trigger": true},
     {"query": "install xtb with conda on my laptop", "should_trigger": false},
     {"query": "convert a HELM string to SMILES with the Pistoia HELM toolkit in Java", "should_trigger": false},
-    {"query": "add a new HELM monomer to formchem's helm_monomers.json data file", "should_trigger": false}
+    {"query": "add a new HELM monomer to formchem's helm_monomers.json data file", "should_trigger": false},
+    {"query": "show me the formchem demos so I have something to start from", "should_trigger": true},
+    {"query": "open this .fcdb database in FormChem and tell me how many compounds it holds", "should_trigger": true},
+    {"query": "add a sixth demo drawing to formchem's backend/app/data/demos", "should_trigger": false}
   ]
 }
