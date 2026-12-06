@@ -36,6 +36,17 @@ function benzeneIcon(): string {
   return L(`<polygon points="${pts(outer)}"/><path d="${inner.join('')}"/>`);
 }
 
+function dieneIcon(): string {
+  const outer = polygon(5), cx = 12, cy = 12.4;
+  const pull = (p: Pt): Pt => [cx + (p[0] - cx) * 0.7, cy + (p[1] - cy) * 0.7];
+  const inner = [1, 3].map((k) => {
+    const p = pull(outer[k]), q = pull(outer[(k + 1) % 5]);
+    const sx = (q[0] - p[0]) * 0.14, sy = (q[1] - p[1]) * 0.14;
+    return `M${(p[0] + sx).toFixed(2)} ${(p[1] + sy).toFixed(2)}L${(q[0] - sx).toFixed(2)} ${(q[1] - sy).toFixed(2)}`;
+  });
+  return L(`<polygon points="${pts(outer)}"/><path d="${inner.join('')}"/>`);
+}
+
 export const ICONS: Record<string, string> = {
   cursor: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2l12 11.2-5.8.5 3.3 7.3-2.2 1-3.2-7.4L7 18.5V2z"/></svg>`,
   zoomIn: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm.5-7H9v2H7v1h2v2h1v-2h2V9h-2z"/></svg>`,
@@ -270,6 +281,13 @@ export const ICONS: Record<string, string> = {
   bondDashed: L('<path d="M5 19L19 5" stroke-dasharray="2.4 2.4"/>'),
   bondDative: L(`<path d="M4.5 19.5L16 8"/><path d="M19.5 4.5l-7.2 2.6 4.6 4.6z" ${F}/>`),
   bondAromatic: L('<path d="M3.8 17.2L17.2 3.8"/><path d="M6.8 20.2L20.2 6.8" stroke-dasharray="2.2 2"/>'),
+  bondQuadruple: L('<path d="M2.6 14.6L14.6 2.6M4.6 16.6L16.6 4.6M7.4 19.4L19.4 7.4M9.4 21.4L21.4 9.4"/>'),
+  bondHollow: L('<path d="M4.6 19.6L17.1 4.1l2.8 2.8z"/>'),
+  bondHashed: L('<path d="M5.5 18.5l1.2-1.2M8.9 15.1l1.2-1.2M12.3 11.7l1.2-1.2M15.7 8.3l1.2-1.2"/>'),
+  bondCrossed: L('<path d="M4 16L20 8M4 8l16 8"/>'),
+  ringCyclopentadiene: dieneIcon(),
+  ringChair: L('<path d="M2 15l4-4 9 4 7-6-4 4-9-4z"/>'),
+  ringChairFlipped: L('<path d="M2 9l4 4 9-4 7 6-4-4-9 4z"/>'),
   chain: L('<path d="M2.8 15.5l4.6-6.5 4.6 6.5 4.6-6.5 4.6 6.5"/>'),
   ring3: ringIcon(3),
   ring4: ringIcon(4),
