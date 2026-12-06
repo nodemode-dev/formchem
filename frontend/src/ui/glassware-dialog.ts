@@ -32,19 +32,19 @@ export async function insertGlassware(id: string, hooks: TemplateHooks = {}, fro
   try {
     found = await get<TemplateInsert>(ITEM_URL(id));
   } catch (e) {
-    return refuse(`${t('Could not load the glassware drawing')}: ${e instanceof Error ? e.message : String(e)}`);
+    return refuse(t(`Could not load the glassware drawing: ${t(e instanceof Error ? e.message : String(e))}`));
   }
   if (!Array.isArray(found.objects) || !found.objects.length || !Array.isArray(found.order)) return refuse(t('The glassware drawing is empty.'));
   let created = '';
   const c = session.active ?? await session.create(hooks.createOptions?.() ?? {}).catch((e: unknown) => { created = e instanceof Error ? e.message : String(e); return null; });
-  if (!c) return refuse(`${t('Could not create a drawing')}: ${created}`);
+  if (!c) return refuse(t(`Could not create a drawing: ${t(created)}`));
   const placed = placeTemplateOps(c, found, hooks.placement?.(c) ?? null);
   if (!placed) return refuse(t('The drawing has no page to insert into.'));
   let errors: string[] = [];
   const off = c.on((e) => { if (e.type === 'rejected') errors = e.errors; });
   const tx = c.commit(`${t('Insert Glassware')}: ${found.name}`, placed.ops);
   off();
-  if (!tx) return refuse(`${t('Could not insert the glassware drawing')}: ${errors[0] ?? ''}`);
+  if (!tx) return refuse(t(`Could not insert the glassware drawing: ${t(errors[0] ?? '')}`));
   return `Inserted glassware ${found.name} (${found.order.join(', ')}) into "${c.title || 'Untitled'}" (${c.id}) as one undo step`;
 }
 
@@ -79,7 +79,7 @@ class GlasswareDialog extends Dialog {
     try {
       this.build(await loadGlassware());
     } catch (e) {
-      setText(this.status, `${t('Could not load the glassware')}: ${e instanceof Error ? e.message : String(e)}`);
+      setText(this.status, t(`Could not load the glassware: ${t(e instanceof Error ? e.message : String(e))}`));
     }
   }
 
