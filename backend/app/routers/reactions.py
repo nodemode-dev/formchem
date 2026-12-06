@@ -9,7 +9,7 @@ from app.core import files, window_key
 from app.services import ops as opsmod
 from app.routers.analysis import source as fragment_source
 from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, balance, io, mapping, reactions, rxnio, scheme, stoich
-from app.services.spectra import ir_bands
+from app.services.spectra import ir_bands, ms_fragments
 from app.services.store import STORE
 
 router = APIRouter()
@@ -134,12 +134,19 @@ def _space(doc: dict, body: dict, boxes: dict | None) -> tuple[list[dict], list[
     chosen = [r for r in page.get("reactions") or [] if isinstance(r, dict) and (wanted is None or r.get("id") == wanted)]
     if not chosen:
         raise reactions.NotFound(f"No reaction {wanted} on the page." if wanted else "The page has no reactions yet: perceive reactions first.")
+    wrap = body.get("wrap")
+    if wrap is not None and (isinstance(wrap, bool) or not isinstance(wrap, (int, float)) or not 72 <= wrap <= 20000):
+        raise HTTPException(422, "wrap must be a row width in points from 72 to 20000")
+    mode = body.get("wrap_mode", "dogleg")
+    if mode not in ("dogleg", "repeat"):
+        raise HTTPException(422, "wrap_mode must be dogleg or repeat")
     work = copy.deepcopy(doc)
     used = reactions.used_ids(doc)
     ops: list[dict] = []
     infos: list[dict] = []
     for r in chosen:
-        found, info = scheme.space_reaction(work, reactions.page_of(work, page["id"]), r, used, boxes, body.get("stretch", True) is not False)
+        found, info = scheme.space_reaction(work, reactions.page_of(work, page["id"]), r, used, boxes, body.get("stretch", True) is not False,
+                                            float(wrap) if wrap else None, mode)
         opsmod.apply_ops(work, copy.deepcopy(found))
         ops += found
         infos.append(info)
@@ -264,8 +271,19 @@ def densities() -> dict:
     return {"version": table["version"], "source": table["source"], "units": table["units"], "by_inchikey": table["by_key"]}
 
 
+@router.post("/api/chem/ms-fragments")
+async def ms_fragment_list(body: dict = Body(default={})) -> dict:
+    frag, expansions = _spectrum_structure(body)
+    return await asyncio.to_thread(ms_fragments.predict, frag, expansions)
+
+
 @router.post("/api/chem/ir-bands")
 async def ir_band_list(body: dict = Body(default={})) -> dict:
+    frag, expansions = _spectrum_structure(body)
+    return await asyncio.to_thread(ir_bands.predict, frag, expansions)
+
+
+def _spectrum_structure(body: dict) -> tuple[dict, dict | None]:
     smiles = body.get("smiles")
     if isinstance(smiles, str) and smiles.strip():
         try:
@@ -279,7 +297,7 @@ async def ir_band_list(body: dict = Body(default={})) -> dict:
     else:
         src = fragment_source(body, single=True)
         frag, expansions = src.one, src.expansions
-    return await asyncio.to_thread(ir_bands.predict, frag, expansions)
+    return frag, expansions
 
 
 @router.post("/api/chem/reactions/import")
