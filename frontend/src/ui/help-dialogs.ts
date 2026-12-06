@@ -1,3 +1,4 @@
+import { HOVER_KEY_MAP } from '../canvas/tools/hotkeys';
 import { commands, formatKeys, type CatalogueEntry } from '../commands/registry';
 import { language, t } from '../i18n';
 import { api } from '../io/api';
@@ -87,7 +88,40 @@ class HelpDialog extends Dialog {
 }
 
 const GROUP_ORDER = ['File', 'Edit', 'View', 'Insert', 'Structure', 'Reaction', 'Arrange', 'Analysis', '3D', 'Window', 'Extensions', 'Help'];
-type KeyItem = { key: string; group: string; cmd: CatalogueEntry | null };
+type KeyRowItem = { label: string; keys: string[]; note?: string };
+type KeyItem = { key: string; group: string; cmd: CatalogueEntry | null; row?: KeyRowItem };
+
+const HOVER_GROUPS = { atom: 'Keys on a hovered atom', bond: 'Keys on a hovered bond' } as const;
+const CONFLICT_GROUP = 'Key conflicts';
+
+function hoverTokens(keys: string): string[] {
+  if (/\bto\b|letter/.test(keys)) return [keys];
+  return keys.split(' ').filter(Boolean);
+}
+
+export function hoverRows(): KeyItem[] {
+  const out: KeyItem[] = [];
+  for (const target of ['atom', 'bond'] as const) {
+    const g = HOVER_GROUPS[target];
+    out.push({ key: `g:${g}`, group: g, cmd: null });
+    HOVER_KEY_MAP.filter((r) => r.target === target).forEach((r, i) => out.push({ key: `h:${target}:${i}`, group: g, cmd: null, row: { label: r.action, keys: hoverTokens(r.keys) } }));
+  }
+  return out;
+}
+
+export function keyConflicts(all: CatalogueEntry[]): KeyRowItem[] {
+  const hover = new Map<string, string[]>();
+  for (const r of HOVER_KEY_MAP) for (const k of hoverTokens(r.keys)) if (/^[A-Z]$|^Shift\+[A-Z0-9]$/.test(k)) hover.set(k, [...(hover.get(k) ?? []), `${r.target}: ${r.action}`]);
+  const byKey = new Map<string, string[]>();
+  for (const c of all) for (const k of c.keys) byKey.set(k, [...(byKey.get(k) ?? []), c.label.replace(/\.\.\.$/, '')]);
+  const out: KeyRowItem[] = [];
+  for (const [k, labels] of byKey) {
+    if (labels.length > 1) out.push({ label: labels.join(', '), keys: [k], note: t('Two commands share this key; only the first one runs.') });
+    const h = hover.get(k);
+    if (h) out.push({ label: `${labels.join(', ')} / ${h.join('; ')}`, keys: [k], note: t('Over an atom or bond the hover key wins; elsewhere the command runs.') });
+  }
+  return out;
+}
 
 class ShortcutsDialog extends Dialog {
   private readonly search: HTMLInputElement;
@@ -126,10 +160,16 @@ class ShortcutsDialog extends Dialog {
       items.push({ key: `g:${g}`, group: g, cmd: null });
       for (const c of inGroup) items.push({ key: `c:${c.id}`, group: g, cmd: c });
     }
+    items.push(...hoverRows());
+    const clashes = keyConflicts(all);
+    if (clashes.length) {
+      items.push({ key: `g:${CONFLICT_GROUP}`, group: CONFLICT_GROUP, cmd: null });
+      clashes.forEach((r, i) => items.push({ key: `x:${i}:${r.keys[0]}`, group: CONFLICT_GROUP, cmd: null, row: r }));
+    }
     patchList(this.table, items, {
       key: (i) => i.key,
       create: (i) => {
-        const n = i.cmd ? el('<div class="fc-dlg-key-row" role="row"><span class="fc-dlg-key-icon" role="cell"></span><span class="fc-dlg-key-label" role="cell"></span><span class="fc-dlg-key-combos" role="cell"></span></div>') : el('<div class="fc-dlg-key-head" role="row"></div>');
+        const n = i.cmd || i.row ? el('<div class="fc-dlg-key-row" role="row"><span class="fc-dlg-key-icon" role="cell"></span><span class="fc-dlg-key-label" role="cell"></span><span class="fc-dlg-key-combos" role="cell"></span></div>') : el('<div class="fc-dlg-key-head" role="row"></div>');
         this.fillRow(n, i);
         return n;
       },
@@ -139,6 +179,16 @@ class ShortcutsDialog extends Dialog {
 
   private fillRow(n: HTMLElement, i: KeyItem): void {
     n.dataset.group = i.group;
+    if (i.row) {
+      const shown = i.row.keys.map((k) => (/^[A-Za-z]+\+/.test(k) ? formatKeys(k) : k));
+      setHtml(q(n, '.fc-dlg-key-icon'), '', '');
+      setText(q(n, '.fc-dlg-key-label'), i.row.note ? `${t(i.row.label)} (${i.row.note})` : t(i.row.label));
+      setHtml(q(n, '.fc-dlg-key-combos'), shown.map((k) => `<kbd class="fc-key">${escapeHtml(k)}</kbd>`).join(''), shown.join('|'));
+      n.classList.toggle('is-unbound', false);
+      n.classList.toggle('is-later', false);
+      n.dataset.search = `${i.row.label} ${i.group} ${shown.join(' ')}`.toLowerCase();
+      return;
+    }
     if (!i.cmd) { setText(n, t(i.group)); return; }
     const label = i.cmd.label.replace(/\.\.\.$/, '');
     const shown = i.cmd.keys.map((k) => formatKeys(k));
