@@ -120,7 +120,7 @@ ${navItem('trash', 'delete', 'Trash')}
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Databases')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="databases">${x('See all')}</button></header>${grid('databases', RECENT_ON_START, EMPTY_DATABASES, runButton('new-database', 'plus', 'New Database...', ' fc-btn-sm fc-home-empty-act'))}</section>
 </div>
 <div class="fc-home-page" data-page="recent" hidden>${pageHead('Recent drawings', 'The drawings you opened or saved, newest first.', `${open}${fresh}`)}${grid('recent', 0, EMPTY_RECENT)}</div>
-<div class="fc-home-page" data-page="templates" hidden>${pageHead('Templates', 'Rings, building blocks, reaction schemes, glassware and journal styles to start from.')}<div class="fc-home-tl-host" data-tl-host="page"></div></div>
+<div class="fc-home-page" data-page="templates" hidden>${pageHead('Templates', 'Whole molecules to start from: building blocks, heterocycles, amino acids, sugars, drugs, natural products, reagents and solvents.')}<div class="fc-home-tl-host" data-tl-host="page"></div></div>
 <div class="fc-home-page" data-page="databases" hidden>${pageHead('Databases', 'Structure collections on this computer, searchable by structure and name.', `${runButton('open-database', 'folderOpen', 'Open Database...')}${runButton('new-database', 'plus', 'New Database...', ' fc-btn-primary')}`)}${grid('databases', 0, EMPTY_DATABASES, runButton('new-database', 'plus', 'New Database...', ' fc-btn-sm fc-home-empty-act'))}</div>
 <div class="fc-home-page" data-page="trash" hidden>${pageHead('Trash', 'Deleted drawings wait here until you restore them or delete them permanently.')}${grid('trash', 0, 'Trash is empty.')}</div>
 </div>
