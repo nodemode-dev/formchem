@@ -19,10 +19,11 @@ backend/   FastAPI engine: core/ (config, guard, window key, seal, agent token),
            file_watch, describe, helm/ (HELM reader, writer, monomers), xtb/ (finding and running xtb and CREST), chem/ on RDKit and Indigo, names/ (the name engines), nmr/ (the increment predictor),
            spectra/ (the JCAMP-DX reader and spectrum service), three_d/ (3D building, conformers, force fields, scans, PDB and mmCIF
            readers, ligands, the stale-conformer rule), database/ (the .fcdb store, registration, fields, import, export, search, hit
-           lists, the command line), notebook/ (entries, the content hash, schemes, export)), data/templates/, data/names/,
-           data/helm_monomers.json
+           lists, the command line), notebook/ (entries, the content hash, schemes, export), demos (the demo catalogue and previews)),
+           data/templates/, data/names/, data/helm_monomers.json, data/demos/ (all of data/ ships in the frozen engine at app/data)
 src-tauri/ the desktop shell; the frozen engine runs from a folder inside the app on macOS and as a sidecar elsewhere; the deep link
-           plugin registers formai://
+           plugin registers formai://; linux/ (desktop entry, MIME package), windows/ (installer hook), icons/documents/
+demos/     offline browser demos (drawing, reactions, 3d) built from the window's code with an offline stand-in for the engine
 ```
 
 ## The engine owns the document
@@ -96,6 +97,15 @@ From 0.12.0 FormChem shares structures with the other Form apps and runs outside
 - **Accessibility sits in front of the canvas.** The keyboard route in `canvas/a11y/` is installed before the canvas's own key handler, moves the view's keyboard cursor, and speaks through one shared live region; `POST /api/describe` gives the summary with the method of each part.
 - **HELM becomes atoms.** `services/helm/` reads HELM against FormChem's own monomer data and joins monomers into one RDKit molecule, which enters the drawing as an ordinary fragment through the template placement path, one transaction.
 - **xtb and CREST run outside.** `services/xtb/` finds the programs the person installed, runs one job at a time as a separate process in its own folder, and writes the result back as one 3D transaction with the stale-conformer check, as the 0.10.0 3D routes do.
+
+## Desktop and demos
+
+From 0.13.0 the desktop shell hands files from the system to the window, and the engine ships its demo drawings. ([Desktop](Desktop))
+
+- **Files from the system take the Open path.** `src-tauri/src/main.rs` turns launch arguments, macOS open events and second launches into absolute paths and passes them to the window as `?open=` parameters or `window.__formchemOpen`; `frontend/src/app/system-open.ts` opens them one at a time through the same function as Open Recent, so an `.fcdb` reaches the database workspace and every other file becomes a drawing in the engine's store.
+- **Engine data is read relative to the services folder.** Each service finds its data from its own file's location (`Path(__file__).resolve().parents[...] / "data"`), and the frozen engine carries `backend/app/data` at `app/data`, so the same lookup works from source and in the app.
+- **Demos are copies.** `services/demos.py` lists `data/demos/demos.json`, validates each drawing, draws a small SVG preview itself (the engine has no renderer of its own for documents) and opens a demo as a new document with a fresh id and no path, so the shipped file is never written. Home's Demos section (`ui/home-demos.ts`) fills reserved cards from `GET /api/demos`.
+- **Browser demos stand alone.** `demos/` builds the window's canvas, tools and panels with Vite shims: `io/api.ts` becomes an offline stand-in and documents live in memory with the window's own op code, so each page opens from `file://` with no engine.
 
 ## Guarding the engine
 
