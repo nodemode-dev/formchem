@@ -47,7 +47,8 @@ INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, r
                 "compute_surface, energy_terms_3d, rotate_bond_3d, repair_hydrogens_3d, render_3d (a PNG of the 3D view) and fetch_pdb {id} extend the 3D tools. "
                 "standardise, balance_reaction, isotope_pattern and export_helm work on SMILES or a drawing; list_pages, add_page, delete_page, set_page, fit_page_to_drawing and list_objects handle pages; "
                 "undo_agent_changes goes back to before an agent step; abbreviation_list, abbreviation_define and abbreviation_remove manage the abbreviation library; "
-                "fuse_ring and attach_template build onto a drawn structure. "
+                "fuse_ring and attach_template build onto a drawn structure. space_reaction, fit_arrows_to_conditions and conditions_as_footnotes lay out perceived schemes; "
+                "predict_ir_bands and predict_ms_fragments give indicative IR bands and EI fragment ions. "
                 "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
 WORKFLOW = [
     "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
@@ -65,6 +66,7 @@ WORKFLOW = [
     "7e. more 3D: compute_surface, energy_terms_3d, rotate_bond_3d, repair_hydrogens_3d, render_3d (a PNG of the 3D view), fetch_pdb {id}",
     "7f. chemistry: standardise, balance_reaction, isotope_pattern {formula or smiles}, export_helm; pages: list_pages, add_page, set_page, delete_page, fit_page_to_drawing, list_objects; "
     "undo_agent_changes; abbreviations: abbreviation_list, abbreviation_define, abbreviation_remove; building: fuse_ring {bond, size}, attach_template {id, atom or bond}",
+    "7g. schemes: space_reaction {reaction?, wrap?, wrap_mode?}, fit_arrows_to_conditions, conditions_as_footnotes (after perceive_reactions); predict_ir_bands, predict_ms_fragments {smiles or object}",
     "8. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
     "9. handoff {state: ready, note} when you are done; state question when you need the person's input",
 ]
@@ -322,6 +324,19 @@ TOOLS = [
     _tool("perceive_reactions", "Works out the reaction steps of a drawing from where its structures sit around the reaction arrows (before the tail: reactants, after the head: products, beside the arrow: agents and conditions text; "
           "plus signs join) and writes them to the drawing as one undo step. Steps someone set by hand are kept. Returns every reaction with its step ids.",
           {"doc": {"type": "string", "description": "Drawing id from get_context; may be left out when one drawing is open"}, "page": {"type": "string", "description": "Page id; all pages when left out"}}),
+    _tool("space_reaction", "Lays a perceived reaction scheme out in one row as one undo step: arrows horizontal, even gaps, plus signs between species, arrows stretched to their conditions; "
+          "with wrap (a row width in points) the scheme continues on a new row, joined by a dogleg line or by repeating the last structure.",
+          {"doc": _DOC, "page": _S, "reaction": {"type": "string", "description": "Reaction id; every reaction of the page when left out"},
+           "wrap": {"type": "number", "description": "Row width in points, 72 to 20000"}, "wrap_mode": {"type": "string", "enum": ["dogleg", "repeat"]},
+           "stretch": {"type": "boolean", "description": "Stretch arrows to fit their conditions (default true)"}}),
+    _tool("fit_arrows_to_conditions", "Lengthens reaction arrows so their agents and conditions fit above and below them, moving what follows along, as one undo step.",
+          {"doc": _DOC, "page": _S, "step": {"type": "string", "description": "Step id; every step of the page when left out"}}),
+    _tool("conditions_as_footnotes", "Letters each step of a reaction (a), (b) above its arrow and moves the condition texts into one footnote under the scheme, as one undo step.",
+          {"doc": _DOC, "page": _S, "reaction": {"type": "string", "description": "Reaction id; the first reaction of the page when left out"}}),
+    _tool("predict_ir_bands", "Predicted IR absorption bands (wavenumber ranges by functional group, textbook values, indicative) for smiles or a drawn structure.",
+          {"smiles": _S, "doc": _DOC, "object": _FRAG}, read=True),
+    _tool("predict_ms_fragments", "Predicted EI mass spectrum fragment ions (molecular ion, alpha cleavage, benzylic, McLafferty, common neutral losses; indicative) for smiles or a drawn structure.",
+          {"smiles": _S, "doc": _DOC, "object": _FRAG}, read=True),
     _tool("map_reaction", "Maps the atoms of one reaction step (reactant atom to product atom numbers) and marks the bonds broken, formed or changed in order, as one undo step. "
           "mode discard (default) maps from scratch, keep keeps the numbers already drawn, alter may change them, clear removes the mapping.",
           {"doc": {"type": "string"}, "reaction": {"type": "string", "description": "Reaction id from perceive_reactions; the first reaction when left out"},
@@ -462,7 +477,8 @@ MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_react
             "draw_from_smiles", "draw_from_molfile", "draw_from_name", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
             "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction", "predict_spectrum",
             "open_spectrum", "spectrum_pick_peaks", "spectrum_integrate",
-            "build_3d", "conformers_3d", "minimise_3d", "open_3d_structure", "extract_ligand", "fuse_ring", "attach_template"}
+            "build_3d", "conformers_3d", "minimise_3d", "open_3d_structure", "extract_ligand", "fuse_ring", "attach_template",
+            "space_reaction", "fit_arrows_to_conditions", "conditions_as_footnotes"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -1390,6 +1406,85 @@ async def t_perceive_reactions(a: Agent, args: dict) -> dict:
     if not listing:
         lines.append("No reaction arrow has structures before or after it.")
     return _ok("\n".join(lines), {"doc": doc_id, "changed": bool(done), "rev": done["rev"] if done else None, "summary": summaries, "reactions": listing})
+
+
+async def _scheme_edit(a: Agent, args: dict, label: str, build) -> tuple[str, dict | None, object]:
+    from fastapi import HTTPException
+    from app.services.chem import reactions
+    doc_id, doc = _drawing(args)
+    try:
+        ops, info = await asyncio.to_thread(build, doc)
+    except reactions.ReactionError as exc:
+        raise ToolError(str(exc)) from None
+    except HTTPException as exc:
+        raise ToolError(str(exc.detail)) from None
+    return doc_id, await _apply(a, doc_id, label, ops), info
+
+
+def _done_text(doc_id: str, done: dict | None, what: str) -> str:
+    return f"{what} in {doc_id} (rev {done['rev']}, one undo step)." if done else f"Nothing to change in {doc_id}."
+
+
+async def t_space_reaction(a: Agent, args: dict) -> dict:
+    from app.routers import reactions as rx
+    body = {k: args[k] for k in ("page", "reaction", "wrap", "wrap_mode", "stretch") if args.get(k) is not None}
+    doc_id, done, infos = await _scheme_edit(a, args, "Space reaction", lambda doc: rx._space(doc, body, None))
+    return _ok(_done_text(doc_id, done, f"Spaced {len(infos)} reaction(s)"), {"doc": doc_id, "changed": bool(done), "reactions": infos})
+
+
+async def t_fit_arrows_to_conditions(a: Agent, args: dict) -> dict:
+    from app.services.chem import reactions, scheme
+
+    def build(doc: dict):
+        page = reactions.page_of(doc, str(args.get("page") or "") or None)
+        want = args.get("step")
+        steps = [st for r in page.get("reactions") or [] if isinstance(r, dict) for st in r.get("steps") or []
+                 if isinstance(st, dict) and (not want or st.get("id") == want)]
+        return scheme.stretch_ops(doc, page, steps, None)
+    doc_id, done, stretched = await _scheme_edit(a, args, "Fit arrow to conditions", build)
+    return _ok(_done_text(doc_id, done, "Fitted the arrows to their conditions"), {"doc": doc_id, "changed": bool(done), "stretched": stretched})
+
+
+async def t_conditions_as_footnotes(a: Agent, args: dict) -> dict:
+    from app.services.chem import reactions, scheme
+
+    def build(doc: dict):
+        page = reactions.page_of(doc, str(args.get("page") or "") or None)
+        want = args.get("reaction")
+        chosen = next((r for r in page.get("reactions") or [] if isinstance(r, dict) and (not want or r.get("id") == want)), None)
+        if chosen is None:
+            raise ToolError("The page has no such reaction: run perceive_reactions first.")
+        return scheme.footnote_ops(doc, page, chosen, reactions.used_ids(doc))
+    doc_id, done, info = await _scheme_edit(a, args, "Conditions as footnotes", build)
+    return _ok(_done_text(doc_id, done, "Moved the conditions into a footnote"), {"doc": doc_id, "changed": bool(done), **(info or {})})
+
+
+async def _predicted(args: dict, predict) -> dict:
+    from fastapi import HTTPException
+    from app.routers import reactions as rx
+    if str(args.get("smiles") or "").strip():
+        try:
+            frag, expansions = rx._spectrum_structure({"smiles": str(args["smiles"])})
+        except HTTPException as exc:
+            raise ToolError(str(exc.detail)) from None
+    else:
+        _, doc = _drawing(args)
+        frag, expansions = doc["objects"][_fragment_of(doc, args)], doc.get("expansions")
+    return await asyncio.to_thread(predict, frag, expansions)
+
+
+async def t_predict_ir_bands(a: Agent, args: dict) -> dict:
+    from app.services.spectra import ir_bands
+    out = await _predicted(args, ir_bands.predict)
+    lines = [f"{b['low']}-{b['high']} cm-1 {b['intensity']}{' broad' if b.get('broad') else ''}: {b['assignment']} ({b['group']})" for b in out.get("bands") or []]
+    return _ok(f"{len(lines)} predicted IR bands ({out.get('method')}, indicative):\n" + "\n".join(lines), out)
+
+
+async def t_predict_ms_fragments(a: Agent, args: dict) -> dict:
+    from app.services.spectra import ms_fragments
+    out = await _predicted(args, ms_fragments.predict)
+    lines = [f"m/z {i['mz']:.4f} {i['formula']} · {i['rule']}" for i in out.get("ions") or []]
+    return _ok(f"{len(lines)} predicted EI ions ({out.get('method')}, indicative):\n" + "\n".join(lines), out)
 
 
 async def t_map_reaction(a: Agent, args: dict) -> dict:
