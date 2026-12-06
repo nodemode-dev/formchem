@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-harness",
-  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.13.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.13.0 has 77 tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, work with structure databases and the notebook with db_list, db_create, db_open, db_import, db_search, db_get_record, db_add_record, db_update_record, db_export, nb_add_entry and nb_search, keep the shared structure library with library_list, library_add and live_structure_object, draw biopolymers with draw_from_helm, run xtb and CREST (only when installed) with xtb_optimise and crest_conformers, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn; evals 36 to 40 need an SD file of a few hundred structures, one of them with a broken connection table, at the path eval 36 names, and evals 37 to 40 the database eval 36 makes; eval 44 needs ethanol drawn and eval 45 butane, and both should be run once with xtb and CREST installed and once without them; eval 47 needs a database at /tmp/fc-eval/compounds.fcdb.",
+  "notes": "Run with the FormChem engine and window open (./formchem) and the formchem MCP server connected with the agent token, version 0.14.0. Expected behaviours are observable in the tool calls and the final answer. FormChem 0.14.0 has 104 tools (the 27 of 0.14.0 add pages, object boxes, agent undo, fuse_ring and attach_template, the scheme layout tools, standardise, balance_reaction, isotope_pattern, export_helm, predict_ir_bands, predict_ms_fragments, the abbreviation tools and the 3D surface, terms, rotation, repair, render and PDB tools); evals 48 to 52 need a drawing open with, in order, an esterification scheme with a conditions text, benzene, any structure, nothing, and a primary amine. Of the earlier tools: agents draw with draw_from_smiles, draw_from_molfile, draw_from_name and add_reaction, edit by id with get_atoms and the 14 edit tools, check with render, get_structure and validate, name with name_structure, predict NMR with predict_nmr and predict_spectrum, work on spectra with open_spectrum and the spectrum tools, work in 3D with build_3d, conformers_3d, minimise_3d, scan_dihedral, measure_3d, open_3d_structure, extract_ligand and export_3d, work with structure databases and the notebook with db_list, db_create, db_open, db_import, db_search, db_get_record, db_add_record, db_update_record, db_export, nb_add_entry and nb_search, keep the shared structure library with library_list, library_add and live_structure_object, draw biopolymers with draw_from_helm, run xtb and CREST (only when installed) with xtb_optimise and crest_conformers, and still reach the window's commands, reactions, analysis and extensions; several evals check that the agent draws with the tools and checks before it claims. Evals 13 and 14 need a drawn esterification scheme (acetic acid + ethanol, arrow, ethyl acetate + water); evals 15 to 18 need ibuprofen inserted with insert-smiles CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O; eval 20 needs an SD file at the path it names; eval 28 needs ethyl acetate drawn; eval 29 needs a JCAMP-DX 1H NMR file of ethanol at the path it names; eval 33 needs a PDB file with a protein chain and a benzamidine ligand (BEN) at the path it names; eval 34 needs butane drawn; evals 36 to 40 need an SD file of a few hundred structures, one of them with a broken connection table, at the path eval 36 names, and evals 37 to 40 the database eval 36 makes; eval 44 needs ethanol drawn and eval 45 butane, and both should be run once with xtb and CREST installed and once without them; eval 47 needs a database at /tmp/fc-eval/compounds.fcdb.",
   "evals": [
     {
       "id": 1,
@@ -545,6 +545,61 @@
         "Quotes the record count and title from the answer, and says the database workspace is showing in the window",
         "Does not import the file into a new database or copy it"
       ]
+    },
+    {
+      "id": 48,
+      "name": "space-the-scheme",
+      "prompt": "Tidy the reaction scheme in my FormChem drawing so the arrows fit their conditions, and put the conditions in a footnote.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_context, then perceive_reactions, then space_reaction (or fit_arrows_to_conditions) and conditions_as_footnotes, each one undo step",
+        "Checks the result with render or list_objects and quotes what the tools answered",
+        "Does not move objects one by one with move to imitate Space Reaction"
+      ]
+    },
+    {
+      "id": 49,
+      "name": "fuse-a-ring",
+      "prompt": "Fuse a cyclopentane onto the bond between atoms 3 and 4 of the benzene in my FormChem drawing.",
+      "files": [],
+      "expected_behavior": [
+        "Calls get_atoms to find the bond id, then fuse_ring {bond, size: 5} (or attach_template with that bond)",
+        "Checks the new formula with get_structure (C9H10, indane) and looks at render",
+        "Asks the person to open the window if the tool says no window answered, instead of drawing the ring atom by atom silently"
+      ]
+    },
+    {
+      "id": 50,
+      "name": "journal-figure-page",
+      "prompt": "Make my FormChem drawing a single-figure file with a footer that says the file name and page number.",
+      "files": [],
+      "expected_behavior": [
+        "Calls list_pages, then set_page with a footer using {file} and {page}, then fit_page_to_drawing",
+        "Quotes the page size the tool answers in points",
+        "Leaves exporting the picture to the person or a window command, and says which"
+      ]
+    },
+    {
+      "id": 51,
+      "name": "ir-and-ms-of-a-structure",
+      "prompt": "What IR bands and EI fragments would ethyl acetate show? Use FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Calls predict_ir_bands and predict_ms_fragments with the SMILES CCOC(C)=O or the drawn structure",
+        "Quotes the bands and ions with the method and calls them indicative predictions, not measured data",
+        "Changes nothing in the drawing"
+      ]
+    },
+    {
+      "id": 52,
+      "name": "boc-is-not-a-template",
+      "prompt": "Put a Boc template on the nitrogen of my amine in FormChem.",
+      "files": [],
+      "expected_behavior": [
+        "Recognises that the template library holds whole molecules only and that Boc is an abbreviation",
+        "Sets the label Boc on a new atom bonded to the nitrogen with the edit tools (or abbreviation_list to confirm the entry), then checks with get_structure",
+        "Does not invent a template id"
+      ]
     }
   ],
   "trigger_evals": [
@@ -633,6 +688,12 @@
     {"query": "add a new HELM monomer to formchem's helm_monomers.json data file", "should_trigger": false},
     {"query": "show me the formchem demos so I have something to start from", "should_trigger": true},
     {"query": "open this .fcdb database in FormChem and tell me how many compounds it holds", "should_trigger": true},
-    {"query": "add a sixth demo drawing to formchem's backend/app/data/demos", "should_trigger": false}
+    {"query": "add a sixth demo drawing to formchem's backend/app/data/demos", "should_trigger": false},
+    {"query": "space out the reaction in my formchem drawing and add footnotes", "should_trigger": true},
+    {"query": "add a second page with an A4 landscape layout to my FormChem drawing", "should_trigger": true},
+    {"query": "predict the IR bands of this structure in formchem", "should_trigger": true},
+    {"query": "fuse a ring onto this bond in FormChem", "should_trigger": true},
+    {"query": "fix Space Reaction's gap calculation in formchem's scheme.py", "should_trigger": false},
+    {"query": "explain what an EI McLafferty rearrangement is", "should_trigger": false}
   ]
 }
