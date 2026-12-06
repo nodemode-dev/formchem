@@ -4,10 +4,10 @@
 .fc-dbf-bar[hidden] { display: none; }
 .fc-dbf-bar:focus-within { border-color: var(--accent-color); }
 .fc-dbf-bar-icon { display: inline-flex; flex: none; color: var(--text-muted); }
-.fc-dbf-bar-input { flex: 1 1 220px; min-width: 120px; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fc-13); outline: 0; }
+.fc-dbf-bar-input { flex: 1 0.1 256px; min-width: 120px; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fc-13); outline: 0; }
 .fc-dbf-bar-input::placeholder { color: var(--text-muted); }
 .fc-dbf-bar-input::-webkit-search-cancel-button { display: none; }
-.fc-dbf-bar-status { flex: none; width: 132px; overflow: hidden; color: var(--text-muted); font-size: var(--fc-11); font-variant-numeric: tabular-nums; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.fc-dbf-bar-status { flex: 0 1 132px; min-width: 40px; overflow: hidden; color: var(--text-muted); font-size: var(--fc-11); font-variant-numeric: tabular-nums; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .fc-dbf-bar-busy { display: inline-flex; flex: none; width: 14px; color: var(--accent-color); visibility: hidden; }
 .fc-dbf-bar-busy.is-shown { visibility: visible; }
 .fc-dbf-bar-busy.is-shown .icon { animation: fc-dbf-spin 0.9s linear infinite; }
