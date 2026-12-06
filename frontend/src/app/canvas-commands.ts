@@ -132,8 +132,8 @@ function flipWith(view: CanvasView, axis: 'h' | 'v'): string {
   if (!done) return t('Nothing changed.');
   let text: string;
   if (!wedges) text = axis === 'h' ? t('Flipped horizontally.') : t('Flipped vertically.');
-  else if (keep) text = axis === 'h' ? t(`Flipped horizontally keeping ${wedges} wedge bonds, so the stereocentres are now the mirror image.`) : t(`Flipped vertically keeping ${wedges} wedge bonds, so the stereocentres are now the mirror image.`);
-  else text = axis === 'h' ? t(`Flipped horizontally and inverted ${wedges} wedge bonds, so the configuration is unchanged.`) : t(`Flipped vertically and inverted ${wedges} wedge bonds, so the configuration is unchanged.`);
+  else if (keep) text = axis === 'h' ? t(`Flipped horizontally with wedges kept (stereo bonds: ${wedges}), so the stereocentres are now the mirror image.`) : t(`Flipped vertically with wedges kept (stereo bonds: ${wedges}), so the stereocentres are now the mirror image.`);
+  else text = axis === 'h' ? t(`Flipped horizontally with wedges inverted (stereo bonds: ${wedges}), so the configuration is unchanged.`) : t(`Flipped vertically with wedges inverted (stereo bonds: ${wedges}), so the configuration is unchanged.`);
   flashHint(text, 4000);
   return text;
 }
