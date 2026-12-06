@@ -11,7 +11,8 @@ from fastapi import APIRouter, Request, Response
 from app.core import config
 from app.routers import live
 from app.routers.live import local_origin
-from app.services import agent_db, agent_helm, agent_library, agent_notebook, agent_xtb, bridge
+from app.services import agent_abbrev, agent_balance, agent_db, agent_helm, agent_helm_out, agent_isotopes, agent_library, agent_notebook, agent_pages, agent_standardise, agent_xtb, bridge
+from app.services.three_d import agent as agent_three_d
 from app.services.hub import HUB, Client
 
 router = APIRouter()
@@ -43,6 +44,10 @@ INSTRUCTIONS = ("FormChem is the structure drawing suite of the FormAI family, r
                 "draw_from_helm {helm} draws a peptide or nucleic acid written in HELM 2 (PEPTIDE1{A.G.C}, RNA1{R(A)P.R(U)}, connections for disulfides) as atoms, one undo step. "
                 "The shared structure library every Form app reads: library_list, library_add (favourite, template, recent or live) and live_structure_object (the JSON a sibling app stores). "
                 "xtb_optimise and crest_conformers run xtb and CREST when the person installed them, and store the result as the structure's conformers. "
+                "compute_surface, energy_terms_3d, rotate_bond_3d, repair_hydrogens_3d, render_3d (a PNG of the 3D view) and fetch_pdb {id} extend the 3D tools. "
+                "standardise, balance_reaction, isotope_pattern and export_helm work on SMILES or a drawing; list_pages, add_page, delete_page, set_page, fit_page_to_drawing and list_objects handle pages; "
+                "undo_agent_changes goes back to before an agent step; abbreviation_list, abbreviation_define and abbreviation_remove manage the abbreviation library; "
+                "fuse_ring and attach_template build onto a drawn structure. "
                 "Tools that change what the person sees ask the person in the window to allow agents the first time. Details: resource formchem://guide.")
 WORKFLOW = [
     "1. get_context -> window open or not, agents allowed or not, open drawings, catalogue size, your last handoff",
@@ -57,6 +62,9 @@ WORKFLOW = [
     "7b. notebook: nb_add_entry {db, title, template, reaction or doc, products} -> entry number, hash and stoichiometry (never signed); nb_search {db, query, substructure} -> entries newest first",
     "7c. biopolymers: draw_from_helm {helm} -> new ids, formula, masses with method, InChIKey; library: library_list {kind}, library_add {doc or smiles, kinds}, live_structure_object {id}",
     "7d. xtb: xtb_optimise {object, method, solvent, single_point} -> energy in Eh and kcal/mol, gap, converged; crest_conformers {object, ewin, keep} -> ensemble with populations (both need the programs installed)",
+    "7e. more 3D: compute_surface, energy_terms_3d, rotate_bond_3d, repair_hydrogens_3d, render_3d (a PNG of the 3D view), fetch_pdb {id}",
+    "7f. chemistry: standardise, balance_reaction, isotope_pattern {formula or smiles}, export_helm; pages: list_pages, add_page, set_page, delete_page, fit_page_to_drawing, list_objects; "
+    "undo_agent_changes; abbreviations: abbreviation_list, abbreviation_define, abbreviation_remove; building: fuse_ring {bond, size}, attach_template {id, atom or bond}",
     "8. list_commands {text} and run_command {id} for the window's own menu commands; extensions_list and extension_command for Form extensions",
     "9. handoff {state: ready, note} when you are done; state question when you need the person's input",
 ]
@@ -295,6 +303,13 @@ TOOLS = [
     _tool("run_command", "Runs one command in the open FormChem window, exactly as the person's click would. Use list_commands to find the id. A command marked risky cannot be undone; pass confirm true for it.",
           {"id": {"type": "string", "description": "Command id from list_commands, such as preferences or show-grid"}, "params": {"type": "object", "description": "Parameters the command lists, if any"},
            "confirm": {"type": "boolean"}}, ["id"]),
+    _tool("fuse_ring", "Fuses a ring onto a drawn bond in the active drawing, on the side with fewer atoms nearby, as one undo step (the window's fuse-ring command). Answers with the new atom ids. Needs the window.",
+          {"bond": {"type": "string", "description": "Bond id, or fragment id/bond id, from get_atoms"}, "size": {"type": "integer", "description": "Ring size 3 to 8 (default 6)"},
+           "benzene": {"type": "boolean", "description": "A benzene ring with alternating double bonds"}}, ["bond"]),
+    _tool("attach_template", "Puts a template (ids from GET /api/templates, such as benzene or pyridine) into the active drawing as one undo step (the window's attach-template command): on atom it merges the "
+          "template's least connected atom into that atom, on bond it fuses the template's first ring bond onto that bond, otherwise it is centred at x, y in points. Answers with the new atom ids. Needs the window.",
+          {"id": {"type": "string", "description": "Template id"}, "atom": {"type": "string", "description": "Atom id (or fragment/atom) to attach at"},
+           "bond": {"type": "string", "description": "Bond id (or fragment/bond) to fuse onto"}, "x": {"type": "number"}, "y": {"type": "number"}}, ["id"]),
     _tool("extensions_list", "The Form extensions FormChem found (installed by FormPortal or run from a folder by form.ext): id, name, version, source, state (ready, needs-permission, refused with the reason) and the commands each contributes.",
           {}, read=True),
     _tool("extension_command", "Runs a command an extension contributes, in the open FormChem window, as the person's click on it in the Extensions menu would; the person is asked to allow the extension the first time. "
@@ -438,7 +453,8 @@ TOOLS = [
            "conformer": {"type": "string", "description": "Conformer id, or all; default all for sdf, else the shown one"},
            "output": {"type": "string", "description": "Absolute path of a new file to write; left out, the text comes back"}}),
 ]
-AGENT_MODULES = (agent_db, agent_notebook, agent_library, agent_helm, agent_xtb)
+AGENT_MODULES = (agent_db, agent_notebook, agent_library, agent_helm, agent_xtb, agent_standardise, agent_balance, agent_isotopes, agent_helm_out,
+                 agent_pages, agent_abbrev, agent_three_d)
 for _module in AGENT_MODULES:
     TOOLS += _module.TOOLS
 NAMES = {t["name"] for t in TOOLS}
@@ -446,7 +462,7 @@ MUTATING = {"run_command", "extension_command", "perceive_reactions", "map_react
             "draw_from_smiles", "draw_from_molfile", "draw_from_name", "add_atom", "add_bond", "set_charge", "set_atom", "set_stereo", "replace_substructure",
             "delete", "move", "scale", "align", "clean_layout", "add_arrow", "add_text", "add_reaction", "predict_spectrum",
             "open_spectrum", "spectrum_pick_peaks", "spectrum_integrate",
-            "build_3d", "conformers_3d", "minimise_3d", "open_3d_structure", "extract_ligand"}
+            "build_3d", "conformers_3d", "minimise_3d", "open_3d_structure", "extract_ligand", "fuse_ring", "attach_template"}
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -1242,6 +1258,23 @@ async def t_run_command(a: Agent, args: dict) -> dict:
         return _fail(out["error"])
     result = out.get("result")
     return _ok(f"Ran {cid}." + (f" {result}" if isinstance(result, str) and result else ""), {"id": cid, "result": result})
+
+
+async def _window_verb(cid: str, params: dict) -> dict:
+    from app.routers import commands as cat
+    out = await cat.execute(cid, {k: v for k, v in params.items() if v is not None})
+    if not out["ok"]:
+        return _fail(out["error"])
+    result = out.get("result")
+    return _ok(f"Ran {cid}." + (f" {json.dumps(result)}" if result is not None else ""), {"id": cid, "result": result})
+
+
+async def t_fuse_ring(a: Agent, args: dict) -> dict:
+    return await _window_verb("fuse-ring", {"bond": args.get("bond"), "size": args.get("size"), "benzene": args.get("benzene")})
+
+
+async def t_attach_template(a: Agent, args: dict) -> dict:
+    return await _window_verb("attach-template", {k: args.get(k) for k in ("id", "atom", "bond", "x", "y")})
 
 
 def _extensions():
