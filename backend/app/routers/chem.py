@@ -171,7 +171,10 @@ def convert_fragment(body: dict) -> dict:
     to = body.get("to")
     if to not in TARGETS:
         raise HTTPException(422, f"to must be one of {', '.join(TARGETS)}")
-    text, warnings = io.export(frag, to, _expansions(body))
+    try:
+        text, warnings = io.export(frag, to, _expansions(body))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
     return {"to": to, "text": text, "warnings": warnings, "engine": ENGINE}
 
 

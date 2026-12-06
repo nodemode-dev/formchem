@@ -1130,6 +1130,8 @@ def export(fragment: dict, to: str, expansions: dict | None = None) -> tuple[str
     if to in ("molfile", "molfile3000"):
         return export_molfile(fragment, to == "molfile3000", expansions)
     conv = perceive.prepare(fragment, expansions)
+    if to in ("smiles", "cxsmiles") and (refused := ids.query_refusal(conv)):
+        raise ValueError(refused["text"])
     out = ids.identifiers(conv)
     if to not in ("smiles", "cxsmiles", "inchi", "inchikey"):
         raise ValueError(f"unknown target {to}")
