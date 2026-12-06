@@ -2,6 +2,52 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.13.0 · 2026-12-06
+
+Desktop, release and docs: the desktop app now opens the files you double-click, open with or send to it, FormChem databases, PDB, CIF, mmCIF and JCAMP-DX files included, and `.fchem` and `.fcdb` files get their own document icons. Home has five prepared demos that open as new drawings, and three demos (drawing, reactions, 3D) open in a browser straight from the folder with nothing installed. The person's manual covers the whole app, the README shows it in screenshots and says how to build it, and a parity document scores FormChem against its specifications row by row. Two faults of the earlier desktop builds are gone: names and HELM work in the app again.
+
+### New
+
+- Desktop: a file you double-click or open with FormChem opens in the window, and a file sent to FormChem while it runs opens in the window already there, brought to the front. Relative paths given on the command line and `file://` links from launchers work too.
+- Desktop: `.fcdb` databases open in the database workspace from the system, and FormChem is offered in Open With for PDB, CIF, mmCIF and JCAMP-DX (`.jdx`, `.jcamp`) files, beside MOL, SDF, RXN, CDXML, CDX and SMILES, without taking them over from the program that owns them. Every file type File > Open accepts can be handed over.
+- Desktop: `.fchem` and `.fcdb` files show FormChem's document icons, a folded sheet labelled FCHEM and a stacked sheet labelled FCDB, in Finder on macOS, in Explorer after the Windows `.exe` installer, and in Linux file managers after the `.deb` or `.rpm`.
+- Linux: the `.deb` and `.rpm` install FormChem's file types, so file managers know `.fchem`, `.fcdb`, MOL, SDF, RXN, CDXML, CDX, SMILES, CIF, mmCIF and JCAMP-DX files by name, and `.fchem` and `.fcdb` by their content as well. The Flatpak carries the same types and icons, and its software centre listing names them.
+- Home > Demos shows five prepared drawings with a preview of each: aspirin, aspirin in two steps with its curved-arrow mechanism, the alanine and ibuprofen enantiomers with R and S labels, cholesterol in 3D with three conformers, and benzocaine with its predicted 1H NMR spectrum. Each opens as a new unsaved drawing, so your changes stay in the copy. Help > Demos shows Home at the Demos.
+- Browser demos: `demos/drawing`, `demos/reactions` and `demos/3d` open by double-click from the repository with no engine, install or network. Drawing has the tool rail, hover keys, undo, the formula and mass, and SVG and PNG export; reactions has a two-step aspirin scheme with its mechanism and the stoichiometry grid you can edit; 3D shows aspirin, caffeine and cholesterol with styles, surfaces, conformers and measurements.
+- The manual, `docs/MANUAL.md`, takes a person from installing FormChem through every part of the window, with every keyboard shortcut and a troubleshooting section, and links the specialised pages. The wiki has Manual and Troubleshooting pages.
+- The README shows FormChem in a hero screenshot and a gallery of six, and its Build it yourself section says what `./build_app`, `build_app.bat`, `install`, `install-desktop` and `desktop build` do on each system.
+- `docs/PARITY.md` scores FormChem against the three clean-room specifications row by row (684 rows; 286 of the 560 v1 rows Full) and ends with the v1 gaps in the order a chemist would miss them.
+- `./formchem desktop check` names a missing document icon or file type file, and the command that makes it, before a build starts.
+
+### Fixed
+
+- Desktop: Structure from Name and pasted names understood only systematic names in the 0.10.0 to 0.12.0 desktop builds (caffeine drew nothing), and every HELM call failed with a server error in 0.12.0. The app now carries the names dictionary, the HELM monomers and the rest of the engine's data; caffeine and `PEPTIDE1{G.G}$$$$` draw in the built app.
+- Desktop: files the system handed to FormChem (a double-click, Open With, a file sent to the running app) opened nothing in 0.12.0, because nothing in the window acted on them. They now open as File > Open does; on Linux the desktop entry also passes the file, which Open With left out before.
+
+### Changed
+
+- Help > Demos was a placeholder; it now shows Home's Demos section with the first card focused. Home's Demos section shows the demo cards instead of "Demos arrive with the drawing tools".
+- The deb, rpm and installer descriptions and the Flatpak listing name databases, 3D structures and spectra among the files FormChem opens.
+- `.helm` files are not associated: FormChem reads HELM from Insert > Biopolymer from HELM... and the agents' tool, not from files.
+- `docs/EXTENSIONS.md` and the wiki pages Desktop, Extensions, Getting Started and Project Format describe 0.12.0 as it is.
+
+### Known issues
+
+- macOS and Windows builds were not made for this release: the document icons in Finder and Explorer, the Info.plist merge and the Windows installer hook were read against Tauri's templates, not seen. Only the Linux deb, rpm and AppImage were built and run.
+- The Windows `.msi` gives `.fchem` and `.fcdb` the app icon, not the document icons (its installer template has no hook); the `.exe` installer gives the document icons.
+- An AppImage cannot register file types or icons on its own; a desktop integration tool that reads its desktop entry adds Open With, but not the icons.
+- The Flatpak was not built here.
+- The browser demos were run in headless Chromium on Linux only, the 3D demo on software WebGL; Firefox, Safari and a real double-click on each desktop were not tried. The 3D demo leaves out ESP surfaces, which need the engine.
+- Reaction conditions placed by the engine (by agents, or in imported schemes) start at the middle of their arrow, so a long condition can run into the product; the drawn conditions in the demos are set to the arrow's width.
+- Recent drawings on Home still show a placeholder instead of a picture.
+
+### Under the hood
+
+- New engine service `demos` and routes `GET /api/demos`, `GET /api/demos/{id}/thumbnail.svg` and `POST /api/demos/{id}/open`; the demo drawings live in `backend/app/data/demos/` and the previews are drawn by the engine as SVG. The window gains `ui/home-demos.ts` and `app/system-open.ts`.
+- The frozen engine carries all of `backend/app/data` at `app/data`. The desktop shell gains the Linux MIME package and desktop entry, the macOS document types in `Info.plist`, the Windows installer hook and the document icons made by `assets/icon_src/build.py`.
+- The browser demos build from the window's own code with an offline stand-in for the engine; no new dependency.
+- The new strings (Home's Demos and the demo titles) are in English; their translations come with 0.14.0.
+
 ## 0.12.0 · 2026-12-05
 
 Family integration: a structure you copy out of FormChem into another Form app stays a FormChem drawing, and comes back editable. Copy as Live Structure puts the structure on the clipboard with its drawing inside and keeps it in a shared structure library that every Form app can read; a sibling app asks FormChem to edit it again with a `formai://formchem/edit` link or `./formchem edit-live`, and saving writes the new picture back for the sibling. FormChem can now be used from the keyboard alone, speaks every atom and bond it focuses, describes a whole structure in words, and offers high-contrast and colour-blind safe element colours. Peptides and nucleic acids written in HELM become structures and go back to HELM, and xtb and CREST run as programs you install yourself. Agents reach the library, HELM and xtb through six new MCP tools.
