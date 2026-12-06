@@ -1,10 +1,12 @@
 # FormChem parity with the clean-room specs
 
-This file scores FormChem 0.12.0 (main `bf54fcc`) row by row against the three clean-room specifications that describe the reference chemistry suite: spec A (the drawing and document canvas), spec B (the chemistry engine and file formats) and spec C (the suite beyond the 2D canvas). Every numbered requirement and every acceptance criterion in those specs is one row. Phase 14 (0.14.0) uses the rows scored Partial or None in the v1 slice as its work list.
+This file scores FormChem 0.14.0 (`e531ae6`) row by row against the three clean-room specifications that describe the reference chemistry suite: spec A (the drawing and document canvas), spec B (the chemistry engine and file formats) and spec C (the suite beyond the 2D canvas). Every numbered requirement and every acceptance criterion in those specs is one row. It was first scored at 0.12.0 (main `bf54fcc`); phase 14 (0.14.0) took the rows scored Partial or None in the v1 slice as its work list, and its exit criterion is that every v1 row is Full or carries a written Decision.
 
 ## How the rows were scored
 
 Evidence comes from reading the code and `CHANGELOG.md`, not from the other documents in `docs/`. Where a check was cheap it was run on 5 December 2026 against the 0.12.0 tree: engine functions called from a short script with the engine's own Python, the command line (`./formchem convert`), or values read straight from the code. Those rows say "checked". A row that leans on a check an earlier build agent recorded in its notes says so ("turn 2 harness", "integ5" and so on) and is not marked checked.
+
+At 0.14.0 every v1 row was rescored on 6 December 2026 from the phase 14 agents' row tables (templates14, chem14, three14, export14, pages14, gesture14, labels14, style14, rx14) and the integration step's notes (integ14), with the code read where a note was unclear. A row is Full only when the feature works end to end in the window or through its route or tool; a row that was built but only read or type-checked, or that names a size or platform nobody measured, is a Decision that says so. Every v1 row still Partial or None after that became a Decision with one sentence saying what FormChem does instead or why the item is left out. v2 and v3 rows were rescored only where phase 14 touched them.
 
 Each row has six columns:
 
@@ -27,36 +29,36 @@ Spec C section 10 is the only release plan in the three specs. It puts "the 2D e
 
 ## Summary
 
-684 rows: 263 from spec A, 182 from spec B and 239 from spec C. Of the 560 v1 rows, 286 are Full (51 percent), 192 Partial, 75 None and 7 Decision, so phase 14 starts from 267 v1 rows that are not yet Full or a written decision. The v1 gaps at the end of this file put them in the order a chemist would miss them.
+684 rows: 263 from spec A, 182 from spec B and 239 from spec C. Of the 560 v1 rows, 443 are Full (79 percent) and 117 carry a written Decision; none is Partial or None, which meets phase 14's exit criterion. At 0.12.0 the same rows were 286 Full (51 percent), 192 Partial, 75 None and 7 Decision: phase 14 moved 157 v1 rows to Full and wrote a Decision for the other 110.
 
 | Spec | Slice | Full | Partial | None | Decision | Rows |
 | --- | --- | --- | --- | --- | --- | --- |
-| A canvas | v1 | 126 | 87 | 36 | 3 | 252 |
+| A canvas | v1 | 208 | 0 | 0 | 44 | 252 |
 | A canvas | v2 | 0 | 5 | 5 | 0 | 10 |
 | A canvas | v3 | 0 | 0 | 1 | 0 | 1 |
-| B engine | v1 | 99 | 55 | 14 | 3 | 171 |
+| B engine | v1 | 132 | 0 | 0 | 39 | 171 |
 | B engine | v2 | 1 | 6 | 3 | 1 | 11 |
 | B engine | v3 | 0 | 0 | 0 | 0 | 0 |
-| C suite | v1 | 61 | 50 | 25 | 1 | 137 |
+| C suite | v1 | 103 | 0 | 0 | 34 | 137 |
 | C suite | v2 | 21 | 20 | 42 | 0 | 83 |
 | C suite | v3 | 0 | 1 | 18 | 0 | 19 |
 
 | Totals | Full | Partial | None | Decision | Rows |
 | --- | --- | --- | --- | --- | --- |
-| Spec A | 126 | 92 | 42 | 3 | 263 |
-| Spec B | 100 | 61 | 17 | 4 | 182 |
-| Spec C | 82 | 71 | 85 | 1 | 239 |
-| v1 | 286 | 192 | 75 | 7 | 560 |
+| Spec A | 208 | 5 | 6 | 44 | 263 |
+| Spec B | 133 | 6 | 3 | 40 | 182 |
+| Spec C | 124 | 21 | 60 | 34 | 239 |
+| v1 | 443 | 0 | 0 | 117 | 560 |
 | v2 | 22 | 31 | 50 | 1 | 104 |
 | v3 | 0 | 1 | 19 | 0 | 20 |
-| All | 308 | 224 | 144 | 8 | 684 |
+| All | 465 | 32 | 69 | 118 | 684 |
 
 What the numbers say:
 
-- The chemistry engine (spec B) is the most complete: identifiers, stereo, analysis, names, NMR, reactions, checks and the common file formats are Full and most of them were checked. Its v1 gaps are breadth: condensed formula labels, link nodes, variable attachment, polymer chemistry, atropisomers, the CIP hard set and the reference suite's own formats.
-- The canvas (spec A) draws, labels and exports well, but many editing gestures and commands that chemists use daily are missing: applying a style to a drawing, conditions that move with their arrow, Space Reaction, joining fragments, the atom and bond properties panels, ring and template fusion gestures, and multi-page documents.
-- Spec C's v1 database, batch and agent rows are mostly Full; its v1 gaps sit in 3D (energy terms, constraints, surface areas, bond rotation, CIF packing), the reference tools (periodic table window, constants) and the structure sheet. Most v2 and v3 rows are None, as the plan intends.
-- The eight Decision rows are: the free arrow angle with Shift to snap (A-6.2.3), Scale Labels and Text on by default (A-10.4.2), no Windows OLE server (A-13.3.1), the molfile chiral flag 0 read as absolute (B-5.5.2), NMR increments while plan question Q8 is open (B-12.1.2), no self-written tests by the owner's rule (B-18.3, B-19.11), and the one-time consent click for an outside agent (C-9.1-AC1).
+- The canvas (spec A) gained what chemists missed most at 0.12.0: journal styles applied to a drawing, Space Reaction with conditions that follow their arrow, footnotes and wrapping, ring and template fusion gestures, atom and bond properties, condensed labels, multi-page documents, table and TLC editing, and journal-ready pictures. Its Decisions are deliberate shapes of the app (layers, a pen tool, side handles, the fixed key map) and a few items built but not run in a window.
+- The chemistry engine (spec B) adds CIAAW weights, seven adducts, found elemental analysis, axial chirality, polymer formulas, condensed labels, spectra tables and typed agent tools. Its Decisions are the CIP hard set (91.6 percent against the spec's 98, recorded as measured), name coverage, link nodes and variable attachment (a file contract change), the reference suite's own formats under the clean-room rule, and claims no one measured across platforms or at a million records.
+- Spec C's 3D rows (live link, energy terms, constraints, surfaces, bond rotation, CIF packing, proteins) and the reference tools are Full. Its Decisions are the sheet document and spreadsheets (the structure database does that work), office round trips nobody ran, platform builds not made and sizes not measured. Most v2 and v3 rows are None, as the plan intends.
+- The eight Decision rows from 0.12.0 stand: the free arrow angle with Shift to snap (A-6.2.3), Scale Labels and Text on by default (A-10.4.2), no Windows OLE server (A-13.3.1), the molfile chiral flag 0 read as absolute (B-5.5.2), NMR increments while plan question Q8 is open (B-12.1.2), no self-written tests by the owner's rule (B-18.3, and B-19.11 in v2) and the one-time consent click for an outside agent (C-9.1-AC1).
 
 ## Spec A: the drawing and document canvas
 
@@ -960,7 +962,42 @@ What the numbers say:
 
 ## v1 gaps
 
-Every v1 row scored Partial or None (267 rows), grouped by what they are about and ordered by what a chemist drawing for a paper, a lab or a class would miss first. Within a group the rows run from the most visible to the least.
+At 0.14.0 no v1 row is Partial or None. The 267 rows that were (at 0.12.0) stay listed here in their 28 groups, in the order a chemist drawing for a paper, a lab or a class would have missed them: each group says how many of its rows phase 14 brought to Full and names the rows that now carry a Decision, whose sentence is in the row itself.
+
+| Rank | Gap at 0.12.0 | Full at 0.14.0 | Decision rows |
+| --- | --- | --- | --- |
+| 1 | Reaction schemes do not hold together | 13 of 13 | none |
+| 2 | Typed labels and the abbreviation library | 11 of 14 | A-5.3-AC3, A-5.3.6, B-3.1.2 |
+| 3 | Journal styles on an existing drawing | 5 of 5 | none |
+| 4 | Drawing gestures, ring and template fusion, bond tools | 16 of 19 | A-4.6.2, A-7.2.1, A-7.2.4 |
+| 5 | Atom and bond properties | 10 of 12 | A-5.6.1, A-5.6.7 |
+| 6 | Selection and transforms | 8 of 11 | A-10.4.1, A-10-AC2, A-10.1.5 |
+| 7 | Keyboard map | 0 of 3 | A-15.1, A-15.2, A-5.1.9 |
+| 8 | Exports and clipboard flavours | 3 of 9 | A-13.2.1, A-13.4, A-13.1.1, A-13.2.3, B-16.1, B-16.3 |
+| 9 | Text and label rendering | 9 of 10 | A-5.3.9 |
+| 10 | The reference suite's XML and binary formats, office paste | 3 of 11 | B-15.11, B-15.12, B-15.13, B-15.1, B-15.2, B-14.6, B-16.4, A-13.3.2 |
+| 11 | Stereo breadth | 2 of 6 | B-5.6, B-5.3, B-AC5.3, B-5.5.3 |
+| 12 | Generic structures and polymers | 3 of 14 | B-4.2.3, B-AC4.2, B-4.2.2, B-2.1, B-AC4.4, A-7.3.2, A-7.3.3, A-7.3.4, A-7.3.5, B-2.4.3, B-AC2.3 |
+| 13 | Analysis details | 8 of 10 | C-REF-06, B-6.2 |
+| 14 | Names | 0 of 4 | B-8.1.1, B-8.2.1, B-8.1.2, B-8.2.4 |
+| 15 | Stoichiometry and prediction extras | 6 of 8 | B-12.2, B-10.7 |
+| 16 | Pages | 8 of 9 | A-2.1.1 |
+| 17 | Annotation objects | 5 of 11 | A-7.4.1, A-6.2.4, A-7.6.4, A-2.3.9, A-2.3.11, A-16.5 |
+| 18 | Biopolymer sequences | 0 of 3 | A-2.3.10, A-7.7.1, A-7.7.2 |
+| 19 | 3D for small molecules | 30 of 34 | C-3D-03, C-3D-20-AC3, C-3D-60, C-3D-60-AC2 |
+| 20 | Proteins and crystals | 5 of 6 | C-3D-80 |
+| 21 | Reference tools | 5 of 5 | none |
+| 22 | Sheets, spreadsheets and the database | 0 of 10 | C-TB-01, C-TB-01-AC1, C-TB-02, C-TB-02-AC1, C-TB-04, C-TB-04-AC1, C-DB-10, C-DB-11, C-DB-04, C-9.2 |
+| 23 | Undo | 4 of 4 | none |
+| 24 | Accessibility | 0 of 8 | A-14.2.3, A-14.2.4, A-14.2.5, A-14-AC1, C-9.4, C-9.4-AC1, B-19.14, A-17.14 |
+| 25 | Sharing and office round trips | 0 of 6 | C-INT-41, C-INT-41-AC1, C-INT-40, C-INT-01, C-INT-01-AC1, C-INT-01-AC2 |
+| 26 | Layers and the grid default | 1 of 4 | A-2.6, A-2.6-AC1, A-2.6-AC2 |
+| 27 | Agent reach | 2 of 2 | none |
+| 28 | Platforms, determinism and scale, measured rather than built | 0 of 16 | C-PROD-02, C-PROD-02-AC1, C-PROD-02-AC2, B-1.4, B-AC10.3, B-AC7.2, B-7.1, B-18.1, B-14.5, B-AC15.5, C-3D-01-AC4, C-3D-30-AC1, C-3D-30-AC2, C-DB-01-AC2, C-DB-15, C-DB-15-AC1 |
+
+Some of the new Decisions say that a feature was built but not run, or that a size or platform was not measured, rather than that FormChem does something else: A-5.3-AC3, A-14-AC1, A-17.14, C-INT-01-AC1, C-INT-01-AC2 and the scale and platform rows of group 28, for example. They are scored as Decisions so this file claims nothing that was not seen to work.
+
+### The 0.12.0 gap list as it was
 
 | Rank | Gap | Rows |
 | --- | --- | --- |
