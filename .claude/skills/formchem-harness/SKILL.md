@@ -4,18 +4,18 @@ description: "Drives FormChem, the FormAI family's chemical structure drawing su
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.13.0"
+  version: "0.14.0"
 ---
 
 # FormChem harness
 
 FormChem is a chemical structure drawing suite running on this computer. Its MCP server (`formchem`) lives in the engine and reaches the FormChem window, where the person sees everything an agent does. This pack is the method for using it well: draw with the tools, check what you drew, and hand back.
 
-## What exists today (0.13.0)
+## What exists today (0.14.0)
 
 FormChem has drawings (`.fchem` documents kept by the engine with undo, autosave and versions), an RDKit chemistry service that computes SMILES, InChIKey, formula, masses, CIP labels and valence warnings after every change, and a 2D canvas the person draws on. Earlier versions added reactions and annotations (0.5.0), stereo, queries and analysis (0.6.0), formats, pictures, the clipboard, Standardise and the command line (0.7.0), the agent tools (0.8.0), names, NMR prediction and JCAMP-DX spectra (0.9.0), 3D: builds with the stereo checked, conformers, scans, measurements, PDB and mmCIF files and ligands (0.10.0), and structure databases with the lab notebook (0.11.0).
 
-0.12.0 adds the shared structure library every Form app reads, live structures (a picture with the drawing inside that sibling apps keep and send back for editing), HELM in and out, xtb and CREST run when the person installed them, keyboard and screen reader access, and element palettes. 0.13.0 adds no tool: the desktop app opens files the system hands it (databases, PDB, mmCIF and JCAMP-DX included), names and HELM work in the desktop app, and Help > Demos (`run_command {id: "demos"}`) shows five prepared drawings on Home that the person opens as new copies. The MCP server has 77 tools; `references/tools.md` is generated from the server and lists all of them; the library and HELM tools are in `sub-skills/library-and-biopolymers` and the xtb tools in `sub-skills/three-d`.
+0.12.0 adds the shared structure library every Form app reads, live structures (a picture with the drawing inside that sibling apps keep and send back for editing), HELM in and out, xtb and CREST run when the person installed them, keyboard and screen reader access, and element palettes. 0.13.0 adds no tool: the desktop app opens files the system hands it (databases, PDB, mmCIF and JCAMP-DX included), names and HELM work in the desktop app, and Help > Demos (`run_command {id: "demos"}`) shows five prepared drawings on Home that the person opens as new copies. 0.14.0, the parity pass, adds 27 tools: pages and object boxes, undo of agent changes, ring fusion and templates by anchor, Space Reaction, arrows fitted to conditions and footnotes, typed Standardise, balance, isotope pattern and HELM output, predicted IR bands and MS fragments, the user abbreviation library, and 3D surfaces, energy terms, bond rotation, hydrogen repair, 3D pictures and PDB entries by id. The template library holds only starter structures and whole molecules (groups such as Boc are abbreviations). The MCP server has 104 tools; `references/tools.md` is generated from the server and lists all of them.
 
 | Group | Tools |
 | --- | --- |
@@ -32,10 +32,14 @@ FormChem has drawings (`.fchem` documents kept by the engine with undo, autosave
 | xtb and CREST (0.12.0) | `xtb_optimise`, `crest_conformers` (only when the person installed the programs) |
 | Window, extensions, handoff | `list_commands`, `run_command`, `extensions_list`, `extension_command`, `handoff` |
 | Reactions (0.5.0) and analysis (0.6.0) | `perceive_reactions`, `map_reaction`, `export_reaction`, `reaction_stoichiometry`, `properties`, `check_structure`, `stereo`, `substructure` |
+| Pages and undo (0.14.0) | `list_pages`, `add_page`, `delete_page`, `set_page`, `fit_page_to_drawing`, `list_objects`; `undo_agent_changes` |
+| Gestures and schemes (0.14.0) | `fuse_ring`, `attach_template` (need the window); `space_reaction`, `fit_arrows_to_conditions`, `conditions_as_footnotes` |
+| Chemistry as tools (0.14.0) | `standardise`, `balance_reaction` (write only with `apply`), `isotope_pattern`, `export_helm`, `predict_ir_bands`, `predict_ms_fragments`; `abbreviation_list`, `abbreviation_define`, `abbreviation_remove` |
+| 3D (0.14.0) | `compute_surface`, `energy_terms_3d`, `rotate_bond_3d`, `repair_hydrogens_3d`, `render_3d` (needs the window), `fetch_pdb` |
 
 Every change an agent makes is one transaction and one undo step, labelled with the tool in the person's Edit > Undo, and every change answers with the structure it now holds (ids, SMILES, InChIKey, formula, warnings) and a PNG of it. The person sees which agent is editing in the title bar, with a Stop button, and Window > Agent Activity lists every call with undo for the latest one.
 
-Every name and computed number carries its method and version (FormChem names 0.9.0, FormChem increments 0.9.0, `ETKDGv3+MMFF94 (rdkit 2025.09.3)`, similarity scores with their fingerprint, `xtb 6.7.1, GFN2-xTB, ALPB (Water)`); quote them with the value, and never present a prediction or a computed energy as measured. What still is not there: names the offline engine refuses (hydro prefixes, spiro and bridged rings; peptides go through HELM), a tool that links peaks to atoms (the window command does) or inserts a spectrum file into an existing drawing, typing amounts into the Stoichiometry panel, tools for 3D styles and surfaces (the window commands do), DFT or any quantum method beyond the person's own xtb, a tool that returns HELM text or describes a structure in words (window commands `copy-helm` and `a11y-describe` do), and database fields, saved queries, attachments or signing for agents (the window does them). The export and copy commands still hand their file to the person, not to the agent; use `convert` or `get_structure` for text you can read. Never draw by other means and present it as FormChem's work.
+Every name and computed number carries its method and version (FormChem names 0.9.0, FormChem increments 0.9.0, `ETKDGv3+MMFF94 (rdkit 2025.09.3)`, similarity scores with their fingerprint, `xtb 6.7.1, GFN2-xTB, ALPB (Water)`); quote them with the value, and never present a prediction or a computed energy as measured. What still is not there: names the offline engine refuses (hydro prefixes, spiro and bridged rings; peptides go through HELM), a tool that links peaks to atoms (the window command does) or inserts a spectrum file into an existing drawing, typing amounts into the Stoichiometry panel, tools for 3D styles (the window commands do), DFT or any quantum method beyond the person's own xtb, a tool that describes a structure in words (the window command `a11y-describe` does), tools of their own for brackets, tables and TLC plates and for journal styles (`run_command` reaches them), and database fields, saved queries, attachments or signing for agents (the window does them). The export and copy commands still hand their file to the person, not to the agent; use `convert` or `get_structure` for text you can read. Never draw by other means and present it as FormChem's work.
 
 ## Doctrine (applies to every route)
 
@@ -52,22 +56,22 @@ Every name and computed number carries its method and version (FormChem names 0.
 ```
 formchem-harness/
   SKILL.md                         this router and the doctrine
-  references/tools.md              all 77 tools and their arguments (generated by ./formchem agents sync)
+  references/tools.md              all 104 tools and their arguments (generated by ./formchem agents sync)
   references/failures.md           every error the tools give, what it means, what to do
   EVALS.json                       evaluation prompts and trigger tests for this pack
   sub-skills/
     session-and-connection/        connecting, the agent token, get_context, approval, Stop, connection errors
-    drawing/                       documents, draw_from_smiles, draw_from_molfile, add_reaction, placement, convert
+    drawing/                       documents, pages, draw_from_smiles, draw_from_molfile, templates and fused rings, placement, convert
     edit-by-id/                    get_atoms and the 14 edit tools: atoms, bonds, charges, stereo, groups, arrows, text
     visual-qa/                     render, get_structure, validate and compute_properties to check your own work
     names-and-spectra/             draw_from_name, name_structure, predict_nmr, predict_spectrum and the spectrum tools
-    three-d/                       build_3d, conformers, minimise, scans, measure, PDB files, ligands, 3D export, xtb and CREST
+    three-d/                       build_3d, conformers, minimise, scans, measure, surfaces, terms, rotation, PDB by id, ligands, 3D export and pictures, xtb and CREST
     databases/                     the db_ and nb_ tools: import, search, register, export, notebook entries
     library-and-biopolymers/       the shared structure library, live structure objects, draw_from_helm
     handoff/                       handoff states and notes, what the person sees, Agent Activity
     window-commands/               the window's commands through run_command; references/command-catalogue.md
-    reactions/                     reaction schemes, the four reaction tools, Set Reaction Roles
-    structure-analysis/            properties, the structure check, stereo, substructure and the chemistry commands
+    reactions/                     reaction schemes, the reaction tools, Space Reaction and footnotes, balance, Set Reaction Roles
+    structure-analysis/            properties, the structure check, stereo, substructure, isotopes, IR and MS, abbreviations
     extension-drawings/            reading and changing the drawing through a Form extension
 ```
 
@@ -85,9 +89,10 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | Draw caffeine, draw "(2R)-butan-2-ol", what is this structure called, its IUPAC name | `names-and-spectra`, then `visual-qa` |
 | Predict or simulate the 1H or 13C NMR, why is this proton at 4.1, put the predicted spectrum next to it | `names-and-spectra` |
 | Open this .jdx file, pick the IR peaks, integrate the NMR, set this integral to 3, link a peak to atoms, export the spectrum | `names-and-spectra` |
-| The reaction in the drawing: steps, roles, atom mapping, reaction SMILES or RXN, balance, moles, yield | `reactions` |
-| cLogP, TPSA, Lipinski, the structure check, stereo groups, SMARTS hits, hydrogens, abbreviations, atom lists, R-groups | `structure-analysis` |
-| Export a picture or file for the person, print, the clipboard, Standardise, a template, the grid, the dark page, Preferences, Help > Demos, any menu command | `window-commands` |
+| The reaction in the drawing: steps, roles, atom mapping, reaction SMILES or RXN, balance, moles, yield; space the scheme, fit the arrows, letter the steps with footnotes | `reactions` |
+| cLogP, TPSA, Lipinski, the structure check, stereo groups, SMARTS hits, hydrogens, abbreviations, atom lists, R-groups; the isotope pattern, IR bands, MS fragments; define an abbreviation | `structure-analysis` |
+| Add a page, page size or header, list objects with their boxes, fit the page to the drawing; fuse a ring onto a bond, attach a template; undo what the agent did since a step | `drawing` |
+| Export a picture or file for the person, print, the clipboard, Standardise, the grid, the dark page, a journal style, Preferences, Help > Demos, any menu command | `window-commands` |
 | Run an extension's command, which extensions are installed, read the drawing through an extension | `extension-drawings` |
 | Tell the person you are done, ask them something, clear your note | `handoff` |
 | Make it 3D, its conformers or lowest-energy shape, minimise, a torsion scan, a bond length or angle in 3D, does the 3D keep the stereo | `three-d`, then `visual-qa` |
