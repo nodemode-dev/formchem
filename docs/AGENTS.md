@@ -1,6 +1,6 @@
 # FormChem for agents
 
-From 0.8.0 an agent draws in FormChem directly. The engine's MCP server has 77 tools: it opens and makes drawings, draws structures and reaction schemes from SMILES, molfiles or (from 0.9.0) chemical names, builds and edits them atom by atom by id, reads every structure back in machine form and names it, checks its own work with a picture drawn by the window's own renderer, predicts 1H and 13C NMR spectra, opens JCAMP-DX spectra and picks their peaks and integrals, (from 0.10.0) builds 3D conformers, minimises, scans and measures them, opens PDB, mmCIF and 3D SD files, extracts ligands and exports 3D files, (from 0.11.0) creates, imports into, searches and exports structure databases and keeps lab notebook entries in them, (from 0.12.0) keeps structures in the shared structure library every Form app reads, hands out live structure objects, draws peptides and nucleic acids from HELM and runs xtb and CREST when the person has installed them, and converts files with the same code as the command line. The person watches every change land in the FormChem window, can undo any agent call in one step, and can stop an agent at any time.
+From 0.8.0 an agent draws in FormChem directly. The engine's MCP server has 104 tools: it opens and makes drawings, draws structures and reaction schemes from SMILES, molfiles or (from 0.9.0) chemical names, builds and edits them atom by atom by id, reads every structure back in machine form and names it, checks its own work with a picture drawn by the window's own renderer, predicts 1H and 13C NMR spectra, opens JCAMP-DX spectra and picks their peaks and integrals, (from 0.10.0) builds 3D conformers, minimises, scans and measures them, opens PDB, mmCIF and 3D SD files, extracts ligands and exports 3D files, (from 0.11.0) creates, imports into, searches and exports structure databases and keeps lab notebook entries in them, (from 0.12.0) keeps structures in the shared structure library every Form app reads, hands out live structure objects, draws peptides and nucleic acids from HELM and runs xtb and CREST when the person has installed them, (from 0.14.0) lists and sets up pages, lists objects with their boxes, takes back agent changes since a chosen step, fuses rings and attaches templates, spaces reaction schemes, fits arrows and turns conditions into footnotes, predicts IR bands and MS fragments, standardises, balances, gives isotope patterns, writes HELM, edits the user abbreviation library and in 3D gives surfaces, energy terms, bond rotation, hydrogen repair, pictures of the 3D view and PDB entries by id, and converts files with the same code as the command line. The person watches every change land in the FormChem window, can undo any agent call in one step, and can stop an agent at any time.
 
 This page is the reference for agent authors and for anyone wiring a client. The generated list of every argument is `.claude/skills/formchem-harness/references/tools.md` (`./formchem agents sync` writes it from the server); how to set a client up step by step is in the wiki's Agents page.
 
@@ -21,6 +21,7 @@ This page is the reference for agent authors and for anyone wiring a client. The
 - Example: ethanol in 3D, and a ligand from a PDB file (0.10.0)
 - Example: a database search and a notebook entry (0.11.0)
 - Example: the library, HELM and xtb (0.12.0)
+- Example: pages, a spaced scheme and agent undo (0.14.0)
 - Where the code lives
 - Known limits
 
@@ -258,6 +259,42 @@ The shared structure library is the folder every Form app reads ([LIVE_STRUCTURE
 
 `library_add`, `draw_from_helm`, `xtb_optimise` and `crest_conformers` ask the person the first time; `library_list` and `live_structure_object` never ask. xtb and CREST are LGPL programs FormChem does not include or download: when the person has not installed them, the two tools say where to get them and change nothing. A charge and unpaired-electron count that cannot match the electrons is refused before anything runs. CREST can run for minutes to hours; set `limit` to what you can wait for. An edit to the structure while a job runs ends the job and leaves the drawing as it was. No MCP tool opens a live structure for editing; `run_command` with `open-live-structure` and `{id, from}` does it in the window, as the deep link and `./formchem edit-live` do.
 
+### Pages, objects, schemes, analysis and 3D (0.14.0)
+
+Twenty-seven tools joined in 0.14.0. Every one that writes is one undo step labelled with the tool, like the others.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `list_pages` | `doc?` | the pages in order: number, id, name, size in points (or auto), orientation, margins, header, footer and object count. Reads only |
+| `add_page` | `doc?`, `after?`, `paper?`, `orientation?` | an empty page after `after` (default the last), with that page's size, margins, header and footer unless given |
+| `delete_page` | `doc?`, `page` | deletes the page and its objects; the last page is refused |
+| `set_page` | `doc?`, `page?`, `width?`, `height?`, `paper?`, `orientation?`, `auto?`, `margins?`, `header?`, `footer?`, `name?`, `all?` | changes the page setup: size 36 to 5000 pt or a paper and orientation, auto-grow, margins, header and footer with `{page}`, `{pages}`, `{file}`, `{date}` |
+| `fit_page_to_drawing` | `doc?`, `page?` | shrinks the page to the drawing plus the margin and moves the drawing to the top left margin |
+| `list_objects` | `doc?`, `page?`, `kind?` | the page's objects, top level first, with id, kind, name, parent group, hidden and locked flags and the bounding box in points. Reads only |
+| `undo_agent_changes` | `doc?`, `step?` | without `step`, lists the agent steps still on the undo stack (newest first, with how many steps going back would undo, the person's included); with `step`, undoes everything back to before it, each step an ordinary undo the person can redo |
+| `fuse_ring` | `bond`, `size?`, `benzene?` | fuses a ring onto a drawn bond on the emptier side through the window's `fuse-ring` command; answers the new atom ids. Needs a window |
+| `attach_template` | `id`, `atom?`, `bond?`, `x?`, `y?` | places a template (ids from `GET /api/templates`): on an atom it attaches, on a bond it fuses, else it lands at `x`, `y`. Needs a window |
+| `space_reaction` | `doc?`, `page?`, `reaction?`, `wrap?` (points), `wrap_mode?` (`dogleg` or `repeat`), `stretch?` (default true) | lays a perceived scheme out in one row with even gaps, arrows horizontal and stretched to their conditions, wrapping when it passes `wrap` |
+| `fit_arrows_to_conditions` | `doc?`, `page?`, `step?` | lengthens arrows so their agents and conditions fit, moving what follows along |
+| `conditions_as_footnotes` | `doc?`, `page?`, `reaction?` | letters each step (a), (b) above its arrow and moves the conditions into one footnote under the scheme |
+| `predict_ir_bands` | `smiles?`, `doc?`, `object?` | characteristic IR bands by functional group (textbook ranges, indicative). Reads only |
+| `predict_ms_fragments` | `smiles?`, `doc?`, `object?` | indicative EI fragment ions with their neutral losses. Reads only |
+| `standardise` | `smiles?`, `doc?`, `objects?`, `steps?`, `apply?` | the window's Standardise steps; previews unless `apply` is true (never writes for SMILES) |
+| `balance_reaction` | `smiles?`, `doc?`, `reaction?`, `step?`, `coefficients?`, `apply?` | the Balance Reaction solver's coefficients and co-product hints; writes them only with `apply` |
+| `isotope_pattern` | `formula?`, `smiles?`, `doc?`, `objects?`, `threshold?` | every peak's neutral mass, m/z and abundance; a charge may follow a space (`SO4 2-`). Reads only |
+| `export_helm` | `smiles?`, `molfile?`, `doc?`, `object?` | HELM version 2 for a peptide, nucleic acid or linker, refused when it would not read back. Reads only |
+| `abbreviation_list` | `label?`, `filter?` | the abbreviation library, built-in and user entries. Reads only |
+| `abbreviation_define` | `label`, `smiles` (one `*`, or `[*:1]`, `[*:2]` for ordered points), `reversed?`, `category?`, `prefer?`, `replace?` | adds an entry to the person's `abbreviations.json`; the canvas uses it at once |
+| `abbreviation_remove` | `label` | removes a user entry; built-in entries are refused |
+| `compute_surface` | `doc?`, `object?`, `conformer?`, `probe?`, `solvent?`, `resolution?` | van der Waals, solvent-accessible and solvent-excluded areas (Å²) and volumes (Å³), the SES area labelled an estimate. Reads only |
+| `energy_terms_3d` | `doc?`, `object?`, `conformer?`, `method?` | the force-field energy split into terms that add up to the total (MMFF94; UFF gives the total). Reads only |
+| `rotate_bond_3d` | `doc?`, `object?`, `conformer?`, `atoms`, `value?`, `angle?`, `side?`, `method?` | four atoms and `value` set a dihedral, two atoms and `angle` turn by that much; the smaller side moves and ring bonds are refused |
+| `repair_hydrogens_3d` | `doc?`, `object?`, `conformer?`, `method?` | adds missing and removes extra hydrogens without moving a heavy atom |
+| `render_3d` | `doc?`, `object?`, `width?`, `height?`, `transparent?`, `display?`, `surface?`, `labels?`, `hbonds?` | a PNG of the 3D model drawn by the window's 3D View. Needs a window |
+| `fetch_pdb` | `doc?`, `id`, `format?` | downloads an RCSB PDB entry by its four-character id (the id is sent to files.rcsb.org) and opens it as a 3D object |
+
+These ask the person the first time, as the other writing tools do: `fuse_ring`, `attach_template`, `space_reaction`, `fit_arrows_to_conditions`, `conditions_as_footnotes`, `add_page`, `delete_page`, `set_page`, `fit_page_to_drawing`, `undo_agent_changes` with a `step`, `abbreviation_define`, `abbreviation_remove`, `rotate_bond_3d`, `repair_hydrogens_3d` and `fetch_pdb`, and `standardise` and `balance_reaction` with `apply`. The rest never ask. Agents reach Space Reaction's window form, the Document Style presets (`apply-style-document {"preset": "large-screen"}`), brackets, tables and TLC plates through `run_command`.
+
 ### Window commands, extensions and handoffs
 
 | Tool | Arguments | Result |
@@ -420,7 +457,7 @@ From the integration run over HTTP with the agent token, the window open and age
 
 ```
 > tools/list
-< 77 tools
+< 77 tools (104 from 0.14.0)
 > library_add {"smiles": "Oc1ccccc1", "name": "Phenol"}
 < Added to the structure library for ...: s... Phenol [favourite] C6H6O, 94.113 g/mol rev 1. Average mass by FormChem perceive and mass.average_mass with RDKit 2025.09.3.
 > live_structure_object {"id": "s..."}
@@ -439,6 +476,16 @@ From the integration run over HTTP with the agent token, the window open and age
 
 The refusals are paraphrased. Without a window open, the four asking tools refuse with the message that asks the person to open FormChem, as designed.
 
+## Example: pages, a spaced scheme and agent undo (0.14.0)
+
+A figure for a paper, in calls (results summarised from the phase 14 checks, which ran the tools in process; the exact answer text was not recorded):
+
+1. `add_page {"paper": "A4", "orientation": "landscape"}` adds a page of 841.89 x 595.28 pt after the last one.
+2. `draw_from_smiles` places the reactants and products on it, `add_reaction` and `perceive_reactions` make the step.
+3. `space_reaction {}` puts the scheme on one line with even gaps and stretches the arrow to its conditions; `conditions_as_footnotes {}` letters the steps and moves the conditions under the scheme.
+4. `fit_page_to_drawing {}` shrinks the page to the drawing plus its margin (156 x 56 pt for a small test drawing) for a single-figure file, and `list_objects {}` gives every object's box to check that nothing overlaps.
+5. `undo_agent_changes {}` lists the agent steps still on the undo stack with how many steps each would take back; `undo_agent_changes {"step": "x..."}` goes back to before one of them (in the check, 4 steps: 3 by the agent and 1 by the person in between), and the person can redo all of it.
+
 ## Where the code lives
 
 | Path | What it holds |
@@ -452,6 +499,7 @@ The refusals are paraphrased. Without a window open, the four asking tools refus
 | `backend/app/services/database/`, `services/notebook/` | the database and notebook services the tools and the routes share |
 | `backend/app/services/agent_library.py`, `agent_helm.py`, `agent_xtb.py` | the six 0.12.0 tools, also walked through `AGENT_MODULES` |
 | `backend/app/services/live_structures.py`, `services/helm/`, `services/xtb/` | the library, HELM and xtb services behind them |
+| `backend/app/services/agent_pages.py`, `agent_abbrev.py`, `agent_standardise.py`, `agent_balance.py`, `agent_isotopes.py`, `agent_helm_out.py`, `services/three_d/agent.py` | the 0.14.0 tool modules in `AGENT_MODULES`; `fuse_ring`, `attach_template`, the three scheme tools and the IR and MS tools are handlers in `mcp.py` itself |
 | `backend/app/services/agent_out.py` | the write result, `render` through the window and its engine fallback, free space |
 | `backend/app/services/agent_draw.py` | structures and reaction schemes from text as one set of ops |
 | `backend/app/services/agent_edits.py` | the edit tools as pure builders `fn(doc, args) -> (ops, info)` |
@@ -462,7 +510,7 @@ The refusals are paraphrased. Without a window open, the four asking tools refus
 | `frontend/src/app/agent-activity.ts`, `ui/agent-activity.ts`, `ui/agent-chip.ts`, `canvas/agent-marks.ts` | Agent activity, the editing chip and the marks |
 | `setup/mcp_stdio.py`, `setup/agents.py` | the stdio relay, `./formchem agents install`, `sync` and `token` |
 
-The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to 164 for the 0.8.0 tools, 165 to 198 for names, NMR and spectra, 199 to 222 for 3D, 223 to 255 for databases and the notebook, with the tools in 248 and 254, 256 to 278 for the library, HELM and xtb, with the tools in 276) and `frontend/HASHOUT_LOG.md` (187 to 200, 201 to 221, 222 to 244, 245 to 276, and 277 to 300).
+The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to 164 for the 0.8.0 tools, 165 to 198 for names, NMR and spectra, 199 to 222 for 3D, 223 to 255 for databases and the notebook, with the tools in 248 and 254, 256 to 278 for the library, HELM and xtb, with the tools in 276, and 288 to 330 for 0.14.0, with the tools in 303, 318, 319, 328 and 329) and `frontend/HASHOUT_LOG.md` (187 to 200, 201 to 221, 222 to 244, 245 to 276, 277 to 300, and 311 to 352).
 
 ## Known limits
 
@@ -478,5 +526,8 @@ The reasons behind these choices are in `backend/HASHOUT_LOG.md` (entries 133 to
 - xtb and CREST run only when the person has installed them, and `xtb_optimise` and `crest_conformers` were checked with stand-in programs, not the real ones.
 - The database tools have no way to add or change fields, save or combine hit lists, run saved queries, plot, or attach files, and the notebook tools cannot change, sign or export an entry; the window does these (and `run_command` reaches its database commands, such as `db-search` with `text`). `db_import` and `db_export` take paths, not uploads.
 - Not run for 0.11.0: the consent prompt of `db_add_record` and `nb_add_entry` with a window open, and the tools through `./formchem mcp` (they ran over HTTP with curl and in scratch runs).
-- There is no tool to describe a structure in words (the window's Describe Structure), to delete or rename library items, or to write a drawing back to HELM; `run_command` with `copy-helm` does the last and puts the HELM on the clipboard.
+- There is no tool to describe a structure in words (the window's Describe Structure) or to delete or rename library items. From 0.14.0 `export_helm` writes a drawing back to HELM.
 - Not run for 0.12.0: real xtb and CREST, a sibling app reading what `live_structure_object` returns, and the tools through `./formchem mcp` (they ran over HTTP with curl).
+- `fuse_ring`, `attach_template` and `render_3d` need a window, because they run the window's own commands and 3D View. The perceive tool does not stretch arrows; call `space_reaction` or `fit_arrows_to_conditions` after it.
+- Brackets, tables and TLC plates have no tools of their own; `run_command` reaches their commands.
+- Not run for 0.14.0: `fuse_ring`, `attach_template`, `render_3d` and `fetch_pdb` with a live agent (the tools were defined and the others called in process), and the consent prompt for the new writing tools.
