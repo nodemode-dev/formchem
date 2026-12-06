@@ -4,10 +4,11 @@ import { createRenderer } from '../canvas/render';
 import { union, type Box } from '../canvas/render/geom';
 import { EMPTY_SELECTION } from '../canvas/selection';
 import type { RenderDisplay } from '../canvas/types';
-import type { Derived, FormChemDocument, Id, SpectrumObject } from '../engine/model';
+import { resolveStyle, type Derived, type FormChemDocument, type Id, type SpectrumObject } from '../engine/model';
 import { t } from '../i18n';
 import { post } from '../io/api';
 import type { ExportChoice, PictureFormat } from '../ui/export-dialog';
+import { furnitureOf, furnitureSvg, type Furniture } from '../ui/page-furniture';
 import { embedInPng, embedInSvg, sourceText } from './embedded-source';
 import { encodeMonoPng, encodeTiff, jpegWithDensity, thresholdInPlace, type Pixels } from './picture-raster';
 import { toBase64 } from './save-file';
@@ -22,6 +23,7 @@ export interface PictureOptions {
   fonts: 'subset' | 'full' | 'none';
   crop?: boolean;
   display?: RenderDisplay;
+  furniture?: Furniture;
 }
 
 export interface Picture { svg: string; width: number; height: number; box: Box; warnings: string[] }
@@ -261,6 +263,14 @@ export async function pictureSvg(doc: FormChemDocument, derived: Derived | null,
     if (!box || box.w <= 0 || box.h <= 0) throw new Error('there is nothing to export');
     const body = document.createElementNS(SVG_NS, 'g');
     for (const g of layers) if (g.childNodes.length) body.appendChild(g.cloneNode(true));
+    if (opts.crop === false && page.size !== 'auto') {
+      const f = opts.furniture ?? furnitureOf(doc, page, null);
+      if (f.header || f.footer) {
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.innerHTML = furnitureSvg(f, box, page.margins ?? 36, resolveStyle(doc).foreground);
+        body.appendChild(g);
+      }
+    }
     inlineClasses(body);
     await inlineMedia(body, warnings);
     const faces = usedFaces(body);

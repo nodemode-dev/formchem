@@ -6,6 +6,7 @@ import { isFragment, type FormChemDocument, type Id, type Page } from '../engine
 import { t } from '../i18n';
 import { get } from '../io/api';
 import { askExport, type ExportChoice, type ExportScope, type PictureFormat } from '../ui/export-dialog';
+import { furnitureOf } from '../ui/page-furniture';
 import { toast } from '../ui/toast';
 import { subsetDocument, type SourceScope } from './embedded-source';
 import { pictureFile, pictureSvg } from './picture';
@@ -150,6 +151,7 @@ export function registerExportCommands(deps: ExportCommandDeps): () => void {
     const fixed = page.size !== 'auto';
     const pic = await pictureSvg(doc, view.client?.derived ?? null, {
       scale: 1, margin: fixed ? 0 : page.margins ?? 36, background: 'white', embedSource: false, fonts: 'subset', crop: !fixed, display: deps.display(),
+      furniture: furnitureOf(view.doc, page, view.client?.path ?? null),
     });
     await printPicture(pic);
   }
