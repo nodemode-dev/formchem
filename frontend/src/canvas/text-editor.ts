@@ -1,5 +1,6 @@
 import type { Point, Run } from '../engine/model';
 import { t } from '../i18n';
+import { EMPHASIS_RED } from '../ui/colour-picker';
 import { el, overlayRoot, setClass } from '../ui/dom';
 
 export interface TextEditorHost {
@@ -98,6 +99,7 @@ export function htmlToRuns(root: Node): Run[] {
     if (node.style.verticalAlign === 'super') next.sup = true;
     if (node.dataset.normal) { next.sub = false; next.sup = false; }
     if (node.dataset.color) next.color = node.dataset.color;
+    else if (node.dataset.color === '') delete next.color;
     if (node.dataset.font) next.font = node.dataset.font;
     if (node.dataset.size && Number.isFinite(Number(node.dataset.size))) next.size = Number(node.dataset.size);
     const block = BLOCKS.has(node.tagName);
@@ -153,8 +155,12 @@ export class TextEditor {
     this.symbols.style.zIndex = 'var(--z-raised)';
     this.symbols.style.transform = 'translate(0, -100%)';
     this.symbols.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+    this.symbols.appendChild(el(`<button type="button" tabindex="-1" data-colour="${EMPHASIS_RED}" title="${t('Emphasis red for the selected characters')}" aria-label="${t('Emphasis red for the selected characters')}"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill="${EMPHASIS_RED}"/></svg></button>`));
     this.symbols.addEventListener('click', (e) => {
-      const ch = (e.target as HTMLElement).closest<HTMLElement>('[data-ch]')?.dataset.ch;
+      const target = e.target as HTMLElement;
+      const colour = target.closest<HTMLElement>('[data-colour]')?.dataset.colour;
+      if (colour && this.session?.rich) { this.colourSelection(colour); return; }
+      const ch = target.closest<HTMLElement>('[data-ch]')?.dataset.ch;
       if (ch && this.session?.rich) document.execCommand('insertText', false, ch);
     });
     overlayRoot().appendChild(this.symbols);
@@ -245,6 +251,26 @@ export class TextEditor {
     if (hadFocus) this.host.restoreFocus();
     if (s.rich) s.rich(runs);
     else s.done(keep ? text : null);
+  }
+
+  colourSelection(colour: string): boolean {
+    const sel = window.getSelection();
+    if (!this.session?.rich || !sel || !sel.rangeCount || !this.node.contains(sel.anchorNode)) return false;
+    const range = sel.getRangeAt(0);
+    if (range.collapsed) return false;
+    const inside = range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+    const off = inside?.closest<HTMLElement>('[data-color]')?.dataset.color === colour;
+    const span = document.createElement('span');
+    if (!off) {
+      span.dataset.color = colour;
+      span.style.color = colour;
+    } else {
+      span.dataset.color = '';
+    }
+    span.appendChild(range.extractContents());
+    range.insertNode(span);
+    sel.selectAllChildren(span);
+    return true;
   }
 
   format(cmd: string): boolean {
