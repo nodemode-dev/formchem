@@ -97,6 +97,8 @@ function markup(): string {
   return `<section class="fc-v3d" role="dialog" aria-label="${h('3D View')}" hidden>
 <header class="fc-v3d-head" data-drag>
 ${icon('model3d', 16)}<span class="fc-v3d-title">${h('3D View')}</span><span class="fc-v3d-source" translate="no"></span>
+<button class="fc-icon-btn is-sm" type="button" data-act="side" aria-pressed="true" title="${h('Hide the 3D tools')}" aria-label="${h('Hide the 3D tools')}">${icon('collapseRight', 14)}</button>
+<button class="fc-icon-btn is-sm" type="button" data-act="max" aria-pressed="false" title="${h('Fill the window')}" aria-label="${h('Fill the window')}">${icon('maximize', 14)}</button>
 <button class="fc-icon-btn is-sm" type="button" data-act="close" title="${h('Close')}" aria-label="${h('Close')}">${icon('close', 14)}</button>
 </header>
 <div class="fc-v3d-bar">
@@ -120,12 +122,14 @@ ${icon('model3d', 16)}<span class="fc-v3d-title">${h('3D View')}</span><span cla
 <span class="fc-seg" role="group" aria-label="${h('Look along an axis')}"><button type="button" data-axis="x">x</button><button type="button" data-axis="y">y</button><button type="button" data-axis="z">z</button></span>
 <button class="fc-icon-btn is-sm" type="button" data-act="ortho" aria-pressed="false" title="${h('Orthographic projection')}" aria-label="${h('Orthographic projection')}">${icon('grid', 14)}</button>
 <button class="fc-icon-btn is-sm" type="button" data-act="ligand" title="${h('Focus the ligand')}" aria-label="${h('Focus the ligand')}">${icon('search', 14)}</button>
+<button class="fc-icon-btn is-sm" type="button" data-act="zoom-out" title="${h('Zoom out')}" aria-label="${h('Zoom out')}">${icon('zoomOut', 14)}</button>
+<button class="fc-icon-btn is-sm" type="button" data-act="zoom-in" title="${h('Zoom in')}" aria-label="${h('Zoom in')}">${icon('zoomIn', 14)}</button>
 <button class="fc-icon-btn is-sm" type="button" data-act="reset" title="${h('Reset view')}" aria-label="${h('Reset view')}">${icon('fitView', 14)}</button>
 <button class="fc-icon-btn is-sm" type="button" data-act="spin" aria-pressed="false" title="${h('Spin')}" aria-label="${h('Spin')}">${icon('orbit', 14)}</button>
 <button class="fc-icon-btn is-sm" type="button" data-act="export" title="${h('Export the 3D view')}" aria-label="${h('Export the 3D view')}">${icon('download', 14)}</button>
 </div>
 <div class="fc-v3d-main">
-<div class="fc-v3d-stage"><div class="fc-v3d-gl"></div><p class="fc-v3d-empty"></p><div class="fc-v3d-legend" hidden><span class="fc-v3d-legend-bar"></span><span class="fc-v3d-legend-text"></span></div></div>
+<div class="fc-v3d-stage"><div class="fc-v3d-gl"></div><p class="fc-v3d-empty"></p><p class="fc-v3d-mouse">${h('Drag to rotate · Scroll, right-drag or Shift+drag to zoom · Middle-drag or Ctrl+drag to pan')}</p><div class="fc-v3d-legend" hidden><span class="fc-v3d-legend-bar"></span><span class="fc-v3d-legend-text"></span></div></div>
 <aside class="fc-v3d-side">
 <div class="fc-v3d-tabs" role="tablist" aria-label="${h('3D tools')}">${TABS.map((tb) => `<button type="button" role="tab" aria-selected="false" data-tab="${tb.key}">${h(tb.label)}</button>`).join('')}</div>
 <div class="fc-v3d-panes">
@@ -148,6 +152,22 @@ const exportMenu = (): string => `<div class="fc-v3d-menu" role="menu" hidden>
 </div>`;
 
 export type ExportKind = 'png' | 'png-clear' | 'png-size' | 'glb';
+
+const RESTORE_ICON = '<span class="icon" style="width:14px;height:14px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>';
+const LAYOUT_KEY = 'formchem-3d-layout';
+
+function loadLayout(): { max: boolean; side: boolean } {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as { max?: unknown; side?: unknown };
+    return { max: v.max !== false, side: v.side !== false };
+  } catch {
+    return { max: true, side: true };
+  }
+}
+
+function saveLayout(v: { max: boolean; side: boolean }): void {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(v)); } catch { return; }
+}
 
 export class View3dPanel {
   readonly root: HTMLElement;
@@ -176,6 +196,8 @@ export class View3dPanel {
   private display: Model3dStyle = 'ballstick';
   private surface: SurfaceChoice = 'none';
   private esp = false;
+  private maxed = false;
+  private sideOn = true;
   private espRun = 0;
   private espText = '';
   private measureKind: MeasureKind = 'distance';
@@ -248,6 +270,9 @@ export class View3dPanel {
     this.wire();
     this.setTab('confs');
     this.paintControls();
+    const layout = loadLayout();
+    this.setMax(layout.max);
+    this.setSide(layout.side);
   }
 
   setTab(tab: Tab): void {
@@ -304,10 +329,11 @@ export class View3dPanel {
       e.stopPropagation();
       if (!this.menu.hidden) this.toggleMenu(false);
       else if (this.picked.length) this.pick(-1);
+      else if (this.maxed) this.setMax(false);
       else this.close();
     });
     this.gl.addEventListener('pointerdown', () => { this.userMoved = true; });
-    this.gl.addEventListener('wheel', () => { this.userMoved = true; }, { passive: true });
+    this.gl.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });    this.gl.addEventListener('wheel', () => { this.userMoved = true; }, { passive: true });
     this.marksList.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-del]');
       if (b?.dataset.del) this.removeMark(b.dataset.del);
@@ -326,8 +352,9 @@ export class View3dPanel {
   private dragging(): void {
     const head = q(this.root, '[data-drag]');
     let start: { x: number; y: number; l: number; t: number } | null = null;
+    head.addEventListener('dblclick', (e) => { if (!(e.target as HTMLElement).closest('button')) this.setMax(!this.maxed); });
     head.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button')) return;
+      if (this.maxed || (e.target as HTMLElement).closest('button')) return;
       const box = this.root.getBoundingClientRect();
       start = { x: e.clientX, y: e.clientY, l: box.left, t: box.top };
       head.setPointerCapture(e.pointerId);
@@ -391,7 +418,11 @@ export class View3dPanel {
       this.flushWrite();
       this.clientOff?.();
       this.client = client;
-      this.clientOff = client ? client.on((e: DocEvent) => { if (e.type === 'tx' || e.type === 'reset') this.queueSync(); }) : null;
+      this.clientOff = client ? client.on((e: DocEvent) => {
+        if (e.type !== 'tx' && e.type !== 'reset') return;
+        if (!this.fragment && !this.object && !this.local && this.host) this.fragment = this.host.selectedFragment();
+        this.queueSync();
+      }) : null;
     }
     if (object !== this.object) this.flushWrite();
     if (object !== this.object || fragment !== this.fragment) this.say('');
@@ -945,7 +976,33 @@ export class View3dPanel {
       case 'cancel': void this.cancelJob(); break;
       case 'rectify': void this.rectify(); break;
       case 'ortho': this.setOrtho(!this.viewer?.orthographic); break;
+      case 'max': this.setMax(!this.maxed); break;
+      case 'side': this.setSide(!this.sideOn); break;
+      case 'zoom-in': this.viewer?.zoomBy(1.25); this.userMoved = true; this.viewChanged(); break;
+      case 'zoom-out': this.viewer?.zoomBy(0.8); this.userMoved = true; this.viewChanged(); break;
     }
+  }
+
+  setMax(on: boolean): void {
+    this.maxed = on;
+    setClass(this.root, 'is-max', on);
+    const b = q<HTMLButtonElement>(this.root, '[data-act="max"]');
+    setAttr(b, 'aria-pressed', on ? 'true' : 'false');
+    setTitle(b, on ? t('Back to a floating window') : t('Fill the window'));
+    setAttr(b, 'aria-label', on ? t('Back to a floating window') : t('Fill the window'));
+    if (b.dataset.icon !== (on ? 'restore' : 'max')) { b.dataset.icon = on ? 'restore' : 'max'; b.innerHTML = on ? RESTORE_ICON : icon('maximize', 14); }
+    saveLayout({ max: this.maxed, side: this.sideOn });
+  }
+
+  setSide(on: boolean): void {
+    this.sideOn = on;
+    setClass(this.root, 'is-noside', !on);
+    const b = q<HTMLButtonElement>(this.root, '[data-act="side"]');
+    setAttr(b, 'aria-pressed', on ? 'true' : 'false');
+    setTitle(b, on ? t('Hide the 3D tools') : t('Show the 3D tools'));
+    setAttr(b, 'aria-label', on ? t('Hide the 3D tools') : t('Show the 3D tools'));
+    if (b.dataset.icon !== (on ? 'hide' : 'show')) { b.dataset.icon = on ? 'hide' : 'show'; b.innerHTML = icon(on ? 'collapseRight' : 'collapseLeft', 14); }
+    saveLayout({ max: this.maxed, side: this.sideOn });
   }
 
   setOrtho(on: boolean): void {
