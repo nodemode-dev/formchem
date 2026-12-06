@@ -1,0 +1,14 @@
+.fc-home-demos { scroll-margin-top: 24px; }
+.fc-home-demos-sub { margin: 0; color: var(--text-muted); font-size: var(--fc-12); }
+.fc-home-demos .fc-card-preview { box-sizing: border-box; padding: 8px; background: #ffffff; color: #111111; }
+:root[data-oled] .fc-home-demos .fc-card-preview { background: #ffffff; }
+.fc-home-demos .fc-card-preview > svg { display: block; width: 100%; height: 100%; }
+.fc-home-demos .fc-card-preview > svg :is(line, path, polyline, rect) { vector-effect: non-scaling-stroke; stroke-width: 1.1px; }
+.fc-home-demos .fc-card-meta { display: -webkit-box; min-height: calc(2 * 1.4em); line-height: 1.4em; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.fc-home-demos .fc-card.is-slot { cursor: default; pointer-events: none; }
+.fc-home-demos .fc-card.is-slot .fc-card-preview { background: var(--surface-1); }
+.fc-home-demos .fc-card.is-slot .fc-card-name:empty::before,
+.fc-home-demos .fc-card.is-slot .fc-card-meta:empty::before { content: ''; display: block; width: 60%; height: 8px; margin-top: 5px; border-radius: 4px; background: var(--surface-1); }
+.fc-home-demos .fc-card[aria-busy="true"] { cursor: progress; }
+.fc-home-demos-note { margin: 0; color: var(--text-secondary); font-size: var(--fc-13); }
+.fc-home-demos-note[hidden] { display: none; }
