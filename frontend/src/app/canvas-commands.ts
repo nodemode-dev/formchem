@@ -4,7 +4,7 @@ import { align, distribute, flipHorizontal, flipVertical, rotate90, rotateBy, ty
 import { atomsOfSelection, commitDraft, draftFor } from '../canvas/tools/common';
 import { deleteSelection } from '../canvas/tools/edit';
 import { mode, onModes, toggleMode } from '../canvas/tools/modes';
-import { joinAtoms, joinPair } from '../canvas/tools/select';
+import { joinAtoms, joinPair, schemeSelection } from '../canvas/tools/select';
 import { selectionKey } from '../canvas/types';
 import { askRotate, ANGLE_LIMIT } from '../ui/rotate-dialog';
 import { fuseRing, RING_SPECS } from '../canvas/tools/build';
@@ -148,6 +148,18 @@ function joinSelected(view: CanvasView): string {
   return t('Joined the two structures at the selected atoms.');
 }
 
+function schemeOfSelection(view: CanvasView): ReturnType<typeof schemeSelection> {
+  const page = view.page();
+  if (!page) return null;
+  const sel = view.selection();
+  const ids = new Set<Id>([...sel.objects, ...fragmentsTouched(sel)]);
+  for (const id of ids) {
+    const s = schemeSelection(view.doc, page.id, id);
+    if (s) return s;
+  }
+  return null;
+}
+
 function integralTarget(view: CanvasView): Id | null {
   const sel = view.selection();
   if (sel.objects.size !== 1 || sel.atoms.size || sel.bonds.size) return null;
@@ -180,6 +192,11 @@ function transformCommands(view: CanvasView, open: () => boolean, selected: () =
         flashHint(text);
         return text;
       },
+    },
+    {
+      id: 'select-scheme', label: () => t('Select Reaction Scheme'), group: 'Edit', description: 'Selects every structure, arrow and condition text of the reaction scheme that holds the selection, the same as a triple-click on one of its parts.',
+      when: 'Select part of a reaction scheme first', enabled: () => selected() && !!schemeOfSelection(view),
+      run: () => { const s = schemeOfSelection(view); if (s) view.setSelection(s); },
     },
     { id: 'flip-keeps-wedges', label: () => t('Flip Keeps Wedges'), group: 'Structure', description: 'When on, Flip Horizontal and Flip Vertical keep wedge and hash bonds as drawn, so stereocentres become their mirror image; when off (the default) wedges are inverted so the configuration is kept. The choice is remembered.', checked: () => mode('flipKeepsWedges'), run: () => toggleMode('flipKeepsWedges') },
     { id: 'fixed-bond-length', label: () => t('Fixed Bond Length'), group: 'Structure', description: 'When on (the default), every new bond is drawn at the drawing style bond length; when off, dragging with a bond tool sets the length. The choice is remembered.', checked: () => mode('fixedLength'), run: () => toggleMode('fixedLength') },
