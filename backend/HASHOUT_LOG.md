@@ -1,6 +1,6 @@
 # backend HASHOUT_LOG
 
-Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.13.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, and from 0.6.0 the analysis services (stereo and enhanced stereo, wedges, abbreviations, hydrogens, queries and SMARTS, V3000 query molfiles, Markush, properties, the structure check, the isotope pattern), the analysis router and tools, and the desktop build fixes, and from 0.7.0 the one-folder macOS engine, the scored 2D layout, the formats table with its readers, writers and report items, the stream reader, picture export with its own PDF and EPS writer, the embedded source, the file write route, standardisation, the batch command line and the quick command state mirror, and from 0.8.0 the agent tools (drawing, checking, documents, conversion and edits by id), the shared write result and the render bridge, the agent call log with its undo and Stop, and the agent token, and from 0.9.0 the offline name engine (dictionary, systematic parser, round-trip-checked namer), FormChem's own NMR increment predictor, the JCAMP-DX reader and the spectra service, and the ten agent tools over them, and from 0.10.0 the 3D package (building from 2D with the stereo check, force fields, conformer searches, minimisation, relaxed scans, measurements and charges, 3D export), FormChem's own PDB and mmCIF readers with ligand extraction, 3D SD records, the stale-conformer rule inside the store, the 3D routes and the eight agent tools over them, and from 0.11.0 the structure database (one `.fcdb` SQLite file with its store, registration and keys, fields, forms, import and export jobs, the query language, the fingerprint screening cache, hit lists, saved queries and the plot), the lab notebook (entries, the content hash and signing, schemes, products, the HTML and JSON export), the view key, `./formchem db` and the eleven agent tools over them, and from 0.12.0 the shared structure library and live structures (the Library folder, items, pictures with the source inside, live drawings, adoption, `edit-live` and the agent token's one write path), the file watch, the structure description behind the spoken summary, the HELM reader and writer over FormChem's own monomer data, xtb and CREST run as programs the person installs (discovery, the runner, jobs and the write-back), the deep link in the desktop shell and the six agent tools over them, and from 0.13.0 the whole data folder in the frozen engine, the demo drawings with their catalogue, previews and routes, the document icons, the desktop check for them and the Flatpak's file types, so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem engine and its setup scripts, _v0.1.0 to _v0.14.0. It follows the family template (formdeck's engine) for 0.1.0 and 0.2.0, from 0.3.0 it records the chemistry engine, the document store and the file format, from 0.5.0 the reaction services (perception, mapping, balance, stoichiometry, reaction exchange), the template library and media, and from 0.6.0 the analysis services (stereo and enhanced stereo, wedges, abbreviations, hydrogens, queries and SMARTS, V3000 query molfiles, Markush, properties, the structure check, the isotope pattern), the analysis router and tools, and the desktop build fixes, and from 0.7.0 the one-folder macOS engine, the scored 2D layout, the formats table with its readers, writers and report items, the stream reader, picture export with its own PDF and EPS writer, the embedded source, the file write route, standardisation, the batch command line and the quick command state mirror, and from 0.8.0 the agent tools (drawing, checking, documents, conversion and edits by id), the shared write result and the render bridge, the agent call log with its undo and Stop, and the agent token, and from 0.9.0 the offline name engine (dictionary, systematic parser, round-trip-checked namer), FormChem's own NMR increment predictor, the JCAMP-DX reader and the spectra service, and the ten agent tools over them, and from 0.10.0 the 3D package (building from 2D with the stereo check, force fields, conformer searches, minimisation, relaxed scans, measurements and charges, 3D export), FormChem's own PDB and mmCIF readers with ligand extraction, 3D SD records, the stale-conformer rule inside the store, the 3D routes and the eight agent tools over them, and from 0.11.0 the structure database (one `.fcdb` SQLite file with its store, registration and keys, fields, forms, import and export jobs, the query language, the fingerprint screening cache, hit lists, saved queries and the plot), the lab notebook (entries, the content hash and signing, schemes, products, the HTML and JSON export), the view key, `./formchem db` and the eleven agent tools over them, and from 0.12.0 the shared structure library and live structures (the Library folder, items, pictures with the source inside, live drawings, adoption, `edit-live` and the agent token's one write path), the file watch, the structure description behind the spoken summary, the HELM reader and writer over FormChem's own monomer data, xtb and CREST run as programs the person installs (discovery, the runner, jobs and the write-back), the deep link in the desktop shell and the six agent tools over them, and from 0.13.0 the whole data folder in the frozen engine, the demo drawings with their catalogue, previews and routes, the document icons, the desktop check for them and the Flatpak's file types, and from 0.14.0 the parity pass (the whole-molecule template library and the glassware catalogue, CIAAW weights, adducts and isotope resolution, axial chirality, polymer formulas, the condensed label grammar and the larger abbreviation library, Space Reaction, stretching and footnotes, the density table, IR bands and EI fragments, the 3D energy terms, constraints, surfaces, rotation, crystals, variants and PDB download, file decoding, FASTA, superatom Sgroups, CDXML styling, SVG outlines and PDF/A, the undo cap, journal and agent undo, and the 27 new agent tools), so many reasons here are about what was kept, what was dropped, and why. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -73,6 +73,14 @@ backend/app/services/demos.py  the demo catalogue, fresh copies and the engine's
 backend/app/routers/demos.py   /api/demos, the thumbnail route and open (0.13.0)
 backend/app/data/demos/      demos.json and the five demo drawings (0.13.0); all of data/ ships at app/data in the frozen engine
 src-tauri/flatpak/           the manifest installs the MIME package and document icons from the deb (0.13.0)
+backend/app/data/templates/  ten category files of whole compounds with InChIKeys; glassware/glassware.json apart (0.14.0)
+backend/app/data/            also atomic_weights.json (CIAAW 2024) and densities.json (65 neat liquids) (0.14.0)
+backend/app/services/chem/   also condensed (the label grammar), abbrev_data (115 more library entries) (0.14.0)
+backend/app/services/spectra/  also ir_bands.py and ms_fragments.py, routed from routers/reactions.py (0.14.0)
+backend/app/services/three_d/  also terms, rectify, rotate, surface, crystal, variants, fetch and agent (0.14.0)
+backend/app/services/        also agent_abbrev, agent_pages, agent_standardise, agent_balance, agent_isotopes,
+                             agent_helm_out (0.14.0)
+backend/app/routers/undo_history.py  /api/documents/{id}/undo-history and /undo-agent (0.14.0)
 setup/desktop_check          also fails early on a missing document icon, MIME package or desktop entry (0.13.0)
 docs/MANUAL.md, docs/PARITY.md  the person's manual; every clean-room requirement scored (0.13.0)
 docs/AGENTS.md               every agent tool with arguments and results, consent, Stop, the token and the call log (0.8.0)
@@ -380,6 +388,49 @@ build_app, build_app.bat     desktop bundle build, teed to build_app.log
 285. The desktop check names the files the bundles need · setup/desktop_check, desktop_check.bat
 286. Document icons come from the same masters · assets/icon_src/build.py document_icon, icns
 287. The Flatpak exports the file types under the app id · src-tauri/flatpak/
+288. The template library holds whole molecules, each with its InChIKey · data/templates/*.json, services/templates.py
+289. Projections and bridged rings keep their drawn coordinates · data/templates/ (Haworth, Fischer, CXSMILES coordinates)
+290. Glassware is its own catalogue · services/templates.py glassware_catalogue; routers/templates.py
+291. CIAAW 2024 weights with the year in the method · data/atomic_weights.json, services/chem/mass.py
+292. A fused aromatic ring counts when its atoms are aromatic · services/chem/perceive.py aromatic_rings
+293. Query structures get no plain SMILES · services/chem/ids.py query_refusal; io.export; routers/chem.py
+294. The hypervalent issue carries its fix · services/chem/check.py hypervalent_fix
+295. Seven adducts, 0.01 percent pruning and a resolution · services/chem/isotopes.py; routers/analysis.py _resolution
+296. Ghose ranges with Crippen standing in for ALOGP · services/chem/props.py GHOSE
+297. Axial chirality from the drawn wedge · services/chem/perceive.py axes, _axial, _branch_key
+298. Enhanced InChI, aromaticity models and fragments are engine routes · ids.inchi_enhanced, perceive.in_model, mass.fragments
+299. Polymer formulas from brackets reach derived data · services/chem/ids.py bracket_formulas; derive.py polymer_brackets
+300. The condensed label grammar · services/chem/condensed.py parse, empirical
+301. The library, then the grammar; user entries written atomically · services/chem/abbrev.py, abbrev_data.py
+302. Label bonds go to their attachment points in order · services/chem/convert.py to_mol
+303. Abbreviation routes and tools · routers/analysis.py; services/agent_abbrev.py
+304. One spacing algorithm for the window and agents · services/chem/scheme.py space_reaction, stretch_ops
+305. Footnotes and wrapping · services/chem/scheme.py footnote_ops, space_reaction wrap
+306. Conditions start at the arrow tail; no plus at a row start · services/chem/scheme.py layout_steps
+307. The density table is typed handbook values matched by InChIKey · data/densities.json; services/chem/stoich.py
+308. IR bands and EI fragments are rule tables · services/spectra/ir_bands.py, ms_fragments.py
+309. Energy terms by switching one term on at a time · services/three_d/terms.py breakdown
+310. The dihedral sign follows IUPAC · services/three_d/measure.py dihedral
+311. Minimise only, fixed and constrained · services/three_d/minimise.py
+312. Hydrogens rebuilt around fixed heavy atoms · services/three_d/rectify.py
+313. Conformers in chunks so they can be cancelled · services/three_d/conformers.py JOBS
+314. Surfaces by dots and grids · services/three_d/surface.py
+315. Bond rotation moves the smaller side · services/three_d/rotate.py
+316. Crystal packing per connected piece · services/three_d/crystal.py
+317. Altlocs, assemblies and a download that asks first · services/three_d/variants.py, fetch.py
+318. The 3D agent tools and the element route · services/three_d/agent.py; routers/three_d.py
+319. Four engine functions become typed tools · services/agent_standardise.py, agent_balance.py, agent_isotopes.py, agent_helm_out.py
+320. One decoder for every text file · services/chem/io.py _decode
+321. FASTA becomes HELM, then atoms · services/chem/io.py _read_fasta
+322. Abbreviations as superatom Sgroups · services/chem/io.py _superatom_groups, _contract_superatoms
+323. SVG outlines and PDF/A-2b · services/pictures/svgout.py, pdf.py write_pdfa; routers/pictures.py
+324. CDXML styling is added after Indigo · services/chem/cdxio.py _restyle
+325. The undo history has a size cap too · services/store.py HISTORY_BYTES, _trim_history
+326. Agent steps and undoing back to one · services/store.py apply_now, agent_steps, undo_agent_since; routers/undo_history.py
+327. The undo journal lives in the saved copy only · services/store.py _journal, _take_journal
+328. Page and object tools for agents · services/agent_pages.py
+329. Phase 14 joins AGENT_MODULES · routers/mcp.py; setup/agents.py tools_data
+330. Notes that are information, and plain job sentences · services/chem/report.py SEVERITY; services/xtb/jobs.py
 
 ## 1. Ports and the data folder are FormChem's own · _v0.1.0 (app/core/config.py)
 
@@ -1529,6 +1580,178 @@ The bundles now reference the document icons (`src-tauri/icons/documents/`), the
 
 The manifest installs the MIME package and the mimetypes icons from the deb. Flatpak exports only files whose names start with the app id, which is why the package is `ai.nodemode.formchem.xml` and the icons `ai.nodemode.formchem.document` and `ai.nodemode.formchem.database`: deb, rpm and Flatpak share one name. The metainfo lists the twelve MIME types under `provides/mediatype` so software centres offer FormChem for those files, and gains a 0.13.0 release line (keep its date equal to the CHANGELOG's). flatpak-builder is not installed here; the YAML parses and xmllint accepts the metainfo.
 
+## 288. The template library holds whole molecules, each with its InChIKey · _v0.14.0 (data/templates/starters.json, heterocycles.json, polycyclic-aromatics.json, amino-acids.json, sugars.json, nucleosides.json, drugs.json, natural-products.json, reagents-catalysts.json, solvents.json; services/templates.py _read_file, _summary, INCHIKEY)
+
+The owner's rule: templates are only starter molecule structures and whole real molecules, not single parts. The 0.5.0 library mixed compounds with fragments (25 protecting groups with `*` stubs, generic steroid skeletons, a phosphodiester linkage, generic Haworth rings, a dipeptide backbone); they are gone, and the abbreviation library already holds Boc, Fmoc, TBS and the rest. 260 named compounds remain in ten category files; 260 is above the brief's "about 200" because nothing real was cut to hit a number. Ids were kept where the compound stayed (`benzene`, `pyridine`, `l-alanine`), so `insert-template {id: benzene}` still works; removed and renamed ids are listed in the templates14 notes. Each entry has an optional `inchikey`, validated by the `INCHIKEY` pattern and passed through the listing; it is the key of the drawing as the engine builds it, compared with PubChem's record by name. Cyclooctatetraene and AIBN differ from PubChem only in stereo layers PubChem leaves open. A check script built all 260 through the service (sanitise, no dummy atoms, formula, key, no overlapping atoms): 0 problems. Salts are separate ions; n-BuLi and DIBAL-H stay covalent as chemists draw them.
+
+## 289. Projections and bridged rings keep their drawn coordinates · _v0.14.0 (data/templates/sugars.json, natural-products.json, drugs.json)
+
+The engine reads no stereo from Haworth or Fischer projections, so the six Haworth sugars and the Fischer drawing carry their stereo by convention: their computed key has no stereo layer, the stored `inchikey` is the compound's full key, and the check verified each substituent's up or down (or left or right) place instead. The skeletal entries of the same sugars carry full stereo. Morphine, codeine, camphor and cocaine are stored as CXSMILES with `|(x,y,;...)|` coordinates, because CoordGen and RDKit placed bridged atoms 0.17 to 0.38 bond lengths apart; morphine and codeine start from PubChem's 2D depiction (public domain) with two atoms moved by hand. `io.read_text` already honours those coordinates.
+
+## 290. Glassware is its own catalogue · _v0.14.0 (data/templates/glassware/glassware.json; services/templates.py glassware_catalogue, glassware_listing, glassware_item, _catalogues, _load; routers/templates.py GET /api/glassware, /api/glassware/{id})
+
+Glassware drawings are not molecules, so they left the template library for their own gallery. `templates._files` globs `*.json` without recursion, so the `glassware/` subfolder is never read as a category; PyInstaller's `--add-data` of the templates folder copies subfolders. One cached `Catalogue` per kind. An unknown id answers 404.
+
+## 291. CIAAW 2024 weights with the year in the method · _v0.14.0 (data/atomic_weights.json; services/chem/mass.py weight_table, standard_weight, _weights_path)
+
+The spec asks for CIAAW conventional values and the table year. The file holds the Standard Atomic Weights 2024 (the 2021 report with Gd, Lu and Zr revised in 2024), with the conventional value for the 14 interval elements; elements without a standard weight fall back to RDKit, and a missing file falls back to RDKit with the method saying so. Glucose O reads 53.28 against the spec's 53.29: with the spec's own section 9 weights it is 53.2838, inside the criterion's 0.01; 53.29 comes from four-figure weights. `_weights_path` reads `app/data/atomic_weights.json` in a frozen engine (entry 279's layout), not the bundle root.
+
+## 292. A fused aromatic ring counts when its atoms are aromatic · _v0.14.0 (services/chem/perceive.py aromatic_rings; services/chem/props.py)
+
+RDKit marks azulene's atoms aromatic but leaves its fusion bond single, so a bond-based count gave 0 rings. A ring now counts when every atom is aromatic and each non-aromatic bond is shared by two such rings; biphenylene's four-membered ring stays out. The property count uses the same function.
+
+## 293. Query structures get no plain SMILES · _v0.14.0 (services/chem/ids.py query_refusal, identifiers; services/chem/io.py export; routers/chem.py convert_fragment)
+
+A fragment with query atoms or bonds gets empty `smiles` and `cxsmiles` in derived data with a `query_smiles_refused` warning naming them; plain SMILES would silently describe a different molecule. `io.export` raises the same text and the convert route answers 422. The file writer already refused.
+
+## 294. The hypervalent issue carries its fix · _v0.14.0 (services/chem/check.py hypervalent_fix)
+
+The `hypervalent` issue carries a transaction: nitrogen +1, terminal oxygen -1, the N=O order 1. Check Structure already commits an issue's `fix`, so no window change was needed; CH3-N(=O)=O checks clean after it.
+
+## 295. Seven adducts, 0.01 percent pruning and a resolution · _v0.14.0 (services/chem/isotopes.py ADDUCTS, pattern, from_counts, resolution_of, parse_formula, SPACED_CHARGE; routers/analysis.py _resolution)
+
+Adduct masses use RDKit monoisotopic masses with the electron mass. Peaks below 0.01 percent of the base peak are pruned; merging is "unit" (within 0.5 Da of the cluster centroid, the default) or a resolving power from 100 to 10,000,000 (peaks closer than m/R merged). The old `merge` parameter is gone; only the router used `threshold`. A charge written after a space ("SO4 2-") is read before the joined-tail rule, which still reads "SO42-" as -42.
+
+## 296. Ghose ranges with Crippen standing in for ALOGP · _v0.14.0 (services/chem/props.py GHOSE, _range_rule)
+
+Ghose 1999 ranges, with Crippen cLogP and MR in place of ALOGP and AMR, as the method says. `total_atoms` counts hydrogens. MCP `get_properties` returns the block whole.
+
+## 297. Axial chirality from the drawn wedge · _v0.14.0 (services/chem/perceive.py axes, _axial, _branch_key; services/chem/stereo.py report)
+
+Atropisomers: a wedge on a ring bond at an axis atom of a single non-ring bond between two rings with at least two substituted ortho positions. Allenes: a wedge from a terminal atom of an even cumulene. Depth and the narrow end come from the fragment's own bond, because RDKit clears the wedge direction at atoms that are not stereocentres (reading it from RDKit gave 13 wrong M and P labels on the validation suite). The top substituent at each end is found sphere by sphere by atomic number, duplicating multiple bonds and ring closures, isotope mass second; the sign of the dihedral gives P or M. The label sits on the axis bond or on the first cumulated bond, which the renderer already draws. Such wedges no longer raise `misplaced_wedge`; an `axial_stereo` information note says SMILES, InChI and V2000 drop the axis. Checked 20 of 20 biaryls against RDKit's atropisomer labels and 24 of 24 allene projections against their 3D dihedral.
+
+## 298. Enhanced InChI, aromaticity models and fragments are engine routes · _v0.14.0 (services/chem/ids.py inchi_enhanced; perceive.py in_model, AROMATICITY_MODELS; mass.py fragments; routers/analysis.py POST /api/analysis/inchi-enhanced, /aromaticity, /fragments)
+
+These have no window control, by decision (PARITY B-5.5.3, B-6.2, C-REF-06). The enhanced InChI uses InChI 1.07.3's options: one OR group over every centre gives -SRel, one AND group -SRac, labelled non-standard; partial or mixed groups are refused. `in_model` gives default, simple or MDL aromaticity, pinning heteroatom hydrogen counts after kekulisation so [nH] survives. `fragments` cuts each acyclic single bond homolytically and reports both pieces, capped at 200 cuts.
+
+## 299. Polymer formulas from brackets reach derived data · _v0.14.0 (services/chem/ids.py bracket_formulas; services/chem/derive.py derive_document, polymer_brackets)
+
+SRU and copolymer brackets give `(unit)n` with end groups outside and the unit mass "per repeat unit"; multiple groups count N times. `derive_document` passes the fragment's brackets and stores the result as derived `polymer` (`formula`, `end_groups`, `brackets`, `method`), which the Analysis panel and status bar show. FORMAT.md documents the field. V3000 SRU Sgroups are not written (PARITY B-AC4.4).
+
+## 300. The condensed label grammar · _v0.14.0 (services/chem/condensed.py parse, empirical, _fill)
+
+A small left-to-right grammar: element counts, parentheses with multipliers, `=` and `#`, a trailing charge, library abbreviations as longest-match tokens, and CnH2n+1, C6H5, C6H11 and CnF2n+1 as units. Atoms written without H carry none, then `_fill` raises bond orders between neighbours that both have open valence (CHO, NCO, C(O)NHMe). A chalcogen with a count after an atom (CO2Me, SO3H, PO3H2) takes as many doubly bonded O as the atom's top valence allows. A label that fails forward is read again in reverse (HOCH2, H3CO, EtO2C); forward is tried first when the label starts with a plain heavy atom. With two bonds the last chain atom is the second attachment (CH2CH2, OCH2O). `empirical` recognises a molecular formula (C6H12O6), which stays text. Checked on 51 labels.
+
+## 301. The library, then the grammar; user entries written atomically · _v0.14.0 (services/chem/abbrev.py resolve, kind, library, save_user, remove_user, CAPS; services/chem/abbrev_data.py EXTRA)
+
+`resolve` tries the library first and the grammar second, only for labels that are not element symbols; results are cached per label, bond count and user-file time. The 115 new entries live in a Python module so PyInstaller collects them. Residues are L, written with `[*:1]` on N and `[*:2]` on the carbonyl carbon, and their CIP labels were checked (Ala S, Cys R, Thr 2S,3R, Ile 2S,3S, Pro S, Hyp 2S,4R). `Fm` is also fermium and stays the element unless a user entry prefers it. `save_user` and `remove_user` rewrite `abbreviations.json` with `os.replace`; a file whose rows all fail to read is never overwritten.
+
+## 302. Label bonds go to their attachment points in order · _v0.14.0 (services/chem/convert.py to_mol)
+
+A label atom's bonds go to its attachment points in z, then id order (the FORMAT expansion rule); extra bonds join the last point with the `abbreviation_bonds` warning, and unused points are capped from `abbrev.CAPS` (a free residue C end becomes OH, a free N end H). A label that looks like a molecular formula on any atom becomes an `unknown_label` pseudo-atom with its own message, kept out of the formula and masses. Other unresolved labels on element atoms keep the 0.6.0 behaviour (the element), so imported aliases do not change chemistry. Expanding a two-point label on the canvas (`superatom.template_record`) still takes the first point only.
+
+## 303. Abbreviation routes and tools · _v0.14.0 (routers/analysis.py GET /api/analysis/abbreviations/preview, POST /api/analysis/abbreviations, DELETE /api/analysis/abbreviations/{label}; services/agent_abbrev.py)
+
+The two writes need the window key; the preview is keyless like the other analysis reads. A star-less SMILES, a duplicate label and an element collision are refused. The agent tools are `abbreviation_list`, `abbreviation_define` and `abbreviation_remove`; removing a built-in is refused.
+
+## 304. One spacing algorithm for the window and agents · _v0.14.0 (services/chem/scheme.py space_reaction, stretch_ops, _Spacer, shift, head_ext; routers/reactions.py _space)
+
+The window sends its drawn boxes (`renderer.objectBox`) so gaps use real label extents; agents without a window get `geometry.object_box` estimates. The centre line is the first arrow's middle, the row starts at the first species' left edge, arrows become horizontal and keep their length unless stretching grows them, and plus signs found between neighbours are reused. Stretching keeps the tail, grows the head to the widest follower plus 2 x 7.2 pt and moves everything past the head in the arrow's row band, so the gaps stay; chained arrows use cumulative shifts rather than applying ops in between. Stretching runs at Perceive Reactions (route default `stretch: true`), Space Reaction and Fit Arrows to Conditions, not on every keystroke: roles are only recomputed by Perceive. The MCP `perceive_reactions` tool does not stretch.
+
+## 305. Footnotes and wrapping · _v0.14.0 (services/chem/scheme.py footnote_ops, space_reaction wrap, wrap_mode, _claim)
+
+Footnotes letter each step (a), (b) in a text the width of its arrow and move the step's condition texts, runs kept, into one footnote at least 2 bond lengths below the shaft, so a later Perceive does not take it for a condition; an existing (a) label is reused. Wrapping starts a new row one pitch lower (tallest species, twice the tallest condition and 2 bond lengths) before an arrow that would pass the row width; `dogleg` adds a line from under the last species into the arrow tail, `repeat` copies the last fragment with fresh ids as the step's reactant. Wrapped steps get `explicit: true` because geometry no longer implies their roles.
+
+## 306. Conditions start at the arrow tail; no plus at a row start · _v0.14.0 (services/chem/scheme.py layout_steps)
+
+The 0.13.0 finding: inserted conditions had `x` at the arrow middle while FORMAT.md reads `x` as the left edge. They now have `x` at the tail and `w` the arrow length with `align: c`. `geometry.text_box` still reads `x` as the centre for centred text without `w`; texts with `w` are unaffected. A plus goes only between species placed in the same row.
+
+## 307. The density table is typed handbook values matched by InChIKey · _v0.14.0 (data/densities.json; services/chem/stoich.py density_lookup, compute; routers/reactions.py GET /api/chem/densities)
+
+65 neat liquids, density in g/mL at 20 to 25 °C to three significant figures, typed by the FormChem authors from handbook values (physical facts; no table was copied), matched by an InChIKey worked out with RDKit at load. `stoich.compute` uses it when no density or concentration is entered and says so in `density_source`. The window's own grid maths reads only typed densities, so the panel writes the table value into the row when the person enters an amount (one transaction with the edit).
+
+## 308. IR bands and EI fragments are rule tables · _v0.14.0 (services/spectra/ir_bands.py predict; services/spectra/ms_fragments.py predict; routers/reactions.py GET /api/chem/ir-bands, /api/chem/ms-fragments)
+
+About 25 SMARTS groups with textbook ranges; a more specific group suppresses a general one (ester under anhydride, C-Cl under acid chloride); bands come high to low with their atoms. EI rules: alpha cleavage at a heteroatom, C-X, benzylic, allylic, McLafferty and the losses of H2O, CO, CO2, NH3, HCl and CH3; one ion per formula at the monoisotopic mass minus an electron, labelled indicative. Both are FormChem's own tables (NOTICE.md). The routes sit in the reactions router to avoid a main.py change in the same wave.
+
+## 309. Energy terms by switching one term on at a time · _v0.14.0 (services/three_d/terms.py breakdown; routers/three_d.py GET /3d/energy)
+
+MMFF94 terms come from building the force field seven times with one term on (RDKit `SetMMFF*Term`), so the parts add up to the total, as the acceptance criterion needs (-26.406 against -26.4059 for acetic acid). UFF has no per-term switch in RDKit, so it gives the total with a note.
+
+## 310. The dihedral sign follows IUPAC · _v0.14.0 (services/three_d/measure.py dihedral)
+
+The engine's sign was the opposite of IUPAC, RDKit and the window's `chem/geom3d.ts` (+60 read -60). It now uses Blondel's formula; checked on five constructed angles.
+
+## 311. Minimise only, fixed and constrained · _v0.14.0 (services/three_d/minimise.py)
+
+`only` freezes every atom whose owner is not listed, each atom's hydrogens moving with it. `fixed` and `constraints` use RDKit fixed points and restraints of 1e4 kcal/mol; a dihedral constraint first sets the angle with `SetDihedralDeg`. The stored energy is the unrestrained energy and `restraint` reports the difference. The file was rewritten whole in this pass (24 lines), the only such edit.
+
+## 312. Hydrogens rebuilt around fixed heavy atoms · _v0.14.0 (services/three_d/rectify.py rectify; routers/three_d.py POST /3d/rectify)
+
+Hydrogens are rebuilt from the stored heavy-atom positions (`molecule.prepare(heavy_coords=...)`) and relaxed with every heavy atom fixed, so the heavy-atom RMSD is exactly 0.
+
+## 313. Conformers in chunks so they can be cancelled · _v0.14.0 (services/three_d/conformers.py search, JOBS; routers/three_d.py POST /api/3d/cancel)
+
+Embedding and minimisation run in chunks of 25 (seed plus chunk index), so the search stops between chunks and keeps what it found, and the same seed still gives the same set. `threads` defaults to every core; `JOBS` holds the cancel events by the client's job id.
+
+## 314. Surfaces by dots and grids · _v0.14.0 (services/three_d/surface.py; routers/three_d.py /3d/surface, /api/3d/solvents)
+
+Areas use Shrake-Rupley dots (100, 400 or 1600 per atom); volumes count grid points (0.5, 0.3 or 0.2 Å). The SES interior is the SAS region minus probe balls around the accessible dots; its area comes from grid faces x 2/3 and runs about 5 percent low on a sphere, so it is labelled an estimate. Water's probe is 1.4 Å by convention; other solvents scale from water by the cube root of the molar volume ratio. Radii are RDKit's van der Waals radii and may differ slightly from the surface 3Dmol draws.
+
+## 315. Bond rotation moves the smaller side · _v0.14.0 (services/three_d/rotate.py; routers/three_d.py /3d/rotate)
+
+The smaller side moves by default. A ring bond is refused with "Cannot rotate a ring bond." and the revision is unchanged.
+
+## 316. Crystal packing per connected piece · _v0.14.0 (services/three_d/crystal.py _join; routers/three_d.py /3d/crystal)
+
+Symmetry operations apply to each connected piece of the asymmetric unit, each placed with its centroid in the cell; pieces that bond across a cell translation are joined, which completes molecules on special positions. Disorder parts become residue names DS1, DS2 and so on, and partial occupancy without a part becomes PRT; the viewer draws these translucent.
+
+## 317. Altlocs, assemblies and a download that asks first · _v0.14.0 (services/three_d/variants.py; services/three_d/fetch.py; routers/three_d.py /3d/variant, /3d/fetch)
+
+An altloc is chosen per atom (the asked one, else the first). Assemblies are read from PDB REMARK 350 BIOMT only, each copy after the first with new chain letters; mmCIF assemblies and binary mmCIF are not read. The download sends the identifier to RCSB, so the route answers 428 without `consent: true` and the window asks each time.
+
+## 318. The 3D agent tools and the element route · _v0.14.0 (services/three_d/agent.py; routers/three_d.py GET /api/elements)
+
+`compute_surface`, `energy_terms_3d`, `rotate_bond_3d`, `repair_hydrogens_3d`, `render_3d` (through the window tool `render3d`) and `fetch_pdb`. `/api/elements` serves isotopes, radii and weights from RDKit for the periodic table window; `render_3d` without a window says so.
+
+## 319. Four engine functions become typed tools · _v0.14.0 (services/agent_standardise.py, agent_balance.py, agent_isotopes.py, agent_helm_out.py)
+
+One module per tool in the agent_db shape. `standardise` and `balance_reaction` write only when `apply` is true (never for SMILES input), so `mutating()` gates on `apply`; `isotope_pattern` and `export_helm` read only.
+
+## 320. One decoder for every text file · _v0.14.0 (services/chem/io.py _decode, read_file, read_bytes)
+
+A BOM (UTF-32, UTF-16), then BOM-less UTF-16 by the share of zero bytes on odd or even positions, then strict UTF-8, strict Windows-1252, else Latin-1, never replacement marks. `records.py` and `stream.py` (SD streaming, batch, database import) still open with `utf-8-sig` and `errors="replace"`.
+
+## 321. FASTA becomes HELM, then atoms · _v0.14.0 (services/chem/io.py _read_fasta)
+
+There is no sequence object (PARITY A-2.3.10), so FASTA becomes HELM (PEPTIDE1, RNA R(A)P, DNA [dR](A)P) and is drawn as atoms through `services/helm`. Limits: 300 residues and 20 records; B, J, O, U, X and Z are refused by name.
+
+## 322. Abbreviations as superatom Sgroups · _v0.14.0 (services/chem/io.py _superatom_groups, _contract_superatoms)
+
+Abbreviations are written as SUP Sgroups (SAL, SBL, SMT, SAP with attachment id "1 " padded to two characters, because RDKit's reader rejects the one-character id its writer makes). A SUP group is read back as a label only when its atoms canonicalise to the library entry of its label, so the chemistry cannot change.
+
+## 323. SVG outlines and PDF/A-2b · _v0.14.0 (services/pictures/svgout.py outline_text; services/pictures/pdf.py write_pdfa; routers/pictures.py WRITERS, _convert)
+
+Outlines work on the SVG text itself, replacing each text element with glyph paths from the bundled fonts, so everything else stays byte for byte the text SVG. PDF/A-2b leaves the editable drawing out (PDF/A-2 allows only PDF/A attachments) and says so; the invisible text layer uses base-14 fonts in render mode 3, which PDF/A-2 exempts from embedding, with widths from the metric-compatible bundled fonts. Checked with qpdf and pdfinfo, not veraPDF.
+
+## 324. CDXML styling is added after Indigo · _v0.14.0 (services/chem/cdxio.py _restyle, read_text_runs, read_colours, write_colours)
+
+Indigo's CDXML is post-processed: the fonts and colours text runs use are added to the tables, caption and label fonts point at fonts that exist, free text runs get font, size, face bits and colour index, and atom and bond colours are written and read by matching nodes to atoms by element sequence. Face 96 sets the text's formula flag on read. Binary CDX still goes through Indigo alone.
+
+## 325. The undo history has a size cap too · _v0.14.0 (services/store.py HISTORY_BYTES, _trim_history)
+
+200 MB beside 500 steps. An entry's size is the compact JSON of its ops and inverse, cached per entry id and op count; both limits trim from the oldest, and the newest step is never dropped.
+
+## 326. Agent steps and undoing back to one · _v0.14.0 (services/store.py apply_now, agent_steps, undo_agent_since; routers/undo_history.py; app/main.py)
+
+An agent transaction's undo entry keeps the agent's name. Going back to before a chosen agent step undoes everything after it, the person's steps in between included (counted and reported), one ordinary undo at a time so Redo brings it all back. Undo and Redo transactions carry `step`, the id of the entry they travel; readers ignore unknown keys. `undo_history` is mounted before the documents router.
+
+## 327. The undo journal lives in the saved copy only · _v0.14.0 (services/store.py _journal, _take_journal)
+
+With `meta.save_history` on, a save writes the newest steps up to 20 MB as `meta.undo_journal` in the saved file, never in the live document. Open checks that undoing all of them applies cleanly to a copy, and otherwise drops the journal with a log warning. Both meta keys are in FORMAT.md.
+
+## 328. Page and object tools for agents · _v0.14.0 (services/agent_pages.py)
+
+`list_pages`, `add_page`, `delete_page` (the last page is refused), `set_page`, `fit_page_to_drawing`, `list_objects` with bounding boxes and `undo_agent_changes`, mutating as each tool's `mutating()` says.
+
+## 329. Phase 14 joins AGENT_MODULES · _v0.14.0 (routers/mcp.py AGENT_MODULES, t_fuse_ring, t_attach_template, _window_verb, t_space_reaction, t_fit_arrows_to_conditions, t_conditions_as_footnotes, t_predict_ir_bands, t_predict_ms_fragments, _predicted; setup/agents.py tools_data)
+
+`tools/list` gives 104. `fuse_ring` and `attach_template` call the window commands through `commands.execute`; the scheme tools reuse the reaction routes' functions and apply as one agent-attributed undo step; the IR and MS tools read SMILES or a drawn fragment. `setup/agents.py` resolves module names through mcp.py's imports (`three_d.agent` is imported as `agent_three_d`), so `./formchem agents sync` writes all 104 into the reference and manifest.
+
+## 330. Notes that are information, and plain job sentences · _v0.14.0 (services/chem/report.py SEVERITY; services/xtb/jobs.py)
+
+`abbreviations_kept`, `abbreviations_contracted` and `fasta_as_atoms` are information, not warnings. A job that never started says "{title} did not start; the messages it left are below.", and the CREST cut line drops "(keep)".
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).
@@ -1556,3 +1779,7 @@ No real xtb or CREST: discovery, the runner, cancel, the time limit, the parsers
 ## Not verified at 0.13.0
 
 Only the Linux deb, rpm and AppImage were built and run (3 min 12 s on an already warm cargo target; the coordinator's clean run of formcompiler's contract took about 7). No macOS or Windows build was made, so the `.icns` and `.ico` document icons, the Info.plist merge, the NSIS hook through formcompiler's merged `tauri.windows.conf.json`, `formchem.bat desktop build` and `freeze_backend.bat` with the new `app\data` entry were read, not run. The Flatpak was not built (no flatpak-builder). The frozen engine with `app/data` was checked for names and HELM; the demos under `app/data/demos` were checked against a source engine (curl on a scratch port, five demos, 404 and 403), not against a frozen one. The demo previews were rasterised with rsvg-convert and looked at; their label widths are approximate. The engine's own findings for phase 14 stand: `scheme.layout` and `layout_steps` put a condition's `x` at the arrow middle while FORMAT.md reads `x` as the left edge, and `layout_steps` can leave a stray plus sign before a reactant already placed in an earlier row.
+
+## Not verified at 0.14.0
+
+No desktop build was made for 0.14.0, so the frozen engine reading `atomic_weights.json` (entry 291), `templates/glassware/` (entry 290) and `abbrev_data.py` was reasoned about, not run; `build_app.bat` was not read against the new data. The MCP tools ran in process (TestClient and direct calls), not through a real client: `fuse_ring`, `attach_template`, `render_3d` and `fetch_pdb` were defined but never called by a live agent, and the consent prompt for the new writing tools was not clicked. PDF/A-2b was checked with qpdf and pdfinfo, not veraPDF. CDXML styling and superatom Sgroups were checked on hand-written files, never on a file from the reference suite (the clean-room rule). The CIP validation suite ran once (1136 of 1240 labels agree, 102 missing, 2 wrong). The density table, IR ranges and EI rules were typed from general knowledge and textbook ranges and are not compared against a cited data set. PDB download ran through this machine's proxy for 1STP and 1CRN only; BinaryCIF and mmCIF assemblies are not read. `geometry.text_box` still reads `x` as the centre for centred text without `w` (entry 306). `records.py` and `stream.py` still decode with replacement marks (entry 320). Expanding a two-point abbreviation on the canvas still takes the first point (entry 302). Engine timings in the notes were taken on a 2-CPU machine shared with other agents.
