@@ -250,7 +250,8 @@ export function refreshAnalysis(): void {
     setStatusFormula(hillFormula(counts), true);
     return;
   }
-  const formula = found.length === 1 && found[0].formula ? found[0].formula : hillFormula(counts);
+  const polymer = found.length === 1 ? (found[0] as DerivedFragment & { polymer?: { formula?: string } }).polymer?.formula : undefined;
+  const formula = polymer || (found.length === 1 && found[0].formula ? found[0].formula : hillFormula(counts));
   const ea = combinedEa(found);
   setAnalysis(combinedAnalysis(found, formula, counts.charge, ea));
   if (open) eaFound?.update(ea, formula);

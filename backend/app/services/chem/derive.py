@@ -85,6 +85,14 @@ def derive_fragment(frag: dict, expansions: dict | None = None, rev: int = 0) ->
     return out
 
 
+def polymer_brackets(doc: dict, frags: dict[str, dict]) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for o in (doc.get("objects") or {}).values():
+        if isinstance(o, dict) and o.get("kind") == "bracket" and o.get("fragment") in frags and o.get("semantic") in ids.POLYMER_KINDS:
+            out.setdefault(o["fragment"], []).append(o)
+    return out
+
+
 def fragments_of(doc: dict) -> dict[str, dict]:
     return {k: o for k, o in (doc.get("objects") or {}).items() if isinstance(o, dict) and o.get("kind") == "fragment"}
 
@@ -115,6 +123,13 @@ def derive_document(doc: dict, rev: int = 0, only: list[str] | None = None) -> d
         "engine": ENGINE,
         "fragments": {fid: derive_fragment(f, expansions, rev) for fid, f in chosen.items()},
     }
+    for fid, brackets in polymer_brackets(doc, chosen).items():
+        try:
+            found = ids.bracket_formulas(perceive.prepare(chosen[fid], expansions), brackets)
+        except Exception:
+            continue
+        if found:
+            out["fragments"][fid]["polymer"] = found
     if only is None:
         out["reactions"] = reaction_checks(doc)
     return out
