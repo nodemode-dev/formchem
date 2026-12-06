@@ -1,17 +1,17 @@
 ---
 name: formchem-skillset
-description: "Guides development of the FormChem codebase, the FormAI family's chemical structure drawing suite. Use whenever a task changes, fixes or explains FormChem code: the document format (FORMAT.md, model.ts, model.py, ops), the RDKit service (identifiers, the 2D layout, CIP, stereo groups, abbreviations, queries, properties), reactions, file formats, the clipboard, the command line, the SVG canvas, annotations, names, NMR prediction, JCAMP-DX spectra, 3D (conformers, force fields, PDB, xtb and CREST), the structure database and notebook (.fcdb, search, import, signing hashes), live structures and the shared library (LIVE_STRUCTURES.md, formai:// links, edit-live), keyboard access and palettes, HELM, the shell, menus, extensions, the MCP server and agent tools, the Tauri shell, or a release and its CHANGELOG. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, FORMAT.md or port 8220. Not for using FormChem (formchem-harness), other Form apps such as FormDeck, or standalone RDKit scripts."
+description: "Guides development of the FormChem codebase, the FormAI structure drawing suite. Use whenever a task changes, fixes or explains FormChem code: the document format (FORMAT.md, model.ts, model.py, ops), the RDKit service (identifiers, the 2D layout, CIP, stereo groups, abbreviations, queries, properties), reactions, file formats, the clipboard, the command line, the SVG canvas, annotations, names, NMR prediction, JCAMP-DX spectra, 3D (conformers, force fields, PDB, xtb and CREST), the structure database and notebook (.fcdb, search, import, signing hashes), live structures and the shared library (LIVE_STRUCTURES.md, formai:// links, edit-live), keyboard access and palettes, HELM, the shell, menus, extensions, the MCP server and agent tools, the Tauri shell, file types, demos, or a release and its CHANGELOG. Trigger on FormChem or formchem with backend/app, frontend/src, src-tauri, FORMAT.md or port 8220. Not for using FormChem (formchem-harness), other Form apps such as FormDeck, or standalone RDKit scripts."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.12.0"
+  version: "0.13.0"
 ---
 
 # FormChem skillset
 
 Route every change to FormChem's code through this file. It maps the subsystems that exist today, states the laws that hold everywhere and names the specialist to load. FormChem is a Python 3.12 FastAPI engine (`backend/`, port 8220), a vanilla TypeScript and Vite window (`frontend/`, port 5220, no framework) that talks to the engine over REST and one WebSocket, and a Tauri 2 shell (`src-tauri/`) that runs the frozen engine from a folder inside the app on macOS and as a sidecar elsewhere.
 
-**Where FormChem is (0.12.0).** Through 0.11.0: the shell, format, store and RDKit service, canvas, reactions, analysis, formats, agent tools, names, NMR, spectra, 3D, databases and the notebook (`CHANGELOG.md`). 0.12.0 adds live structures and the shared library (`docs/LIVE_STRUCTURES.md`), accessibility, HELM, xtb and CREST by path and six MCP tools (77). Desktop builds and the manual (0.13.0) come later (`DEV_PLAN.md`); do not write them ahead.
+**Where FormChem is (0.13.0).** Through 0.11.0: the shell, format, store and RDKit service, canvas, reactions, analysis, formats, agent tools, names, NMR, spectra, 3D, databases and the notebook (`CHANGELOG.md`). 0.12.0 adds live structures and the shared library (`docs/LIVE_STRUCTURES.md`), accessibility, HELM, xtb and CREST by path and six MCP tools (77). 0.13.0 adds files from the system with document icons, the whole `backend/app/data` in the frozen engine, Home's demos and the browser demos, `docs/MANUAL.md` and `docs/PARITY.md`. The 0.14.0 parity pass works from the v1 gaps in `docs/PARITY.md`; do not write ahead of the task.
 
 ## Subsystem map
 
@@ -38,7 +38,7 @@ Route every change to FormChem's code through this file. It maps the subsystems 
 | Terminal and agent dock | `frontend/src/dock/` (vendored), `frontend/src/dock-adapter.ts`, `backend/app/routers/terminal.py`, `services/terminal.py`, `services/claude_code.py`, `services/agent_programs.py`, `services/agent_lookup.py` (vendored) | `dock` |
 | Form extensions (host API 1) | `frontend/src/extensions/`, `backend/app/routers/extensions.py`, `services/formext_host.py` (vendored), `docs/EXTENSIONS.md` | `extensions` |
 | MCP server, agent tools, the call log, Agent Activity, the token, the catalogue, skills | `backend/app/routers/mcp.py`, `services/agent_*.py`, `core/agent_token.py`, `routers/agent_activity.py`, `routers/commands.py`, `frontend/src/app/agent-*.ts`, `ui/agent-*.ts`, `canvas/agent-marks.ts`, `setup/mcp_stdio.py`, `setup/agents.py`, `docs/AGENTS.md`, `.claude/skills` | `agents` |
-| Desktop app, the macOS engine folder and the sidecar | `src-tauri/` (`packaged.rs`, `tauri.macos.conf.json`), `formchem_engine.py`, `setup/freeze_backend`, `lib.sh`, `desktop_*`, `build_app` | `desktop` |
+| Desktop app, the engine folder and sidecar, bundled data, file types, document icons, system-open; the demos | `src-tauri/` (`linux/`, `windows/`, `Info.plist`), `formchem_engine.py`, `setup/freeze_backend`, `desktop_*`, `build_app`, `app/system-open.ts`, `services/demos.py`, `ui/home-demos.ts`, `demos/` | `desktop` |
 | Versions, changelog, notices, CI, formcompiler | `.docs/BRANCHING.md`, `CHANGELOG.md`, `NOTICE.md`, `setup/notices.py`, `.github/workflows/` | `release` |
 | Where any FormChem feature may come from | the owner's clean-room specifications | `clean-room` |
 
@@ -89,7 +89,7 @@ The full module graph is `references/dependency-graph.md`: read it before import
 | Terminal tabs, Claude Code, Codex, Cursor or Antigravity tabs, the consent dialog, chat | `dock` |
 | The extensions pane, an extension API call, FormPortal or form.ext integration | `extensions` |
 | An MCP tool, an edit builder, agent render or placement, the call log, Agent Activity, Stop, the token, `./formchem agents`, skills | `agents` |
-| Desktop build, `build_app`, a slow start, the macOS engine folder, sidecar, updater, Tauri commands, title bar overlay | `desktop` |
+| Desktop build, `build_app`, a slow start, the engine folder, sidecar, updater, title bar overlay; a data file missing in the app; a file type, icon or double-click that does not open; a demo | `desktop` |
 | A release, version sites, CHANGELOG, NOTICE, CI | `release` |
 | Any chemistry feature, a file format, a name for a command or panel | `clean-room` first |
 | Use FormChem: draw or edit a structure with the agent tools, run a menu command, hand off in the window | Not this pack: `formchem-harness` |
