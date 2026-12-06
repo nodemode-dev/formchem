@@ -8,7 +8,10 @@ import { atomsOfSelection, commitDraft, draftFor, EMPTY_SELECTION, makeSelection
 import type { AtomRef, Draft } from './draft';
 import { deleteSelection } from './edit';
 import { dragHandle, handleAt, handleLabel, HANDLE_CURSORS, type ObjectHandle } from './handles';
-import { groupHit } from './objects';
+import { clicks, groupHit, outermostGroup, parentGroups } from './objects';
+import { mode as toolMode } from './modes';
+import { t } from '../../i18n';
+import { flashHint, setHint } from '../../ui/status';
 import { hoverKey } from './hotkeys';
 import { nudge, rotateHandle, rotateSelection, selectionBounds, translateSelection } from './transform';
 import { scaleFromDrag, scaleHandleAt, scaleSelection, selectionBondLength, SCALE_CURSORS, type ScaleHandle } from './scale';
@@ -122,6 +125,83 @@ export function mergeAtoms(d: Draft, from: AtomRef, into: AtomRef): void {
   d.push({ op: 'set', path: atomPath(fid, from.atom) });
 }
 
+export function groupChain(doc: FormChemDocument, h: Hit): Id[] {
+  const leaf = h.kind === 'atom' || h.kind === 'bond' ? h.frag : h.kind === 'object' ? h.object : null;
+  if (!leaf) return [];
+  const parent = parentGroups(doc);
+  const chain: Id[] = [leaf];
+  const seen = new Set<Id>([leaf]);
+  let cur = leaf;
+  while (parent.has(cur)) {
+    cur = parent.get(cur)!;
+    if (seen.has(cur)) break;
+    seen.add(cur);
+    chain.unshift(cur);
+  }
+  return chain;
+}
+
+function integralIn(doc: FormChemDocument, chain: Id[]): Id | null {
+  for (const id of chain.slice(0, -1)) {
+    const o = doc.objects[id];
+    if (o?.kind === 'group' && o.integral) return id;
+  }
+  return null;
+}
+
+export function drillTarget(doc: FormChemDocument, sel: Selection, h: Hit): Hit | null {
+  const chain = groupChain(doc, h);
+  if (chain.length < 2 || sel.objects.size !== 1 || sel.atoms.size || sel.bonds.size) return null;
+  const at = chain.indexOf([...sel.objects][0]);
+  if (at < 0 || at >= chain.length - 1) return null;
+  const o = doc.objects[chain[at]];
+  if (o?.kind === 'group' && o.integral) return null;
+  const next = chain[at + 1];
+  if (next === chain[chain.length - 1]) return h;
+  return { kind: 'object', object: next, d: h.kind === 'none' ? 0 : h.d };
+}
+
+export function parentSelection(doc: FormChemDocument, sel: Selection): Selection | null {
+  let leaf: Id | null = null;
+  if (sel.objects.size === 1 && !sel.atoms.size && !sel.bonds.size) leaf = [...sel.objects][0];
+  else if (!sel.objects.size) {
+    const frags = new Set([...sel.atoms, ...sel.bonds].map((k) => splitKey(k).frag));
+    if (frags.size === 1) leaf = [...frags][0];
+  }
+  if (!leaf) return null;
+  const up = parentGroups(doc).get(leaf);
+  return up ? makeSelection([], [], [up]) : null;
+}
+
+export function schemeSelection(doc: FormChemDocument, page: Id, id: Id): Selection | null {
+  const p = doc.pages.find((q) => q.id === page);
+  for (const r of p?.reactions ?? []) {
+    const ids = new Set<Id>();
+    for (const s of r.steps) for (const x of [s.arrow, ...s.reactants, ...s.products, ...s.agents, ...(s.conditions ?? [])]) ids.add(x);
+    if (!ids.has(id)) continue;
+    return makeSelection([], [], [...ids].filter((x) => !!doc.objects[x]));
+  }
+  return null;
+}
+
+export function joinAtoms(d: Draft, keep: AtomRef, move: AtomRef): boolean {
+  if (keep.frag === move.frag) return false;
+  const target = d.pos(keep.frag, keep.atom);
+  const from = d.pos(move.frag, move.atom);
+  const dx = target[0] - from[0];
+  const dy = target[1] - from[1];
+  for (const a of Object.values(d.frag(move.frag).atoms)) d.setAtom(move.frag, a.id, { x: a.x + dx, y: a.y + dy });
+  mergeAtoms(d, move, keep);
+  return true;
+}
+
+export function joinPair(sel: Selection): [AtomRef, AtomRef] | null {
+  if (sel.atoms.size !== 2) return null;
+  const [a, b] = [...sel.atoms].map(splitKey);
+  if (a.frag === b.frag) return null;
+  return [{ frag: a.frag, atom: a.id }, { frag: b.frag, atom: b.id }];
+}
+
 export function duplicateSelection(d: Draft, sel: Selection): Selection {
   const atoms: string[] = [];
   const bonds: string[] = [];
@@ -162,6 +242,7 @@ export class SelectTool implements Tool {
   readonly lasso: boolean;
   private mode: Mode | null = null;
   private lastClick: { at: number; screen: Point } | null = null;
+  private pivot: AtomRef | null = null;
 
   constructor(id = 'select', lasso = false) {
     this.id = id;
@@ -202,11 +283,34 @@ export class SelectTool implements Tool {
       const h = rotateHandle(ctx.client.doc, sel, ctx.viewport().zoom);
       const r = selectionBounds(ctx.client.doc, sel);
       if (h && r && dist(h, p.doc) * ctx.viewport().zoom <= HANDLE_SLOP_PX) {
-        this.mode = { kind: 'rotate', start: p, sel, centre: rectCentre(r) };
+        const pv = this.pivot;
+        const f = pv ? ctx.client.doc.objects[pv.frag] : undefined;
+        const at = pv && isFragment(f) && sel.atoms.has(selectionKey(pv.frag, pv.atom)) ? f.atoms[pv.atom] : undefined;
+        this.mode = { kind: 'rotate', start: p, sel, centre: at ? [at.x, at.y] : rectCentre(r) };
         return;
       }
     }
-    const h = dbl || p.alt ? p.hit : groupHit(ctx.client.doc, p.hit);
+    const doc = ctx.client.doc;
+    if (clicks(p) >= 3 && (p.hit.kind === 'atom' || p.hit.kind === 'bond' || p.hit.kind === 'object')) {
+      const leaf = p.hit.kind === 'object' ? p.hit.object : p.hit.frag;
+      const g = outermostGroup(doc, leaf);
+      const whole = g ? makeSelection([], [], [g]) : schemeSelection(doc, draftFor(ctx).page, leaf);
+      if (whole) {
+        ctx.setSelection(whole);
+        this.mode = null;
+        return;
+      }
+    }
+    if (p.alt && p.hit.kind === 'atom' && hitSelected(sel, p.hit) && sel.atoms.size + sel.bonds.size + sel.objects.size > 1) {
+      this.pivot = { frag: p.hit.frag, atom: p.hit.atom };
+      flashHint(t('Rotation pivot set: the rotation handle now turns the selection about this atom.'), 4000);
+      this.mode = null;
+      return;
+    }
+    const chain = groupChain(doc, p.hit);
+    const integral = integralIn(doc, chain);
+    const drill = !p.shift && !dbl && !p.alt ? drillTarget(doc, sel, p.hit) : null;
+    const h: Hit = drill ?? (dbl || p.alt ? (integral ? { kind: 'object', object: integral, d: 0 } : p.hit) : groupHit(doc, p.hit));
     if (h.kind !== 'none') {
       if (dbl && (h.kind === 'atom' || h.kind === 'bond')) {
         ctx.setSelection(selectFragment(ctx.client.doc, h.frag));
@@ -251,7 +355,8 @@ export class SelectTool implements Tool {
     } else if (m.kind === 'move') {
       if (!m.dragging && !moved(m.start, p)) return;
       m.dragging = true;
-      previewDraft(ctx, this.moveDraft(ctx, m, p).d);
+      const r = this.moveDraft(ctx, m, p);
+      previewDraft(ctx, r.d, r.guides ?? []);
     } else if (m.kind === 'rotate') {
       previewDraft(ctx, this.rotateDraft(ctx, m, p));
     } else if (m.kind === 'marquee') {
@@ -292,6 +397,7 @@ export class SelectTool implements Tool {
       if (commitDraft(ctx, m.duplicate ? 'Duplicate' : 'Move', d)) ctx.setSelection(sel);
     } else if (m.kind === 'rotate') {
       commitDraft(ctx, 'Rotate', this.rotateDraft(ctx, m, p));
+      setHint('');
     } else {
       clearBand(ctx);
       if (!moved(m.start, p) && !m.add) ctx.setSelection(EMPTY_SELECTION);
@@ -301,7 +407,7 @@ export class SelectTool implements Tool {
   key(ctx: ToolContext, e: KeyboardEvent, hover: Hit): boolean {
     if (e.key === 'Escape') {
       if (this.mode) this.cancel(ctx);
-      else ctx.setSelection(EMPTY_SELECTION);
+      else ctx.setSelection(parentSelection(ctx.client.doc, ctx.selection()) ?? EMPTY_SELECTION);
       return true;
     }
     if (this.mode) return false;
@@ -325,6 +431,7 @@ export class SelectTool implements Tool {
 
   private cancel(ctx: ToolContext): void {
     readout(ctx, null);
+    if (this.mode?.kind === 'rotate') setHint('');
     if (this.mode && (this.mode.kind === 'marquee' || this.mode.kind === 'lasso')) {
       clearBand(ctx);
       ctx.setSelection(this.mode.base);
@@ -332,7 +439,7 @@ export class SelectTool implements Tool {
     this.mode = null;
   }
 
-  private moveDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'move' }>, p: ToolPointer): { d: Draft; sel: Selection } {
+  private moveDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'move' }>, p: ToolPointer): { d: Draft; sel: Selection; guides?: Op[] } {
     const style = ctx.style();
     const d = draftFor(ctx);
     let sel = m.sel;
@@ -366,8 +473,15 @@ export class SelectTool implements Tool {
       const ref = grabPoint(d.doc, m.start.hit, m.start.doc);
       if (ref) [dx, dy] = snapShift(ctx, ref, dx, dy, { free: p.alt, keepClass: true });
     }
+    let guides: Op[] = [];
+    if (!p.alt && toolMode('smartGuides') && guideable(d.doc, sel)) {
+      const g = smartGuides(d.doc, d.page, sel, dx, dy, ctx.viewport().zoom, p.shift);
+      dx = g.dx;
+      dy = g.dy;
+      guides = g.ops;
+    }
     translateSelection(d, sel, dx, dy);
-    return { d, sel };
+    return { d, sel, guides };
   }
 
   private handleDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'handle' }>, p: ToolPointer): Draft {
@@ -388,6 +502,8 @@ export class SelectTool implements Tool {
     const d = draftFor(ctx);
     let deg = angleFrom(m.centre, p.doc) - angleFrom(m.centre, m.start.doc);
     if (!p.shift) deg = Math.round(deg / 15) * 15;
+    deg = ((deg + 540) % 360) - 180;
+    setHint(p.shift ? t(`Rotate ${deg.toFixed(1)} degrees (free)`) : t(`Rotate ${deg.toFixed(0)} degrees (Shift for free rotation)`));
     rotateSelection(d, m.sel, deg, m.centre);
     return d;
   }
@@ -408,6 +524,62 @@ function showBand(ctx: ToolContext, b: Band, ops: () => Op[]): void {
 function clearBand(ctx: ToolContext): void {
   if (ctx.band) ctx.band(null);
   else ctx.client.preview(null);
+}
+
+export const GUIDE_PX = 4;
+const GUIDE_IDS = { x: 'o_preview_guide_x', y: 'o_preview_guide_y' } as const;
+
+function guideable(doc: FormChemDocument, sel: Selection): boolean {
+  if (sel.atoms.size || sel.bonds.size || !sel.objects.size) return false;
+  return [...sel.objects].every((id) => { const o = doc.objects[id]; return !!o && !isFragment(o); });
+}
+
+interface GuideHit { delta: number; at: number; other: Rect }
+
+function nearest(mine: number[], theirs: number[], tol: number, other: Rect, best: GuideHit | null): GuideHit | null {
+  for (const a of mine) {
+    for (const b of theirs) {
+      const delta = b - a;
+      if (Math.abs(delta) <= tol && (!best || Math.abs(delta) < Math.abs(best.delta))) best = { delta, at: b, other };
+    }
+  }
+  return best;
+}
+
+export function smartGuides(doc: FormChemDocument, page: Id, sel: Selection, dx: number, dy: number, zoom: number, axisLock = false): { dx: number; dy: number; ops: Op[] } {
+  const box = selectionBounds(doc, sel);
+  if (!box) return { dx, dy, ops: [] };
+  const tol = GUIDE_PX / Math.max(zoom, 1e-6);
+  const m: Rect = { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h };
+  let bx: GuideHit | null = null;
+  let by: GuideHit | null = null;
+  const skip = new Set<Id>(sel.objects);
+  for (const id of topLevelObjects(doc, page)) {
+    if (skip.has(id) || id.startsWith('o_preview')) continue;
+    const o = doc.objects[id];
+    if (!o || o.hidden) continue;
+    const r = objectBounds(doc, o);
+    if (!r) continue;
+    if (!(axisLock && dx === 0)) bx = nearest([m.x, m.x + m.w / 2, m.x + m.w], [r.x, r.x + r.w / 2, r.x + r.w], tol, r, bx);
+    if (!(axisLock && dy === 0)) by = nearest([m.y, m.y + m.h / 2, m.y + m.h], [r.y, r.y + r.h / 2, r.y + r.h], tol, r, by);
+  }
+  const ops: Op[] = [];
+  const pad = 6 / Math.max(zoom, 1e-6);
+  const line = (id: string, pts: Point[]): void => {
+    const l: LineObject = { id, kind: 'line', points: pts, stroke: { width: 0.5 / Math.max(zoom, 1e-6), dash: 'dash' } };
+    ops.push({ op: 'set', path: objectPath(id), value: l }, { op: 'ins', path: pagePath(page, 'order'), value: id });
+  };
+  if (bx) {
+    dx += bx.delta;
+    m.x += bx.delta;
+  }
+  if (by) {
+    dy += by.delta;
+    m.y += by.delta;
+  }
+  if (bx) line(GUIDE_IDS.x, [[bx.at, Math.min(m.y, bx.other.y) - pad], [bx.at, Math.max(m.y + m.h, bx.other.y + bx.other.h) + pad]]);
+  if (by) line(GUIDE_IDS.y, [[Math.min(m.x, by.other.x) - pad, by.at], [Math.max(m.x + m.w, by.other.x + by.other.w) + pad, by.at]]);
+  return { dx, dy, ops };
 }
 
 function marqueeOps(page: Id, r: Rect): Op[] {
