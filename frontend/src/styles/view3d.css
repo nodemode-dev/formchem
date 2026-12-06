@@ -39,8 +39,10 @@
 .fc-v3d-mini { display: inline-flex; align-items: center; gap: 2px; color: var(--text-muted); font-size: 11px; }
 .fc-v3d-mini .fc-input { width: 7ch; height: 22px; padding: 0 4px; font-size: 11px; }
 .fc-v3d-thead { display: grid; grid-template-columns: 14px 2.4ch repeat(4, minmax(0, 1fr)); gap: 4px; padding: 0 8px 2px; color: var(--text-muted); font: 600 10px/1.4 var(--font-mono); }
+.fc-v3d-thead span { text-align: right; }
 .fc-v3d-thead.fc-v3d-stable { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); }
-.fc-v3d-ctable li { grid-template-columns: 14px 2.4ch repeat(4, minmax(0, 1fr)); gap: 4px; padding: 0 8px; font-size: 11px; }
+.fc-v3d-confs.fc-v3d-ctable li { grid-template-columns: 14px 2.4ch repeat(4, minmax(0, 1fr)); gap: 4px; padding: 0 8px; font-size: 11px; }
+.fc-v3d-ctable li span { overflow: hidden; text-align: right; white-space: nowrap; }
 .fc-v3d-ctable li input { width: 12px; height: 12px; margin: 0; }
 .fc-v3d-surf { flex: none; }
 .fc-v3d-surf li { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); font-family: inherit; font-size: 11px; }
