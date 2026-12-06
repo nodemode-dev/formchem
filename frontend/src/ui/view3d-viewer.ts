@@ -429,6 +429,11 @@ export class Scene3dViewer {
     this.viewer.render();
   }
 
+  zoomBy(factor: number): void {
+    this.viewer.zoom(factor, 0);
+    this.viewer.render();
+  }
+
   get frames(): number { return this.framed ? this.viewer.getNumFrames() : 1; }
 
   frameIndex = 0;

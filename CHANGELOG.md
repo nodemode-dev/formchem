@@ -2,6 +2,21 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.14.1 · 2026-12-06
+
+The 3D View fills the window. It opened as a small floating panel, which left little room to turn, zoom and pan a molecule; it now opens across the whole window between the title bar and the status bar, and says how to move the model.
+
+### Changed
+
+- 3D > 3D View opens filling the window. The new button in its header, a double-click on its title or Escape turn it back into a floating panel you can drag and resize, and FormChem remembers your choice.
+- The tools on the right of the 3D View (conformers, measure, energy, surface, model) hide and show with the button beside it, for a model the full width of the window.
+- Zoom In and Zoom Out buttons sit beside Reset View, and a line on the model gives the mouse: drag to rotate; scroll, right-drag or Shift+drag to zoom; middle-drag or Ctrl+drag to pan.
+
+### Fixed
+
+- Panning the 3D model with the middle mouse button on Linux showed "The clipboard holds nothing FormChem can paste."
+- With the 3D View open, a structure added to a new, empty drawing left Build 3D greyed out until the structure was selected.
+
 ## 0.14.0 · 2026-12-06
 
 The parity pass, the last phase of the plan: FormChem now does what a chemist reaches for daily when drawing for a paper, a lab or a class. Reaction schemes hold together (Space Reaction, conditions that follow their arrow, arrows that stretch to their conditions, step letters with footnotes, wrapping), journal styles apply to a drawing you already have, rings and templates fuse onto the bond or atom you click, labels such as CH2CH2OH and C(O)NHMe become chemistry, and a drawing can have many pages with headers and footers. Pictures leave in the formats journals ask for, the Analysis panel shows predicted 1H, 13C, IR and MS tables, the 3D View gains energy terms, surfaces, bond rotation, crystal packing and proteins by id, and a periodic table and a constants window join the reference tools. The template library was rebuilt as the owner asked: "the templates are only starter molecule structures and whole real molecules, not single parts". Every requirement of the specifications FormChem is measured against is now either met or carries a written decision in `docs/PARITY.md`.
