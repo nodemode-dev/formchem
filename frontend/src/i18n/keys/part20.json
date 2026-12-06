@@ -874,5 +874,13 @@
 "Window > Agents and MCP connects Claude Code, Codex, Cursor and Antigravity to FormChem on this computer.",
 "New drawings, and drawings that never chose a grid, show this grid. View > Grid > Grid Settings changes the grid of one drawing, which keeps it when saved. With snapping on, hold Alt (Option) to place freely.",
 "The same switch as in Network. Help > Check for Updates works either way.",
-"Help > Check for Updates offers it again."
+"Help > Check for Updates offers it again.",
+"molecular ion",
+"molecular ion: {0}",
+"neutral loss",
+"neutral loss: {0}",
+"rearrangement ion",
+"rearrangement ion: {0}",
+"fragment ion",
+"fragment ion: {0}"
 ]
