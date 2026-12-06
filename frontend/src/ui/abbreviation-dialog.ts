@@ -6,7 +6,7 @@ import type { Fragment } from '../engine/model';
 import { t } from '../i18n';
 import { del, get, post } from '../io/api';
 import { Dialog } from './dialogs';
-import { el, patchList, pendingClass, q, setClass, setDisabled, setHidden, setHtml, setText } from './dom';
+import { el, patchList, pendingClass, q, setClass, setDisabled, setHidden, setHtml, setStyleVar, setText } from './dom';
 import { icon } from './icons';
 import { templateThumb } from './template-thumb';
 import { toast } from './toast';
@@ -23,6 +23,7 @@ interface Preview { label: string; smiles: string; kind: string; formula: string
 
 const LABEL = /^[A-Za-z][A-Za-z0-9()*+-]{0,15}$/;
 const ROWS = 9;
+const ROW_H = 30;
 const PREVIEW_MS = 180;
 const API = '/api/analysis/abbreviations';
 const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
@@ -69,6 +70,7 @@ class AbbreviationDialog extends Dialog {
   private all: Abbreviation[] = [];
   private loaded = false;
   private browse = false;
+  private raf = 0;
   private timer = 0;
   private ticket = 0;
   private shown = '';
@@ -104,7 +106,11 @@ class AbbreviationDialog extends Dialog {
       const row = (e.target as HTMLElement).closest<HTMLElement>('.fc-abbr-row');
       if (row?.dataset.key) this.finish(row.dataset.key);
     });
-    this.filter.addEventListener('input', () => this.paint());
+    this.filter.addEventListener('input', () => { this.list.scrollTop = 0; this.paint(); });
+    this.list.addEventListener('scroll', () => {
+      if (this.raf) return;
+      this.raf = requestAnimationFrame(() => { this.raf = 0; this.paint(); });
+    }, { passive: true });
     this.name.addEventListener('input', () => this.sync());
     this.name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!this.ok.disabled) this.ok.click(); } });
     this.remove = this.button(t('Remove from My Library'), 'danger', () => { void this.removeChosen(); });
@@ -186,7 +192,11 @@ class AbbreviationDialog extends Dialog {
     const f = this.filter.value.trim().toLowerCase();
     const rows = f ? this.all.filter((a) => a.label.toLowerCase().includes(f) || a.category.toLowerCase().includes(f)) : this.all;
     const chosen = this.name.value.trim();
-    patchList(this.list, rows, {
+    const start = Math.max(0, Math.floor((this.list.scrollTop - 4) / ROW_H) - 2);
+    const end = Math.min(rows.length, start + ROWS + 5);
+    setStyleVar(this.list, 'padding-top', `${4 + start * ROW_H}px`);
+    setStyleVar(this.list, 'padding-bottom', `${4 + (rows.length - end) * ROW_H}px`);
+    patchList(this.list, rows.slice(start, end), {
       key: (a) => a.label,
       create: (a) => {
         const row = el(`<div class="fc-abbr-row" role="option"><span class="fc-abbr-label" translate="no"></span><span class="fc-abbr-rev" translate="no"></span><span class="fc-abbr-cat"></span></div>`);
