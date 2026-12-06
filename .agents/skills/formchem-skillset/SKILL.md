@@ -4,14 +4,14 @@ description: "Guides development of the FormChem codebase, the FormAI structure 
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.13.0"
+  version: "0.14.0"
 ---
 
 # FormChem skillset
 
 Route every change to FormChem's code through this file. It maps the subsystems that exist today, states the laws that hold everywhere and names the specialist to load. FormChem is a Python 3.12 FastAPI engine (`backend/`, port 8220), a vanilla TypeScript and Vite window (`frontend/`, port 5220, no framework) that talks to the engine over REST and one WebSocket, and a Tauri 2 shell (`src-tauri/`) that runs the frozen engine from a folder inside the app on macOS and as a sidecar elsewhere.
 
-**Where FormChem is (0.13.0).** Through 0.11.0: the shell, format, store and RDKit service, canvas, reactions, analysis, formats, agent tools, names, NMR, spectra, 3D, databases and the notebook (`CHANGELOG.md`). 0.12.0 adds live structures and the shared library (`docs/LIVE_STRUCTURES.md`), accessibility, HELM, xtb and CREST by path and six MCP tools (77). 0.13.0 adds files from the system with document icons, the whole `backend/app/data` in the frozen engine, Home's demos and the browser demos, `docs/MANUAL.md` and `docs/PARITY.md`. The 0.14.0 parity pass works from the v1 gaps in `docs/PARITY.md`; do not write ahead of the task.
+**Where FormChem is (0.14.0, all fourteen phases built).** Through 0.11.0: the shell, format, store and RDKit service, canvas, reactions, analysis, formats, agent tools, names, NMR, spectra, 3D, databases and the notebook (`CHANGELOG.md`). 0.12.0 adds live structures and the shared library, accessibility, HELM and xtb and CREST by path. 0.13.0 adds files from the system, the whole `backend/app/data` in the frozen engine, the demos, `docs/MANUAL.md` and `docs/PARITY.md`. 0.14.0, the parity pass, adds Space Reaction and footnotes, predicted spectra tables, the whole-molecule template library and the Template tool, pages, headers and the Print dialog, condensed labels and atom numbers, journal styles and text formatting, journal-ready pictures, 3D terms, surfaces and crystals, and 27 MCP tools (104). Every v1 row of `docs/PARITY.md` is Full or a written Decision: read a row's Decision before building against it.
 
 ## Subsystem map
 
@@ -71,9 +71,13 @@ The full module graph is `references/dependency-graph.md`: read it before import
 | SMILES, InChI, formula, masses, implicit hydrogens, valence errors, warnings, 2D clean-up or layout, a structure file reader or writer, the derived cache | `chemistry-engine` |
 | How a bond, label or wedge renders, a drawing tool, a hover key, hit testing, selection, zoom, the tool rail, canvas context menus | `canvas` |
 | An arrow, bracket, shape, table, TLC plate, orbital, picture or caption, its handles and tool; z-order, groups, templates | `annotations`, with `canvas` for the laws it builds on |
-| Reaction roles, atom mapping, balance, the stoichiometry panel or grid, reaction SMILES or RXN, a reaction route, command or MCP tool | `reactions`, with `chemistry-engine` for RDKit and `agents` for a tool |
+| A template entry, the Template tool, glassware; pages, the page strip, Page Setup, headers and footers; table cells, TLC spots, Object Style | `annotations` (the whole-molecule rule, pages and objects) |
+| A journal style, Document Style, style files, text formatting keys, label position, vertical labels, the allene dot, mitre joins; atom numbers, Atom or Bond Properties, the periodic table picker, a gesture | `canvas` |
+| Reaction roles, atom mapping, balance, the stoichiometry panel or grid, reaction SMILES or RXN, a reaction route, command or MCP tool; Space Reaction, stretching, footnotes, wrapping, reacting-centre marks, the density table | `reactions`, with `chemistry-engine` for RDKit and `agents` for a tool |
+| A condensed label, the abbreviation library or Define Abbreviation; CIAAW weights, adducts, isotope resolution, found values, axial chirality, polymer formulas | `stereo-and-queries` |
+| The predicted 1H, 13C, IR or MS tables, solvent peaks, DEPT, IR bands, EI fragments | `names-and-spectra` |
 | A CIP label, stereo group, wedge, abbreviation, hydrogen, query atom or bond, SMARTS, R-group, property, check issue or isotope peak; an `/api/analysis` route or tool | `stereo-and-queries` (`chemistry-engine` for the converter, `agents` for a tool) |
-| A file that opens wrong or loses something, an export or import report, a new format, File > Import, picture export, the drawing inside a picture, saving in the desktop app, print | `formats-and-export`, with `chemistry-engine` for RDKit and `clean-room` for a new format |
+| A file that opens wrong or loses something, an export or import report, a new format, File > Import, picture export (TIFF, JPEG, WebP, one-bit, SVG outlines, PDF/A), the drawing inside a picture, saving in the desktop app, the Print dialog, FASTA, superatom Sgroups, CDXML styling | `formats-and-export`, with `chemistry-engine` for RDKit and `clean-room` for a new format |
 | Copy, Cut, Paste, Copy As, Paste Special, Duplicate, a clipboard flavour on one platform | `clipboard`, with `formats-and-export` for the text formats and pictures |
 | `./formchem convert`, `batch`, `descriptors`, `render`, the stream reader, per-record failures, Standardise | `command-line`, with `chemistry-engine` for RDKit |
 | A name read wrong, a dictionary entry, a ring parent, OPSIN; a predicted shift, an increment, a predictor; a JCAMP-DX file, the spectrum plot, peaks, integrals, atom links, the Spectrum editor | `names-and-spectra` (`clean-room` first; `canvas` for the renderer, `document-format` for the spectrum object) |
