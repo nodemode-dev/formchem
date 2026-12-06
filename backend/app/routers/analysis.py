@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from app.core import window_key
 from app.routers.chem import MAX_TEXT, _bond_length, _expansions, _fragment, _num
 from app.services import ops as opsmod
-from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, isotopes, markush, props, query, search, standardise, stereo, superatom, v3000
+from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, ids, isotopes, markush, mass, perceive, props, query, search, standardise, stereo, superatom, v3000
 from app.services.store import STORE
 
 router = APIRouter()
@@ -401,15 +401,28 @@ def _threshold(value) -> float:
     return float(value)
 
 
+def _resolution(value) -> str | float:
+    if isinstance(value, str) and value.strip() and value.strip() != isotopes.UNIT:
+        try:
+            value = float(value)
+        except ValueError:
+            raise HTTPException(422, "resolution must be \"unit\" or a resolving power such as 20000") from None
+    try:
+        return isotopes.resolution_of(value)
+    except ValueError as exc:
+        raise _unprocessable(exc) from None
+
+
 @router.get("/api/analysis/isotope-pattern")
-async def isotope_pattern_of_formula(formula: str = "", threshold: float | None = None) -> dict:
+async def isotope_pattern_of_formula(formula: str = "", threshold: float | None = None, resolution: str | None = None) -> dict:
     if not formula.strip() or len(formula) > 2000:
         raise HTTPException(422, "give a formula such as C13H18O2")
     level = _threshold(threshold)
+    res = _resolution(resolution)
 
     def compute() -> dict:
         counts, charge = isotopes.parse_formula(formula)
-        return {**isotopes.from_counts(counts, charge, level), "warnings": [], "engine": ENGINE}
+        return {**isotopes.from_counts(counts, charge, level, res), "warnings": [], "engine": ENGINE}
     return await run(compute)
 
 
@@ -417,4 +430,32 @@ async def isotope_pattern_of_formula(formula: str = "", threshold: float | None 
 async def isotope_pattern(body: dict) -> dict:
     src = source(body)
     level = _threshold(body.get("threshold"))
-    return await run(_each, src, lambda f: isotopes.pattern(f, src.expansions, level))
+    res = _resolution(body.get("resolution"))
+    return await run(_each, src, lambda f: isotopes.pattern(f, src.expansions, level, res))
+
+
+@router.post("/api/analysis/fragments")
+async def mass_fragments(body: dict) -> dict:
+    src = source(body)
+    bonds = [b for b in body.get("bonds") or [] if isinstance(b, str)]
+    return await run(_each, src, lambda f: mass.fragments(perceive.prepare(f, src.expansions), bonds))
+
+
+@router.post("/api/analysis/inchi-enhanced")
+async def inchi_enhanced(body: dict) -> dict:
+    src = source(body)
+    return await run(_each, src, lambda f: ids.inchi_enhanced(ids.identifier_mol(perceive.prepare(f, src.expansions).mol)))
+
+
+def _aromaticity(frag: dict, expansions: dict | None, model: str) -> dict:
+    m = perceive.in_model(ids.identifier_mol(perceive.prepare(frag, expansions).mol), model)
+    return {"model": model, "smiles": ids.smiles(m), "rings": len(perceive.aromatic_rings(m)), "method": perceive.AROMATICITY_MODELS[model][1]}
+
+
+@router.post("/api/analysis/aromaticity")
+async def aromaticity(body: dict) -> dict:
+    src = source(body)
+    model = str(body.get("model") or "default")
+    if model not in perceive.AROMATICITY_MODELS:
+        raise HTTPException(422, f"model must be one of {', '.join(perceive.AROMATICITY_MODELS)}")
+    return await run(_each, src, lambda f: _aromaticity(f, src.expansions, model))
