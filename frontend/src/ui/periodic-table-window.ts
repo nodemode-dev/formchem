@@ -201,9 +201,9 @@ export class PeriodicTableWindow {
   private paintAbout(): void {
     const items = [
       t(`${ELEMENT_SOURCE.name}, retrieved ${ELEMENT_SOURCE.retrieved}: ${ELEMENT_SOURCE.fields}. ${ELEMENT_SOURCE.url}`),
-      t(`${WEIGHT_SOURCE.name} (${WEIGHT_SOURCE.year}); ${WEIGHT_SOURCE.fallback}.`),
-      t(`${ISOTOPE_SOURCE}${this.engineName ? `: ${this.engineName}` : ''}.`),
-      t(`${RADII_SOURCE}${this.engineName ? `: ${this.engineName}` : ''}.`),
+      `${t(WEIGHT_SOURCE.name)} (${WEIGHT_SOURCE.year}); ${t(WEIGHT_SOURCE.fallback)}.`,
+      `${t(ISOTOPE_SOURCE)}${this.engineName ? `: ${this.engineName}` : ''}.`,
+      `${t(RADII_SOURCE)}${this.engineName ? `: ${this.engineName}` : ''}.`,
     ];
     q(this.root, '.fc-pt-sources').replaceChildren(...items.map((s) => { const li = document.createElement('li'); li.textContent = s; return li; }));
   }
