@@ -193,11 +193,12 @@ export function mapSelection(d: Draft, sel: Selection, f: Mapper, o: MapOpts = {
   for (const [fid, atoms] of atomsOfSelection(doc, sel)) {
     const frag = doc.objects[fid];
     if (!isFragment(frag)) continue;
+    const moves: Array<[Id, Point]> = [];
     for (const aid of atoms) {
       const a = frag.atoms[aid];
-      const p = f([a.x, a.y]);
-      d.setAtom(fid, aid, { x: p[0], y: p[1] });
+      moves.push([aid, f([a.x, a.y])]);
     }
+    d.moveAtoms(fid, moves);
     if (o.invertWedges) invertWedges(d, fid, atoms);
   }
   const later: DocObject[] = [];

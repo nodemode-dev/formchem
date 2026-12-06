@@ -20,6 +20,8 @@ export type BondPatch = { [K in keyof Bond]?: Bond[K] | undefined };
 
 export interface AtomRef { frag: Id; atom: Id }
 
+const BULK_MOVE = 8;
+
 export class Draft {
   doc: FormChemDocument;
   readonly ops: Op[] = [];
@@ -112,6 +114,23 @@ export class Draft {
 
   move(fid: Id, aid: Id, p: Point): void {
     this.setAtom(fid, aid, { x: p[0], y: p[1] });
+  }
+
+  moveAtoms(fid: Id, moves: ReadonlyArray<readonly [Id, Point]>): void {
+    if (moves.length < BULK_MOVE) {
+      for (const [aid, p] of moves) this.setAtom(fid, aid, { x: p[0], y: p[1] });
+      return;
+    }
+    const cur = this.frag(fid).atoms;
+    const atoms: Record<Id, Atom> = { ...cur };
+    let changed = false;
+    for (const [aid, p] of moves) {
+      const a = atoms[aid];
+      if (!a || (a.x === p[0] && a.y === p[1])) continue;
+      atoms[aid] = { ...a, x: p[0], y: p[1] };
+      changed = true;
+    }
+    if (changed) this.push({ op: 'set', path: objectPath(fid, 'atoms'), value: atoms });
   }
 
   fragOfAtom(aid: Id): Id | undefined {
