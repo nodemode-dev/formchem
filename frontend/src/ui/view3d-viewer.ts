@@ -12,6 +12,17 @@ export type Source3d =
 export interface Surface3d { kind: 'vdw' | 'sas' | 'ses'; color: 'esp' | 'uniform'; opacity: number }
 export interface Mark3d { id: string; atoms: number[]; text: string }
 export interface Camera3d { matrix: number[]; zoom: number }
+export type ColourScheme = 'element' | 'chain' | 'residue' | 'structure' | 'bfactor' | 'charge' | 'single';
+export type LabelKind = 'none' | 'symbol' | 'index' | 'charge' | 'cip' | 'residue';
+export type PolymerRep = 'cartoon' | 'trace' | 'ribbon';
+export type Axis3d = 'x' | 'y' | 'z';
+export interface Override3d { key: string; atoms: number[] | null; sel: Selection3d | null; display: Model3dStyle }
+export interface HBond3d { donor: number; hydrogen: number; acceptor: number; distance: number; angle: number }
+export const HBOND_MAX_DA = 3.5;
+export const HBOND_MIN_ANGLE = 120;
+const HBOND_ELEMENTS = new Set(['N', 'O', 'F', 'S']);
+const HBOND_COLOUR = '#38bdf8';
+const LABEL_LIMIT = 400;
 
 export interface ViewerHooks { pick(index: number): void; view(): void }
 
@@ -38,8 +49,10 @@ function palette(): Record<string, number> {
 const PALETTE = palette();
 const LIGAND_SCHEME = { prop: 'elem', map: { ...PALETTE, C: LIGAND_CARBON } };
 
+const isFlat = (s: unknown): s is { color: string } => typeof s === 'object' && s !== null && typeof (s as { color?: unknown }).color === 'string';
+
 export function atomStyle(display: Model3dStyle, scheme?: unknown): Style3d {
-  const c = scheme ? { colorscheme: scheme } : {};
+  const c = isFlat(scheme) ? { color: scheme.color } : scheme ? { colorscheme: scheme } : {};
   switch (display) {
     case 'wire': return { line: { ...c } };
     case 'stick': return { stick: { radius: 0.14, ...c } };
@@ -98,6 +111,35 @@ export function cameraToView(c: Camera3d): number[] | null {
   return [p[0], p[1], p[2], c.zoom, qx, qy, qz, qw];
 }
 
+export interface ViewerState {
+  colour: ColourScheme; single: string; polymer: PolymerRep; overrides: Override3d[]; labelKind: LabelKind; labelValues: (string | null)[] | null;
+  hbonds: boolean; ortho: boolean; hidden: Selection3d | null; translucent: Selection3d | null; marks: Mark3d[];
+}
+
+const dist = (a: Atom3d, b: Atom3d): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+export function findHBonds(atoms: Atom3d[], skip: (a: Atom3d) => boolean = () => false): HBond3d[] {
+  const byIndex = new Map(atoms.map((a) => [a.index, a]));
+  const polar = atoms.filter((a) => HBOND_ELEMENTS.has(canonicalSymbol(a.elem)) && !skip(a));
+  const out: HBond3d[] = [];
+  for (const h of atoms) {
+    if (canonicalSymbol(h.elem) !== 'H' || h.bonds.length !== 1 || skip(h)) continue;
+    const d = byIndex.get(h.bonds[0]);
+    if (!d || !HBOND_ELEMENTS.has(canonicalSymbol(d.elem))) continue;
+    for (const acc of polar) {
+      if (acc === d || d.bonds.includes(acc.index)) continue;
+      const da = dist(d, acc);
+      if (da > HBOND_MAX_DA) continue;
+      const u = [d.x - h.x, d.y - h.y, d.z - h.z], w = [acc.x - h.x, acc.y - h.y, acc.z - h.z];
+      const cos = (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (Math.hypot(...u) * Math.hypot(...w));
+      const ang = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+      if (ang < HBOND_MIN_ANGLE) continue;
+      out.push({ donor: atoms.indexOf(d), hydrogen: atoms.indexOf(h), acceptor: atoms.indexOf(acc), distance: Math.round(da * 1000) / 1000, angle: Math.round(ang * 10) / 10 });
+    }
+  }
+  return out;
+}
+
 export class Scene3dViewer {
   readonly viewer: Viewer3d;
   private model: Model3d | null = null;
@@ -108,6 +150,23 @@ export class Scene3dViewer {
   private surfaceRun = 0;
   private bg = '#111111';
   private spinning = false;
+  private colour: ColourScheme = 'element';
+  private single = '#9aa4b2';
+  private polymer: PolymerRep = 'cartoon';
+  private overrides: Override3d[] = [];
+  private labelKind: LabelKind = 'none';
+  private labelValues: (string | null)[] | null = null;
+  private atomLabels: unknown[] = [];
+  private markLabels: unknown[] = [];
+  private markShapes: unknown[] = [];
+  private hbondShapes: unknown[] = [];
+  private hbondsOn = false;
+  private hbondList: HBond3d[] = [];
+  private ortho = false;
+  private cell = false;
+  private framed = false;
+  private hidden: Selection3d | null = null;
+  private translucent: Selection3d | null = null;
 
   constructor(readonly host: HTMLElement, readonly lib: Lib3d, private readonly hooks: ViewerHooks) {
     lib.setSyncSurface?.(false);
@@ -118,18 +177,33 @@ export class Scene3dViewer {
   get source(): Source3d | null { return this.src; }
   get isStructure(): boolean { return this.src?.kind === 'structure'; }
 
-  load(src: Source3d, display: Model3dStyle): void {
+  load(src: Source3d, display: Model3dStyle, opts: { frames?: boolean; cell?: boolean } = {}): void {
     this.src = src;
     this.picked = [];
     this.marks = [];
+    this.atomLabels = [];
+    this.markLabels = [];
+    this.markShapes = [];
+    this.hbondShapes = [];
+    this.labelValues = null;
+    this.overrides = [];
+    this.hidden = null;
+    this.translucent = null;
+    if (this.model && this.cell) this.viewer.removeUnitCell(this.model);
     this.viewer.removeAllSurfaces();
     this.viewer.removeAllShapes();
     this.viewer.removeAllLabels();
     this.viewer.removeAllModels();
     const format = src.kind === 'mol' ? 'sdf' : src.format === 'cif' ? 'mcif' : src.format;
-    this.model = this.viewer.addModel(src.text, format, { keepH: true, assignBonds: true });
+    this.framed = !!opts.frames;
+    this.frameIndex = 0;
+    this.model = this.framed ? this.viewer.addModelsAsFrames(src.text, format, { keepH: true, assignBonds: true }) : this.viewer.addModel(src.text, format, { keepH: true, assignBonds: true });
+    this.cell = !!opts.cell;
+    if (this.cell) this.viewer.addUnitCell(this.model, { alabel: 'a', blabel: 'b', clabel: 'c', box: { color: '#9aa4b2' } });
     this.display = display;
     this.restyle();
+    this.refreshLabels();
+    this.refreshHBonds();
     this.viewer.setClickable({}, true, (atom: Atom3d) => this.hooks.pick(atom.index));
     this.viewer.zoomTo(this.isStructure ? NOT_WATER : {});
     this.viewer.render();
@@ -170,21 +244,203 @@ export class Scene3dViewer {
     this.viewer.render();
   }
 
+  private scheme(ligand = false): unknown {
+    const atoms = this.atoms();
+    switch (this.colour) {
+      case 'chain': return 'chain';
+      case 'residue': return 'amino';
+      case 'structure': return 'ssJmol';
+      case 'bfactor': {
+        const bs = atoms.map((a) => a.b ?? 0);
+        return { prop: 'b', gradient: 'rwb', min: Math.max(...bs), max: Math.min(...bs) };
+      }
+      case 'charge': {
+        const span = Math.max(0.05, ...atoms.map((a) => Math.abs(Number(a.properties?.partialCharge ?? 0))));
+        return { prop: 'partialCharge', gradient: 'rwb', min: -span, max: span };
+      }
+      case 'single': return { color: this.single };
+      default: return ligand ? LIGAND_SCHEME : undefined;
+    }
+  }
+
+  private polymerStyle(): Style3d {
+    const s = this.scheme();
+    const colour = this.colour === 'element' ? { color: 'spectrum' } : isFlat(s) ? { color: s.color } : { colorscheme: s };
+    if (this.polymer === 'trace') return { cartoon: { style: 'trace', thickness: 0.4, ...colour } };
+    if (this.polymer === 'ribbon') return { cartoon: { ribbon: true, thickness: 0.4, ...colour } };
+    return { cartoon: colour };
+  }
+
   private restyle(): void {
     const v = this.viewer;
     v.setStyle({}, {});
+    const flat = (d: Model3dStyle): Model3dStyle => (d === 'cartoon' ? 'ballstick' : d);
     if (this.isStructure) {
       const polymer = this.atoms().some((a) => !a.hetflag);
       if (this.display === 'cartoon' && polymer) {
-        v.setStyle({ hetflag: false }, { cartoon: { color: 'spectrum' } });
-        v.setStyle(LIGAND, atomStyle('ballstick', LIGAND_SCHEME));
+        v.setStyle({ hetflag: false }, this.polymerStyle());
+        v.setStyle(LIGAND, atomStyle('ballstick', this.scheme(true)));
       } else {
-        v.setStyle(NOT_WATER, atomStyle(this.display === 'cartoon' ? 'ballstick' : this.display));
+        v.setStyle(NOT_WATER, atomStyle(flat(this.display), this.scheme()));
       }
     } else {
-      v.setStyle({}, atomStyle(this.display === 'cartoon' ? 'ballstick' : this.display));
+      v.setStyle({}, atomStyle(flat(this.display), this.scheme()));
     }
+    for (const o of this.overrides) {
+      const sel = o.atoms ? { index: o.atoms } : o.sel ?? {};
+      v.setStyle(sel, o.display === 'cartoon' ? this.polymerStyle() : atomStyle(o.display, this.scheme(o.key === 'ligand')));
+    }
+    if (this.translucent) {
+      const d = flat(this.display);
+      const base = atomStyle(d, this.scheme()) as Record<string, Record<string, unknown>>;
+      v.setStyle(this.translucent, Object.fromEntries(Object.entries(base).map(([k, s]) => [k, { ...s, opacity: 0.45 }])));
+    }
+    if (this.hidden) v.setStyle(this.hidden, {});
     for (const i of this.picked) v.addStyle({ index: i }, { sphere: { scale: this.display === 'spacefill' ? 1.06 : 0.36, color: PICK_COLOUR, opacity: 0.85 } });
+  }
+
+  setColour(scheme: ColourScheme, single?: string): void {
+    if (scheme === this.colour && (!single || single === this.single)) return;
+    this.colour = scheme;
+    if (single) this.single = single;
+    this.restyle();
+    this.viewer.render();
+  }
+
+  get colourScheme(): ColourScheme { return this.colour; }
+
+  setCharges(charges: (number | null)[] | null): void {
+    this.atoms().forEach((a, i) => { a.properties = { ...(a.properties ?? {}), partialCharge: charges?.[i] ?? 0 }; });
+    if (this.colour === 'charge') { this.restyle(); this.viewer.render(); }
+  }
+
+  setPolymer(rep: PolymerRep): void {
+    if (rep === this.polymer) return;
+    this.polymer = rep;
+    this.restyle();
+    this.viewer.render();
+  }
+
+  setOverride(o: Override3d | null, key?: string): void {
+    const k = o?.key ?? key;
+    this.overrides = this.overrides.filter((x) => x.key !== k);
+    if (o) this.overrides.push(o);
+    this.restyle();
+    this.viewer.render();
+  }
+
+  get overrideList(): readonly Override3d[] { return this.overrides; }
+
+  setVisibility(hidden: Selection3d | null, translucent: Selection3d | null): void {
+    this.hidden = hidden;
+    this.translucent = translucent;
+    this.restyle();
+    this.viewer.render();
+  }
+
+  siteSelection(resn?: string, distance = 5): Selection3d | null {
+    const het = resn ?? this.ligands()[0];
+    if (!het) return null;
+    return { within: { distance, sel: { resn: het, hetflag: true } }, byres: true, hetflag: false, not: { resn: WATERS } };
+  }
+
+  siteResidues(resn?: string, distance = 5): string[] {
+    const sel = this.siteSelection(resn, distance);
+    if (!sel) return [];
+    const seen = new Set<string>();
+    for (const a of this.viewer.selectedAtoms(sel)) seen.add(`${a.chain ?? ''}:${a.resn ?? ''}${a.resi ?? ''}`);
+    return [...seen];
+  }
+
+  setLabels(kind: LabelKind, values: (string | null)[] | null = null): void {
+    this.labelKind = kind;
+    this.labelValues = values;
+    this.refreshLabels();
+    this.viewer.render();
+  }
+
+  private refreshLabels(): void {
+    const v = this.viewer;
+    for (const l of this.atomLabels) v.removeLabel(l);
+    this.atomLabels = [];
+    if (this.labelKind === 'none') return;
+    const atoms = this.atoms();
+    const seen = new Set<string>();
+    let n = 0;
+    for (let i = 0; i < atoms.length && n < LABEL_LIMIT; i++) {
+      const a = atoms[i];
+      if (this.isStructure && a.resn && WATERS.includes(a.resn)) continue;
+      let text: string | null = null;
+      if (this.labelKind === 'symbol') text = canonicalSymbol(a.elem);
+      else if (this.labelKind === 'index') text = String(i + 1);
+      else if (this.labelKind === 'residue') {
+        const key = `${a.chain ?? ''}:${a.resi ?? ''}`;
+        if (!a.resn || seen.has(key) || (a.atom && a.atom !== 'CA' && !a.hetflag)) continue;
+        seen.add(key);
+        text = `${a.resn}${a.resi ?? ''}`;
+      } else text = this.labelValues?.[i] ?? null;
+      if (!text) continue;
+      this.atomLabels.push(v.addLabel(text, { position: { x: a.x, y: a.y, z: a.z }, fontSize: 11, fontColor: '#ffffff', backgroundColor: '#1b1b1f', backgroundOpacity: 0.6, borderThickness: 0, inFront: true, alignment: 'center' }));
+      n++;
+    }
+  }
+
+  setHBonds(on: boolean): HBond3d[] {
+    this.hbondsOn = on;
+    this.refreshHBonds();
+    this.viewer.render();
+    return this.hbondList;
+  }
+
+  get hbonds(): readonly HBond3d[] { return this.hbondList; }
+
+  private refreshHBonds(): void {
+    const v = this.viewer;
+    for (const s of this.hbondShapes) v.removeShape(s);
+    this.hbondShapes = [];
+    const atoms = this.atoms();
+    this.hbondList = this.hbondsOn ? findHBonds(atoms, (a) => this.isStructure && !!a.resn && WATERS.includes(a.resn)) : [];
+    for (const h of this.hbondList) {
+      const p = atoms[h.hydrogen], q2 = atoms[h.acceptor];
+      if (!p || !q2) continue;
+      this.hbondShapes.push(v.addCylinder({ start: { x: p.x, y: p.y, z: p.z }, end: { x: q2.x, y: q2.y, z: q2.z }, radius: 0.04, color: HBOND_COLOUR, dashed: true, dashLength: 0.15, gapLength: 0.12, fromCap: 1, toCap: 1 }));
+    }
+  }
+
+  setProjection(ortho: boolean): void {
+    if (ortho === this.ortho) return;
+    this.ortho = ortho;
+    this.viewer.setCameraParameters({ orthographic: ortho });
+    this.viewer.render();
+  }
+
+  get orthographic(): boolean { return this.ortho; }
+
+  alignAxis(axis: Axis3d): void {
+    const view = this.viewer.getView();
+    const s = Math.SQRT1_2;
+    const quat = axis === 'z' ? [0, 0, 0, 1] : axis === 'x' ? [0, -s, 0, s] : [s, 0, 0, s];
+    this.viewer.setView([view[0], view[1], view[2], view[3], ...quat]);
+    this.viewer.render();
+  }
+
+  turn(degrees: number, axis: Axis3d = 'y'): void {
+    this.viewer.rotate(degrees, axis, 0);
+    this.viewer.render();
+  }
+
+  get frames(): number { return this.framed ? this.viewer.getNumFrames() : 1; }
+
+  frameIndex = 0;
+
+  async setFrame(n: number): Promise<void> {
+    if (!this.framed) return;
+    this.frameIndex = n;
+    await this.viewer.setFrame(n);
+    this.restyle();
+    this.refreshLabels();
+    this.refreshHBonds();
+    this.viewer.render();
   }
 
   setPicked(indices: number[]): void {
@@ -196,23 +452,53 @@ export class Scene3dViewer {
   setMarks(marks: Mark3d[]): void {
     this.marks = marks;
     const v = this.viewer;
-    v.removeAllShapes();
-    v.removeAllLabels();
+    for (const s of this.markShapes) v.removeShape(s);
+    for (const l of this.markLabels) v.removeLabel(l);
+    this.markShapes = [];
+    this.markLabels = [];
     const atoms = this.atoms();
     for (const m of marks) {
       const pts = m.atoms.map((i) => atoms[i]).filter((a): a is Atom3d => !!a);
       if (pts.length !== m.atoms.length) continue;
       for (let k = 0; k + 1 < pts.length; k++) {
-        v.addCylinder({ start: { x: pts[k].x, y: pts[k].y, z: pts[k].z }, end: { x: pts[k + 1].x, y: pts[k + 1].y, z: pts[k + 1].z }, radius: 0.035, color: MARK_COLOUR, dashed: true, dashLength: 0.12, gapLength: 0.1, fromCap: 1, toCap: 1 });
+        this.markShapes.push(v.addCylinder({ start: { x: pts[k].x, y: pts[k].y, z: pts[k].z }, end: { x: pts[k + 1].x, y: pts[k + 1].y, z: pts[k + 1].z }, radius: 0.035, color: MARK_COLOUR, dashed: true, dashLength: 0.12, gapLength: 0.1, fromCap: 1, toCap: 1 }));
       }
-      v.addLabel(m.text, { position: centroid(pts), fontSize: 12, fontColor: '#ffffff', backgroundColor: '#1b1b1f', backgroundOpacity: 0.82, borderThickness: 0, inFront: true, alignment: 'center' });
+      this.markLabels.push(v.addLabel(m.text, { position: centroid(pts), fontSize: 12, fontColor: '#ffffff', backgroundColor: '#1b1b1f', backgroundOpacity: 0.82, borderThickness: 0, inFront: true, alignment: 'center' }));
     }
     v.render();
   }
 
+  state(): ViewerState {
+    return { colour: this.colour, single: this.single, polymer: this.polymer, overrides: this.overrides.map((o) => ({ ...o })), labelKind: this.labelKind, labelValues: this.labelValues, hbonds: this.hbondsOn, ortho: this.ortho, hidden: this.hidden, translucent: this.translucent, marks: this.marks };
+  }
+
+  copyState(s: ViewerState): void {
+    this.colour = s.colour;
+    this.single = s.single;
+    this.polymer = s.polymer;
+    this.overrides = s.overrides.map((o) => ({ ...o }));
+    this.hidden = s.hidden;
+    this.translucent = s.translucent;
+    if (s.ortho !== this.ortho) { this.ortho = s.ortho; this.viewer.setCameraParameters({ orthographic: s.ortho }); }
+    this.restyle();
+    this.labelKind = s.labelKind;
+    this.labelValues = s.labelValues;
+    this.refreshLabels();
+    this.hbondsOn = s.hbonds;
+    this.refreshHBonds();
+    this.setMarks(s.marks);
+  }
+
   get markCount(): number { return this.marks.length; }
 
+  get loadOptions(): { frames: boolean; cell: boolean } { return { frames: this.framed, cell: this.cell }; }
+  get displayStyle(): Model3dStyle { return this.display; }
+  get background(): string { return this.bg; }
+  get surfaceNow(): { spec: Surface3d | null; charges: (number | null)[] | null } { return this.lastSurface; }
+  private lastSurface: { spec: Surface3d | null; charges: (number | null)[] | null } = { spec: null, charges: null };
+
   async setSurface(s: Surface3d | null, charges: (number | null)[] | null = null): Promise<void> {
+    this.lastSurface = { spec: s, charges };
     const run = ++this.surfaceRun;
     this.viewer.removeAllSurfaces();
     if (!s || !this.model) { this.viewer.render(); return; }
