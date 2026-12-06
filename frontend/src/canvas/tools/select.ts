@@ -13,7 +13,7 @@ import { mode as toolMode } from './modes';
 import { t } from '../../i18n';
 import { flashHint, setHint } from '../../ui/status';
 import { hoverKey } from './hotkeys';
-import { nudge, rotateHandle, rotateSelection, selectionBounds, translateSelection } from './transform';
+import { keepConditionsCentred, nudge, rotateHandle, rotateSelection, selectionBounds, translateSelection } from './transform';
 import { scaleFromDrag, scaleHandleAt, scaleSelection, selectionBondLength, SCALE_CURSORS, type ScaleHandle } from './scale';
 import { pref } from '../../ui/prefs/store';
 import type { Readout, ViewToolContext } from '../view';
@@ -488,6 +488,7 @@ export class SelectTool implements Tool {
     const d = draftFor(ctx, [m.handle.object]);
     const at = p.shift || m.handle.kind === 'bend' ? p.doc : snapPoint(ctx, p.doc, p.alt);
     dragHandle(d, m.handle, at, { shift: p.shift, alt: p.alt });
+    if (d.doc.objects[m.handle.object]?.kind === 'arrow' && m.handle.kind !== 'bend') keepConditionsCentred(d, ctx.client.doc, m.handle.object);
     return d;
   }
 
