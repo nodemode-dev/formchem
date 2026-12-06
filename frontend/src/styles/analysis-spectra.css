@@ -1,0 +1,22 @@
+.fc-aps-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 28px; }
+.fc-aps-modes { display: inline-flex; border: 1px solid var(--line-1); border-radius: var(--radius-sm); overflow: hidden; }
+.fc-aps-modes button { min-width: 40px; height: 24px; padding: 0 var(--space-2); border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fc-11); cursor: pointer; }
+.fc-aps-modes button + button { border-left: 1px solid var(--line-1); }
+.fc-aps-modes button.is-on { background: var(--accent-soft); color: var(--text-primary); }
+.fc-aps-modes button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+.fc-aps-solvent { height: 24px; font-size: var(--fc-11); background: var(--surface-field); color: var(--text-primary); border: 1px solid var(--line-1); border-radius: var(--radius-sm); }
+.fc-aps-solvent.is-off { visibility: hidden; }
+.fc-aps-scroll { height: 245px; overflow-y: auto; overscroll-behavior: contain; }
+.fc-aps-table thead th { position: sticky; top: 0; background: var(--surface-1); }
+.fc-aps-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fc-11); font-variant-numeric: tabular-nums; }
+.fc-aps-table th { text-align: left; font-weight: 600; color: var(--text-secondary); height: 22px; padding: 0 var(--space-1); border-bottom: 1px solid var(--line-1); }
+.fc-aps-table td { height: 22px; padding: 0 var(--space-1); border-bottom: 1px solid var(--line-0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-aps-table th:nth-child(1), .fc-aps-table td:nth-child(1) { width: 26%; }
+.fc-aps-table th:nth-child(2), .fc-aps-table td:nth-child(2) { width: 24%; }
+.fc-aps-table th:nth-child(4), .fc-aps-table td:nth-child(4) { width: 22%; }
+.fc-aps-table tr.is-solvent td { color: var(--text-muted); font-style: italic; }
+.fc-aps-scroll { position: relative; }
+.fc-aps-empty { position: absolute; top: 28px; left: 0; right: 0; margin: 0; padding: 0 var(--space-1); }
+.fc-aps-empty[hidden] { display: none; }
+.fc-aps-method { margin: 0; height: 4.2em; overflow: hidden; }
+.fc-aps[aria-busy="true"].is-shown .fc-aps-table { opacity: 0.6; }
