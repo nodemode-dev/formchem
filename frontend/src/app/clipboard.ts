@@ -413,7 +413,11 @@ export function mountClipboard(deps: ClipboardDeps): ClipboardApi {
   document.addEventListener('beforepaste', (e) => { if (ours(e)) e.preventDefault(); });
   document.addEventListener('copy', (e) => { if (ours(e)) void copy(e); });
   document.addEventListener('cut', (e) => { if (ours(e)) void cut(e); });
-  document.addEventListener('paste', (e) => { if (ours(e)) void paste(e); });
+  let middleIn3d = -Infinity;
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button === 1) middleIn3d = (e.target as Element | null)?.closest?.('.fc-v3d') ? performance.now() : -Infinity;
+  }, { capture: true });
+  document.addEventListener('paste', (e) => { if (ours(e) && performance.now() - middleIn3d > 3000) void paste(e); });
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.altKey || e.shiftKey || !(IS_MAC ? e.metaKey : e.ctrlKey) || typing(document.activeElement)) return;
     const k = e.key.toLowerCase();
