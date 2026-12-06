@@ -35,6 +35,15 @@ const SOLVENT_KEY = 'formchem.nmrSolvent';
 
 interface Row { key: string; cells: string[]; solvent: boolean; title: string }
 
+const ionTitle = (i: MsIon): string => {
+  const rule = t(i.rule);
+  if (i.kind === 'molecular ion') return t(`molecular ion: ${rule}`);
+  if (i.kind === 'neutral loss') return t(`neutral loss: ${rule}`);
+  if (i.kind === 'rearrangement ion') return t(`rearrangement ion: ${rule}`);
+  if (i.kind === 'fragment ion') return t(`fragment ion: ${rule}`);
+  return `${i.kind}: ${rule}`;
+};
+
 export interface SpectraSection {
   readonly root: HTMLElement;
   update(doc: FormChemDocument | null, fragments: readonly Fragment[]): void;
@@ -132,7 +141,7 @@ export function mountAnalysisSpectra(host: HTMLElement): SpectraSection {
     setTitle(method, '');
     if (found && mode === 'MS') {
       const ms = found as MsAnswer;
-      for (const i of ms.ions) rows.push({ key: `m:${i.formula}`, cells: [i.mz.toFixed(4), i.formula, i.rule, i.loss], solvent: false, title: `${i.kind}: ${i.rule}` });
+      for (const i of ms.ions) rows.push({ key: `m:${i.formula}`, cells: [i.mz.toFixed(4), i.formula, i.rule, i.loss], solvent: false, title: ionTitle(i) });
       journal = `MS (${ms.ionisation}, predicted, ${ms.method} ${ms.version}): m/z ${ms.ions.map((i) => `${i.mz.toFixed(4)} (${i.formula})`).join(', ')}`;
       setText(method, t(`Predicted with ${ms.method} ${ms.version}: indicative fragment ions, not measured data.`));
     } else if (found && mode !== 'IR') {
