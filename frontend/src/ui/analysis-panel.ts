@@ -5,6 +5,7 @@ import { isFragment, type Derived, type DerivedFragment, type FormChemDocument, 
 import { t } from '../i18n';
 import { mountAnalysisName, type NameSection } from './analysis-name';
 import { mountAnalysisProperties, type PropertiesSection } from './analysis-properties';
+import { mountAnalysisSpectra, type SpectraSection } from './analysis-spectra';
 import { setStatusFormula } from './status';
 import { el, mountOnce, patchList, q, setAttr, setClass, setHidden, setText, setTitle, setValue } from './dom';
 import { icon } from './icons';
@@ -95,6 +96,7 @@ let eaFound: FoundSection | null = null;
 let panel: HTMLElement | null = null;
 let props: PropertiesSection | null = null;
 let nameSection: NameSection | null = null;
+let spectra: SpectraSection | null = null;
 let open = false;
 const listeners = new Set<(open: boolean) => void>();
 
@@ -130,6 +132,7 @@ export function mountAnalysisPanel(host: HTMLElement): void {
   nameSection = mountAnalysisName(q(host, '.fc-ap-body'));
   q(host, '.fc-ap-body').appendChild(ea.root);
   props = mountAnalysisProperties(q(host, '.fc-ap-body'));
+  spectra = mountAnalysisSpectra(q(host, '.fc-ap-body'));
   open = readOpen();
   apply();
   requestAnimationFrame(() => requestAnimationFrame(() => host.classList.add('is-animated')));
@@ -235,6 +238,7 @@ export function refreshAnalysis(): void {
   if (open) nameSection?.update(s?.doc ?? null, frags);
   const one = s && frags.length === 1 && s.derived && s.derived.rev === s.rev ? s.derived.fragments[frags[0].id] : undefined;
   if (open) props?.update(s?.doc ?? null, frags, one ? one.inchikey ?? '' : undefined);
+  if (open) spectra?.update(s?.doc ?? null, frags);
   if (!s || !frags.length) {
     setAnalysis(null);
     eaFound?.update(null, '');
