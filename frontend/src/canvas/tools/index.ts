@@ -16,6 +16,7 @@ import { RingTool } from './ring';
 import { SelectTool } from './select';
 import { ShapeTool } from './shape';
 import { TableTool } from './table';
+import { TemplateTool } from './template';
 import { TlcTool } from './tlc';
 import { HandTool, ZoomTool } from './view';
 
@@ -81,6 +82,7 @@ export const TOOLS: ToolDef[] = [
   ring('cyclopentadiene', 'Cyclopentadiene', 'ringCyclopentadiene'),
   ring('chair', 'Chair cyclohexane', 'ringChair'),
   ring('chair-flipped', 'Chair cyclohexane, flipped', 'ringChairFlipped'),
+  { id: 'template', label: 'Template', icon: 'template', group: 'template', create: () => new TemplateTool() },
   { id: 'label', label: 'Atom label', icon: 'atomLabel', group: 'atom', keys: ['A'], create: () => new LabelTool() },
   { id: 'text', label: 'Text', icon: 'textBox', group: 'text', keys: ['T'], create: () => new TextTool() },
   { id: 'caption', label: 'Caption', icon: 'captions', group: 'text', create: () => new CaptionTool('caption') },
@@ -140,6 +142,7 @@ export { RingTool } from './ring';
 export { SelectTool } from './select';
 export { ShapeTool } from './shape';
 export { TableTool, tableObject } from './table';
+export { TemplateTool, armTemplate, armedTemplate, onArmedTemplate, attachAtAtom, fuseOnBond, placeTemplate, type ArmedTemplate } from './template';
 export { TlcTool, addSpot, rfAt } from './tlc';
 export { HandTool, ZoomTool } from './view';
 export { HOVER_KEY_MAP, hoverKey, TWO_LETTER_MS } from './hotkeys';
