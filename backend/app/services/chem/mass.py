@@ -16,7 +16,7 @@ WEIGHTS_FILE = "atomic_weights.json"
 
 def _weights_path() -> Path:
     if getattr(sys, "frozen", False):
-        return config.resource_dir() / WEIGHTS_FILE
+        return config.resource_dir() / "app" / "data" / WEIGHTS_FILE
     return Path(__file__).resolve().parents[2] / "data" / WEIGHTS_FILE
 
 
