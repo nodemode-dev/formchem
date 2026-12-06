@@ -64,16 +64,16 @@ What the numbers say:
 
 | Id | Requirement | Slice | Score | Evidence | Missing |
 | --- | --- | --- | --- | --- | --- |
-| A-2.1.1 | Document file: settings, ordered pages, resources, metadata | v1 | Partial | `.fchem` zip with `document.json`, `media/`, `thumbs/` (`be/services/package.py`, `fe/engine/model.ts` `FormChemDocument`, 0.3.0) | no font or colour resource table and no undo journal snapshot in the file |
+| A-2.1.1 | Document file: settings, ordered pages, resources, metadata | v1 | Decision | `.fchem` zip with `document.json`, `media/`, `thumbs/` (`be/services/package.py`, `fe/engine/model.ts` `FormChemDocument`, 0.3.0); the undo history saved on request as `meta.undo_journal` (`be/services/store.py` `_journal`, `save-undo-history`, 0.14.0) | Fonts and colours are stored by value in the document style and on each object, so FormChem keeps no separate font or colour resource table. |
 | A-2.1.2 | Page mode: Letter in en-US, A4 elsewhere, portrait, 36 pt margins | v1 | Full | `fe/engine/model.ts` `pageSizeFor`, `emptyPage` (0.3.0) | |
-| A-2.1.3 | Poster mode (1 to 20 pages, up to 5000 pt) and auto-grow canvas | v1 | Partial | `PageSize` accepts `"auto"` and sizes up to 5000 pt (FORMAT.md Pages); `fe/canvas/view.ts` draws an auto page from its content | no command or dialog sets a page size, a poster size or auto-grow |
+| A-2.1.3 | Poster mode (1 to 20 pages, up to 5000 pt) and auto-grow canvas | v1 | Full | File > Page Setup... poster mode (1 to 20 tiles, 5000 pt cap) and auto-grow (`fe/ui/page-setup-dialog.ts`, `page-setup`, 0.14.0); pages14 window check: 3 x 1 Letter gave 1836 x 792 pt | |
 | A-2.1.4 | One active style per document, per-object overrides kept | v1 | Full | `doc.style` and object `style` overrides, `fe/engine/model.ts` `resolveStyle` (0.4.0) | |
 | A-2.1-AC1 | New en-GB document is one A4 portrait page with 36 pt margins | v1 | Full | `pageSizeFor(locale)` gives A4 for every locale but en-US, `emptyPage` margins 36 (read in code) | |
-| A-2.1-AC2 | Switching page mode to auto-grow never moves objects | v1 | None | | no way to switch a page to auto-grow, so the criterion cannot be run |
-| A-2.2.1 | Add, duplicate, delete and reorder pages | v1 | None | the format holds `pages[]`; `fe/canvas/view.ts` shows `pages[0]` only | no page commands and no way to see a second page |
-| A-2.2.2 | Page size and orientation per page | v1 | Partial | `Page.size` per page in FORMAT.md | no UI to change it |
-| A-2.2.3 | Header and footer with page, count, file and date fields | v1 | Partial | `Page.header`, `footer` with `{page}`, `{pages}`, `{file}`, `{date}` in FORMAT.md | neither drawn, exported nor editable |
-| A-2.2.4 | Fit page to drawing | v1 | None | | no command shrinks the page to the content plus margin |
+| A-2.1-AC2 | Switching page mode to auto-grow never moves objects | v1 | Full | `page-setup {auto}`; `fe/canvas/view.ts` `pageBox` grows left and up as well (0.14.0); pages14 window check: every atom unmoved | |
+| A-2.2.1 | Add, duplicate, delete and reorder pages | v1 | Full | `new-page`, `duplicate-page`, `delete-page`, `move-page-left`, `move-page-right`, View > Pages, the page strip with drag reordering (`fe/ui/page-strip.ts`, `fe/app/documents.ts` page edits, each one undo step, 0.14.0); pages14 window check | |
+| A-2.2.2 | Page size and orientation per page | v1 | Full | Page Setup for this page or all pages, `page-setup` params, MCP `set_page` (0.14.0); checked 842 x 595 on one page | |
+| A-2.2.3 | Header and footer with page, count, file and date fields | v1 | Full | Page Setup header and footer, drawn on the paper (`fe/ui/page-furniture.ts` `furnitureOf`, `{page}`, `{pages}`, `{file}`, `{date}`), printed and in full-page pictures (`fe/app/picture.ts` `PictureOptions.furniture`, 0.14.0); pages14 window check "Scheme page 2 of 3"; cropped picture exports carry none by design | |
+| A-2.2.4 | Fit page to drawing | v1 | Full | `fit-page-to-drawing`, `fitPageEdit`, MCP `fit_page_to_drawing` (0.14.0); checked 145.44 x 104.43 pt and undo | |
 | A-2.3.0 | Every object: stable id, type, bounds, z, visibility, lock, colour, name, annotations | v1 | Full | FORMAT.md Objects (`id`, `kind`, `name`, `hidden`, `locked`, `color`, `style`, `data`), `fe/canvas/render/bounds.ts` (0.3.0 to 0.5.0) | |
 | A-2.3.1 | Fragment with atoms, bonds and decorations | v1 | Full | `fragment` kind (0.3.0), renderer `fe/canvas/render/atom.ts`, `bond.ts` (0.4.0) | |
 | A-2.3.2 | Text block | v1 | Full | `text` kind, `fe/canvas/render/text.ts`, tool `text` (0.4.0) | |
@@ -83,32 +83,32 @@ What the numbers say:
 | A-2.3.6 | Orbital | v1 | Full | `orbital` kind, `fe/canvas/render/orbital.ts` (0.5.0) | |
 | A-2.3.7 | Shape | v1 | Full | `shape` and `line` kinds, `fe/canvas/render/shape.ts` (0.5.0) | |
 | A-2.3.8 | Table | v1 | Full | `table` kind, `fe/canvas/render/table.ts` (0.5.0) | |
-| A-2.3.9 | TLC plate and electrophoresis gel | v1 | Partial | `tlc` kind (0.5.0) | no gel object (moved to phase 9 in 0.5.0, never built) |
-| A-2.3.10 | Biopolymer sequence object | v1 | Partial | Insert > Biopolymer from HELM... places the full atom structure (`fe/ui/helm-dialog.ts`, 0.12.0) | no sequence object that stays a sequence |
-| A-2.3.11 | Embedded image, linked or embedded | v1 | Partial | `image` kind, PNG, JPEG, GIF, WebP, SVG kept in the package (`insert-image`, 0.5.0) | embedded only, no linked image |
+| A-2.3.9 | TLC plate and electrophoresis gel | v1 | Decision | `tlc` kind (0.5.0) with spot and lane editing (`fe/canvas/tools/tlc.ts`, 0.14.0) | FormChem draws TLC plates but has no electrophoresis gel object; a gel is placed as an image or drawn with shapes and text. |
+| A-2.3.10 | Biopolymer sequence object | v1 | Decision | Insert > Biopolymer from HELM... (`fe/ui/helm-dialog.ts`, 0.12.0) and FASTA files and paste (`be/services/chem/io.py` `_read_fasta`, 0.14.0) place the full atom structure | Sequences become atom structures that every analysis and format understands; FormChem keeps no separate sequence object, and Copy as HELM gives the sequence back. |
+| A-2.3.11 | Embedded image, linked or embedded | v1 | Decision | `image` kind, PNG, JPEG, GIF, WebP, SVG kept in the package (`insert-image`, 0.5.0) | Images are embedded in the `.fchem` package so a drawing stays whole when it is moved or shared; linked images are left out. |
 | A-2.3.12 | Group | v1 | Full | `group` kind, `fe/app/object-commands.ts` (0.5.0) | |
 | A-2.3.13 | Reaction scheme (semantic grouping) | v1 | Full | `page.reactions` steps with roles, `perceive-reactions` (0.5.0), `set-reaction-roles` (0.6.0) | |
 | A-2.4.1 | Group (Mod+G) and Ungroup (Shift+Mod+G) restoring z-order | v1 | Full | `group`, `ungroup` in `fe/app/object-commands.ts` (0.5.0); turn 3 harness: ungroup restores members in place | |
-| A-2.4.2 | Nesting, outermost-first click, drill down, Escape up a level | v1 | Partial | `groupHit` picks the outermost group; Alt-click or double-click reaches the member (`fe/canvas/tools/select.ts`, 0.5.0) | no second-click drill-down and no Escape up one level |
-| A-2.4.3 | Integral group flag | v1 | Partial | `group.integral` in FORMAT.md | selection ignores it and nothing sets it |
+| A-2.4.2 | Nesting, outermost-first click, drill down, Escape up a level | v1 | Full | `groupHit` picks the outermost group (0.5.0); a second click drills one level (`drillTarget`), Escape selects the parent (`parentSelection`) in `fe/canvas/tools/select.ts` (0.14.0); gesture14 window check | |
+| A-2.4.3 | Integral group flag | v1 | Full | Arrange > Integral Group (`group-integral`), selection never drills into an integral group (`integralIn`, 0.14.0); gesture14 window check | |
 | A-2.4.4 | Transforming a group transforms every member | v1 | Full | `mapSelection` in `fe/canvas/tools/transform.ts` (0.5.0) | |
 | A-2.5.1 | Bring to Front, Send to Back, Forward, Backward | v1 | Full | Arrange menu commands in `fe/app/object-commands.ts`, `Shift+Mod+]` and `Shift+Mod+[` (0.5.0) | |
 | A-2.5.2 | Bond z-order at crossings; F on a hovered bond | v1 | Full | `bond.z`, hover key F in `fe/canvas/tools/hotkeys.ts` `bondKey`, crossing gap in `fe/canvas/render/bond.ts` (0.4.0) | |
-| A-2.6 | Optional layer list per page | v1 | None | | no layers in the format or the window |
-| A-2.6-AC1 | Hiding a layer hides its objects; locking prevents selection | v1 | None | | no layers |
-| A-2.6-AC2 | A file with layers opens in a build without them | v1 | None | | no layers |
+| A-2.6 | Optional layer list per page | v1 | Decision | pages, groups and the per-object `hidden` and `locked` flags (FORMAT.md Objects) | FormChem has no layers: separate pages, groups and hiding or locking objects do that work, and a layer list would change the file contract that other Form apps read. |
+| A-2.6-AC1 | Hiding a layer hides its objects; locking prevents selection | v1 | Decision | `hidden` and `locked` on each object | No layers (see A-2.6); hiding and locking work per object. |
+| A-2.6-AC2 | A file with layers opens in a build without them | v1 | Decision | | No layers (see A-2.6), so no FormChem file carries them. |
 
 ### A3 Coordinates, snapping and fixed geometry
 
 | Id | Requirement | Slice | Score | Evidence | Missing |
 | --- | --- | --- | --- | --- | --- |
 | A-3.1 | Double-precision model coordinates, screen rounding never written back | v1 | Full | ops carry plain numbers; `fe/canvas/view.ts` converts at the edge only (0.4.0) | |
-| A-3.2 | Fixed bond length on by default, toggle for free length | v1 | Partial | new bonds use `style.bond_length` (`fe/canvas/tools/build.ts` `bondTo`, `freeBond`) | no toggle: drags never set a free length |
+| A-3.2 | Fixed bond length on by default, toggle for free length | v1 | Full | new bonds use `style.bond_length` (`fe/canvas/tools/build.ts` `bondTo`, `freeBond`); Structure > Fixed Bond Length toggle, remembered (`fe/canvas/tools/modes.ts`, `fixed-bond-length`, 0.14.0); checked a 40.0 pt bond with it off | |
 | A-3.3 | Fixed angles in 15 degree steps, Alt frees one drag | v1 | Full | `snapBondAngle` in `fe/canvas/tools/common.ts`, Alt is `p.alt` (0.4.0) | |
 | A-3.4 | Chain angle 120 degrees | v1 | Full | `style.chain_angle` 120 in every preset (`fe/engine/model.ts` `STYLE_PRESETS`) | |
-| A-3.5 | Grid off by default, 7.2 pt or 2 mm, free objects snap, atoms only on request | v1 | Partial | View > Grid with seven types and spacing presets, Snap to Grid (`fe/canvas/grid.ts`, `fe/ui/grid-dialog.ts`, 0.7.0) | grid is shown by default (`gridShown`); no separate "snap atoms to grid" option; no 2 mm preset (any value can be typed) |
-| A-3.6 | Smart guides within 4 px while dragging | v1 | None | rulers and hand-placed guides only (`fe/canvas/rulers.ts`, 0.5.0) | no automatic alignment guides |
-| A-3.7 | Nudge 1 pt, Alt 10 pt, Shift 0.1 pt | v1 | Partial | `NUDGE` in `fe/canvas/tools/select.ts` (0.4.0) | the modifiers are swapped: Shift moves 10 pt and Alt 0.1 pt |
+| A-3.5 | Grid off by default, 7.2 pt or 2 mm, free objects snap, atoms only on request | v1 | Full | View > Grid with seven types and spacing presets, Snap to Grid (`fe/canvas/grid.ts`, `fe/ui/grid-dialog.ts`, 0.7.0); grid hidden by default and View > Grid > Snap Atoms to Grid (`snapAtomsOn`, `snap-atoms-to-grid`, `snapAtomPoint` in `select.ts`, 0.14.0); any spacing, 2 mm included, can be typed | |
+| A-3.6 | Smart guides within 4 px while dragging | v1 | Full | rulers and hand-placed guides (0.5.0); View > Smart Guides for non-chemical objects within 4 screen px (`select.ts` `smartGuides`, `GUIDE_PX`, 0.14.0); gesture14 window check | |
+| A-3.7 | Nudge 1 pt, Alt 10 pt, Shift 0.1 pt | v1 | Full | `NUDGE` in `fe/canvas/tools/select.ts` (0.14.0); the keyboard cursor gives arrows back on a pointer click (`fe/canvas/a11y/controller.ts`, 0.14.0); integ14 window check 1, 0.1 and 10 pt | |
 | A-3-AC1 | A 37 degree drag gives a 30 degree bond of exactly 14.4 pt | v1 | Full | `snapBondAngle`; turn 2 tools harness: 37 gives 30 at 14.4 pt | |
 | A-3-AC2 | With Alt the same drag stays at 37 degrees | v1 | Full | turn 2 tools harness: Alt keeps 37 | |
 
@@ -119,33 +119,33 @@ What the numbers say:
 | A-4.1.1 | Single bond tool | v1 | Full | `BOND_KINDS.single` in `fe/canvas/tools/build.ts`, rail Bonds (0.4.0) | |
 | A-4.1.2 | Double bond tool | v1 | Full | `BOND_KINDS.double` (0.4.0) | |
 | A-4.1.3 | Triple bond tool | v1 | Full | `BOND_KINDS.triple` (0.4.0) | |
-| A-4.1.4 | Quadruple bond (palette only) | v1 | Partial | order 4 is drawn (`fe/canvas/render/bond.ts`) | no tool in the palette |
+| A-4.1.4 | Quadruple bond (palette only) | v1 | Full | order 4 is drawn (`fe/canvas/render/bond.ts`); tool `bond-quadruple` in the bond palette (`build.ts` `BOND_KINDS`, 0.14.0) | |
 | A-4.1.5 | Solid wedge | v1 | Full | `BOND_KINDS.wedge`, hover W (0.4.0) | |
 | A-4.1.6 | Hashed wedge | v1 | Full | `BOND_KINDS.hash`, hover H (0.4.0) | |
-| A-4.1.7 | Plain hashed bond | v1 | Partial | `bond.hashed` is drawn (`fe/canvas/render/bond.ts`) | no tool or hover key sets it |
+| A-4.1.7 | Plain hashed bond | v1 | Full | `bond.hashed` is drawn (`fe/canvas/render/bond.ts`); tool `bond-hashed` (0.14.0) | |
 | A-4.1.8 | Wavy bond | v1 | Full | `BOND_KINDS.wavy`, hover Y (0.4.0) | |
 | A-4.1.9 | Bold bond | v1 | Full | `BOND_KINDS.bold`, hover B (0.4.0) | |
-| A-4.1.10 | Hollow wedge | v1 | Partial | `stereo: "hollow"` is drawn | no tool or hover key sets it |
+| A-4.1.10 | Hollow wedge | v1 | Full | `stereo: "hollow"` is drawn; tool `bond-hollow`, a second click reverses it (0.14.0) | |
 | A-4.1.11 | Dashed bond | v1 | Full | `BOND_KINDS.dashed`, hover D (0.4.0) | |
 | A-4.1.12 | Dative bond with arrowhead | v1 | Full | `BOND_KINDS.dative` (0.4.0) | |
-| A-4.1.13 | Crossed double bond | v1 | Partial | `stereo: "either"` is drawn and read from files | no tool or hover key sets it |
+| A-4.1.13 | Crossed double bond | v1 | Full | `stereo: "either"` is drawn and read from files; tool `bond-crossed` (0.14.0) | |
 | A-4.1.14 | Aromatic bond and ring circle | v1 | Full | `BOND_KINDS.aromatic` (order 1.5), hover 4, `style.aromatic_circle` and Preferences > Chemistry > Aromatic rings drawn as (0.4.0) | |
 | A-4.1.15 | Query bonds, topology and reacting-centre flags | v1 | Full | Structure > Query bond commands `set-query-bond-*`, hover 0 (0.6.0); `bond.topology`, `bond.reacting` from Map Atoms (0.5.0) | |
 | A-4.2.1 | Click on empty canvas: bond at 30 degrees, both ends carbon | v1 | Full | `BondTool.click` calls `freeBond(..., 30, ...)` in `fe/canvas/tools/bond.ts` (0.4.0) | |
-| A-4.2.2 | Click an atom: grow at the next angle until full, then a status hint | v1 | Partial | `growBond`, `isFull` at 6 neighbours (`fe/canvas/tools/build.ts`) | fullness ignores valence and the ignored click gives no status hint |
+| A-4.2.2 | Click an atom: grow at the next angle until full, then a status hint | v1 | Full | `growBond`; `isFull` and `valenceRoom` stop at full valence and the ignored click flashes "That atom has no room for another bond." (`fe/canvas/tools/build.ts`, 0.14.0); gesture14 window check: 5 clicks on C leave 4 bonds | |
 | A-4.2.3 | Drag snaps to 15 degrees free, 30 degrees relative, preferring 120 | v1 | Full | `snapBondAngle(raw, { refs, ideal })` in `BondTool.dragDraft` (0.4.0) | |
 | A-4.2.4 | Drag onto an atom connects, or raises an existing bond's order | v1 | Full | `bondTo` with `target`, `raiseOrder` (0.4.0) | |
 | A-4.2.5 | Click a bond's middle: double, cycle position, reverse wedge, convert | v1 | Full | `clickBond` with `DOUBLE_CYCLE` and `reverseBond` (0.4.0) | |
-| A-4.2.6 | Double-click a bond cycles single, double, triple | v1 | Partial | a single click with the single bond tool cycles 1, 2, 3 (`ORDER_CYCLE`) | no double-click cycle with the other bond tools |
+| A-4.2.6 | Double-click a bond cycles single, double, triple | v1 | Full | a single click with the single bond tool cycles 1, 2, 3 (`ORDER_CYCLE`); a double-click with any bond tool cycles the order as one undo step (`fe/canvas/tools/bond.ts` `cycleOrder`, 0.14.0); gesture14 window check | |
 | A-4.2.7 | Drag single over an existing single end to end makes it double | v1 | Full | `dragDraft` finds the existing bond and `raiseOrder` (0.4.0) | |
 | A-4.2.8 | Escape cancels a drag with no undo entry | v1 | Full | `BondTool.key` cancels and clears the preview (0.4.0) | |
-| A-4.3 | Next sensible angle rules (0, 1, 2, 3 or more neighbours, triple, rings) | v1 | Partial | `nextDirection`, `bestDirection` in `fe/canvas/tools/build.ts` (0.4.0) | no "crowded" flag when the largest gap is under 60 degrees |
+| A-4.3 | Next sensible angle rules (0, 1, 2, 3 or more neighbours, triple, rings) | v1 | Full | `nextDirection`, `bestDirection` in `fe/canvas/tools/build.ts` (0.4.0); `isCrowded` places the bond and says in the status bar that the atom is crowded when the largest gap is under 60 degrees (bond and chain tools, 0.14.0) | |
 | A-4.3-AC1 | Five clicks on a bond end give a 120 degree zig-zag chain | v1 | Full | turn 2 tools harness: five clicks give a 120 degree zig-zag | |
 | A-4.3-AC2 | Clicking an aromatic ring atom adds a radial substituent | v1 | Full | `bestDirection` takes the external bisector of the ring bonds | |
 | A-4.4 | Chain tool with live count, phase flip and typed count | v1 | Full | `fe/canvas/tools/chain.ts` (0.4.0); integ4 saw the count "10" during a drag, turn 2 harness typed count | |
-| A-4.5 | Bond hover keys 1, 2, 3, 4, 0, W, H, Y, B, D, C, L, R, F, Shift+digit, Shift+B, Delete, / | v1 | Partial | `bondKey` and `HOVER_KEY_MAP` in `fe/canvas/tools/hotkeys.ts` (0.4.0) | `/` (bond properties panel) is missing; there is no bond properties panel |
+| A-4.5 | Bond hover keys 1, 2, 3, 4, 0, W, H, Y, B, D, C, L, R, F, Shift+digit, Shift+B, Delete, / | v1 | Full | `bondKey` and `HOVER_KEY_MAP` in `fe/canvas/tools/hotkeys.ts` (0.4.0); `/` opens Bond Properties (`fe/ui/bond-properties.ts`, 0.14.0); labels14 window check | |
 | A-4.6.1 | Dragging a bond end onto an atom within 0.25 bond lengths merges them | v1 | Full | `MERGE_FRACTION = 0.25`, `mergeAtoms` in `fe/canvas/tools/select.ts`; `bondTo` merges at the end (0.4.0) | |
-| A-4.6.2 | Mod+J joins two selected atoms of different fragments | v1 | None | | no join command; `Mod+J` is unused (`Alt+Mod+J` is Chat) |
+| A-4.6.2 | Mod+J joins two selected atoms of different fragments | v1 | Decision | Structure > Join Atoms, `Shift+Mod+J` (`select.ts` `joinAtoms`, `join-atoms`, 0.14.0); checked 2 fragments to 1 | Join Atoms is on `Shift+Mod+J` because `Mod+J` opens FormChem's terminal dock. |
 
 ### A5 Atoms, labels, text and decorations
 
