@@ -147,7 +147,7 @@ class ScanDialog extends Dialog {
       const r = await saveFile({ name: 'dihedral-scan.csv', mime: 'text/csv', data: a.csv, kind: 'CSV' });
       if (r.saved) setText(this.status, t(`Exported ${r.name}`));
     } catch (e) {
-      setText(this.status, `${t('Export failed')}: ${t(e instanceof Error ? e.message : String(e))}`);
+      setText(this.status, t(`Export failed: ${t(e instanceof Error ? e.message : String(e))}`));
     }
   }
 

@@ -628,7 +628,7 @@ export class View3dPanel {
       const c = await this.chargesForAtoms();
       if (c) { this.viewer?.setCharges(c.values); this.say(t(`Partial charges: ${c.label}, red negative to blue positive`)); }
     } catch (e) {
-      this.say(`${t('Partial charges unavailable')}: ${errText(e)}`);
+      this.say(t(`Partial charges unavailable: ${errText(e)}`));
     }
   }
 
@@ -780,7 +780,7 @@ export class View3dPanel {
       const r = await saveFile({ name: a.filename || 'conformers.sdf', mime: 'chemical/x-mdl-sdfile', data: a.text, kind: 'SD File' });
       if (r.saved) this.say(t(`Exported ${a.count} conformers to ${r.name}`));
     } catch (e) {
-      this.say(`${t('Export failed')}: ${errText(e)}`);
+      this.say(t(`Export failed: ${errText(e)}`));
     }
   }
 
@@ -798,7 +798,7 @@ export class View3dPanel {
     try {
       this.terms = await threeApi.energy(client.id, frag.id, { conformer: this.preview ?? undefined, method: this.method() });
     } catch (e) {
-      this.say(`${t('Energy terms')}: ${errText(e)}`);
+      this.say(t(`Energy terms: ${errText(e)}`));
     } finally {
       this.energyPane.busy(false);
       this.paintEnergy();
@@ -1044,7 +1044,7 @@ export class View3dPanel {
         this.espText = t(`ESP (${c.label}): ${methodLabel(c.method, c.engine)}, red ${lo.toFixed(2)} e to blue +${hi.toFixed(2)} e`);
       } catch (e) {
         if (run !== this.espRun) return;
-        this.say(`${t('Partial charges unavailable')}: ${errText(e)}`);
+        this.say(t(`Partial charges unavailable: ${errText(e)}`));
       }
     }
     setText(q(this.legend, '.fc-v3d-legend-text'), charges ? this.espText : '');

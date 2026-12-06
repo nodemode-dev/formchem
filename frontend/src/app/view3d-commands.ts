@@ -158,7 +158,7 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
       toast(t(`Opened ${ask.id} from RCSB PDB`));
       return { object: id, url: a.url, chains: a.summary?.chains.length ?? 0, ligands: a.summary?.ligands.map((l) => l.key) ?? [] };
     } catch (e) {
-      toast(`${t('Could not download the structure')}: ${errText(e)}`, 'error');
+      toast(t(`Could not download the structure: ${errText(e)}`), 'error');
       throw e;
     }
   }
