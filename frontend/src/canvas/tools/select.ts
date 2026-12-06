@@ -1,7 +1,7 @@
 import { bondBetween, bondsOf, isFragment, neighbours, newId, type Bond, type FormChemDocument, type Fragment, type Id, type Point, type ShapeObject, type LineObject } from '../../engine/model';
 import { atomPath, bondPath, objectPath, pagePath, type Op } from '../../engine/ops';
 import { angleFrom, dist, inRect, pointInPolygon, polar, rectFrom, rectInside, rectsTouch, rectCentre, snapAngle, type Rect } from '../geom';
-import { snapPoint, snapShift } from '../grid';
+import { snapAtomPoint, snapPoint, snapShift } from '../grid';
 import { selectionKey, type Band, type Hit, type Selection, type Tool, type ToolContext, type ToolPointer } from '../types';
 import { MERGE_FRACTION } from './build';
 import { atomsOfSelection, commitDraft, draftFor, EMPTY_SELECTION, makeSelection, moved, objectBounds, previewDraft, selectFragment, selectionEmpty, splitKey, topLevelObjects } from './common';
@@ -456,7 +456,7 @@ export class SelectTool implements Tool {
         const c = d.pos(at.frag, nb[0]);
         const angle = p.alt ? angleFrom(c, p.doc) : snapAngle(angleFrom(c, p.doc), 15);
         target = polar(c, angle, dist(c, orig));
-      } else target = snapPoint(ctx, target, p.alt);
+      } else target = snapAtomPoint(ctx, target, p.alt);
       const skip = new Set<Id>([at.atom, ...nb]);
       const into = d.nearestAtom(target, style.bond_length * MERGE_FRACTION, { skip });
       if (into) {
@@ -471,7 +471,7 @@ export class SelectTool implements Tool {
       else dx = 0;
     } else {
       const ref = grabPoint(d.doc, m.start.hit, m.start.doc);
-      if (ref) [dx, dy] = snapShift(ctx, ref, dx, dy, { free: p.alt, keepClass: true });
+      if (ref) [dx, dy] = snapShift(ctx, ref, dx, dy, { free: p.alt, keepClass: true, atoms: sel.atoms.size > 0 });
     }
     let guides: Op[] = [];
     if (!p.alt && toolMode('smartGuides') && guideable(d.doc, sel)) {
