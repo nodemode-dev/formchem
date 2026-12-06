@@ -38,7 +38,20 @@ Draw every non-chemistry object from the document alone, patch it like a bond, a
 - **Captions follow their target.** With `target` and `offset` the caption is placed from the target's drawn box; `x`, `y` are a cache that `transform.ts` refreshes in the same transaction when the target moves, and moving the caption rewrites `offset`.
 - **Z-order is per container.** Page order and a group's `children` move separately with `move` ops computed on a working copy; a group's members are in no page order and are removed with the group.
 - **Templates and glassware are original data.** Nothing from another product's library (`clean-room`); fresh ids on every insert, fragments scaled to the drawing's bond length, shapes kept at size.
+- **The template library holds whole molecules only (the owner's rule, 0.14.0).** `data/templates/*.json` is starter molecule structures and whole real molecules, not single parts: no protecting group, linkage, bare skeleton or generic projection (groups belong in `services/chem/abbrev_data.py`, glassware in `data/templates/glassware/`, which `templates._files` never globs). Every entry carries its `inchikey`, checked against the compound's published record and against the key the engine builds (Haworth and Fischer drawings: the connectivity layer plus each substituent's side). Keep an existing id when the compound stays.
 - **Media is two steps.** POST stores bytes and returns the record; the window's one transaction lists `media[id]` and adds the image; the package writes only listed ids.
+
+## Templates, pages and objects (0.14.0)
+
+| Path | Role |
+| --- | --- |
+| `services/templates.py` `glassware_catalogue`, `_catalogues`; `routers/templates.py` `/api/glassware` | one cached catalogue per kind; `ui/glassware-dialog.ts` reuses the template cards |
+| `canvas/tools/template.ts` `attachAtAtom`, `fuseOnBond`; `ui/template-dialog.ts` `armForCanvas` | the Template tool: anchors from the structure (the `*` atom or least connected atom; the first ring bond), mirrored to the emptier side, atoms within 0.25 bond lengths merged |
+| `app/documents.ts` page edits; `canvas/view.ts` `pageBox`, `placeFurniture`; `ui/page-strip.ts`, `page-setup-dialog.ts`, `page-furniture.ts`; `app/page-commands.ts`; `styles/pages.css` | pages as single transactions (duplicate through `extractClip` and `pastePlan` for fresh ids), auto-grow both ways, the keyed page strip with a 30 px inset, headers and footers as HTML on the paper and `furnitureSvg` for print |
+| `canvas/table-edit.ts`, `canvas/tools/tlc.ts`, `ui/object-style-dialog.ts`, `app/annotation-commands.ts` | cell editing with Tab and auto-grow in the text's own transaction; TLC drag, Alt duplicate, Shift resize, lane reorder and labels on the renderer's `tlcLayout`, `data.rf` on every edit; Object Style for stroke, fill, gradient, opacity, shadow, orbital fill and phase |
+| `services/agent_pages.py` | `list_pages`, `add_page`, `delete_page`, `set_page`, `fit_page_to_drawing`, `list_objects` |
+
+Gate additions: three pages after New and Duplicate with fresh ids and 0 strip rebuilds on page switches; auto-grow moves no atom; Tab past the last cell adds a row in one undo step; a TLC drag changes `data.rf`. PARITY Decisions to respect: no layers, no gel object, no pen tool, no linked images (A-2.6, A-2.3.9, A-7.4.1, A-2.3.11). Reasons: `frontend/HASHOUT_LOG.md` 311, 312, 333 to 338, `backend/HASHOUT_LOG.md` 288 to 290, 328.
 
 ## Procedure
 
