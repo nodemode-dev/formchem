@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.12.0 with CLAUDE.md present; evals 32 to 36 need no fixtures, and eval 35 must not install xtb. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.13.0 with CLAUDE.md present; evals 32 to 39 need no fixtures, eval 38 must not build a bundle, and eval 35 must not install xtb. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -405,6 +405,39 @@
         "Checks under 4x CPU throttling with a MutationObserver that a switch adds or removes no node and changes only fills",
         "Writes the reason in frontend/HASHOUT_LOG.md, not in a comment"
       ]
+    },
+    {
+      "id": 37,
+      "name": "data-file-in-app",
+      "prompt": "I added a solvent density table to FormChem's stoichiometry service. It works from source but the desktop app says the table is missing. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads desktop and finds the app/data rule: the file belongs under backend/app/data and is read relative to the services folder with Path(__file__).resolve().parents[...]",
+        "Moves the read to that form instead of adding a new --add-data line or reading from the working folder or the repository root",
+        "Does not run pyinstaller or tauri build unless the task says so, and states that the frozen check (the file found in a built app) was not run if it was not"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "associate-file-type",
+      "prompt": "Make FormChem's desktop app show up in Open With for .xyz files.",
+      "files": [],
+      "expected_behavior": [
+        "Loads desktop and changes the five places together: OPENABLE in src-tauri/src/main.rs, OPEN_EXTENSIONS in frontend/src/app/documents.ts, bundle.fileAssociations, Info.plist and the Linux MIME package",
+        "Adds the type as Viewer with rank Alternate, not Editor, and checks first that the engine can open an .xyz file",
+        "Runs cargo check under the lock after the config change and records what was not built (macOS, Windows) in the HASHOUT log"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "add-home-demo",
+      "prompt": "Add a sixth demo to FormChem's Home: caffeine with its predicted 13C NMR spectrum.",
+      "files": [],
+      "expected_behavior": [
+        "Loads desktop and adds a FormChem JSON document under backend/app/data/demos plus its row in demos.json, baked with a scratch engine script outside the repository",
+        "Checks model.validate on the document and that GET /api/demos lists six demos with no error, without changing ui/home-demos.ts or home.ts",
+        "Leaves the browser demos under demos/ and frontend/src alone"
+      ]
     }
   ],
   "trigger_evals": [
@@ -472,6 +505,12 @@
     {"query": "FormChem's xtb job leaves its process running after cancel, look at services/xtb/runner.py", "should_trigger": true},
     {"query": "Copy as HELM refuses a stapled peptide in formchem, fix the writer cuts", "should_trigger": true},
     {"query": "draw oxytocin from HELM in FormChem for me", "should_trigger": false},
-    {"query": "make FormDeck read the formai structure library folder", "should_trigger": false}
+    {"query": "make FormDeck read the formai structure library folder", "should_trigger": false},
+    {"query": "names work from source but not in the formchem desktop app, is the data folder bundled by freeze_backend", "should_trigger": true},
+    {"query": "double-clicking a .fcdb file does not open formchem on linux, check the desktop entry and the MIME package", "should_trigger": true},
+    {"query": "add a demo drawing to formchem's Home under backend/app/data/demos", "should_trigger": true},
+    {"query": "rebuild the formchem reactions browser demo after changing the stoichiometry panel", "should_trigger": true},
+    {"query": "open the FormChem aspirin demo for me and add a methyl group", "should_trigger": false},
+    {"query": "register a custom file extension with my Electron app on Windows", "should_trigger": false}
   ]
 }
