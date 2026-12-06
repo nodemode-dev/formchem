@@ -7,7 +7,7 @@ check whether the problem is still there.
 
 | Version | Supported |
 | --- | --- |
-| 0.12.x (in development, not yet released) | Yes |
+| 0.13.x (in development, not yet released) | Yes |
 | Anything older | No |
 
 ## Reporting a vulnerability
@@ -111,6 +111,19 @@ something outside it could get in:
   can guard. Anything that makes FormChem run a program the person did not
   choose, pass it arguments other than its own, or leave its process running
   after a cancel, a time limit or the engine's exit, counts.
+- **Files handed over by the system** (from 0.13.0): the desktop app opens a
+  file you double-click, open with FormChem or send to it while it runs, by
+  the same path as File > Open: only the extensions File > Open accepts, as
+  an absolute path, read and never written until you save. The window reads
+  these files only inside the desktop app; in a browser tab an `?open=` link
+  is ignored, so a web page cannot make FormChem open a local file. Anything
+  that lets a handed-over file run code, or a page open a local file, counts.
+- **Demos** (from 0.13.0): Home's demos are drawings shipped inside the engine.
+  Listing them and their previews needs no key, like the item pictures, and
+  answers local origins only; opening one needs the window key and makes a
+  new unsaved copy, so the shipped files are never written. The browser demos
+  under `demos/` run with no engine and make no network request of their own
+  (the download link is an ordinary link you click).
 - **Files**: opening or importing documents, structure files, media or archives in a
   way that writes outside where it should.
 
