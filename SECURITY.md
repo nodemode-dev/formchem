@@ -7,7 +7,8 @@ check whether the problem is still there.
 
 | Version | Supported |
 | --- | --- |
-| 0.13.x (in development, not yet released) | Yes |
+| 0.14.x (in development, not yet released) | Yes |
+| 0.13.x (never published on its own; carried by 0.14.0) | No |
 | Anything older | No |
 
 ## Reporting a vulnerability
@@ -124,6 +125,29 @@ something outside it could get in:
   new unsaved copy, so the shipped files are never written. The browser demos
   under `demos/` run with no engine and make no network request of their own
   (the download link is an ordinary link you click).
+- **Structures by PDB id** (from 0.14.0): 3D > Open from PDB by ID... and the
+  `fetch_pdb` agent tool are the only parts of FormChem that reach the
+  network on their own. They send a four-character identifier, checked
+  before anything is sent, to files.rcsb.org and nothing else; the route
+  refuses (428) unless the request says the person agreed, the window asks
+  every time, and an agent's call asks like any other change. The answer is
+  read by FormChem's own PDB and mmCIF readers, as a file opened from disk is.
+  Anything that sends more than the identifier, reaches another host, or
+  downloads without the person agreeing counts.
+- **The abbreviation library and style files** (from 0.14.0): Define
+  Abbreviation and the `abbreviation_define` and `abbreviation_remove` tools
+  write only `abbreviations.json` in the data folder, atomically, behind the
+  window key (and the agent consent prompt); built-in entries cannot be
+  removed, and a file whose rows all fail to read is never overwritten.
+  Imported `.fcstyle` files are data: numbers are checked to 0 to 1000 and
+  fonts against the known list before anything is stored.
+- **Undo history in a file and agent undo** (from 0.14.0): a saved undo
+  journal is written only when the person turns Save Undo History with the
+  File on, up to 20 MB, and on open it is checked by applying it to a copy
+  first; a journal that does not apply cleanly is dropped. Undo Agent Changes
+  only ever undoes, one ordinary step at a time, so Redo brings everything
+  back. Anything that lets a crafted journal change a drawing on open, or an
+  agent undo the person's work without it being counted and shown, counts.
 - **Files**: opening or importing documents, structure files, media or archives in a
   way that writes outside where it should.
 
