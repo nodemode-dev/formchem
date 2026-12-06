@@ -1,5 +1,6 @@
 import { bondBetween, isFragment, type Bond, type BondOrder, type DoublePosition, type Id, type Point } from '../../engine/model';
-import { angleFrom, polar, snapBondAngle } from '../geom';
+import { angleFrom, dist, polar, snapBondAngle } from '../geom';
+import { mode } from './modes';
 import { latticeAngle, settlePoint, snapActive, snapStart } from '../grid';
 import type { Hit, Tool, ToolContext, ToolPointer } from '../types';
 import {
@@ -49,6 +50,7 @@ export function clickBond(d: Draft, frag: Id, bid: Id, kind: BondKindId): string
 }
 
 export const DOUBLE_CLICK_MS = 400;
+export const MIN_FREE_LENGTH = 2;
 
 export function cycleOrder(o: BondOrder): BondOrder {
   return o === 1 ? 2 : o === 2 ? 3 : 1;
@@ -184,7 +186,8 @@ export class BondTool implements Tool {
     }
     const raw = angleFrom(start, p.doc);
     const angle = latticeAngle(ctx, start, raw, p.alt) ?? snapBondAngle(raw, { free: p.alt, refs, ideal });
-    const end = settlePoint(ctx, polar(start, angle, style.bond_length), p.alt);
+    const length = mode('fixedLength') ? style.bond_length : Math.max(MIN_FREE_LENGTH, dist(start, p.doc));
+    const end = settlePoint(ctx, polar(start, angle, length), p.alt);
     const skip = from ? [from] : [];
     const over = ctx.hitTest(p.doc, { ignoreAtoms: ignoreSet(skip) });
     let target: AtomRef | null = over.kind === 'atom' && (!from || over.atom !== from.atom) ? { frag: over.frag, atom: over.atom } : null;
