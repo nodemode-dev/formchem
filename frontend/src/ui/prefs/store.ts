@@ -26,7 +26,7 @@ export const ENGINE_DEFAULTS = {
   quality3d: 'standard',
   exportDpi: 300,
   embedEditable: true,
-  transparentBackground: false,
+  transparentBackground: true,
   lookupNames: false,
   checkUpdates: false,
   fetchTools: false,

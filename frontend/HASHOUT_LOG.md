@@ -1,6 +1,6 @@
 # frontend HASHOUT_LOG
 
-Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.12.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog, and from 0.9.0 Structure from Name, the Name section, Copy Name and pasting a name, the spectrum object kind with its data cache and page plot, atom links, the Spectrum editor, the spectrum and NMR prediction commands, and from 0.10.0 the 3D View panel over a lazily loaded 3Dmol.js, the model3d page object with its snapshots, measurements, surfaces with ESP, the Conformers and Dihedral Scan dialogs, the glTF writer, structure files in Open and Import, Extract Ligand and Export 3D Structure, and the stale-conformer rule mirrored in the client, and from 0.11.0 the full-window database workspace (virtualised table, gallery, form, the shared selection and record paging, fields, settings, duplicates and record details), search with the query builder, hit lists, saved queries, import, export and the plot, the lab notebook view with its entry editor, Edit Scheme and signing, `.fcdb` in Open and drops, the view key, and the new mark, and from 0.12.0 live structures (the library client, Copy as Live Structure, the live drawing and its Save, drops, the deep link), the Structure Library dialog, the file changed bar, accessibility (the key route ahead of the canvas, spoken atoms and bonds, the shared announcer, the focus ring, element palettes, the Structure Summary), the HELM dialog and commands, and the xtb and CREST dialogs and Preferences section. The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
+Living log for the FormChem frontend and its desktop shell (src-tauri), _v0.1.0 to _v0.14.0. For 0.1.0 and 0.2.0 it follows the family template (formdeck's window and formvis's title bar), so most reasons there are about what was kept, what was dropped, and why. From 0.3.0 it records the document client, the window's own chemistry, from 0.4.0 the canvas: renderer, tools, view and tool rail, and from 0.5.0 the drawn objects (arrows, symbols, brackets, shapes, tables, TLC, orbitals, images, captions, groups), their tools and handles, the stoichiometry panel, the template library and the Reaction commands, and from 0.6.0 the analysis client, the chemistry marks layer, the stereo, query, R-group and abbreviation commands and dialogs, the structure check panel, the properties section with the isotope plot, Set Reaction Roles, and the Tauri CLI pin, and from 0.7.0 the one-folder engine start, the dark page, scaling on the sheet, the wrapping panel rows, the folding menu row, grids and snapping, picture export, print and the shared save path, the embedded source, the clipboard, the import report, Standardise and the quick command state mirror, and from 0.8.0 the window tools that render, report the selection and show drawings for agents, Agent activity, the editing chip with Stop, the agent marks and the token in the Agents dialog, and from 0.9.0 Structure from Name, the Name section, Copy Name and pasting a name, the spectrum object kind with its data cache and page plot, atom links, the Spectrum editor, the spectrum and NMR prediction commands, and from 0.10.0 the 3D View panel over a lazily loaded 3Dmol.js, the model3d page object with its snapshots, measurements, surfaces with ESP, the Conformers and Dihedral Scan dialogs, the glTF writer, structure files in Open and Import, Extract Ligand and Export 3D Structure, and the stale-conformer rule mirrored in the client, and from 0.11.0 the full-window database workspace (virtualised table, gallery, form, the shared selection and record paging, fields, settings, duplicates and record details), search with the query builder, hit lists, saved queries, import, export and the plot, the lab notebook view with its entry editor, Edit Scheme and signing, `.fcdb` in Open and drops, the view key, and the new mark, and from 0.12.0 live structures (the library client, Copy as Live Structure, the live drawing and its Save, drops, the deep link), the Structure Library dialog, the file changed bar, accessibility (the key route ahead of the canvas, spoken atoms and bonds, the shared announcer, the focus ring, element palettes, the Structure Summary), the HELM dialog and commands, and the xtb and CREST dialogs and Preferences section, and from 0.13.0 files handed over by the system (the receiver, the shell's path handling, the file associations, the Linux MIME package and desktop entry, the macOS document types, the Windows installer hook), Home's Demos and Help > Demos, and the browser demos built from the window's code, and from 0.14.0 the parity pass (the Template tool and Insert Glassware, the new bond and ring gestures, selection drill-down, smart guides and nudges, the hover panels, atom numbers and the periodic table picker, the abbreviation library, journal styles and per-character text formatting, butt caps and mitres, pages with the page strip, Page Setup and headers, table and TLC editing, the undo selection, the picture encoders and the Print dialog, clipboard flavours, reaction marks, followers and the arrow badge, the spectra tables and stoichiometry extras, found elemental analysis, the 3D View's tabs, viewer and offscreen renders, the periodic table and constants windows, and the integration fixes). The code carries almost no comments; the reasons live here, anchored by file and symbol. Read the map and the TOC first.
 
 ## Org navi map
 
@@ -89,7 +89,23 @@ src/canvas/a11y/            index (prepareA11y, mountA11y), controller, nav, spe
                             describe-api (0.12.0)
 src/app/                    also helm-commands.ts, xtb-commands.ts (xtbApi, registerXtbCommands) (0.12.0)
 src/styles/                 also library.css, a11y.css, each imported by its modules (0.12.0)
+src/app/system-open.ts      registerSystemOpen: files the system hands the app (0.13.0)
+src/ui/home-demos.ts        mountHomeDemos, openDemo; styles/home-demos.css (0.13.0)
 src-tauri/src/             main.rs (windows, chrome), traffic_lights.rs, reveal.rs, engine_start.rs, packaged.rs (0.7.0)
+src-tauri/linux/            formchem.desktop (Exec with %U), ai.nodemode.formchem.xml (the MIME package) (0.13.0)
+src-tauri/windows/          hooks.nsh (document icons after the NSIS install); tauri.windows.conf.json (0.13.0)
+src-tauri/icons/documents/  fchem and fcdb icons: PNG 16 to 512, .ico, .icns (0.13.0)
+demos/                      drawing, reactions, 3d and shared: offline browser demos on the window's code, each with its
+                            own README, CREDITS and HASHOUT_LOG (0.13.0)
+src/canvas/tools/           also template.ts (place, attach, fuse), modes.ts (remembered drawing modes) (0.14.0)
+src/canvas/table-edit.ts    cell editing with Tab and auto-grow (0.14.0)
+src/canvas/render/          also marks-reaction.ts (reacting marks, coefficients, the arrow badge) (0.14.0)
+src/ui/                     also glassware-dialog, atom-properties, bond-properties, abbreviation-dialog (library and define),
+                            style-dialog, colour-picker, rotate-dialog, object-style-dialog, page-strip, page-setup-dialog,
+                            page-furniture, agent-undo-dialog, analysis-spectra, periodic-table-window, periodic-table-data,
+                            constants-dialog, view3d-tools, view3d-render (0.14.0)
+src/app/                    also style-commands, page-commands, annotation-commands, picture-raster.ts, print.ts dialog (0.14.0)
+src/styles/                 also pages.css, analysis-spectra.css, reference.css, each imported by its modules (0.14.0)
 src-tauri/                  tauri.conf.json, tauri.macos.conf.json (0.7.0), capabilities, Info.plist, entitlements.plist, flatpak/
 assets/                     formchem_mark.svg, icon_src/build.py, icon set
 ```
@@ -396,6 +412,58 @@ assets/                     formchem_mark.svg, icon_src/build.py, icon set
 298. The xtb and CREST dialogs are built once and polled · ui/xtb-dialog.ts openXtbDialog; app/xtb-commands.ts
 299. The tight-binding Preferences rows refresh when Preferences opens · ui/prefs/xtb.ts; ui/prefs/index.ts
 300. Where the phase 12 commands sit in the menus · app/menus.ts
+301. Files the system hands over open through the Open Recent path · app/system-open.ts registerSystemOpen
+302. The shell accepts what Open accepts, as absolute paths · src-tauri/src/main.rs OPENABLE, system_paths
+303. Roles: FormChem's own types are Editor, the rest Viewer and Alternate · src-tauri/tauri.conf.json fileAssociations
+304. The Linux desktop entry passes files with %U · src-tauri/linux/formchem.desktop
+305. The MIME package defines FormChem's types and the chemistry types · src-tauri/linux/ai.nodemode.formchem.xml
+306. macOS document icons come through Info.plist · src-tauri/Info.plist, tauri.macos.conf.json
+307. Windows document icons come from an NSIS hook · src-tauri/windows/hooks.nsh, tauri.windows.conf.json
+308. Home's demo cards fill reserved slots keyed by id · ui/home-demos.ts mountHomeDemos
+309. Help > Demos shows Home at the Demos · app/commands-shell.ts demos; ui/home.ts showDemos
+310. The browser demos import the window's code through build shims · demos/shared/
+311. Picking a template arms the Template tool; anchors come from the structure · ui/template-dialog.ts, canvas/tools/template.ts
+312. Glassware has its own gallery; Home finds templates by InChIKey · ui/glassware-dialog.ts, ui/home-templates.ts
+313. Bond clicks stop at full valence and flag crowded atoms · canvas/tools/build.ts isFull, valenceRoom, isCrowded
+314. The new bond kinds need no format change · canvas/tools/build.ts BOND_KINDS
+315. A double-click cycles the order as one undo step · canvas/tools/bond.ts
+316. Ring gestures and ring shapes · canvas/tools/ring.ts, build.ts RingSpec.shape, toggleKekule
+317. Drawing modes live in localStorage · canvas/tools/modes.ts
+318. Drill-down, integral groups, triple-click, pivot and smart guides · canvas/tools/select.ts
+319. Nudges reach the selection after a click · canvas/tools/select.ts NUDGE; canvas/a11y/controller.ts
+320. Clean Up reports overlaps; flips say what they did · app/canvas-commands.ts
+321. Keyboard Shortcuts lists hover keys and conflicts; About lists data sources · ui/help-dialogs.ts
+322. Hover panels without imports, the pending tip and the repeat label · canvas/tools/hotkeys.ts
+323. Atom and bond properties are dialogs; the element tool reads the last pick · ui/atom-properties.ts, periodic-grid.ts
+324. Atom numbers are stored, not derived · canvas/render/atom.ts
+325. The abbreviation library is virtualised · ui/abbreviation-dialog.ts
+326. Applying a style rescales each fragment about its own centre · app/style-commands.ts applyStyleDraft
+327. The style panel shows lengths in the chosen unit · ui/style-dialog.ts
+328. Vertical labels, the allene dot and centred labels · canvas/render/label.ts
+329. Butt caps, mitre kites and cut ends · canvas/render/bond.ts mitreHalves, wedgeCorner
+330. Justified text, the normal override and the formatted editor · canvas/render/text.ts; canvas/text-editor.ts; tools/label.ts
+331. The colour picker starts with an emphasis red · ui/colour-picker.ts
+332. The grid starts hidden; atoms snap only on request · canvas/grid.ts
+333. Page edits are single transactions; auto-grow grows both ways · app/documents.ts; canvas/view.ts pageBox
+334. Headers and footers are HTML on the paper, SVG in pictures · ui/page-furniture.ts; app/picture.ts
+335. The page strip is keyed by page id · ui/page-strip.ts
+336. Undo restores the selection of its step · engine/client.ts setSelectionHooks
+337. Table cells edit through the text editor · canvas/table-edit.ts
+338. TLC editing uses the renderer's lane layout · canvas/tools/tlc.ts
+339. One picture path and FormChem's own encoders · app/picture.ts pictureFile; app/picture-raster.ts
+340. Export starts from Preferences every time · ui/export-dialog.ts
+341. The Print dialog · app/print.ts
+342. Copy adds a molfile flavour · app/clip-system.ts writeClipboard, promoteConnectionTable
+343. Conditions follow their arrow · canvas/tools/transform.ts arrowFollowers, keepConditionsCentred
+344. Reaction marks come from a registered source · canvas/render/marks-reaction.ts
+345. Spectra tables in one fixed table · ui/analysis-spectra.ts
+346. Table densities are written with the amount · ui/stoich-panel.ts
+347. Found values and the InChIKey row · ui/analysis-panel.ts mountFound; ui/analysis-properties.ts
+348. The 3D View: handles, tabs, offscreen renders and the live link · ui/view3d-viewer.ts, view3d-render.ts, view3d-panel.ts
+349. Element data and constants are transcribed, with sources · ui/periodic-table-data.ts, constants-dialog.ts
+350. Moving many atoms is one op; crossings are swept once · canvas/tools/draft.ts moveAtoms; canvas/render/renderer.ts SWEEP_AT
+351. Integration: registrations, menus and keys · app.ts, app/canvas.ts, app/menus.ts, app/commands-shell.ts
+352. A dialog that lost focus still hears Escape · ui/dialogs.ts watchStrayKeys
 
 ## 1. Dependencies are the template's, nothing more · _v0.1.0 (package.json)
 
@@ -471,7 +539,7 @@ The splash stays until the page calls `app_ready` and at least 2.6 seconds have 
 
 ## 19. The shell commands that remain · _v0.1.0 (src-tauri/src/main.rs)
 
-Kept from formdeck: `system_fonts` (labels and text annotations may use installed fonts), `open_window` (labels `doc-N`, cascaded 28px), `print_window` and `app_ready`. Dropped: `open_presenter`, `swap_presenter` and `monitor_count`, which exist only for the slide show. Added from formvis: `set_window_title`. Files to open arrive at launch as repeated `?open=<path>` parameters, and later through `window.__formchemOpen(paths)`, retried every 250 ms for 15 seconds until the page defines it. `formchem://window-closed` is emitted with the label on every window Destroyed.
+Kept from formdeck: `system_fonts` (labels and text annotations may use installed fonts), `open_window` (labels `doc-N`, cascaded 28px), `print_window` and `app_ready`. Dropped: `open_presenter`, `swap_presenter` and `monitor_count`, which exist only for the slide show. Added from formvis: `set_window_title`. Files to open arrive at launch as repeated `?open=<path>` parameters, and later through `window.__formchemOpen(paths)`, retried every 250 ms for 15 seconds until the page defines it; until 0.13.0 no page code read either, and the receiver is `frontend/src/app/system-open.ts` (entry 301). `formchem://window-closed` is emitted with the label on every window Destroyed.
 
 ## 20. Loopback only, and the engine handshake · _v0.1.0 (src-tauri/src/engine_start.rs, tauri.conf.json, capabilities)
 
@@ -1597,6 +1665,214 @@ The section sits at the end of 3D and each row shows what the engine found: vers
 
 Copy As gains Copy as HELM after SMARTS and Copy as Live Structure after PNG (written "Copy as" like its neighbours, 6e5c900); File gains Save as Template to Library; View the four accessibility rows and the Element Colours submenu right after the zoom rows (no Accessibility submenu, so the Preferences note "View > Focus Structure" stays true); Insert gains Biopolymer from HELM after Structure from Name; Structure gains Star Structure; 3D the xtb and CREST rows after Measure; Window gains Structure Library. Edit Live Structure is for agents and links and stays out of the menus.
 
+## 301. Files the system hands over open through the Open Recent path · _v0.13.0 (app/system-open.ts registerSystemOpen, takeLaunchPaths, PARAM; app.ts startApp)
+
+The shell has always passed files as `?open=<path>` at launch and through `window.__formchemOpen(paths)` later (entry 19), but no page code read either, so a double-clicked file opened nothing. `registerSystemOpen(open, shown)` reads every `open` parameter once and strips them with `history.replaceState` (a reload must not reopen them), defines `window.__formchemOpen`, and opens paths one after another on a promise queue, so two files never race the session. It acts only in Tauri: a crafted `?open=` link in a browser tab must not open local files. app.ts calls it right after the deep link listener with `docs.openPath` and `dbws.hide`: `shown` runs after a drawing opens, because a drawing sent while the database workspace showed opened behind it (c75592d). An `.fcdb` goes through `openPath` to `openDatabase`, which returns no client, so `shown` is not called and the workspace stays in front.
+
+## 302. The shell accepts what Open accepts, as absolute paths · _v0.13.0 (src-tauri/src/main.rs OPENABLE, openable, system_paths, hand_over)
+
+`OPENABLE` knew seven extensions, so a `.fcdb`, PDB, mmCIF or JCAMP file was dropped before the window saw it; it now holds the same 30 as `OPEN_EXTENSIONS` in `app/documents.ts` (keep the two in step). `system_paths` serves both the launch arguments and the single-instance handler: a relative path is joined to the working folder (the engine refuses relative paths, and launch used to pass them on unchanged), and a `file://` argument becomes a path, because the desktop entry now passes URLs (entry 304).
+
+## 303. Roles: FormChem's own types are Editor, the rest Viewer and Alternate · _v0.13.0 (src-tauri/tauri.conf.json bundle.fileAssociations)
+
+`.fchem` and `.fcdb` are Editor types with their own MIME types (`application/x-formchem`, `application/x-formchem-database`) and exported UTIs (`ai.nodemode.formchem.document`, `ai.nodemode.formchem.database`). MOL, SDF, RXN, CDXML, CDX, SMILES, PDB, CIF, mmCIF and JCAMP-DX are Viewer with rank Alternate, so FormChem appears in Open With and never takes a type from the program that owns it. `.cif` and `.mmcif` are separate entries because their MIME types differ. `.helm` is left out: the engine has no path that opens a HELM file (importers.FORMATS has none), and the HELM dialog reads notation. `.dx` and `.ent` open when handed over but are not associated (`.dx` is also OpenDX's).
+
+## 304. The Linux desktop entry passes files with %U · _v0.13.0 (src-tauri/linux/formchem.desktop; tauri.conf.json bundle.linux.deb and rpm desktopTemplate)
+
+Tauri's default template writes `Exec=formchem` with no field code, so a file manager's Open With started FormChem with no file. The template adds `%U` rather than `%F` so that `formai://` links still reach the deep link plugin from the packaged entry; entry 302 turns the `file://` URLs back into paths.
+
+## 305. The MIME package defines FormChem's types and the chemistry types · _v0.13.0 (src-tauri/linux/ai.nodemode.formchem.xml; tauri.conf.json bundle.linux files)
+
+shared-mime-info knows only `chemical/x-pdb`, so without a package Linux file managers could not tie the other types to FormChem. The package defines `application/x-formchem` by glob and by magic (`mimetypeapplication/x-formchem` at offset 30, the zip's first entry), `application/x-formchem-database` by glob and by `SQLite format 3` with `FCDB` at offset 68 (the database's application id), and the `chemical/x-*` types under the names chemical-mime-data uses, so a system that has it merges cleanly. The deb and rpm install it with the hicolor mimetypes icons named `ai.nodemode.formchem.document` and `ai.nodemode.formchem.database`; the package's `<icon>` names them, and the dpkg and rpm triggers of shared-mime-info and the icon cache pick both up. `update-mime-database` and `gio info` typed every sample, including an `.fcdb` with no extension.
+
+## 306. macOS document icons come through Info.plist · _v0.13.0 (src-tauri/Info.plist CFBundleDocumentTypes, UTExportedTypeDeclarations; tauri.macos.conf.json resources)
+
+Tauri 2's file association has no icon field. Info.plist, which Tauri merges over its generated keys, carries the whole document type list with `CFBundleTypeIconFile` and the exported types with `UTTypeIconFile`, and the macOS config ships `fchem.icns` and `fcdb.icns` into Contents/Resources. FormChem's own types use LSHandlerRank Owner. The list must stay in step with `bundle.fileAssociations` by hand. plistlib reads 12 document types and 2 exported types; no Mac build was made.
+
+## 307. Windows document icons come from an NSIS hook · _v0.13.0 (src-tauri/windows/hooks.nsh NSIS_HOOK_POSTINSTALL; src-tauri/tauri.windows.conf.json)
+
+Tauri's NSIS template writes every association's DefaultIcon as the app exe. The post-install hook rewrites `Software\Classes\FormChem Document` and `FormChem Database` (the template's class key is the association's `name`) to the shipped `.ico` files and tells the shell with SHChangeNotify; the template's own unassociate step deletes the class keys, so there is no uninstall hook. The MSI keeps the app icon: its WiX template has no association icon and no hook. formcompiler merges its signing settings into an existing `tauri.windows.conf.json`, so the hook and signing coexist. Not built on Windows.
+
+## 308. Home's demo cards fill reserved slots keyed by id · _v0.13.0 (ui/home-demos.ts mountHomeDemos, render, fill, slots, remember, COUNT_KEY, DEFAULT_SLOTS, openDemo; styles/home-demos.css)
+
+The section is built once with as many placeholder cards as the last listing had (`formchem.demoCount` in localStorage, 5 at first), and the listing turns them into real cards in place, keyed by demo id; extra slots are removed and missing ones created. Previews come as SVG text inside the listing and are set keyed by id and length, so refreshing does not reset an unchanged preview. Descriptions reserve two lines and the previews sit on white with dark ink like template thumbnails. Measured at 1600 by 1000 under 4x CPU throttling: the grid was 1100 by 548 before and after loading, layout shift 0.00015. `openDemo` posts to the open route and opens the answer as a new drawing.
+
+## 309. Help > Demos shows Home at the Demos · _v0.13.0 (app/commands-shell.ts demos, ShellCommandDeps.demos; ui/home.ts showDemos; ui/home-demos.ts reveal; app.ts)
+
+The `demos` command was a disabled "later, 0.13.0" placeholder. It now calls `home.showDemos()`, which opens Home at Start and scrolls the Demos section into view with the focus on the first card (smooth scrolling only without reduced motion). The menu already listed `demos` under Help, so menus.ts did not change.
+
+## 310. The browser demos import the window's code through build shims · _v0.13.0 (demos/shared/vite-base.ts, offline-api.ts, local-client.ts, canvas.ts; demos/*/vite.config.ts)
+
+The demos run the window's real canvas, tools, renderer, tokens and themes from `file://` without the engine, so they do not fork `frontend/src`: the Vite config resolves `io/api.ts` to an offline stand-in that refuses at once with a sentence, empties the locale globs, inlines Arimo instead of the `/fonts/` faces, stubs Tauri and (except in 3D) 3Dmol, and emits one IIFE script with classic tags so Chrome runs it from a file. `LocalDocumentClient` applies transactions with the window's own `ops.ts` in memory. The reasons per demo are in `demos/drawing/HASHOUT_LOG.md` (shared modules and drawing), `demos/reactions/HASHOUT_LOG.md` and `demos/3d/HASHOUT_LOG.md`.
+
+## 311. Picking a template arms the Template tool; anchors come from the structure · _v0.14.0 (ui/template-dialog.ts armForCanvas; canvas/tools/template.ts attachAtAtom, fuseOnBond; app/canvas-commands.ts)
+
+With a drawing open and "Place by clicking on the canvas" on (remembered, default on), a card arms the Template tool through the `formchem:template-tool` event instead of inserting at the view centre; agents and Home still call `insertTemplate`. No anchor fields were added to the template files: atom attachment uses the template's `*` atom, else its least connected atom, along the host atom's next free direction; bond fusion maps the template's first ring bond with two carbons (else any ring bond, else the first bond) onto the clicked bond by a similarity transform and mirrors it to the emptier side, or the side a drag picks. Template atoms that land within 0.25 bond lengths of an existing atom merge into it. Checked: cyclopentane on a benzene bond 6 to 9 atoms, on an atom 9 to 13, on empty space a new fragment.
+
+## 312. Glassware has its own gallery; Home finds templates by InChIKey · _v0.14.0 (ui/glassware-dialog.ts loadGlassware, insertGlassware, openGlasswareDialog, registerGlasswareCommands; ui/home-templates.ts byKey)
+
+Insert > Glassware... reuses the template card, thumbnail and placement helpers and inserts one drawing as one undo step (`insert-glassware {id}`). Home's Templates search also matches the stored InChIKey once 14 or more characters are typed, so a pasted key finds its compound. Template names are data and are not translated (`translate="no"` on the card).
+
+## 313. Bond clicks stop at full valence and flag crowded atoms · _v0.14.0 (canvas/tools/build.ts isFull, valenceRoom, isCrowded; bond and chain tools)
+
+A click grows a bond only while the atom has room: C and Si 4 minus the charge's size, N 3 and O 2 plus the charge, B 3, H and F 1; other elements and labelled, generic or query atoms keep the old six-neighbour limit, since S, P and the halogens can be hypervalent. The ignored click flashes "That atom has no room for another bond.". With three or more neighbours and a largest gap under 60 degrees the bond is still placed and the status bar says the atom is crowded (spec A 4.3 "flagged").
+
+## 314. The new bond kinds need no format change · _v0.14.0 (canvas/tools/build.ts BOND_KINDS; ui/icons.ts bondQuadruple, bondHollow, bondHashed, bondCrossed)
+
+Quadruple is order 4, hollow is `stereo: "hollow"` (a second click reverses it like a wedge), hashed is `hashed: true`, crossed is order 2 with `stereo: "either"`. The renderer already drew all four; only tools and icons were missing.
+
+## 315. A double-click cycles the order as one undo step · _v0.14.0 (canvas/tools/bond.ts cycleOrder)
+
+A second click within 400 ms on the same bond sets the order to the successor (1, 2, 3, 1) of the order before the first click, committed under the first click's coalesce key `bond-click:<bond>:<time>`, so the pair is one undo step. Each new single click gets a fresh key.
+
+## 316. Ring gestures and ring shapes · _v0.14.0 (canvas/tools/ring.ts place, circleRing, RING_DRAG_STEP; canvas/tools/build.ts RingSpec.shape, shapeOnBond, fuseSide, toggleKekule, ringThrough)
+
+Mod+click with benzene builds 1.5 bonds and sets `style.aromatic_circle` on that fragment (the renderer circles rings whose bonds are all 1.5 when the fragment asks). A drag from an atom turns the ring toward the pointer in 15 degree steps, Alt free. Shift+click swaps the Kekule form of the ring through the clicked bond or atom: even rings swap 1 and 2, odd rings (cyclopentadiene) rotate the pattern by one bond. Cyclopentadiene and the two chairs are fixed outlines at 14.4 pt scaled to the style bond length; the chairs reuse the chair template coordinates.
+
+## 317. Drawing modes live in localStorage · _v0.14.0 (canvas/tools/modes.ts)
+
+Fixed Bond Length (default on), Flip Keeps Wedges (default off) and Smart Guides (default on) are remembered under `formchem.tools.*` because the Preferences store belonged to another agent in that wave; they can move into Preferences later without changing behaviour.
+
+## 318. Drill-down, integral groups, triple-click, pivot and smart guides · _v0.14.0 (canvas/tools/select.ts drillTarget, parentSelection, integralIn, schemeSelection, rotateDraft, smartGuides, GUIDE_PX, joinAtoms)
+
+A triple-click (the view's click count) selects the outermost group, else the page's reaction scheme; a click on a selected group selects the next level under the pointer, and Escape selects the parent before clearing. Integral groups are never drilled into. Alt+click on an atom inside a multi-object selection sets the rotation pivot; the rotate handle shows its angle in the status bar (the view's readout has no angle field) and Shift rotates freely. Smart guides apply only when the dragged selection holds no chemistry: edges and centres snap within 4 screen px to other top-level objects, shown as preview lines that are never committed. Join Atoms merges two selected atoms of different fragments.
+
+## 319. Nudges reach the selection after a click · _v0.14.0 (canvas/tools/select.ts NUDGE; canvas/a11y/controller.ts)
+
+Alt 10 pt, Shift 0.1 pt, plain 1 pt (spec A 3; the modifiers were swapped). The keyboard layer took arrow keys whenever its cursor was set, which a click on an atom did, so nudges never reached the select tool; a pointerdown on the canvas now clears that cursor, and arrows stay with the cursor only when focus came from Tab or Focus Structure.
+
+## 320. Clean Up reports overlaps; flips say what they did · _v0.14.0 (app/canvas-commands.ts relayout, overlapCount; flip commands)
+
+After Clean Up or Lay Out, atom pairs closer than 0.3 bond lengths and bond crossings are counted before and after; new ones are reported in a toast, otherwise the status bar says the check passed (spec A 12). Flips say whether wedges were inverted (configuration kept) or kept (mirror image), with the count.
+
+## 321. Keyboard Shortcuts lists hover keys and conflicts; About lists data sources · _v0.14.0 (ui/help-dialogs.ts)
+
+Two sections come from `HOVER_KEY_MAP` (atom and bond hover keys) and a Key conflicts section lists every command key shared by two commands and every single-letter command key that is also a hover key (hover wins over an atom or bond); rows are keyed through `patchList`. The key map stays fixed (PARITY A-5.1.9). About gains a Data sources list: NMR increments, IR bands, EI fragment rules, solvent residual peaks (Fulmer et al. 2010) and the density table.
+
+## 322. Hover panels without imports, the pending tip and the repeat label · _v0.14.0 (canvas/tools/hotkeys.ts setHoverPanels, onPendingElement, HOVER_KEY_MAP; ui/atom-properties.ts PendingTip)
+
+The hover keys `/` and `=` call panels that `registerAtomPropertyCommands` registers, so hotkeys.ts imports no dialog. `onPendingElement` reports the two-letter reading, shown near the pointer for the rest of the 600 ms. Enter with nothing hovered reopens the label box at the last atom a hover key touched, filled with the last label typed through Enter or `=`; this path was type-checked, not driven (PARITY A-5.3-AC3).
+
+## 323. Atom and bond properties are dialogs; the element tool reads the last pick · _v0.14.0 (ui/atom-properties.ts openAtomProperties; ui/bond-properties.ts openBondProperties; ui/periodic-grid.ts ELEMENT_TOOL_DEF, openElementPicker; canvas/tools/index.ts)
+
+The panels are modal dialogs on `Dialog` with the existing field classes, so no stylesheet was needed; the bond panel sets the order (hydrogen among them) apart from the display. The view registers tool definitions once at construction, so the element tool reads the element last picked instead of being rebuilt; recent elements live in `formchem.recentElements` (8). Circled charges and lone pair bars flip document style values with one op, the same fields the style panel writes.
+
+## 324. Atom numbers are stored, not derived · _v0.14.0 (canvas/render/atom.ts; docs/FORMAT.md atom show_number, number)
+
+The apostrophe key and the panel write `number` explicitly when they turn a number on, so a drawing reads the same in a renderer that does not pass the atom's position. The number is drawn at 70 percent in the free gap. The contract change (FORMAT.md, model.ts, model.py together) was needed because no other field can hold a per-atom display flag.
+
+## 325. The abbreviation library is virtualised · _v0.14.0 (ui/abbreviation-dialog.ts)
+
+Window > Abbreviation Library... lists 221 or more rows over fixed 30 px rows inside a padding window, with a drawn preview, Remove and Define. Define takes a selection with one bond or a SMILES with `[*:1]` points and previews the result before saving.
+
+## 326. Applying a style rescales each fragment about its own centre · _v0.14.0 (app/style-commands.ts applyStyleDraft, parseStyleFile; registerStyleCommands)
+
+Document scope rescales every fragment on every page about its own atom box centre so its median bond length equals the style's (spec 9.4), using `mapSelection` so attached captions follow; the document style is replaced whole and keeps `style.grid`. Selection scope stores the style's values on each touched object as `style` overrides, so a selection can carry a different journal style. Discard overrides clears object `style`, run font and size and arrow widths; `bond_spacing_abs` is always dropped because the applied style gives spacing in percent. Style files are `.fcstyle` JSON (`format: "formchem-style"`, version 1), checked on read; importing stores the style as a document preset in one undo step.
+
+## 327. The style panel shows lengths in the chosen unit · _v0.14.0 (ui/style-dialog.ts)
+
+Lengths show in pt, mm, cm or in and are stored in points; editing a value switches the preset box to Custom. The panel is built once and patched with setValue and setChecked.
+
+## 328. Vertical labels, the allene dot and centred labels · _v0.14.0 (canvas/render/label.ts labelSide, verticalSide, LabelModel.centred; docs/FORMAT.md style allene_dot, vertical_labels)
+
+With `vertical_labels`, H stacks above or below when every bond comes from straight above or below (H on the free side, two or more H), and NH between left and right bonds goes below unless a bond comes from below (spec 8.6); typed labels keep their own order. `allene_dot` draws a collinear carbon between two carbons as a bullet with a tight clip box (0.16 em), so bonds stop at the margin. `label_side: "centre"` now centres the label; it drew as right before. Both style values are a contract change made together in FORMAT.md, model.ts and model.py, default off.
+
+## 329. Butt caps, mitre kites and cut ends · _v0.14.0 (canvas/render/bond.ts mitreHalves, wedgeCorner)
+
+Bond lines use butt caps (spec 8.1), so the half-width pull-backs that made up for round caps at labels are gone. At implicit carbons each reflex gap beside a plain line gets a mitre kite in two halves, capped at a mitre length of 2 x line width (60 degrees); below that, or next to a wedge, a round dot of half the line width fills the join. Gaps under 180 degrees need nothing. Bold bonds and hollow wedges now cut their ends to meet the neighbouring bond as solid wedges did.
+
+## 330. Justified text, the normal override and the formatted editor · _v0.14.0 (canvas/render/text.ts; canvas/text-editor.ts openRuns; canvas/tools/label.ts editTextObject, newTextObject)
+
+Align `j` spreads wrapped lines to the box width across word gaps; paragraph-final lines stay left. A run with `sub: false` written explicitly is "normal", so formula style no longer subscripts it (spec 5.3.9). The text tool opens texts and captions in the rich editor through `view.editor.openRuns` (Enter finishes, Shift+Enter breaks a line), with the plain editor as fallback; before, editing flattened every run into one and lost formatting. Atom labels stay plain strings (PARITY A-5.3.9).
+
+## 331. The colour picker starts with an emphasis red · _v0.14.0 (ui/colour-picker.ts; set-colour)
+
+The first swatch is #c00000 (6.5:1 on white) with a contrast readout, for atoms, bonds, objects and selected characters.
+
+## 332. The grid starts hidden; atoms snap only on request · _v0.14.0 (canvas/grid.ts gridShown, snapAtomsOn, SNAP_ATOMS_KEY, snapAtomPoint, snapShift; canvas/tools/select.ts)
+
+The grid is off unless a window stored `formchem.showGrid = 1`, so windows that chose keep their choice (spec A 3). Atom-placing snaps need Snap to Grid and Snap Atoms to Grid; free objects need only Snap to Grid. The select tool's single-atom drag and moved selections with atoms use the atom rule.
+
+## 333. Page edits are single transactions; auto-grow grows both ways · _v0.14.0 (app/documents.ts addPageEdit, duplicatePageEdit, deletePageEdit, movePageEdit, pageSetupEdit, fitPageEdit; canvas/view.ts pageBox)
+
+Duplicate goes through `extractClip` and `pastePlan`, so every object, atom, bond, anchor and reaction gets fresh ids. Delete removes every object reachable from the page order, groups included. Fit moves everything on the page, locked and hidden too, so the content starts at the margin, then sets the size to content plus twice the margin. An auto-grow page also grows left and up, so switching to auto-grow never moves an object (A-2.1-AC2).
+
+## 334. Headers and footers are HTML on the paper, SVG in pictures · _v0.14.0 (ui/page-furniture.ts furnitureOf, furnitureSvg; canvas/view.ts placeFurniture; app/picture.ts PictureOptions.furniture; app/export-commands.ts)
+
+On the canvas the two lines are HTML inside the paper, patched by a text and zoom key, 9 pt Arimo centred at the larger of 9 pt and half the margin from the edge. `furnitureOf` expands `{page}`, `{pages}`, `{file}` (the file name, else the title) and `{date}` (today, medium locale date). Print with a fixed page draws `furnitureSvg`; print passes `furnitureOf` of the source document so `{pages}` counts the whole drawing, not the printed subset. Cropped pictures carry none.
+
+## 335. The page strip is keyed by page id · _v0.14.0 (ui/page-strip.ts; styles/pages.css)
+
+Always 30 px at the stage bottom while a drawing is open (`view.setInsets({ bottom: 30 })`), so fit and reveal keep clear of it and adding pages never shifts the layout. Tabs are moved or patched, never rebuilt; HTML5 drag reorders; right-click opens the page menu; Left and Right on the tab list step pages. Buttons and tabs are at least 24 px.
+
+## 336. Undo restores the selection of its step · _v0.14.0 (engine/client.ts setSelectionHooks, noteSelection, restoreSelection)
+
+The client keeps the view's selection before each of its own commits and, one microtask later (after the tool sets the new one), the selection after it; undo restores the before and redo the after, pruned against the document. Steps by agents and other windows have no stored selection, so undoing them keeps the current one. Capped at 600 entries.
+
+## 337. Table cells edit through the text editor · _v0.14.0 (canvas/table-edit.ts; canvas/tools/table.ts click)
+
+The existing text editor opens on the cell; a capture keydown listener takes Tab, Shift+Tab and, with auto-grow in the last column, Enter before the editor does. Auto-grow widens the column and heightens the row to fit (caption font, `measure.width`), and Tab past the last cell adds a row in the same transaction as the text. Stoichiometry tables and cells that hold a structure are not edited here.
+
+## 338. TLC editing uses the renderer's lane layout · _v0.14.0 (canvas/tools/tlc.ts tlcLayout)
+
+The old `laneX` put lanes at w(i+1)/(n+1) while the renderer draws them at lane centres, so clicks missed. Spots drag (Rf live, across lanes), Alt duplicates, Shift resizes (diagonal stays round), Mod+click or Delete removes, and deleting a lane's last spot deletes the lane when another remains. Every edit writes `data.rf` (`[{ lane, label?, rf }]`) for notebooks and agents.
+
+## 339. One picture path and FormChem's own encoders · _v0.14.0 (app/picture.ts pictureFile, keepsSource; app/picture-raster.ts; app/export-commands.ts)
+
+Every picture export goes through `pictureFile`. SVG, PNG, PDF (not PDF/A) and EPS carry the drawing; TIFF, JPEG and WebP cannot. TIFF has FormChem's own LZW writer (codes widen when the next code reaches 2^n, clear at 4093, 64 KB strips), one-bit PNG goes through `CompressionStream('deflate')`, and JPEG gets a JFIF density patch: no new dependency. WebKit cannot encode WebP from a canvas, so WebP is refused there with a message.
+
+## 340. Export starts from Preferences every time · _v0.14.0 (ui/export-dialog.ts; ui/prefs/store.ts transparentBackground)
+
+Resolution, background and embedding start from Preferences > Files on every open, and the transparent background is now the default; format, scale, margin, one-bit, SVG text mode and PDF/A are remembered. The options row has a fixed 36 px minimum height, so switching formats never changes the dialog height (399 px for all seven).
+
+## 341. The Print dialog · _v0.14.0 (app/print.ts PrintDialog, printLayout)
+
+Paper (the drawing's page, Letter or A4 with an 18 pt margin), scale (fit, 100 percent or custom), tiling with 10 pt overlap up to 64 sheets, crop marks and a preview whose sheet rectangles are reused and hidden, never rebuilt. The print host is rebuilt per print because it is hidden and not part of the live view. It prints the current page.
+
+## 342. Copy adds a molfile flavour · _v0.14.0 (app/clip-system.ts writeClipboard, promoteConnectionTable)
+
+When Copy carries the drawing it also writes `web chemical/x-mdl-molfile` (or `x-mdl-rxnfile` for a reaction) and a `data-molfile` attribute in the HTML picture. Chromium drops the custom web type and falls back to the basic set, so there the molfile reaches other programs inside the HTML only. On paste a molfile flavour, or a foreign HTML `data-molfile`, wins over plain SMILES text.
+
+## 343. Conditions follow their arrow · _v0.14.0 (canvas/tools/transform.ts arrowFollowers, mapSelection, keepConditionsCentred; canvas/tools/select.ts)
+
+`mapSelection` moves a step's agents and conditions by the same mapping as their arrow when the arrow is selected and they are not, in one draft, so one undo step. Dragging an arrow end calls `keepConditionsCentred` so they stay centred while it stretches.
+
+## 344. Reaction marks come from a registered source · _v0.14.0 (canvas/render/marks-reaction.ts; app/reaction-commands.ts setReactionMarkSource)
+
+Reacting-centre marks per bond (formed two bars, broken a cross, order a circle, stereo a dashed circle, centre one bar, unchanged a thin bar) in teal; coefficients over 1 before the species at 0.25 bond length, in the label font; a badge on the arrow 12 percent from the tail, a green tick when balanced and fully mapped, amber "!" otherwise, with mapped/total under it when map numbers exist. The renderer hands `ChemMarks.sync` objects only, so page reactions and derived balance come from a source the reaction commands register. Badges appear only inside the live canvas, so exports carry coefficients and marks but no badge.
+
+## 345. Spectra tables in one fixed table · _v0.14.0 (ui/analysis-spectra.ts; styles/analysis-spectra.css; ui/analysis-panel.ts)
+
+1H, 13C, IR and MS tabs share one four-column table patched by key with 22 px rows; the solvent select keeps its space (hidden) on IR and MS, so the section height stays 376 px on every tab. 13C shows the DEPT-135 phase from the attached hydrogens. Solvent residual and water peaks (Fulmer et al., Organometallics 2010, 29, 2176) are italic reference rows; predicted shifts do not change with the solvent. Results are cached per fragment content and mode (64 entries).
+
+## 346. Table densities are written with the amount · _v0.14.0 (ui/stoich-panel.ts stoichGrid)
+
+The table density is the row's placeholder, with a title naming its source, and is written into the row when the person enters a mass, volume or equivalents, because the window's grid maths reads only typed densities. The grid copies as tab-separated text or saves as CSV (RFC 4180, CRLF) through the shared save path, 12 columns.
+
+## 347. Found values and the InChIKey row · _v0.14.0 (ui/analysis-panel.ts mountFound; ui/analysis-properties.ts update; engine/analysis-api.ts RuleSet; app/analysis-text.ts)
+
+The found section has one input per element, keyed through `patchList`, with the difference marked over 0.4; typed values are kept per formula. It sits after the name section because the hidden legacy rows rely on `dl[hidden] + .fc-apx` to drop that section's top border. `update(doc, fragments, inchikey?)` keeps the last key while derived data is stale, so the row never flashes a dash. Four adduct rows reuse the isotope plot's styles; Veber and Ghose rows come from `ruleSetOf`.
+
+## 348. The 3D View: handles, tabs, offscreen renders and the live link · _v0.14.0 (ui/view3d-viewer.ts setColour, setOverride, findHBonds; ui/view3d-render.ts; ui/view3d-panel.ts liveLink; ui/view3d-tools.ts ConformerTable; styles/view3d.css)
+
+Labels, marks and hydrogen bonds keep their own 3Dmol handles, so changing one never clears the others. Colour schemes and trace or ribbon are window state only, because FORMAT `display` allows five values. A PNG at any size is drawn in one pass by a second viewer in an offscreen host that copies source, frame, style, labels, surface and camera, so the visible view never resizes; stereo pairs turn by half the stereo angle each way (default 5 degrees). The side column is tabbed (Conformers, Measure, Energy, Surface, Model), each pane built once; Play previews without committing; the Cancel button is always present and only enabled or disabled. After a 2D edit the live link rebuilds 3D if the structure was shown in 3D and has no more atoms than the limit (500, range 50 to 20000).
+
+## 349. Element data and constants are transcribed, with sources · _v0.14.0 (ui/periodic-table-data.ts; ui/periodic-table-window.ts; ui/constants-dialog.ts; styles/reference.css)
+
+Names, configurations, Pauling electronegativity, oxidation states, states and families were transcribed from the PubChem periodic table (NCBI, public domain, retrieved 5 December 2026); weight intervals are CIAAW 2021; isotopes, radii and other weights come from RDKit through `/api/elements`. The About panel names the four sources with versions. Constants are CODATA 2022 plus the exact SI values; 1 kcal = 4.184 kJ.
+
+## 350. Moving many atoms is one op; crossings are swept once · _v0.14.0 (canvas/tools/draft.ts moveAtoms, BULK_MOVE; canvas/render/renderer.ts SWEEP_AT)
+
+Moving 8 or more atoms of a fragment writes one `set objects/<f>/atoms` op instead of two per atom, which had made each nudge copy the atoms map once per atom. When more than 48 bonds are dirty the renderer reruns the crossing sweep once and re-dirties bonds whose crossings changed. At 4x CPU throttling a 2,083-atom peptide nudged in 0.78 s (12.28 before) and undid in 0.07 s (3.36).
+
+## 351. Integration: registrations, menus and keys · _v0.14.0 (app.ts; app/canvas.ts; app/menus.ts; app/commands-shell.ts; ui/icons.ts; ui/home.ts)
+
+app.ts registers the glassware, page, annotation and style commands; app/canvas.ts the atom property and abbreviation commands. The periodic table and constants windows are registered by the 3D commands already; registering them again stopped the window with "duplicate command: periodic-table". A new Format menu holds styles, object style, colour, text, label position, table and TLC rows; the catalogue has 422 commands and no menu id is missing. `Mod+N`, `Mod+O` and `Mod+W` are bound; Join Atoms moved to `Shift+Mod+J` because `dock-adapter.ts` keeps `Mod+J` for the terminal dock; `Mod+B`, `Mod+I` and `Mod+U` format selected text. Seven icons were added in the existing stroke style. Home's Templates sub-heading names the whole-molecule library.
+
+## 352. A dialog that lost focus still hears Escape · _v0.14.0 (ui/dialogs.ts watchStrayKeys)
+
+The xtb and CREST dialogs disable Run while they look for the programs, and Chromium drops focus to the body without a blur, so Escape never reached the dialog. A capture-phase window listener closes the top dialog on Escape and gives Tab back to it when focus is outside.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
@@ -1632,3 +1908,11 @@ The desktop window was not run: the native Database menu, Choose folder and Choo
 ## Not verified at 0.12.0
 
 No real screen reader (VoiceOver, NVDA, Orca): only the live region text was read back in Chromium, and spec C 9.4's 3D part (keyboard bond rotation) is not built. The desktop window was not run, so the native menus for the new rows, the macOS key glyphs for Alt+Cmd+[ and ], the native clipboard flavours (WKWebView may refuse `image/svg+xml` and the `web` custom type), dropping from Finder or another app onto the window, and a real `formai://` link through `followDeepLinks` are all unseen; Ctrl+Alt is AltGr on many European Windows layouts, so Ctrl+Alt+[ and ] may not be typeable there. No sibling app pasted a live structure. Reaction items were never copied as live structures. The xtb and CREST dialogs ran against stand-in programs, and their commands with params (no dialog) were type-checked, not driven. The Preferences dialog's hit targets were measured at standard density only. Paste has no HELM path (read from the code); the HELM dialog and `draw_from_helm` are the ways in.
+
+## Not verified at 0.13.0
+
+The system-open path ran only in the Linux deb under Xvfb (an `.fchem`, a relative `.mol`, a `file://` `.mol`, an `.fcdb`, a relative `.pdb` and a `.jdx`, each at launch and sent to the running app through the single-instance plugin); `RunEvent::Opened` on macOS, Windows argv and both platforms' document icons (entries 306 and 307) were not run, and the AppImage was built but its associations need an integrator (an AppImage cannot install a MIME package or icons). Under Xvfb the PDB's 3D object showed its placeholder (no WebGL snapshot), so its object was confirmed, not its rendering. Home's Demos were checked in headless Chromium under 4x throttling, but the mutation observer was attached after the cards had filled, so the no-flash evidence is the unchanged grid size, the layout shift total and screenshots; the cholesterol copy's 3D object showed its placeholder there too. The browser demos ran in headless Chromium from `file://` on Linux only (no Firefox or Safari, no real double-click on a desktop), the 3D demo on SwiftShader; label typing with the Atom Label and Text tools was not exercised. The new strings (Home's Demos, the five demo titles and descriptions) are English only; the keying step and translations come with 0.14.0.
+
+## Not verified at 0.14.0
+
+Every window check ran in headless Chromium at 4x CPU throttling on Linux; no desktop build was made, so WebKit (macOS, Linux Tauri) and WebView2 were not seen, and WebP export there is refused by design (entry 339). Not driven in a window: the repeat-label Enter (entry 322) and typing a new user label into the inline editor; the Undo Agent Changes dialog (the store and routes were run); TLC Shift resize and lane reordering, the page strip's drag reordering and the Object Style orbital rows (read and type-checked); the dihedral column, bond rotation from the slider and measurement pins in 3D (atom picking in WebGL was not driven); stereo-pair PNGs and the projection toggle were not inspected; Select Reaction Scheme on a real scheme; the chair tools fused on a bond; the overlap toast with real overlaps; printing on paper. `Alt+Mod+Tab` did not reach the window in headless Chromium, and Chromium keeps `Mod+N`, `Mod+W` and `Shift+Mod+J` in a browser tab. Copy was checked in Chromium only (no office program, no system clipboard outside Chromium, no Windows flavours). Four small layout shifts (about 0.003 in total) on the 3D pane hints were seen and not traced. The polish run did not open the Database, Window, Extensions and Help menus and skipped dialogs behind file pickers. The 0.13.0 and 0.14.0 strings were keyed and translated by a separate step at the same time as these notes.

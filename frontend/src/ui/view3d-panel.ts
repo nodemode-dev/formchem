@@ -5,20 +5,23 @@ import { formatMeasure, measure, MEASURE_ATOMS, type MeasureKind } from '../chem
 import type { DocEvent, DocumentClient } from '../engine/client-api';
 import { newId, type Conformer, type FormChemDocument, type Fragment, type Id, type Model3dLabel, type Model3dObject, type Model3dStyle } from '../engine/model';
 import type { Op } from '../engine/ops';
-import { methodLabel, threeApi, untilRev, type ForceField, type ScanAnswer } from '../engine/three-api';
+import { methodLabel, threeApi, untilRev, type Constraint3d, type CrystalAnswer, type EnergyTerms, type ForceField, type ScanAnswer, type VariantAnswer } from '../engine/three-api';
 import { t } from '../i18n';
 import { ApiError } from '../io/api';
-import { el, escapeHtml, overlayRoot, patchList, q, qa, setAttr, setClass, setDisabled, setHidden, setText, setTitle } from './dom';
+import { el, escapeHtml, overlayRoot, patchList, q, qa, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setTitle, setValue } from './dom';
 import { icon } from './icons';
 import { toast } from './toast';
 import { askConformers, openScan } from './view3d-dialogs';
 import { load3dmol, webglAvailable } from './view3d-lib';
-import { Scene3dViewer, type Camera3d, type Mark3d, type Source3d, type Surface3d } from './view3d-viewer';
+import type { RenderAsk } from './view3d-render';
+import { ConformerTable, EnergyPane, ModelPane, SurfacePane } from './view3d-tools';
+import { HBOND_MAX_DA, HBOND_MIN_ANGLE, Scene3dViewer, type Axis3d, type Camera3d, type ColourScheme, type LabelKind, type Mark3d, type PolymerRep, type Source3d, type Surface3d } from './view3d-viewer';
 
 export interface View3dHost {
   client(): DocumentClient | null;
   selectedFragment(): Id | null;
   onSelection(fn: () => void): () => void;
+  selectedAtoms?(fragment: Id): string[];
 }
 
 export interface View3dTarget { object?: Id; fragment?: Id }
@@ -45,6 +48,41 @@ const MEASURES: { key: MeasureKind; label: string }[] = [
   { key: 'angle', label: 'Angle' },
   { key: 'dihedral', label: 'Dihedral' },
 ];
+const POLYMERS: { key: PolymerRep; label: string }[] = [
+  { key: 'cartoon', label: 'Cartoon' },
+  { key: 'trace', label: 'Trace' },
+  { key: 'ribbon', label: 'Ribbon' },
+];
+const COLOURS: { key: ColourScheme; label: string }[] = [
+  { key: 'element', label: 'By element' },
+  { key: 'chain', label: 'By chain' },
+  { key: 'residue', label: 'By residue' },
+  { key: 'structure', label: 'By secondary structure' },
+  { key: 'bfactor', label: 'By B-factor' },
+  { key: 'charge', label: 'By partial charge' },
+  { key: 'single', label: 'One colour' },
+];
+const LABELS: { key: LabelKind; label: string }[] = [
+  { key: 'none', label: 'No labels' },
+  { key: 'symbol', label: 'Element symbols' },
+  { key: 'index', label: 'Atom numbers' },
+  { key: 'charge', label: 'Partial charges' },
+  { key: 'cip', label: 'CIP labels' },
+  { key: 'residue', label: 'Residue names' },
+];
+type Tab = 'confs' | 'measure' | 'energy' | 'surface' | 'model';
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'confs', label: 'Conformers' },
+  { key: 'measure', label: 'Measure' },
+  { key: 'energy', label: 'Energy' },
+  { key: 'surface', label: 'Surface' },
+  { key: 'model', label: 'Model' },
+];
+export const LINK_DEFAULT = 500;
+export const LINK_MIN = 50;
+export const LINK_MAX = 20000;
+const PLAY_MS = 700;
+const ROTATE_DELAY_MS = 250;
 const WRITE_DELAY_MS = 700;
 const SURFACE_OPACITY = 0.72;
 const REDUCED = '(prefers-reduced-motion: reduce)';
@@ -63,15 +101,24 @@ ${icon('model3d', 16)}<span class="fc-v3d-title">${h('3D View')}</span><span cla
 </header>
 <div class="fc-v3d-bar">
 <div class="fc-seg fc-v3d-display" role="radiogroup" aria-label="${h('Display style')}">${seg('display', DISPLAYS)}</div>
+<select class="fc-input" data-k="polymer" aria-label="${h('Protein representation')}">${POLYMERS.map((s) => `<option value="${s.key}">${h(s.label)}</option>`).join('')}</select>
+<select class="fc-input" data-k="colour" aria-label="${h('Colour by')}">${COLOURS.map((s) => `<option value="${s.key}">${h(s.label)}</option>`).join('')}</select>
+<input class="fc-v3d-swatch" type="color" value="#9aa4b2" data-k="single" aria-label="${h('Single colour')}" title="${h('Single colour')}">
+<select class="fc-input" data-k="labels" aria-label="${h('Atom labels')}">${LABELS.map((s) => `<option value="${s.key}">${h(s.label)}</option>`).join('')}</select>
+<button class="fc-btn fc-btn-sm fc-btn-ghost" type="button" data-act="hbonds" aria-pressed="false" title="${h(`Dashed hydrogen bonds: donor to acceptor at most ${HBOND_MAX_DA} Å, D-H...A angle at least ${HBOND_MIN_ANGLE}°`)}">${h('H-bonds')}</button>
 <select class="fc-input fc-v3d-surface" aria-label="${h('Surface')}">${SURFACES.map((s) => `<option value="${s.key}">${h(s.label)}</option>`).join('')}</select>
 <button class="fc-btn fc-btn-sm fc-btn-ghost" type="button" data-act="esp" aria-pressed="false" title="${h('Colour the surface by electrostatic potential from empirical partial charges')}">${h('ESP')}</button>
 </div>
 <div class="fc-v3d-bar">
 <button class="fc-btn fc-btn-sm" type="button" data-act="build">${icon('model3d', 14)}<span>${h('Build 3D')}</span></button>
 <span class="fc-v3d-group"><button class="fc-btn fc-btn-sm" type="button" data-act="minimise">${icon('magic', 14)}<span>${h('Minimise')}</span></button><select class="fc-input fc-v3d-method" aria-label="${h('Force field')}"><option>MMFF94</option><option>MMFF94s</option><option>UFF</option></select></span>
-<button class="fc-btn fc-btn-sm" type="button" data-act="conformers">${icon('layers', 14)}<span>${h('Conformers...')}</span></button>
+<span class="fc-v3d-group"><button class="fc-btn fc-btn-sm" type="button" data-act="conformers">${icon('layers', 14)}<span>${h('Conformers...')}</span></button><button class="fc-btn fc-btn-sm fc-btn-ghost" type="button" data-act="cancel" disabled title="${h('Stop the conformer search and keep what it has made')}">${h('Cancel')}</button></span>
 <button class="fc-btn fc-btn-sm" type="button" data-act="scan">${icon('chartLine', 14)}<span>${h('Scan...')}</span></button>
+<button class="fc-btn fc-btn-sm fc-btn-ghost" type="button" data-act="rectify" title="${h('Add missing and remove extra hydrogens without moving heavy atoms')}">${icon('hydrogenAdd', 14)}<span>${h('Repair H')}</span></button>
+<label class="fc-check fc-v3d-link" title="${h('Rebuild 3D by itself after a 2D edit, for structures up to the link limit')}"><input type="checkbox" data-k="link" checked><span>${h('Live link')}</span><input class="fc-input" type="number" min="${LINK_MIN}" max="${LINK_MAX}" step="50" value="${LINK_DEFAULT}" data-k="link-limit" aria-label="${h('Live link limit (atoms)')}"></label>
 <span class="fc-v3d-spacer"></span>
+<span class="fc-seg" role="group" aria-label="${h('Look along an axis')}"><button type="button" data-axis="x">x</button><button type="button" data-axis="y">y</button><button type="button" data-axis="z">z</button></span>
+<button class="fc-icon-btn is-sm" type="button" data-act="ortho" aria-pressed="false" title="${h('Orthographic projection')}" aria-label="${h('Orthographic projection')}">${icon('grid', 14)}</button>
 <button class="fc-icon-btn is-sm" type="button" data-act="ligand" title="${h('Focus the ligand')}" aria-label="${h('Focus the ligand')}">${icon('search', 14)}</button>
 <button class="fc-icon-btn is-sm" type="button" data-act="reset" title="${h('Reset view')}" aria-label="${h('Reset view')}">${icon('fitView', 14)}</button>
 <button class="fc-icon-btn is-sm" type="button" data-act="spin" aria-pressed="false" title="${h('Spin')}" aria-label="${h('Spin')}">${icon('orbit', 14)}</button>
@@ -80,8 +127,13 @@ ${icon('model3d', 16)}<span class="fc-v3d-title">${h('3D View')}</span><span cla
 <div class="fc-v3d-main">
 <div class="fc-v3d-stage"><div class="fc-v3d-gl"></div><p class="fc-v3d-empty"></p><div class="fc-v3d-legend" hidden><span class="fc-v3d-legend-bar"></span><span class="fc-v3d-legend-text"></span></div></div>
 <aside class="fc-v3d-side">
-<div class="fc-v3d-sec"><div class="fc-v3d-sec-head">${h('Conformers')}</div><ol class="fc-v3d-confs" aria-label="${h('Conformers')}"></ol><p class="fc-v3d-hint" data-hint="confs"></p></div>
-<div class="fc-v3d-sec"><div class="fc-v3d-sec-head">${h('Measure')}<span class="fc-seg fc-v3d-measure" role="radiogroup" aria-label="${h('Measure')}">${seg('measure', MEASURES)}</span></div><ul class="fc-v3d-marks" aria-label="${h('Measurements')}"></ul><p class="fc-v3d-hint" data-hint="marks"></p></div>
+<div class="fc-v3d-tabs" role="tablist" aria-label="${h('3D tools')}">${TABS.map((tb) => `<button type="button" role="tab" aria-selected="false" data-tab="${tb.key}">${h(tb.label)}</button>`).join('')}</div>
+<div class="fc-v3d-panes">
+<div class="fc-v3d-pane" data-pane="measure" hidden><div class="fc-v3d-sec-head"><span class="fc-seg fc-v3d-measure" role="radiogroup" aria-label="${h('Measure')}">${seg('measure', MEASURES)}</span></div><ul class="fc-v3d-marks" aria-label="${h('Measurements')}"></ul><p class="fc-v3d-hint" data-hint="marks"></p>
+<div class="fc-v3d-bond" hidden><div class="fc-v3d-sub">${h('Rotate bond')}<span class="fc-v3d-bond-name" translate="no"></span></div>
+<div class="fc-v3d-form"><input type="range" min="-180" max="180" step="1" value="0" data-k="rot" aria-label="${h('Dihedral (degrees)')}"><input class="fc-input" type="number" min="-180" max="180" step="1" value="0" data-k="rot-n" aria-label="${h('Dihedral (degrees)')}">
+<label class="fc-check"><input type="checkbox" data-k="rot-other"><span>${h('Move the larger side')}</span></label></div></div></div>
+</div>
 </aside>
 </div>
 <footer class="fc-v3d-status" aria-live="polite"></footer>
@@ -91,10 +143,11 @@ ${icon('model3d', 16)}<span class="fc-v3d-title">${h('3D View')}</span><span cla
 const exportMenu = (): string => `<div class="fc-v3d-menu" role="menu" hidden>
 <button type="button" role="menuitem" data-exp="png">${escapeHtml(t('PNG Image'))}</button>
 <button type="button" role="menuitem" data-exp="png-clear">${escapeHtml(t('PNG Image, Transparent'))}</button>
+<button type="button" role="menuitem" data-exp="png-size">${escapeHtml(t('PNG Image at Any Size...'))}</button>
 <button type="button" role="menuitem" data-exp="glb">${escapeHtml(t('glTF Binary (.glb)'))}</button>
 </div>`;
 
-export type ExportKind = 'png' | 'png-clear' | 'glb';
+export type ExportKind = 'png' | 'png-clear' | 'png-size' | 'glb';
 
 export class View3dPanel {
   readonly root: HTMLElement;
@@ -139,6 +192,26 @@ export class View3dPanel {
   private readonly ids = new WeakMap<Conformer, number>();
   private idSeq = 0;
   readonly reduced = window.matchMedia(REDUCED);
+  private readonly table: ConformerTable;
+  private readonly energyPane: EnergyPane;
+  private readonly surfacePane: SurfacePane;
+  private readonly modelPane: ModelPane;
+  private tab: Tab = 'confs';
+  private preview: Id | null = null;
+  private playTimer: number | undefined;
+  private constraints: Constraint3d[] = [];
+  private terms: EnergyTerms | null = null;
+  private job: string | null = null;
+  private surfaceRun = 0;
+  private hbondsOn = false;
+  private labelKind: LabelKind = 'none';
+  private crystal: { cells: [number, number, number]; hidden: number[]; answer: CrystalAnswer | null } = { cells: [1, 1, 1], hidden: [], answer: null };
+  private variantAsk: { altloc?: string; assembly?: string } = {};
+  private variantInfo: VariantAnswer | null = null;
+  private site = false;
+  private rotateTimer: number | undefined;
+  private linkSeen = new Map<Id, string>();
+  private linking = false;
 
   constructor() {
     this.root = el(markup());
@@ -146,8 +219,26 @@ export class View3dPanel {
     this.empty = q(this.root, '.fc-v3d-empty');
     this.status = q(this.root, '.fc-v3d-status');
     this.source = q(this.root, '.fc-v3d-source');
-    this.confs = q(this.root, '.fc-v3d-confs');
-    this.marksList = q(this.root, '.fc-v3d-marks');
+    this.table = new ConformerTable({
+      select: (id) => { this.stopPlay(); void this.showConformer(id); },
+      play: (on) => (on ? this.startPlay() : this.stopPlay()),
+      exportChecked: (ids) => void this.exportConformers(ids),
+    });
+    this.energyPane = new EnergyPane({ compute: () => void this.computeTerms(), removeConstraint: (i) => { this.constraints.splice(i, 1); this.paintEnergy(); } });
+    this.surfacePane = new SurfacePane({ measure: (ask) => void this.measureSurface(ask) });
+    this.modelPane = new ModelPane({
+      frame: (n) => void this.viewer?.setFrame(n),
+      altloc: (v) => { this.variantAsk.altloc = v; this.reloadStructure(); },
+      assembly: (v) => { this.variantAsk.assembly = v; this.reloadStructure(); },
+      site: (on) => this.setSite(on),
+      cells: (c) => { this.crystal.cells = c; this.reloadStructure(); },
+      part: (n, on) => { this.crystal.hidden = on ? this.crystal.hidden.filter((x) => x !== n) : [...this.crystal.hidden, n]; this.reloadStructure(); },
+    });
+    const panes = q(this.root, '.fc-v3d-panes');
+    panes.prepend(this.table.root);
+    panes.append(this.energyPane.root, this.surfacePane.root, this.modelPane.root);
+    this.confs = q(this.table.root, '.fc-v3d-confs');
+    this.marksList = q(this.root, '[data-pane="measure"] .fc-v3d-marks');
     this.surfaceSel = q<HTMLSelectElement>(this.root, '.fc-v3d-surface');
     this.methodSel = q<HTMLSelectElement>(this.root, '.fc-v3d-method');
     this.legend = q(this.root, '.fc-v3d-legend');
@@ -155,8 +246,24 @@ export class View3dPanel {
     this.root.appendChild(this.menu);
     overlayRoot().appendChild(this.root);
     this.wire();
+    this.setTab('confs');
     this.paintControls();
   }
+
+  setTab(tab: Tab): void {
+    this.tab = tab;
+    for (const b of qa<HTMLButtonElement>(this.root, '[data-tab]')) {
+      const on = b.dataset.tab === tab;
+      setAttr(b, 'aria-selected', on ? 'true' : 'false');
+      setAttr(b, 'tabindex', on ? '0' : '-1');
+      setClass(b, 'is-on', on);
+    }
+    for (const p of qa<HTMLElement>(this.root, '[data-pane]')) setHidden(p, p.dataset.pane !== tab);
+    if (tab === 'surface') { void threeApi.solvents().then((s) => this.surfacePane.setSolvents(s)).catch(() => undefined); this.surfacePane.ask(0); }
+    if (tab === 'energy') this.paintEnergy();
+  }
+
+  get activeTab(): Tab { return this.tab; }
 
   get isOpen(): boolean { return !this.root.hidden; }
   get boundObject(): Id | null { return this.object; }
@@ -164,14 +271,34 @@ export class View3dPanel {
   private wire(): void {
     const r = this.root;
     r.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act],[data-display],[data-measure],[data-exp]');
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act],[data-display],[data-measure],[data-exp],[data-tab],[data-axis]');
       if (!b || (b as HTMLButtonElement).disabled) return;
       if (b.dataset.display) this.setDisplay(b.dataset.display as Model3dStyle);
       else if (b.dataset.measure) this.setMeasure(b.dataset.measure as MeasureKind);
       else if (b.dataset.exp) { this.toggleMenu(false); void this.exportAs(b.dataset.exp as ExportKind); }
+      else if (b.dataset.tab) this.setTab(b.dataset.tab as Tab);
+      else if (b.dataset.axis) { this.viewer?.alignAxis(b.dataset.axis as Axis3d); this.userMoved = true; this.viewChanged(); }
       else this.act(b.dataset.act ?? '');
     });
     this.surfaceSel.addEventListener('change', () => this.setSurface(this.surfaceSel.value as SurfaceChoice));
+    const k = <T extends HTMLElement>(key: string): T => q<T>(this.root, `[data-k="${key}"]`);
+    k<HTMLSelectElement>('polymer').addEventListener('change', (e) => this.viewer?.setPolymer((e.target as HTMLSelectElement).value as PolymerRep));
+    k<HTMLSelectElement>('colour').addEventListener('change', (e) => void this.setColour((e.target as HTMLSelectElement).value as ColourScheme));
+    k<HTMLInputElement>('single').addEventListener('input', (e) => { this.viewer?.setColour('single', (e.target as HTMLInputElement).value); setValue(k<HTMLSelectElement>('colour'), 'single'); });
+    k<HTMLSelectElement>('labels').addEventListener('change', (e) => void this.setLabels((e.target as HTMLSelectElement).value as LabelKind));
+    k<HTMLInputElement>('link').addEventListener('change', () => this.queueSync());
+    const rot = k<HTMLInputElement>('rot'), rotN = k<HTMLInputElement>('rot-n');
+    rot.addEventListener('input', () => { rotN.value = rot.value; this.scheduleRotate(Number(rot.value)); });
+    rotN.addEventListener('change', () => { const v = Math.max(-180, Math.min(180, Number(rotN.value) || 0)); rot.value = String(v); this.scheduleRotate(v); });
+    this.root.addEventListener('keydown', (e) => {
+      const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]');
+      if (!tab || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+      e.preventDefault();
+      const i = TABS.findIndex((x) => x.key === tab.dataset.tab);
+      const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].key;
+      this.setTab(next);
+      q<HTMLElement>(this.root, `[data-tab="${next}"]`).focus();
+    });
     this.root.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
@@ -181,13 +308,11 @@ export class View3dPanel {
     });
     this.gl.addEventListener('pointerdown', () => { this.userMoved = true; });
     this.gl.addEventListener('wheel', () => { this.userMoved = true; }, { passive: true });
-    this.confs.addEventListener('click', (e) => {
-      const row = (e.target as HTMLElement).closest<HTMLElement>('[data-key]');
-      if (row?.dataset.key) void this.showConformer(row.dataset.key);
-    });
     this.marksList.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-del]');
       if (b?.dataset.del) this.removeMark(b.dataset.del);
+      const hold = (e.target as HTMLElement).closest<HTMLElement>('[data-hold]');
+      if (hold?.dataset.hold) this.holdMark(hold.dataset.hold);
     });
     this.dragging();
     const stage = q(this.root, '.fc-v3d-stage');
@@ -362,33 +487,174 @@ export class View3dPanel {
     const obj = this.modelObject();
     const media = obj && 'media' in obj.source ? obj.source : null;
     const frag = this.frag();
-    const conf = frag ? activeConformer(frag) : null;
-    const key = media ? `m:${media.media}` : frag ? `f:${frag.id}:${this.confKey(conf)}` : '';
+    const stored = frag ? activeConformer(frag) : null;
+    const conf = frag && this.preview ? frag.conformers?.find((c) => c.id === this.preview) ?? stored : stored;
+    const variant = media ? `${this.variantAsk.altloc ?? ''}|${this.variantAsk.assembly ?? ''}|${this.crystal.cells.join(',')}|${this.crystal.hidden.join(',')}` : '';
+    const key = media ? `m:${media.media}:${variant}` : frag ? `f:${frag.id}:${this.confKey(conf)}` : '';
     setText(this.source, media ? client.doc.media?.[media.media]?.name ?? media.format.toUpperCase() : frag ? frag.name ?? client.derived?.fragments[frag.id]?.formula ?? '' : '');
     if (!key || (frag && !conf)) {
       this.loadedKey = '';
       this.setEmpty(frag ? t('No 3D coordinates yet: Build 3D makes a conformer from the drawing.') : t('Select a structure on the page to see it in 3D.'));
+      if (frag && !conf) void this.liveLink(frag);
       return;
     }
+    if (frag && conf) this.linkSeen.set(frag.id, this.atomSignature(frag));
     if (key === this.loadedKey) { this.applyObject(obj, false); return; }
     const ticket = ++this.loadTicket;
     let src: Source3d;
+    let opts: { frames?: boolean; cell?: boolean } = {};
     try {
-      src = media ? { kind: 'structure', text: await threeApi.mediaText(client.id, media.media), format: media.format } : await this.molSource(client, frag as Fragment, conf as Conformer);
+      if (media) {
+        const loaded = await this.structureSource(client, obj as Model3dObject, media.media, media.format);
+        src = loaded.src;
+        opts = loaded.opts;
+      } else {
+        src = await this.molSource(client, frag as Fragment, conf as Conformer);
+      }
     } catch (e) {
       if (ticket === this.loadTicket) this.setEmpty(`${t('Could not read the 3D structure')}: ${errText(e)}`);
       return;
     }
     if (ticket !== this.loadTicket || client !== this.client) return;
     const sameFragment = this.loadedKey.startsWith(`f:${frag?.id ?? ''}:`) && !!frag;
-    const cam = sameFragment ? v.camera() : null;
-    v.load(src, this.display);
+    const sameMedia = !!media && this.loadedKey.startsWith(`m:${media.media}:`);
+    const cam = sameFragment || sameMedia ? v.camera() : null;
+    const keep = this.loadedKey ? v.state() : null;
+    v.load(src, this.display, opts);
+    if (keep) v.copyState({ ...keep, overrides: [], hidden: null, translucent: null, marks: [], labelValues: null, labelKind: keep.labelKind === 'charge' || keep.labelKind === 'cip' ? 'none' : keep.labelKind });
+    this.paintModel();
     this.loadedKey = key;
     this.setEmpty('');
     if (cam) v.setCamera(cam);
     this.applyObject(obj, !cam);
     void this.applySurface();
     this.paintMarks();
+    if (this.labelKind === 'charge' || this.labelKind === 'cip') void this.setLabels(this.labelKind);
+    if (this.site) this.setSite(true);
+    if (this.tab === 'surface') this.surfacePane.ask(0);
+  }
+
+  private async structureSource(client: DocumentClient, obj: Model3dObject, media: Id, format: 'pdb' | 'cif' | 'sdf' | 'mol'): Promise<{ src: Source3d; opts: { frames?: boolean; cell?: boolean } }> {
+    const raw = await threeApi.mediaText(client.id, media);
+    this.crystal.answer = null;
+    this.variantInfo = null;
+    if (format === 'cif' && /_atom_site[._]fract_x/.test(raw)) {
+      const a = await threeApi.crystal(client.id, obj.id, this.crystal.cells, this.crystal.hidden);
+      this.crystal.answer = a;
+      const group = a.group || t('Unknown space group');
+      const cell = a.z !== null ? t(`${group}: ${a.molecules} molecules in the cell (Z = ${a.z}), ${a.operations} symmetry operations`) : t(`${group}: ${a.molecules} molecules in the cell, ${a.operations} symmetry operations`);
+      this.modelPane.say([cell, ...a.warnings.map((w) => t(w.text))].join(' · '));
+      return { src: { kind: 'structure', text: a.text, format: 'pdb' }, opts: { cell: true } };
+    }
+    if (format === 'pdb' || format === 'cif') {
+      const models = format === 'pdb' ? (raw.match(/^MODEL /gm) ?? []).length : 0;
+      if (this.variantAsk.altloc || (this.variantAsk.assembly && this.variantAsk.assembly !== 'asym')) {
+        const a = await threeApi.variant(client.id, obj.id, this.variantAsk);
+        this.variantInfo = a;
+        return { src: { kind: 'structure', text: a.text, format: 'pdb' }, opts: { frames: a.models > 1 } };
+      }
+      void threeApi.variant(client.id, obj.id).then((a) => { this.variantInfo = a; this.paintModel(); }).catch(() => undefined);
+      return { src: { kind: 'structure', text: raw, format }, opts: { frames: models > 1 } };
+    }
+    return { src: { kind: 'structure', text: raw, format }, opts: {} };
+  }
+
+  private reloadStructure(): void {
+    this.loadedKey = '';
+    this.queueSync();
+  }
+
+  private paintModel(): void {
+    const v = this.viewer;
+    const structure = !!v?.isStructure && !!this.loadedKey;
+    const crystal = !!this.crystal.answer && structure;
+    const info = this.variantInfo;
+    this.modelPane.showCrystal(crystal && this.crystal.answer ? { parts: this.crystal.answer.parts, hidden: this.crystal.hidden, cells: this.crystal.cells } : null);
+    this.modelPane.showProtein(structure && !crystal && v ? {
+      frames: v.frames, frame: v.frameIndex, altlocs: info?.altlocs ?? [], altloc: this.variantAsk.altloc ?? info?.altloc ?? null,
+      assemblies: info?.assemblies ?? [], assembly: this.variantAsk.assembly ?? 'asym', ligand: v.ligands().length > 0, site: this.site,
+    } : null);
+    if (!structure) this.modelPane.say(this.frag() ? t('Opened PDB, mmCIF and crystal CIF files show their models, alternate locations, assemblies and packing here.') : '');
+    if (crystal && this.crystal.answer) v?.setVisibility(null, { resn: ['PRT', ...this.crystal.answer.parts.map((p) => `DS${p}`)] });
+  }
+
+  setSite(on: boolean): void {
+    this.site = on;
+    const v = this.viewer;
+    if (!v) return;
+    const sel = on ? v.siteSelection() : null;
+    v.setOverride(sel ? { key: 'site', atoms: null, sel, display: 'stick' } : null, 'site');
+    if (on) {
+      v.focusLigand();
+      if (!this.hbondsOn) this.setHBonds(true);
+      this.modelPane.say(t(`${v.siteResidues().length} residues within 5 Å of ${v.ligands()[0] ?? t('the ligand')}; ${v.hbonds.length} hydrogen bonds drawn (hydrogens must be in the file).`));
+    } else this.modelPane.say('');
+    this.paintModel();
+  }
+
+  setHBonds(on: boolean): number {
+    this.hbondsOn = on;
+    const n = this.viewer?.setHBonds(on).length ?? 0;
+    const b = q<HTMLButtonElement>(this.root, '[data-act="hbonds"]');
+    setAttr(b, 'aria-pressed', on ? 'true' : 'false');
+    setClass(b, 'is-on', on);
+    if (on) this.say(t(`${n} hydrogen bonds: donor to acceptor at most ${HBOND_MAX_DA} Å, D-H...A angle at least ${HBOND_MIN_ANGLE}°`));
+    return n;
+  }
+
+  async setColour(scheme: ColourScheme): Promise<void> {
+    const v = this.viewer;
+    if (!v) return;
+    if (scheme === 'charge' && !v.isStructure) await this.loadCharges();
+    v.setColour(scheme, q<HTMLInputElement>(this.root, '[data-k="single"]').value);
+    if (scheme === 'bfactor' && !v.isStructure) this.say(t('B-factors come from PDB and mmCIF files; this structure has none.'));
+  }
+
+  private async chargesForAtoms(): Promise<{ values: (number | null)[]; label: string } | null> {
+    const v = this.viewer, client = this.client, frag = this.fragment;
+    if (!v || !client || !frag || v.isStructure) return null;
+    const c = await threeApi.charges(client.id, frag);
+    const src = v.source;
+    if (src?.kind !== 'mol') return null;
+    return {
+      values: src.atoms.map((a) => {
+        const m = /^(.*):h(\d+)$/.exec(a.id);
+        return m ? c.h[m[1]]?.[Number(m[2])] ?? null : c.charges[a.id] ?? null;
+      }),
+      label: methodLabel(c.method, c.engine),
+    };
+  }
+
+  private async loadCharges(): Promise<void> {
+    try {
+      const c = await this.chargesForAtoms();
+      if (c) { this.viewer?.setCharges(c.values); this.say(t(`Partial charges: ${c.label}, red negative to blue positive`)); }
+    } catch (e) {
+      this.say(t(`Partial charges unavailable: ${errText(e)}`));
+    }
+  }
+
+  async setLabels(kind: LabelKind): Promise<void> {
+    this.labelKind = kind;
+    setValue(q<HTMLSelectElement>(this.root, '[data-k="labels"]'), kind);
+    const v = this.viewer;
+    if (!v) return;
+    let values: (string | null)[] | null = null;
+    try {
+      if (kind === 'charge') {
+        const c = await this.chargesForAtoms();
+        values = c ? c.values.map((x) => (x === null ? null : x.toFixed(2))) : null;
+        if (c) this.say(t(`Partial charges: ${c.label}`));
+      } else if (kind === 'cip') {
+        const cip = this.client && this.fragment ? this.client.derived?.fragments[this.fragment]?.cip ?? {} : {};
+        const src = v.source;
+        values = src?.kind === 'mol' ? src.atoms.map((a) => cip[a.id] ?? null) : null;
+        if (!Object.keys(cip).length) this.say(t('No CIP labels: the structure has no stereocentres, or the engine has not described it yet.'));
+      }
+    } catch (e) {
+      this.say(errText(e));
+    }
+    v.setLabels(kind, values);
   }
 
   private async molSource(client: DocumentClient, frag: Fragment, conf: Conformer): Promise<Source3d> {
@@ -461,6 +727,12 @@ export class View3dPanel {
     setDisabled(this.methodSel, working || !frag);
     setDisabled(byId('conformers'), working || !frag);
     setDisabled(byId('scan'), working || !frag || !loaded);
+    setDisabled(byId('rectify'), working || !frag?.conformers?.length);
+    setDisabled(byId('hbonds'), !loaded);
+    setDisabled(byId('ortho'), !loaded);
+    for (const b of qa<HTMLButtonElement>(this.root, '[data-axis]')) setDisabled(b, !loaded);
+    for (const key of ['colour', 'labels']) setDisabled(q<HTMLSelectElement>(this.root, `[data-k="${key}"]`), !loaded);
+    setDisabled(q<HTMLSelectElement>(this.root, '[data-k="polymer"]'), !structure || this.display !== 'cartoon');
     setDisabled(byId('ligand'), !structure || !v?.ligands().length);
     setDisabled(byId('reset'), !loaded);
     setDisabled(byId('export'), !loaded);
@@ -474,30 +746,152 @@ export class View3dPanel {
   private paintConformers(): void {
     const frag = this.frag();
     const list = frag?.conformers ?? [];
-    const active = frag ? activeConformer(frag)?.id : undefined;
-    const lowest = Math.min(...list.map((c) => c.energy ?? Infinity));
-    const update = (n: HTMLElement, { c, i }: { c: Conformer; i: number }): void => {
-      setText(q(n, '.fc-v3d-conf-n'), String(i + 1));
-      const rel = c.energy !== undefined && Number.isFinite(lowest) ? c.energy - lowest : null;
-      setText(q(n, '.fc-v3d-conf-e'), rel === null ? '' : `${rel.toFixed(2)} kcal/mol`);
-      setText(q(n, '.fc-v3d-conf-m'), c.method ?? '');
-      const energy = c.energy !== undefined ? c.energy.toFixed(3) : null, how = methodLabel(c.method ?? '', this.engine);
-      setTitle(n, energy === null ? c.method ?? '' : c.converged === false ? t(`${energy} kcal/mol, ${how}, not converged`) : `${energy} kcal/mol, ${how}`);
-      setClass(n, 'is-active', c.id === active);
-      setAttr(n, 'aria-current', c.id === active ? 'true' : null);
-    };
-    patchList(this.confs, list.map((c, i) => ({ c, i })), {
-      key: ({ c }) => c.id,
-      create: (item) => {
-        const n = el(`<li role="button" tabindex="0"><span class="fc-v3d-conf-n" translate="no"></span><span class="fc-v3d-conf-e" translate="no"></span><span class="fc-v3d-conf-m" translate="no"></span></li>`);
-        update(n, item);
-        return n;
-      },
-      update,
-    });
-    const hint = q(this.root, '[data-hint="confs"]');
-    setText(hint, !frag ? (this.modelObject() ? t('A PDB or CIF model has no conformers.') : '') : list.length ? t('Energies relative to the lowest; click one to show it.') : t('Build 3D or Conformers... fill this list.'));
+    const active = this.preview ?? (frag ? activeConformer(frag)?.id ?? null : null);
+    const d = [...this.currentMarks()].reverse().find((m) => m.kind === 'dihedral' && m.atoms.every((a) => !/^\d+$/.test(a)));
+    const v = this.viewer;
+    const names = d && v ? d.atoms.map((a) => v.atomName(v.indexOf(a))).join('-') : '';
+    const hint = !frag ? (this.modelObject() ? t('A PDB or CIF model has no conformers.') : '') : t('Build 3D or Conformers... fill this list.');
+    this.table.update(list, active, d?.atoms ?? null, names, hint);
   }
+
+  private startPlay(): void {
+    window.clearInterval(this.playTimer);
+    if (this.reduced.matches) { this.table.setPlaying(false); return; }
+    this.table.setPlaying(true);
+    this.playTimer = window.setInterval(() => {
+      const frag = this.frag();
+      if (!frag || !this.isOpen) { this.stopPlay(); return; }
+      this.preview = this.table.nextAfter(this.preview ?? activeConformer(frag)?.id ?? null);
+      this.queueSync();
+    }, PLAY_MS);
+  }
+
+  private stopPlay(): void {
+    window.clearInterval(this.playTimer);
+    this.playTimer = undefined;
+    this.table.setPlaying(false);
+    if (this.preview) { this.preview = null; this.queueSync(); }
+  }
+
+  private async exportConformers(ids: Id[]): Promise<void> {
+    const client = this.client, frag = this.frag();
+    if (!client || !frag || !ids.length) return;
+    try {
+      const a = await threeApi.file(client.id, frag.id, 'sdf', ids.join(','));
+      const { saveFile } = await import('../app/save-file');
+      const r = await saveFile({ name: a.filename || 'conformers.sdf', mime: 'chemical/x-mdl-sdfile', data: a.text, kind: 'SD File' });
+      if (r.saved) this.say(t(`Exported ${a.count} conformers to ${r.name}`));
+    } catch (e) {
+      this.say(t(`Export failed: ${errText(e)}`));
+    }
+  }
+
+  private paintEnergy(): void {
+    const v = this.viewer;
+    const name = (a: string): string => (v ? v.atomName(v.indexOf(a)) : a);
+    this.energyPane.paintConstraints(this.constraints.map((c) => ({ ...c, names: c.atoms.map(name).join('-') })));
+    this.energyPane.paintTerms(this.terms, this.constraints.length ? t('Constraints apply to the next Minimise.') : t('Hold a measurement (the pin beside it) to make it a constraint.'));
+  }
+
+  async computeTerms(): Promise<EnergyTerms | null> {
+    const client = this.client, frag = this.frag();
+    if (!client || !frag) return null;
+    this.energyPane.busy(true);
+    try {
+      this.terms = await threeApi.energy(client.id, frag.id, { conformer: this.preview ?? undefined, method: this.method() });
+    } catch (e) {
+      this.say(t(`Energy terms: ${errText(e)}`));
+    } finally {
+      this.energyPane.busy(false);
+      this.paintEnergy();
+    }
+    return this.terms;
+  }
+
+  private holdMark(id: string): void {
+    const m = this.currentMarks().find((x) => x.id === id);
+    if (!m || m.atoms.some((a) => /^\d+$/.test(a))) return;
+    const value = m.kind === 'distance' ? Math.round(m.value * 1000) / 1000 : Math.round(m.value * 10) / 10;
+    this.constraints = [...this.constraints.filter((c) => c.atoms.join() !== m.atoms.join()), { kind: m.kind, atoms: m.atoms, value }];
+    this.setTab('energy');
+  }
+
+  private async measureSurface(ask: { probe?: number; solvent?: string; resolution: string }): Promise<void> {
+    const client = this.client, frag = this.frag();
+    const run = ++this.surfaceRun;
+    if (!client || !frag || !frag.conformers?.length) { this.surfacePane.paint(null, this.modelObject() ? t('Areas and volumes are computed for structures drawn on the page.') : t('Build 3D first.')); return; }
+    this.surfacePane.paint(null, t('Computing...'));
+    try {
+      const m = await threeApi.surface(client.id, frag.id, { ...ask, conformer: this.preview ?? undefined });
+      if (run === this.surfaceRun) this.surfacePane.paint(m, '');
+    } catch (e) {
+      if (run === this.surfaceRun) this.surfacePane.paint(null, errText(e));
+    }
+  }
+
+  private bondAtoms(): string[] | null {
+    const marks = this.currentMarks();
+    const last = marks[marks.length - 1];
+    if (!last || last.atoms.some((a) => /^\d+$/.test(a))) return null;
+    if (last.kind === 'dihedral' || last.kind === 'distance') return last.atoms;
+    return null;
+  }
+
+  private paintBond(): void {
+    const box = q(this.root, '.fc-v3d-bond');
+    const atoms = this.frag() ? this.bondAtoms() : null;
+    setHidden(box, !atoms);
+    if (!atoms) return;
+    const v = this.viewer;
+    setText(q(box, '.fc-v3d-bond-name'), atoms.map((a) => (v ? v.atomName(v.indexOf(a)) : a)).join('-'));
+    const last = this.currentMarks()[this.currentMarks().length - 1];
+    const val = last.kind === 'dihedral' ? Math.round(last.value) : 0;
+    setValue(q<HTMLInputElement>(box, '[data-k="rot"]'), String(val));
+    setValue(q<HTMLInputElement>(box, '[data-k="rot-n"]'), String(val));
+  }
+
+  private scheduleRotate(value: number): void {
+    window.clearTimeout(this.rotateTimer);
+    this.rotateTimer = window.setTimeout(() => void this.rotateBond(value), ROTATE_DELAY_MS);
+  }
+
+  async rotateBond(value: number, atoms = this.bondAtoms()): Promise<boolean> {
+    const client = this.client, frag = this.fragment;
+    if (!client || !frag || !atoms) return false;
+    const other = q<HTMLInputElement>(this.root, '[data-k="rot-other"]').checked;
+    const four = atoms.length === 4;
+    try {
+      const a = await threeApi.rotate(client.id, frag, atoms, four ? { value, side: other ? 'other' : 'smaller', method: this.method() } : { angle: value, side: other ? 'other' : 'smaller', method: this.method() });
+      await untilRev(client, a.rev);
+      this.say([four ? t(`Dihedral set to ${a.dihedral?.toFixed(1)}°`) : t(`Turned by ${a.turned.toFixed(1)}°`), t(`${a.moved} atoms moved`), a.energy !== null ? `${a.energy.toFixed(2)} kcal/mol` : '', methodLabel(a.method, a.engine)].filter(Boolean).join(' · '));
+      this.queueSync();
+      return true;
+    } catch (e) {
+      this.say(errText(e));
+      return false;
+    }
+  }
+
+  private atomSignature(frag: Fragment): string {
+    return Object.keys(frag.atoms).length + ':' + Object.keys(frag.bonds).length;
+  }
+
+  private async liveLink(frag: Fragment): Promise<void> {
+    const on = q<HTMLInputElement>(this.root, '[data-k="link"]').checked;
+    if (!on || this.linking || this.busy || !this.linkSeen.has(frag.id)) return;
+    const limit = Math.max(LINK_MIN, Math.min(LINK_MAX, Number(q<HTMLInputElement>(this.root, '[data-k="link-limit"]').value) || LINK_DEFAULT));
+    const atoms = Object.keys(frag.atoms).length;
+    if (atoms > limit) { this.say(t(`Live link paused: ${atoms} atoms is over the limit of ${limit}.`)); return; }
+    this.linking = true;
+    try {
+      const ok = await this.build();
+      if (ok) this.say(t('Live link: rebuilt 3D after the 2D edit.'));
+    } finally {
+      this.linking = false;
+    }
+  }
+
+  get linked(): boolean { return q<HTMLInputElement>(this.root, '[data-k="link"]').checked; }
 
   private markScope(): string { return this.object ?? `f:${this.fragment ?? ''}`; }
 
@@ -506,7 +900,12 @@ export class View3dPanel {
   private paintMarks(): void {
     const v = this.viewer;
     const marks = this.currentMarks();
+    const all = v ? v.atoms() : [];
     const usable = v ? marks.map((m) => ({ m, idx: m.atoms.map((a) => v.indexOf(a)) })).filter((x) => x.idx.every((i) => i >= 0)) : [];
+    for (const u of usable) {
+      const live = measure(u.idx.map((i) => all[i]));
+      if (live) u.m.value = Math.round(live.value * 1000) / 1000;
+    }
     v?.setMarks(usable.map(({ m, idx }): Mark3d => ({ id: m.id, atoms: idx, text: formatMeasure(m.kind, m.value) })));
     const update = (n: HTMLElement, { m, idx }: { m: Mark; idx: number[] }): void => {
       setText(q(n, '.fc-v3d-mark-atoms'), idx.map((i) => v?.atomName(i) ?? '?').join('-'));
@@ -515,7 +914,7 @@ export class View3dPanel {
     patchList(this.marksList, usable, {
       key: ({ m }) => m.id,
       create: (item) => {
-        const n = el(`<li><span class="fc-v3d-mark-atoms" translate="no"></span><b class="fc-v3d-mark-v" translate="no"></b><button class="fc-icon-btn is-xs" type="button" data-del="${escapeHtml(item.m.id)}" title="${escapeHtml(t('Remove'))}" aria-label="${escapeHtml(t('Remove'))}">${icon('close', 12)}</button></li>`);
+        const n = el(`<li><span class="fc-v3d-mark-atoms" translate="no"></span><b class="fc-v3d-mark-v" translate="no"></b><button class="fc-icon-btn is-xs" type="button" data-hold="${escapeHtml(item.m.id)}" title="${escapeHtml(t('Hold at this value when minimising'))}" aria-label="${escapeHtml(t('Hold at this value when minimising'))}">${icon('pin', 12)}</button><button class="fc-icon-btn is-xs" type="button" data-del="${escapeHtml(item.m.id)}" title="${escapeHtml(t('Remove'))}" aria-label="${escapeHtml(t('Remove'))}">${icon('close', 12)}</button></li>`);
         update(n, item);
         return n;
       },
@@ -526,6 +925,8 @@ export class View3dPanel {
       ? t(`Picked ${this.picked.length} / ${need}: ${this.picked.map((i) => v?.atomName(i) ?? '?').join('-')}`)
       : t(`Click ${need} atoms to measure`);
     setText(q(this.root, '[data-hint="marks"]'), hint);
+    this.paintBond();
+    this.paintConformers();
   }
 
   private act(a: string): void {
@@ -540,7 +941,37 @@ export class View3dPanel {
       case 'spin': this.setSpin(!this.spinning); break;
       case 'esp': this.setEsp(!this.esp); break;
       case 'export': this.toggleMenu(this.menu.hidden !== false); break;
+      case 'hbonds': this.setHBonds(!this.hbondsOn); break;
+      case 'cancel': void this.cancelJob(); break;
+      case 'rectify': void this.rectify(); break;
+      case 'ortho': this.setOrtho(!this.viewer?.orthographic); break;
     }
+  }
+
+  setOrtho(on: boolean): void {
+    this.viewer?.setProjection(on);
+    const b = q<HTMLButtonElement>(this.root, '[data-act="ortho"]');
+    setAttr(b, 'aria-pressed', on ? 'true' : 'false');
+    setClass(b, 'is-on', on);
+    setTitle(b, on ? t('Orthographic projection (on)') : t('Orthographic projection'));
+  }
+
+  async cancelJob(): Promise<void> {
+    if (!this.job) return;
+    try {
+      await threeApi.cancel(this.job);
+      this.say(t('Cancelling: the conformers made so far are kept.'));
+    } catch (e) {
+      this.say(errText(e));
+    }
+  }
+
+  async rectify(): Promise<boolean> {
+    const a = await this.engineRun('Repair Hydrogens', (c, f) => threeApi.rectify(c.id, f, { conformer: this.preview ?? undefined, method: this.method() }), (a) => {
+      this.engine = a.engine || this.engine;
+      return [t(`Hydrogens ${a.before} → ${a.after}, heavy-atom RMSD ${a.rmsd.toFixed(3)} Å`), methodLabel(a.method, a.engine), ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
+    });
+    return !!a;
   }
 
   private toggleMenu(on: boolean): void {
@@ -615,7 +1046,7 @@ export class View3dPanel {
         this.espText = t(`ESP (${c.label}): ${methodLabel(c.method, c.engine)}, red ${lo.toFixed(2)} e to blue +${hi.toFixed(2)} e`);
       } catch (e) {
         if (run !== this.espRun) return;
-        this.say(`${t('Partial charges unavailable')}: ${errText(e)}`);
+        this.say(t(`Partial charges unavailable: ${errText(e)}`));
       }
     }
     setText(q(this.legend, '.fc-v3d-legend-text'), charges ? this.espText : '');
@@ -708,26 +1139,43 @@ export class View3dPanel {
     return !!a;
   }
 
-  async minimise(): Promise<boolean> {
-    const a = await this.engineRun('Minimise', (c, f) => threeApi.minimise(c.id, f, { method: this.method() }), (a) => {
+  async minimise(extra: { only?: string[]; constraints?: Constraint3d[]; max_iters?: number; gradient?: number } = {}): Promise<boolean> {
+    const only = extra.only ?? (this.energyPane.selOnly.checked && this.fragment ? this.host?.selectedAtoms?.(this.fragment) ?? [] : undefined);
+    if (only && !only.length) { this.say(t('Select the atoms to minimise in the drawing, or untick "Only the atoms selected in 2D".')); return false; }
+    const constraints = extra.constraints ?? (this.constraints.length ? this.constraints : undefined);
+    const settings = { ...this.energyPane.settings(), ...(extra.max_iters ? { max_iters: extra.max_iters } : {}), ...(extra.gradient ? { gradient: extra.gradient } : {}) };
+    const a = await this.engineRun('Minimise', (c, f) => threeApi.minimise(c.id, f, { method: this.method(), only, constraints, ...settings, conformer: this.preview ?? undefined }), (a) => {
       this.engine = a.engine || this.engine;
       const r = a.report;
+      if (a.terms) this.terms = a.terms;
+      if (a.constraints.length) this.constraints = a.constraints.map(({ kind, atoms, value, measured }) => ({ kind, atoms, value, measured }));
+      this.paintEnergy();
       const e = r && r.before !== null && r.after !== null ? `${r.before.toFixed(2)} → ${r.after.toFixed(2)} kcal/mol` : '';
-      return [t(`Minimised: ${methodLabel(r?.method ?? this.method(), a.engine)}`), e, r?.converged === false ? t('not converged') : '', ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
+      const held = a.constraints.map((c) => `${c.kind} ${c.measured}`).join(', ');
+      return [t(`Minimised: ${methodLabel(r?.method ?? this.method(), a.engine)}`), e, r?.converged === false ? t('not converged') : '', held ? t(`held ${held}`) : '', ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
     });
     return !!a;
   }
 
-  async conformers(opts?: { n: number; window: number; method: ForceField }): Promise<boolean> {
+  async conformers(opts?: { n: number; window: number; method: ForceField; seed?: number; threads?: number }): Promise<boolean> {
     if (!this.fragment) return false;
     const ask = opts ?? await askConformers(this.method());
     if (!ask) return false;
-    const a = await this.engineRun('Conformers', (c, f) => threeApi.conformers(c.id, f, { n: ask.n, window: ask.window, method: ask.method }), (a) => {
-      this.engine = a.engine || this.engine;
-      const kept = a.embedded !== null ? t(`${a.conformers.length} conformers kept of ${a.embedded}`) : t(`${a.conformers.length} conformers kept`);
-      return [kept, methodLabel(a.method, a.engine), ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
-    });
-    return !!a;
+    const job = newId('j');
+    this.job = job;
+    const cancel = q<HTMLButtonElement>(this.root, '[data-act="cancel"]');
+    setDisabled(cancel, false);
+    try {
+      const a = await this.engineRun('Conformers', (c, f) => threeApi.conformers(c.id, f, { n: ask.n, window: ask.window, method: ask.method, seed: ask.seed, threads: ask.threads, job }), (a) => {
+        this.engine = a.engine || this.engine;
+        const kept = a.embedded !== null ? t(`${a.conformers.length} conformers kept of ${a.embedded}`) : t(`${a.conformers.length} conformers kept`);
+        return [kept, methodLabel(a.method, a.engine), ...a.warnings.map((w) => t(w.text))].filter(Boolean).join(' · ');
+      });
+      return !!a;
+    } finally {
+      if (this.job === job) this.job = null;
+      setDisabled(cancel, true);
+    }
   }
 
   scanAtoms(): string[] | null {
@@ -753,7 +1201,7 @@ export class View3dPanel {
       atoms: t(`Dihedral ${names}`),
       method: this.method(),
       run: async (ask, signal) => {
-        const a = await threeApi.scan(client.id, frag, atoms, { start: ask.start, end: ask.end, step: ask.step, method: ask.method, store: ask.store }, signal);
+        const a = await threeApi.scan(client.id, frag, atoms, { start: ask.start, end: ask.end, step: ask.step, method: ask.method, store: ask.store, relaxed: ask.relaxed }, signal);
         if (a.changed) await untilRev(client, a.rev);
         this.engine = a.engine || this.engine;
         return a;
@@ -783,6 +1231,26 @@ export class View3dPanel {
   png(transparent: boolean): string | null {
     return this.viewer && this.loadedKey ? this.viewer.png(transparent) : null;
   }
+
+  async pngAt(ask: RenderAsk): Promise<{ blob: Blob; width: number; height: number } | null> {
+    const v = this.viewer;
+    if (!v || !this.loadedKey) return null;
+    const { renderPng } = await import('./view3d-render');
+    return renderPng(v, ask);
+  }
+
+  get ready(): boolean { return !!this.viewer && !!this.loadedKey; }
+
+  async waitReady(ms = 8000): Promise<boolean> {
+    const end = performance.now() + ms;
+    while (performance.now() < end) {
+      if (this.ready && !this.busy) return true;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return this.ready;
+  }
+
+  hbondCount(): number { return this.viewer?.hbonds.length ?? 0; }
 
   scene(): ReturnType<Scene3dViewer['scene']> | null {
     return this.viewer && this.loadedKey ? this.viewer.scene() : null;

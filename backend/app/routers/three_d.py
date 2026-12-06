@@ -14,8 +14,8 @@ from app.core import window_key
 from app.services import model as docmodel
 from app.services import ops as opsmod
 from app.services.store import STORE, StoreError
-from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, export, ligand, measure, method_of,
-                                  minimise, molecule, readers, scan, stale, structure)
+from app.services.three_d import (ENGINE, GRADIENT, MAX_ITERS, SEED, ThreeDError, build, conformers, crystal, export, fetch, ligand, measure,
+                                  method_of, minimise, molecule, readers, rectify, rotate, scan, stale, structure, surface, terms, variants)
 
 router = APIRouter()
 UPLOAD_LIMIT = 50 * 1024 * 1024
@@ -158,12 +158,26 @@ async def conformers_3d(doc_id: str, body: dict = Body(...)) -> dict:
     method = _method(body)
     args = (frag, molecule.expansions_of(doc), _number(body, "n", 50, 1, conformers.MAX_N, True), _number(body, "window", 10.0, 0, 1000),
             _number(body, "keep", 10, 1, conformers.MAX_KEEP, True), _number(body, "rmsd", 0.5, 0, 5), method,
-            _number(body, "seed", SEED, 0, 2 ** 31 - 1, True), _number(body, "max_iters", MAX_ITERS, 1, 100000, True))
-    out = await _run(conformers.search, *args)
+            _number(body, "seed", SEED, 0, 2 ** 31 - 1, True), _number(body, "max_iters", MAX_ITERS, 1, 100000, True),
+            _number(body, "threads", conformers.default_threads(), 1, conformers.MAX_THREADS, True))
+    job = body.get("job") if isinstance(body.get("job"), str) and body.get("job") else None
+    cancel = conformers.start_job(job)
+    try:
+        out = await _run(conformers.search, *args, cancel)
+    finally:
+        conformers.finish_job(job)
     records = out["conformers"]
     active = records[0]["id"] if records else None
     done = await commit(doc_id, "Conformers", _replace_ops(frag["id"], records, active), body, s.rev, (frag["id"], stale.signature(frag)))
     return {**done, "conformers": out["table"], "active": active, "report": out["report"]}
+
+
+@router.post("/api/3d/cancel", dependencies=GUARD)
+async def cancel_3d(body: dict = Body(...)) -> dict:
+    job = body.get("job")
+    if not isinstance(job, str) or not job:
+        raise HTTPException(422, "job must be the id the conformer search was started with")
+    return {"job": job, "cancelled": conformers.cancel_job(job)}
 
 
 @router.post("/api/documents/{doc_id}/3d/active", dependencies=GUARD)
@@ -178,19 +192,58 @@ async def active_3d(doc_id: str, body: dict = Body(...)) -> dict:
     return await commit(doc_id, "Show conformer", [{"op": "set", "path": ["objects", frag["id"], "conformer"], "value": cid}], body, s.rev)
 
 
+def _atom_list(body: dict, key: str) -> list[str] | None:
+    value = body.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, list) or not all(isinstance(a, str) and a for a in value):
+        raise HTTPException(422, f"{key} must be a list of atom ids")
+    return value
+
+
 @router.post("/api/documents/{doc_id}/3d/minimise", dependencies=GUARD)
 async def minimise_3d(doc_id: str, body: dict = Body(...)) -> dict:
     s, doc = _snapshot(doc_id)
     frag = _fragment(doc, body.get("object"))
     cid = body.get("conformer") if isinstance(body.get("conformer"), str) else None
+    only, fixed = _atom_list(body, "only"), _atom_list(body, "fixed")
     out = await _run(minimise.minimise_conformer, frag, molecule.expansions_of(doc), cid, _method(body),
-                     _number(body, "max_iters", MAX_ITERS, 1, 100000, True), _number(body, "gradient", GRADIENT, 1e-6, 10))
+                     _number(body, "max_iters", MAX_ITERS, 1, 100000, True), _number(body, "gradient", GRADIENT, 1e-6, 10),
+                     only, fixed, body.get("constraints"))
     rec = out["conformer"]
     if out["replace"]:
         ops = [{"op": "set", "path": ["objects", frag["id"], "conformers", {"id": rec["id"]}], "value": rec}]
     else:
         ops = _replace_ops(frag["id"], [rec], rec["id"])
     done = await commit(doc_id, "Minimise", ops, body, s.rev, (frag["id"], stale.signature(frag)))
+    return {**done, "conformer": _brief(rec), "report": out["report"]}
+
+
+@router.post("/api/documents/{doc_id}/3d/rectify", dependencies=GUARD)
+async def rectify_3d(doc_id: str, body: dict = Body(...)) -> dict:
+    s, doc = _snapshot(doc_id)
+    frag = _fragment(doc, body.get("object"))
+    cid = body.get("conformer") if isinstance(body.get("conformer"), str) else None
+    out = await _run(rectify.rectify, frag, molecule.expansions_of(doc), cid, _method(body))
+    rec = out["conformer"]
+    ops = [{"op": "set", "path": ["objects", frag["id"], "conformers", {"id": rec["id"]}], "value": rec}]
+    done = await commit(doc_id, "Repair Hydrogens", ops, body, s.rev, (frag["id"], stale.signature(frag)))
+    return {**done, "conformer": _brief(rec), "report": out["report"]}
+
+
+@router.post("/api/documents/{doc_id}/3d/rotate", dependencies=GUARD)
+async def rotate_3d(doc_id: str, body: dict = Body(...)) -> dict:
+    s, doc = _snapshot(doc_id)
+    frag = _fragment(doc, body.get("object"))
+    atoms = _atom_list(body, "atoms") or []
+    cid = body.get("conformer") if isinstance(body.get("conformer"), str) else None
+    angle = _number(body, "angle", 0.0, -360, 360) if body.get("angle") is not None else None
+    value = _number(body, "value", 0.0, -180, 180) if body.get("value") is not None else None
+    side = body.get("side") if isinstance(body.get("side"), str) else "smaller"
+    out = await _run(rotate.rotate, frag, molecule.expansions_of(doc), atoms, angle, value, side, cid, _method(body))
+    rec = out["conformer"]
+    ops = [{"op": "set", "path": ["objects", frag["id"], "conformers", {"id": rec["id"]}], "value": rec}]
+    done = await commit(doc_id, "Rotate Bond", ops, body, s.rev, (frag["id"], stale.signature(frag)))
     return {**done, "conformer": _brief(rec), "report": out["report"]}
 
 
@@ -205,7 +258,7 @@ async def scan_3d(doc_id: str, body: dict = Body(...)) -> dict:
     cid = body.get("conformer") if isinstance(body.get("conformer"), str) else None
     out = await _run(scan.run, frag, molecule.expansions_of(doc), atoms, _number(body, "start", -180.0, -360, 360),
                      _number(body, "end", 180.0, -360, 360), _number(body, "step", 10.0, 0.1, 360), _method(body), cid, store,
-                     _number(body, "max_iters", scan.SCAN_ITERS, 1, 100000, True))
+                     _number(body, "max_iters", scan.SCAN_ITERS, 1, 100000, True), body.get("relaxed") is not False)
     records = out.pop("conformers", None)
     active = out.pop("active", None)
     if not store:
@@ -226,6 +279,39 @@ def measure_3d(doc_id: str, object: str, atoms: str, conformer: str | None = Non
         return measure.measure(molecule.find_conformer(frag, conformer), _ids(atoms))
     except ThreeDError as exc:
         raise _failed(exc)
+
+
+@router.get("/api/documents/{doc_id}/3d/energy")
+async def energy_3d(doc_id: str, object: str, conformer: str | None = None, method: str | None = None) -> dict:
+    _, doc = _snapshot(doc_id)
+    frag = _fragment(doc, object)
+    return await _run(terms.conformer_terms, frag, molecule.expansions_of(doc), conformer, _method({"method": method}))
+
+
+@router.get("/api/elements")
+def elements() -> dict:
+    from rdkit import Chem
+    table = Chem.GetPeriodicTable()
+    out = []
+    for z in range(1, 119):
+        iso = [{"mass_number": m, "mass": round(table.GetMassForIsotope(z, m), 7), "abundance": table.GetAbundanceForIsotope(z, m)}
+               for m in range(z, 3 * z + 12) if table.GetAbundanceForIsotope(z, m) > 0]
+        out.append({"z": z, "symbol": table.GetElementSymbol(z), "weight": table.GetAtomicWeight(z), "covalent": table.GetRcovalent(z),
+                    "vdw": table.GetRvdw(z), "isotopes": iso})
+    return {"elements": out, "engine": ENGINE, "source": "RDKit periodic table"}
+
+
+@router.get("/api/3d/solvents")
+def solvents_3d() -> dict:
+    return {"solvents": surface.solvents(), "method": surface.SOLVENT_METHOD, "resolutions": list(surface.RESOLUTIONS)}
+
+
+@router.get("/api/documents/{doc_id}/3d/surface")
+async def surface_3d(doc_id: str, object: str, conformer: str | None = None, probe: float | None = None, resolution: str = "medium",
+                     solvent: str | None = None) -> dict:
+    _, doc = _snapshot(doc_id)
+    frag = _fragment(doc, object)
+    return await _run(surface.metrics, frag, molecule.expansions_of(doc), conformer, probe, resolution, solvent or None)
 
 
 @router.get("/api/documents/{doc_id}/3d/charges")
@@ -398,6 +484,57 @@ async def structure_3d(doc_id: str, object: str) -> dict:
     data, name, fmt, _ = _media_source(doc_id, doc, object, None)
     out = await _run(readers.read, data, name, fmt)
     return {**_public(out), "media": obj["source"]["media"]}
+
+
+@router.get("/api/documents/{doc_id}/3d/variant")
+async def variant_3d(doc_id: str, object: str, altloc: str | None = None, assembly: str | None = None) -> dict:
+    _, doc = _snapshot(doc_id)
+    data, name, fmt, _ = _media_source(doc_id, doc, object, None)
+    fmt = fmt or structure.detect(data, name)
+    if fmt not in ("pdb", "cif"):
+        raise HTTPException(422, "Alternate locations and assemblies apply to PDB and mmCIF models.")
+    return await _run(variants.variant, structure.decode(data), fmt, altloc or None, assembly or None)
+
+
+@router.post("/api/documents/{doc_id}/3d/fetch", dependencies=GUARD)
+async def fetch_3d(doc_id: str, body: dict = Body(...)) -> dict:
+    _snapshot(doc_id)
+    if body.get("consent") is not True:
+        raise HTTPException(428, f"Downloading sends the identifier to {fetch.ARCHIVE}; ask the person and send consent true.")
+    fmt = body.get("format") if body.get("format") in fetch.FORMATS else "cif"
+    try:
+        code = fetch.check_code(body.get("id"))
+    except ThreeDError as exc:
+        raise _failed(exc)
+    data, name, url = await _run(fetch.download, code, fmt)
+    fields = {k: body[k] for k in ("x", "y", "page", "client", "origin", "_agent") if k in body}
+    out = await open_bytes(doc_id, data, name, {**fields, "place": body.get("place", True), "format": fmt, "as": "model"})
+    return {**out, "source": {"archive": fetch.ARCHIVE, "url": url, "id": code}}
+
+
+def _cells(text: str | None) -> tuple[int, int, int]:
+    parts = (text or "1,1,1").split(",")
+    try:
+        found = tuple(int(p) for p in parts)
+    except ValueError:
+        raise HTTPException(422, "cells must be three whole numbers such as 1,1,1")
+    if len(found) != 3:
+        raise HTTPException(422, "cells must be three whole numbers such as 1,1,1")
+    return found
+
+
+@router.get("/api/documents/{doc_id}/3d/crystal")
+async def crystal_3d(doc_id: str, object: str, cells: str | None = None, hide: str | None = None) -> dict:
+    _, doc = _snapshot(doc_id)
+    data, _, _, _ = _media_source(doc_id, doc, object, None)
+    text = structure.decode(data)
+    if not crystal.is_small_molecule(text):
+        raise HTTPException(422, "This model is not a small-molecule CIF (no fractional coordinates).")
+    try:
+        hidden = {int(p) for p in (hide or "").split(",") if p.strip()}
+    except ValueError:
+        raise HTTPException(422, "hide must be disorder part numbers such as 2")
+    return await _run(crystal.pack, text, _cells(cells), hidden)
 
 
 @router.post("/api/documents/{doc_id}/3d/extract-ligand", dependencies=GUARD)

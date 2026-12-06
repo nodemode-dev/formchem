@@ -52,6 +52,16 @@ Tight-binding total energies are in hartree for one structure, charge and solven
 2. **Call `extract_ligand {object?, ligand?}`** with a key or het code, or nothing for the primary ligand. The answer gives the new fragment id and its SMILES, and whether bond orders came "from the template table" (30 common ligands) or were "inferred from the geometry". Say which; an inferred ligand's SMILES needs the person's eye.
 3. **Check it** like any structure (`visual-qa`): `get_structure` and `validate` on the new fragment.
 
+## Workflow 3b: surfaces, terms, rotation, repair and PDB by id (0.14.0)
+
+- `compute_surface {object, conformer?, probe?, solvent?, resolution?}`: van der Waals, solvent-accessible and solvent-excluded areas (Å²) and volumes (Å³), every hydrogen included; the SES area is an estimate and the answer says so. Reads only.
+- `energy_terms_3d {object, conformer?, method?}`: MMFF94 split into stretch, bend, stretch-bend, out-of-plane, torsion, van der Waals and electrostatics, adding up to the total; UFF gives the total only. Reads only.
+- `rotate_bond_3d {object, atoms, value?, angle?, side?}`: four atoms and `value` set a dihedral, two atoms and `angle` turn a bond; the smaller side moves, and a ring bond answers "Cannot rotate a ring bond." with nothing changed. One undo step.
+- `repair_hydrogens_3d {object, conformer?}`: adds missing and removes extra hydrogens without moving a heavy atom. One undo step.
+- `render_3d {object, width?, height?, transparent?, display?, surface?, labels?, hbonds?}`: a PNG drawn by the window's 3D View (needs the window); use it to check a 3D answer by eye.
+- `fetch_pdb {id, format?}`: downloads an RCSB entry by its four-character id and opens it as a 3D object; the id leaves the machine, so it asks the person like any change. Prefer a file the person already has.
+- Dihedrals read with the IUPAC sign from 0.14.0; numbers from 0.13.0 or before had the opposite sign.
+
 ## Workflow 4: export and show
 
 - `export_3d {object, format, conformer?, output?}`: MOL (the shown conformer), SDF (default; every conformer, with energy and method data fields), PDB or XYZ, every hydrogen included. Without `output` the text comes back; with an absolute `output` it writes a new file and never overwrites.

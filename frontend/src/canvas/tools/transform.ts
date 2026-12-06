@@ -153,16 +153,52 @@ export function invertWedges(d: Draft, fid: Id, atoms: Set<Id> | null): void {
   }
 }
 
+export function arrowFollowers(doc: FormChemDocument, arrows: Iterable<Id>, fixed: ReadonlySet<Id> = new Set()): Id[] {
+  const want = new Set<Id>();
+  for (const id of arrows) if (doc.objects[id]?.kind === 'arrow') want.add(id);
+  if (!want.size) return [];
+  const out: Id[] = [];
+  const seen = new Set<Id>(fixed);
+  for (const page of doc.pages) {
+    for (const r of page.reactions ?? []) {
+      for (const s of r.steps ?? []) {
+        if (!want.has(s.arrow)) continue;
+        for (const id of [...(s.agents ?? []), ...(s.conditions ?? [])]) {
+          if (seen.has(id) || !doc.objects[id] || doc.objects[id].kind === 'arrow') continue;
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export function keepConditionsCentred(d: Draft, base: FormChemDocument, arrow: Id): void {
+  const was = base.objects[arrow];
+  const now = d.doc.objects[arrow];
+  if (was?.kind !== 'arrow' || now?.kind !== 'arrow') return;
+  const dx = (now.x1 + now.x2 - was.x1 - was.x2) / 2;
+  const dy = (now.y1 + now.y2 - was.y1 - was.y2) / 2;
+  if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return;
+  const shift: Mapper = (p) => [p[0] + dx, p[1] + dy];
+  for (const id of arrowFollowers(base, [arrow], new Set([arrow]))) {
+    const obj = d.doc.objects[id];
+    if (obj) mapObject(d, obj, shift, { base });
+  }
+}
+
 export function mapSelection(d: Draft, sel: Selection, f: Mapper, o: MapOpts = {}): void {
   const doc = d.doc;
   for (const [fid, atoms] of atomsOfSelection(doc, sel)) {
     const frag = doc.objects[fid];
     if (!isFragment(frag)) continue;
+    const moves: Array<[Id, Point]> = [];
     for (const aid of atoms) {
       const a = frag.atoms[aid];
-      const p = f([a.x, a.y]);
-      d.setAtom(fid, aid, { x: p[0], y: p[1] });
+      moves.push([aid, f([a.x, a.y])]);
     }
+    d.moveAtoms(fid, moves);
     if (o.invertWedges) invertWedges(d, fid, atoms);
   }
   const later: DocObject[] = [];
@@ -173,6 +209,12 @@ export function mapSelection(d: Draft, sel: Selection, f: Mapper, o: MapOpts = {
     else mapObject(d, obj, f, { ...o, base: doc });
   }
   for (const obj of later) mapObject(d, obj, f, { ...o, base: doc });
+  const fixed = new Set<Id>(sel.objects);
+  for (const [fid] of atomsOfSelection(doc, sel)) fixed.add(fid);
+  for (const id of arrowFollowers(doc, sel.objects, fixed)) {
+    const obj = d.doc.objects[id];
+    if (obj) mapObject(d, obj, f, { ...o, base: doc });
+  }
   for (const c of Object.values(doc.objects)) {
     if (c.kind !== 'caption' || !c.target || !c.offset || d.doc.objects[c.id] !== c) continue;
     const was = doc.objects[c.target];

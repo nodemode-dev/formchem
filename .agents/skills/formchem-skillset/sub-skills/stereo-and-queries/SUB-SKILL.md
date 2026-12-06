@@ -37,13 +37,15 @@ Keep the chemistry of 0.6.0 in one shape: the engine (RDKit) computes and propos
 - **Chiral flag 0 reads absolute.** A deliberate deviation from the clean-room spec (most files write 0 for enantiomers); do not "fix" it without the owner.
 - **Ids survive contract and expand.** Expansion-internal ids are not live document ids (`_ids_of`); expand restores them unless they clash.
 - **Every property names its method.** A new property row has `method` (the RDKit call) and `note` (in words), and the window's `PROPERTY_ROWS` gets a reserved width.
-- **A fix is a command name.** A check issue names its repairing route in `fix`, never a transaction; add the code to `SEVERITY` (and `FIX` if repairable) and to the window's row text.
+- **A fix names its repair.** A check issue names its repairing route in `fix`, or, when the repair is a fixed edit of the issue's own atoms, carries the transaction the Check Structure dialog commits (`check.hypervalent_fix`, 0.14.0); add the code to `SEVERITY` (and `FIX` if repairable) and to the window's row text.
+- **Labels are read by the engine (0.14.0).** `abbrev.resolve` tries the library (221 entries, `abbrev_data.py`, residues with `[*:1]` and `[*:2]`) and then `services/chem/condensed.py` (CH2CH2OH, C(O)NHMe, reversed HOCH2; `empirical` keeps a molecular formula as text); `convert.to_mol` joins a label's bonds to its points in z then id order. User entries go through `abbrev.save_user` and `remove_user` (atomic) and the `/api/analysis/abbreviations` routes. Never let an unresolved alias change an element atom's chemistry.
+- **Analysis values name their table (0.14.0).** Weights come from `data/atomic_weights.json` (CIAAW 2024) through `mass.weight_table`, the year in the method; adducts are `isotopes.ADDUCTS` (seven); patterns prune at 0.01 percent and merge by `resolution`; `props.GHOSE` names Crippen as its stand-in; axial M and P come from the drawn wedge (`perceive.axes`, depth read from the fragment's bond, not RDKit's cleared direction); polymer formulas from `ids.bracket_formulas` reach derived `polymer`; plain SMILES of a query is refused (`ids.query_refusal`). Reasons: `backend/HASHOUT_LOG.md` 291 to 303.
 - **Marks are keyed.** New marks are specs in `marks-stereo.ts` or `marks-query.ts`, cached per fragment by `ChemMarks`; explicit fills, no CSS colours; never rebuild the layer.
 - **Agents read through tools, change through commands.** Analysis tools stay read-only and outside `MUTATING`; a changing chemistry command is a window command agents reach with `run_command`.
 
 ## Known gaps (do not paper over)
 
-Allene axial chirality and drawn atropisomers are not perceived; link nodes and variable attachment are not built; SMARTS import draws aromatic rings as single bonds (fix: order 1.5 when both ends are aromatic); Markush `count` is before dedup and if-then; Export SMARTS copies in the desktop shell until 0.7.0.
+Link nodes, variable attachment and haptic centroids are not built (PARITY decisions: each would be a new atom or bond kind in the file contract); CIP agrees with the published hard set for 91.6 percent of its labels (RDKit's labeller); axial M and P are not written to V3000 or CXSMILES; Expand Abbreviation takes the first point of a two-point label; SMARTS import draws aromatic rings as single bonds (fix: order 1.5 when both ends are aromatic); Markush `count` is before dedup and if-then; Export SMARTS copies in the desktop shell until 0.7.0.
 
 ## Gate
 

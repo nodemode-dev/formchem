@@ -2,11 +2,12 @@ import asyncio
 import copy
 from dataclasses import dataclass, field
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
+from app.core import window_key
 from app.routers.chem import MAX_TEXT, _bond_length, _expansions, _fragment, _num
 from app.services import ops as opsmod
-from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, isotopes, markush, props, query, search, standardise, stereo, superatom, v3000
+from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, ids, isotopes, markush, mass, perceive, props, query, search, standardise, stereo, superatom, v3000
 from app.services.store import STORE
 
 router = APIRouter()
@@ -109,7 +110,58 @@ def _each(src: Source, fn) -> dict:
 @router.get("/api/analysis/abbreviations")
 def abbreviations() -> dict:
     path = abbrev.user_path()
-    return {"abbreviations": abbrev.library(), "user_file": str(path) if path else None, "user_errors": abbrev.user_errors()}
+    return {"abbreviations": abbrev.library(), "user_file": str(path) if path else None, "user_errors": abbrev.user_errors(),
+            "categories": list(abbrev.USER_CATEGORIES), "method": abbrev.METHOD}
+
+
+@router.get("/api/analysis/abbreviations/preview")
+async def abbreviation_preview(label: str = "", smiles: str = "", bonds: int = 1) -> dict:
+    out = await run(abbrev.preview, label.strip(), smiles.strip(), max(1, min(2, bonds)))
+    if out is None:
+        raise HTTPException(404, f"{label or smiles} is not a library abbreviation or a condensed formula.")
+    return out
+
+
+@router.post("/api/analysis/abbreviations")
+async def define_abbreviation(body: dict, request: Request) -> dict:
+    window_key.require(request)
+    label = body.get("label")
+    if not isinstance(label, str) or not label.strip():
+        raise HTTPException(422, "label is required")
+    smiles = body.get("smiles")
+    if smiles is None:
+        src = source(body, single=True)
+        atoms = _atoms(body)
+        if not atoms:
+            raise HTTPException(422, "give smiles, or atoms (the selected group) with the fragment or doc and object")
+        smiles = await run(_selection_smiles, src, atoms)
+    if not isinstance(smiles, str) or len(smiles) > MAX_TEXT:
+        raise HTTPException(422, "smiles must be a SMILES text with * at the attachment point")
+    rev = body.get("reversed")
+    cat = body.get("category")
+    entry = await run(abbrev.save_user, label, smiles, rev if isinstance(rev, str) else None, cat if isinstance(cat, str) else None,
+                      body.get("prefer") is True, body.get("replace") is True)
+    return {"abbreviation": entry, "abbreviations": abbrev.library()}
+
+
+def _selection_smiles(src: Source, atoms: list[str]) -> str:
+    frag = src.one
+    sel = {a for a in atoms if a in (frag.get("atoms") or {})}
+    if not sel or len(sel) == len(frag.get("atoms") or {}):
+        raise ValueError("select the group's atoms, not the whole structure: the group needs one bond to the rest")
+    crossing = [b for b in (frag.get("bonds") or {}).values() if (b["a"] in sel) != (b["b"] in sel)]
+    if len(crossing) != 1:
+        raise ValueError(f"the selected group has {len(crossing)} bonds to the rest of the structure; Define Abbreviation needs exactly one")
+    return superatom.substituent_smiles(frag, sel, crossing, src.expansions)
+
+
+@router.delete("/api/analysis/abbreviations/{label}")
+async def delete_abbreviation(label: str, request: Request) -> dict:
+    window_key.require(request)
+    removed = await run(abbrev.remove_user, label)
+    if not removed:
+        raise HTTPException(404, f"{label} is not in your abbreviation library.")
+    return {"removed": label, "abbreviations": abbrev.library()}
 
 
 @router.post("/api/analysis/properties")
@@ -349,15 +401,28 @@ def _threshold(value) -> float:
     return float(value)
 
 
+def _resolution(value) -> str | float:
+    if isinstance(value, str) and value.strip() and value.strip() != isotopes.UNIT:
+        try:
+            value = float(value)
+        except ValueError:
+            raise HTTPException(422, "resolution must be \"unit\" or a resolving power such as 20000") from None
+    try:
+        return isotopes.resolution_of(value)
+    except ValueError as exc:
+        raise _unprocessable(exc) from None
+
+
 @router.get("/api/analysis/isotope-pattern")
-async def isotope_pattern_of_formula(formula: str = "", threshold: float | None = None) -> dict:
+async def isotope_pattern_of_formula(formula: str = "", threshold: float | None = None, resolution: str | None = None) -> dict:
     if not formula.strip() or len(formula) > 2000:
         raise HTTPException(422, "give a formula such as C13H18O2")
     level = _threshold(threshold)
+    res = _resolution(resolution)
 
     def compute() -> dict:
         counts, charge = isotopes.parse_formula(formula)
-        return {**isotopes.from_counts(counts, charge, level), "warnings": [], "engine": ENGINE}
+        return {**isotopes.from_counts(counts, charge, level, res), "warnings": [], "engine": ENGINE}
     return await run(compute)
 
 
@@ -365,4 +430,32 @@ async def isotope_pattern_of_formula(formula: str = "", threshold: float | None 
 async def isotope_pattern(body: dict) -> dict:
     src = source(body)
     level = _threshold(body.get("threshold"))
-    return await run(_each, src, lambda f: isotopes.pattern(f, src.expansions, level))
+    res = _resolution(body.get("resolution"))
+    return await run(_each, src, lambda f: isotopes.pattern(f, src.expansions, level, res))
+
+
+@router.post("/api/analysis/fragments")
+async def mass_fragments(body: dict) -> dict:
+    src = source(body)
+    bonds = [b for b in body.get("bonds") or [] if isinstance(b, str)]
+    return await run(_each, src, lambda f: mass.fragments(perceive.prepare(f, src.expansions), bonds))
+
+
+@router.post("/api/analysis/inchi-enhanced")
+async def inchi_enhanced(body: dict) -> dict:
+    src = source(body)
+    return await run(_each, src, lambda f: ids.inchi_enhanced(ids.identifier_mol(perceive.prepare(f, src.expansions).mol)))
+
+
+def _aromaticity(frag: dict, expansions: dict | None, model: str) -> dict:
+    m = perceive.in_model(ids.identifier_mol(perceive.prepare(frag, expansions).mol), model)
+    return {"model": model, "smiles": ids.smiles(m), "rings": len(perceive.aromatic_rings(m)), "method": perceive.AROMATICITY_MODELS[model][1]}
+
+
+@router.post("/api/analysis/aromaticity")
+async def aromaticity(body: dict) -> dict:
+    src = source(body)
+    model = str(body.get("model") or "default")
+    if model not in perceive.AROMATICITY_MODELS:
+        raise HTTPException(422, f"model must be one of {', '.join(perceive.AROMATICITY_MODELS)}")
+    return await run(_each, src, lambda f: _aromaticity(f, src.expansions, model))

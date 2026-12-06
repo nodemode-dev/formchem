@@ -5,14 +5,14 @@ import xml.etree.ElementTree as ET
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from app.core import window_key
-from app.services.pictures import eps, fonts, pdf, svgdraw
+from app.services.pictures import eps, fonts, pdf, svgdraw, svgout
 
 router = APIRouter()
 
 SVG_LIMIT = 80 * 1024 * 1024
 FACE_LIMIT = 16
 TEXT_LIMIT = 20000
-WRITERS = {"pdf": (pdf.write, "application/pdf"), "eps": (eps.write, "application/postscript")}
+WRITERS = {"pdf": (pdf.write, "application/pdf"), "pdfa": (pdf.write_pdfa, "application/pdf"), "eps": (eps.write, "application/postscript"), "svg": (None, "image/svg+xml")}
 
 
 def _guard(request: Request) -> None:
@@ -61,6 +61,8 @@ def _background(raw: object) -> tuple | None:
 
 
 def _convert(fmt: str, svg: str, title: str, source: str | None, background: tuple | None) -> tuple[bytes, list[str]]:
+    if fmt == "svg":
+        return svgout.outline_text(svg)
     drawing = svgdraw.read(svg)
     writer, _ = WRITERS[fmt]
     return writer(drawing, title, source, background)

@@ -1,0 +1,1070 @@
+{
+ "format": "formchem",
+ "format_version": 1,
+ "id": "dybszczgs",
+ "title": "Aspirin in two steps",
+ "created": "2026-12-05T23:13:18.892Z",
+ "modified": "2026-12-05T23:13:18.892Z",
+ "style": {
+  "preset": "journal-1996",
+  "chain_angle": 120,
+  "bond_length": 14.4,
+  "line_width": 0.6,
+  "bold_width": 2.0,
+  "bond_spacing": 18,
+  "hash_spacing": 2.5,
+  "margin_width": 1.6,
+  "label_font": {
+   "family": "Arimo",
+   "size": 10,
+   "bold": false,
+   "italic": false
+  },
+  "caption_font": {
+   "family": "Arimo",
+   "size": 10,
+   "bold": false,
+   "italic": false
+  },
+  "foreground": "#000000",
+  "background": "#ffffff",
+  "units": "pt",
+  "show_hetero_h": true,
+  "terminal_carbon": "line",
+  "aromatic_circle": false,
+  "charge_circle": false,
+  "lone_pair": "dots",
+  "color_by_element": false,
+  "stereo_labels": "none"
+ },
+ "pages": [
+  {
+   "id": "pv5kduouw",
+   "size": {
+    "w": 792.0,
+    "h": 612.0
+   },
+   "margins": 36,
+   "order": [
+    "fqgpgsw70",
+    "f3tkr4kuz",
+    "o30v1s9mg",
+    "ojf9j7cji",
+    "f9t3gd0rb",
+    "fy0x9uq7u",
+    "odf3nv1jd",
+    "oma02cgdm",
+    "f56lf22ao",
+    "okoybntua",
+    "fmjgv39dd",
+    "fwcz6524n",
+    "ffwvua9vu",
+    "o1zmkposi",
+    "oye0tbmol",
+    "o1gvsao1a"
+   ],
+   "reactions": [
+    {
+     "id": "rjtopd0nz",
+     "steps": [
+      {
+       "id": "rpiyk3jzh",
+       "arrow": "o30v1s9mg",
+       "reactants": [
+        "fqgpgsw70"
+       ],
+       "products": [
+        "f9t3gd0rb"
+       ],
+       "agents": [
+        "f3tkr4kuz"
+       ],
+       "conditions": [
+        "ojf9j7cji"
+       ],
+       "explicit": true,
+       "stoich": {
+        "scale_mmol": 10.0,
+        "limiting": "fqgpgsw70",
+        "product": "f9t3gd0rb",
+        "isolated_mg": 1105.0,
+        "components": {
+         "fqgpgsw70": {
+          "mass_mg": 941.0,
+          "purity_pct": 99.0
+         },
+         "f3tkr4kuz": {
+          "equiv": 5.0
+         }
+        }
+       }
+      },
+      {
+       "id": "rfqtznsbz",
+       "arrow": "odf3nv1jd",
+       "reactants": [
+        "f9t3gd0rb"
+       ],
+       "products": [
+        "f56lf22ao",
+        "fmjgv39dd"
+       ],
+       "agents": [
+        "fy0x9uq7u"
+       ],
+       "conditions": [
+        "oma02cgdm"
+       ],
+       "explicit": true,
+       "stoich": {
+        "limiting": "f9t3gd0rb",
+        "product": "f56lf22ao",
+        "isolated_mg": 1530.0,
+        "components": {
+         "f9t3gd0rb": {
+          "mass_mg": 1381.0
+         },
+         "fy0x9uq7u": {
+          "equiv": 2.0,
+          "density_g_ml": 1.08
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "objects": {
+  "fqgpgsw70": {
+   "id": "fqgpgsw70",
+   "kind": "fragment",
+   "atoms": {
+    "aifac48b7": {
+     "id": "aifac48b7",
+     "element": "O",
+     "x": 63.15,
+     "y": 149.603
+    },
+    "aend1hwc2": {
+     "id": "aend1hwc2",
+     "element": "C",
+     "x": 75.626,
+     "y": 142.411
+    },
+    "aphhg9uhr": {
+     "id": "aphhg9uhr",
+     "element": "C",
+     "x": 75.638,
+     "y": 128.011
+    },
+    "ae9if7yv9": {
+     "id": "ae9if7yv9",
+     "element": "C",
+     "x": 88.114,
+     "y": 120.823
+    },
+    "a5aqblxji": {
+     "id": "a5aqblxji",
+     "element": "C",
+     "x": 100.578,
+     "y": 128.032
+    },
+    "acu485yjn": {
+     "id": "acu485yjn",
+     "element": "C",
+     "x": 100.567,
+     "y": 142.432
+    },
+    "ayt40ol5k": {
+     "id": "ayt40ol5k",
+     "element": "C",
+     "x": 88.091,
+     "y": 149.623
+    }
+   },
+   "bonds": {
+    "bexk9wr9e": {
+     "id": "bexk9wr9e",
+     "a": "aifac48b7",
+     "b": "aend1hwc2",
+     "order": 1
+    },
+    "bam4438wx": {
+     "id": "bam4438wx",
+     "a": "aend1hwc2",
+     "b": "aphhg9uhr",
+     "order": 2
+    },
+    "bir87e36i": {
+     "id": "bir87e36i",
+     "a": "aphhg9uhr",
+     "b": "ae9if7yv9",
+     "order": 1
+    },
+    "bc87fiqv1": {
+     "id": "bc87fiqv1",
+     "a": "ae9if7yv9",
+     "b": "a5aqblxji",
+     "order": 2
+    },
+    "b8gxdc0dm": {
+     "id": "b8gxdc0dm",
+     "a": "a5aqblxji",
+     "b": "acu485yjn",
+     "order": 1
+    },
+    "bi86vu6l6": {
+     "id": "bi86vu6l6",
+     "a": "acu485yjn",
+     "b": "ayt40ol5k",
+     "order": 2
+    },
+    "bkjhtbfbj": {
+     "id": "bkjhtbfbj",
+     "a": "ayt40ol5k",
+     "b": "aend1hwc2",
+     "order": 1
+    }
+   },
+   "name": "Phenol"
+  },
+  "f3tkr4kuz": {
+   "id": "f3tkr4kuz",
+   "kind": "fragment",
+   "atoms": {
+    "ay3rbdktd": {
+     "id": "ay3rbdktd",
+     "element": "O",
+     "x": 188.578,
+     "y": 125.013
+    },
+    "apu3dbtvb": {
+     "id": "apu3dbtvb",
+     "element": "C",
+     "x": 202.978,
+     "y": 125.013
+    },
+    "ai6zw1lc5": {
+     "id": "ai6zw1lc5",
+     "element": "O",
+     "x": 217.378,
+     "y": 125.013
+    }
+   },
+   "bonds": {
+    "b8u3m03t7": {
+     "id": "b8u3m03t7",
+     "a": "ay3rbdktd",
+     "b": "apu3dbtvb",
+     "order": 2
+    },
+    "btp5as2fy": {
+     "id": "btp5as2fy",
+     "a": "apu3dbtvb",
+     "b": "ai6zw1lc5",
+     "order": 2
+    }
+   },
+   "name": "Carbon dioxide"
+  },
+  "o30v1s9mg": {
+   "id": "o30v1s9mg",
+   "kind": "arrow",
+   "type": "forward",
+   "x1": 107.778,
+   "y1": 138.213,
+   "x2": 298.178,
+   "y2": 138.213,
+   "head": "full",
+   "tail": "none"
+  },
+  "ojf9j7cji": {
+   "id": "ojf9j7cji",
+   "kind": "text",
+   "x": 107.778,
+   "y": 145.413,
+   "align": "c",
+   "runs": [
+    {
+     "t": "NaOH, 125 °C, 100 atm"
+    },
+    {
+     "t": "\nthen H"
+    },
+    {
+     "t": "3",
+     "sub": true
+    },
+    {
+     "t": "O"
+    },
+    {
+     "t": "+",
+     "sup": true
+    }
+   ],
+   "w": 190.4
+  },
+  "f9t3gd0rb": {
+   "id": "f9t3gd0rb",
+   "kind": "fragment",
+   "atoms": {
+    "apfv5scsr": {
+     "id": "apfv5scsr",
+     "element": "O",
+     "x": 345.982,
+     "y": 116.052
+    },
+    "af6wurgws": {
+     "id": "af6wurgws",
+     "element": "C",
+     "x": 333.498,
+     "y": 123.226
+    },
+    "aw2o9tpn2": {
+     "id": "aw2o9tpn2",
+     "element": "O",
+     "x": 321.042,
+     "y": 116.0
+    },
+    "axe5vqaev": {
+     "id": "axe5vqaev",
+     "element": "C",
+     "x": 333.469,
+     "y": 137.626
+    },
+    "a4t1vuryl": {
+     "id": "a4t1vuryl",
+     "element": "C",
+     "x": 345.925,
+     "y": 144.849
+    },
+    "a88c64614": {
+     "id": "a88c64614",
+     "element": "C",
+     "x": 345.896,
+     "y": 159.249
+    },
+    "a8caac6ns": {
+     "id": "a8caac6ns",
+     "element": "C",
+     "x": 333.411,
+     "y": 166.426
+    },
+    "agazjn6dy": {
+     "id": "agazjn6dy",
+     "element": "C",
+     "x": 320.955,
+     "y": 159.2
+    },
+    "a33ero416": {
+     "id": "a33ero416",
+     "element": "C",
+     "x": 320.984,
+     "y": 144.8
+    },
+    "axmvvkh1b": {
+     "id": "axmvvkh1b",
+     "element": "O",
+     "x": 308.528,
+     "y": 137.574
+    }
+   },
+   "bonds": {
+    "bn4r4r3qn": {
+     "id": "bn4r4r3qn",
+     "a": "apfv5scsr",
+     "b": "af6wurgws",
+     "order": 1
+    },
+    "bmwx9lkvi": {
+     "id": "bmwx9lkvi",
+     "a": "af6wurgws",
+     "b": "aw2o9tpn2",
+     "order": 2
+    },
+    "bg21qfoj0": {
+     "id": "bg21qfoj0",
+     "a": "af6wurgws",
+     "b": "axe5vqaev",
+     "order": 1
+    },
+    "b0yruu3oh": {
+     "id": "b0yruu3oh",
+     "a": "axe5vqaev",
+     "b": "a4t1vuryl",
+     "order": 2
+    },
+    "bjrdnjdgi": {
+     "id": "bjrdnjdgi",
+     "a": "a4t1vuryl",
+     "b": "a88c64614",
+     "order": 1
+    },
+    "b2ft0j1qs": {
+     "id": "b2ft0j1qs",
+     "a": "a88c64614",
+     "b": "a8caac6ns",
+     "order": 2
+    },
+    "bzfngmd3d": {
+     "id": "bzfngmd3d",
+     "a": "a8caac6ns",
+     "b": "agazjn6dy",
+     "order": 1
+    },
+    "bve547mfs": {
+     "id": "bve547mfs",
+     "a": "agazjn6dy",
+     "b": "a33ero416",
+     "order": 2
+    },
+    "bltz234py": {
+     "id": "bltz234py",
+     "a": "a33ero416",
+     "b": "axmvvkh1b",
+     "order": 1
+    },
+    "bu818yxkj": {
+     "id": "bu818yxkj",
+     "a": "a33ero416",
+     "b": "axe5vqaev",
+     "order": 1
+    }
+   },
+   "name": "Salicylic acid"
+  },
+  "fy0x9uq7u": {
+   "id": "fy0x9uq7u",
+   "kind": "fragment",
+   "atoms": {
+    "aeoa71fb9": {
+     "id": "aeoa71fb9",
+     "element": "C",
+     "x": 390.84,
+     "y": 124.964
+    },
+    "avqucz592": {
+     "id": "avqucz592",
+     "element": "C",
+     "x": 403.328,
+     "y": 117.79
+    },
+    "a1csmkgig": {
+     "id": "a1csmkgig",
+     "element": "O",
+     "x": 403.356,
+     "y": 103.39
+    },
+    "ascsss5q8": {
+     "id": "ascsss5q8",
+     "element": "O",
+     "x": 415.784,
+     "y": 125.013
+    },
+    "axjrq7314": {
+     "id": "axjrq7314",
+     "element": "C",
+     "x": 428.268,
+     "y": 117.839
+    },
+    "atpflvn1a": {
+     "id": "atpflvn1a",
+     "element": "C",
+     "x": 440.724,
+     "y": 125.065
+    },
+    "a6c7jw2oe": {
+     "id": "a6c7jw2oe",
+     "element": "O",
+     "x": 428.297,
+     "y": 103.439
+    }
+   },
+   "bonds": {
+    "b6woam0x7": {
+     "id": "b6woam0x7",
+     "a": "aeoa71fb9",
+     "b": "avqucz592",
+     "order": 1
+    },
+    "bavi0rluz": {
+     "id": "bavi0rluz",
+     "a": "avqucz592",
+     "b": "a1csmkgig",
+     "order": 2
+    },
+    "b2ytefy8b": {
+     "id": "b2ytefy8b",
+     "a": "avqucz592",
+     "b": "ascsss5q8",
+     "order": 1
+    },
+    "bfna0m6ta": {
+     "id": "bfna0m6ta",
+     "a": "ascsss5q8",
+     "b": "axjrq7314",
+     "order": 1
+    },
+    "bnelveyou": {
+     "id": "bnelveyou",
+     "a": "axjrq7314",
+     "b": "atpflvn1a",
+     "order": 1
+    },
+    "bb8ilte18": {
+     "id": "bb8ilte18",
+     "a": "axjrq7314",
+     "b": "a6c7jw2oe",
+     "order": 2
+    }
+   },
+   "name": "Acetic anhydride"
+  },
+  "odf3nv1jd": {
+   "id": "odf3nv1jd",
+   "kind": "arrow",
+   "type": "forward",
+   "x1": 356.332,
+   "y1": 138.213,
+   "x2": 475.232,
+   "y2": 138.213,
+   "head": "full",
+   "tail": "none"
+  },
+  "oma02cgdm": {
+   "id": "oma02cgdm",
+   "kind": "text",
+   "x": 356.332,
+   "y": 145.413,
+   "align": "c",
+   "runs": [
+    {
+     "t": "H"
+    },
+    {
+     "t": "2",
+     "sub": true
+    },
+    {
+     "t": "SO"
+    },
+    {
+     "t": "4",
+     "sub": true
+    },
+    {
+     "t": " (cat.)"
+    },
+    {
+     "t": "\n85 °C"
+    }
+   ],
+   "w": 118.9
+  },
+  "f56lf22ao": {
+   "id": "f56lf22ao",
+   "kind": "fragment",
+   "atoms": {
+    "akfl7k18k": {
+     "id": "akfl7k18k",
+     "element": "C",
+     "x": 482.432,
+     "y": 137.525
+    },
+    "a574h9vvx": {
+     "id": "a574h9vvx",
+     "element": "C",
+     "x": 494.888,
+     "y": 144.751
+    },
+    "agrog28pc": {
+     "id": "agrog28pc",
+     "element": "O",
+     "x": 494.856,
+     "y": 159.15
+    },
+    "aapmhbfwy": {
+     "id": "aapmhbfwy",
+     "element": "O",
+     "x": 507.372,
+     "y": 137.575
+    },
+    "asq4v9kn9": {
+     "id": "asq4v9kn9",
+     "element": "C",
+     "x": 519.825,
+     "y": 144.8
+    },
+    "a7usvwg1j": {
+     "id": "a7usvwg1j",
+     "element": "C",
+     "x": 519.799,
+     "y": 159.2
+    },
+    "a8wlajvmu": {
+     "id": "a8wlajvmu",
+     "element": "C",
+     "x": 532.255,
+     "y": 166.425
+    },
+    "aozjt9m6t": {
+     "id": "aozjt9m6t",
+     "element": "C",
+     "x": 544.74,
+     "y": 159.249
+    },
+    "ash6j7ui9": {
+     "id": "ash6j7ui9",
+     "element": "C",
+     "x": 544.769,
+     "y": 144.85
+    },
+    "a4viazr96": {
+     "id": "a4viazr96",
+     "element": "C",
+     "x": 532.313,
+     "y": 137.624
+    },
+    "a7m40nhjs": {
+     "id": "a7m40nhjs",
+     "element": "C",
+     "x": 532.342,
+     "y": 123.227
+    },
+    "alnuwd80u": {
+     "id": "alnuwd80u",
+     "element": "O",
+     "x": 519.886,
+     "y": 116.001
+    },
+    "a0z2vgwfg": {
+     "id": "a0z2vgwfg",
+     "element": "O",
+     "x": 544.826,
+     "y": 116.053
+    }
+   },
+   "bonds": {
+    "b670j6b2a": {
+     "id": "b670j6b2a",
+     "a": "akfl7k18k",
+     "b": "a574h9vvx",
+     "order": 1
+    },
+    "b53z09zsz": {
+     "id": "b53z09zsz",
+     "a": "a574h9vvx",
+     "b": "agrog28pc",
+     "order": 2
+    },
+    "bd9nl48cl": {
+     "id": "bd9nl48cl",
+     "a": "a574h9vvx",
+     "b": "aapmhbfwy",
+     "order": 1
+    },
+    "bh8ilxzx3": {
+     "id": "bh8ilxzx3",
+     "a": "aapmhbfwy",
+     "b": "asq4v9kn9",
+     "order": 1
+    },
+    "bv2eijdau": {
+     "id": "bv2eijdau",
+     "a": "asq4v9kn9",
+     "b": "a7usvwg1j",
+     "order": 2
+    },
+    "b15ml1ldc": {
+     "id": "b15ml1ldc",
+     "a": "a7usvwg1j",
+     "b": "a8wlajvmu",
+     "order": 1
+    },
+    "bosa9kssc": {
+     "id": "bosa9kssc",
+     "a": "a8wlajvmu",
+     "b": "aozjt9m6t",
+     "order": 2
+    },
+    "blae2kef6": {
+     "id": "blae2kef6",
+     "a": "aozjt9m6t",
+     "b": "ash6j7ui9",
+     "order": 1
+    },
+    "b5mro2kyr": {
+     "id": "b5mro2kyr",
+     "a": "ash6j7ui9",
+     "b": "a4viazr96",
+     "order": 2
+    },
+    "bdb460u74": {
+     "id": "bdb460u74",
+     "a": "a4viazr96",
+     "b": "a7m40nhjs",
+     "order": 1
+    },
+    "bxqlnltno": {
+     "id": "bxqlnltno",
+     "a": "a7m40nhjs",
+     "b": "alnuwd80u",
+     "order": 2
+    },
+    "bmgo9i6qy": {
+     "id": "bmgo9i6qy",
+     "a": "a7m40nhjs",
+     "b": "a0z2vgwfg",
+     "order": 1
+    },
+    "bp6c92ks6": {
+     "id": "bp6c92ks6",
+     "a": "a4viazr96",
+     "b": "asq4v9kn9",
+     "order": 1
+    }
+   },
+   "name": "Aspirin"
+  },
+  "okoybntua": {
+   "id": "okoybntua",
+   "kind": "plus",
+   "x": 566.696,
+   "y": 138.213,
+   "symbol": "plus"
+  },
+  "fmjgv39dd": {
+   "id": "fmjgv39dd",
+   "kind": "fragment",
+   "atoms": {
+    "al0hnbeta": {
+     "id": "al0hnbeta",
+     "element": "C",
+     "x": 585.416,
+     "y": 148.946
+    },
+    "ar6k4bcrn": {
+     "id": "ar6k4bcrn",
+     "element": "C",
+     "x": 597.913,
+     "y": 141.792
+    },
+    "asxnn0ffr": {
+     "id": "asxnn0ffr",
+     "element": "O",
+     "x": 597.965,
+     "y": 127.391
+    },
+    "afrwhu4rc": {
+     "id": "afrwhu4rc",
+     "element": "O",
+     "x": 610.358,
+     "y": 149.035
+    }
+   },
+   "bonds": {
+    "b8mw6thbz": {
+     "id": "b8mw6thbz",
+     "a": "al0hnbeta",
+     "b": "ar6k4bcrn",
+     "order": 1
+    },
+    "bqnqrhbtk": {
+     "id": "bqnqrhbtk",
+     "a": "ar6k4bcrn",
+     "b": "asxnn0ffr",
+     "order": 2
+    },
+    "bwkvwrcea": {
+     "id": "bwkvwrcea",
+     "a": "ar6k4bcrn",
+     "b": "afrwhu4rc",
+     "order": 1
+    }
+   },
+   "name": "Acetic acid"
+  },
+  "fwcz6524n": {
+   "id": "fwcz6524n",
+   "kind": "fragment",
+   "atoms": {
+    "a7d3czl49": {
+     "id": "a7d3czl49",
+     "element": "C",
+     "x": 70.0,
+     "y": 258.8
+    },
+    "ajq5atplk": {
+     "id": "ajq5atplk",
+     "element": "C",
+     "x": 82.488,
+     "y": 251.626
+    },
+    "axhae2eht": {
+     "id": "axhae2eht",
+     "element": "O",
+     "x": 82.516,
+     "y": 237.226
+    },
+    "ai3uwbpb2": {
+     "id": "ai3uwbpb2",
+     "element": "O",
+     "x": 94.944,
+     "y": 258.849
+    },
+    "a057qy2ga": {
+     "id": "a057qy2ga",
+     "element": "C",
+     "x": 107.428,
+     "y": 251.675
+    },
+    "auo7yuilv": {
+     "id": "auo7yuilv",
+     "element": "C",
+     "x": 119.884,
+     "y": 258.901
+    },
+    "axd3ddfcw": {
+     "id": "axd3ddfcw",
+     "element": "O",
+     "x": 107.457,
+     "y": 237.275
+    }
+   },
+   "bonds": {
+    "bx91judb7": {
+     "id": "bx91judb7",
+     "a": "a7d3czl49",
+     "b": "ajq5atplk",
+     "order": 1
+    },
+    "bu6i00rhz": {
+     "id": "bu6i00rhz",
+     "a": "ajq5atplk",
+     "b": "axhae2eht",
+     "order": 2
+    },
+    "b9b5cf192": {
+     "id": "b9b5cf192",
+     "a": "ajq5atplk",
+     "b": "ai3uwbpb2",
+     "order": 1
+    },
+    "bknedt2b3": {
+     "id": "bknedt2b3",
+     "a": "ai3uwbpb2",
+     "b": "a057qy2ga",
+     "order": 1
+    },
+    "bh4853ww8": {
+     "id": "bh4853ww8",
+     "a": "a057qy2ga",
+     "b": "auo7yuilv",
+     "order": 1
+    },
+    "bda3ewbic": {
+     "id": "bda3ewbic",
+     "a": "a057qy2ga",
+     "b": "axd3ddfcw",
+     "order": 2
+    }
+   },
+   "name": "Acetic anhydride"
+  },
+  "ffwvua9vu": {
+   "id": "ffwvua9vu",
+   "kind": "fragment",
+   "atoms": {
+    "at23qzyyp": {
+     "id": "at23qzyyp",
+     "element": "O",
+     "x": 265.638,
+     "y": 237.226,
+     "lone_pairs": 2
+    },
+    "an70cnqw4": {
+     "id": "an70cnqw4",
+     "element": "C",
+     "x": 278.102,
+     "y": 244.438
+    },
+    "aa32aev6y": {
+     "id": "aa32aev6y",
+     "element": "C",
+     "x": 290.578,
+     "y": 237.246
+    },
+    "aqysb3uc7": {
+     "id": "aqysb3uc7",
+     "element": "C",
+     "x": 303.043,
+     "y": 244.458
+    },
+    "aosv357rg": {
+     "id": "aosv357rg",
+     "element": "C",
+     "x": 303.032,
+     "y": 258.858
+    },
+    "asrrdszj5": {
+     "id": "asrrdszj5",
+     "element": "C",
+     "x": 290.555,
+     "y": 266.046
+    },
+    "abf8vgtze": {
+     "id": "abf8vgtze",
+     "element": "C",
+     "x": 278.091,
+     "y": 258.838
+    },
+    "a6e6dnbic": {
+     "id": "a6e6dnbic",
+     "element": "C",
+     "x": 265.615,
+     "y": 266.026
+    },
+    "a1h2gpbb9": {
+     "id": "a1h2gpbb9",
+     "element": "O",
+     "x": 253.15,
+     "y": 258.817
+    },
+    "ao8b4hv23": {
+     "id": "ao8b4hv23",
+     "element": "O",
+     "x": 265.603,
+     "y": 280.426
+    }
+   },
+   "bonds": {
+    "br47j31yl": {
+     "id": "br47j31yl",
+     "a": "at23qzyyp",
+     "b": "an70cnqw4",
+     "order": 1
+    },
+    "bz76jbpbu": {
+     "id": "bz76jbpbu",
+     "a": "an70cnqw4",
+     "b": "aa32aev6y",
+     "order": 2
+    },
+    "bczjysyh1": {
+     "id": "bczjysyh1",
+     "a": "aa32aev6y",
+     "b": "aqysb3uc7",
+     "order": 1
+    },
+    "b51c0owwr": {
+     "id": "b51c0owwr",
+     "a": "aqysb3uc7",
+     "b": "aosv357rg",
+     "order": 2
+    },
+    "b7j17g9ja": {
+     "id": "b7j17g9ja",
+     "a": "aosv357rg",
+     "b": "asrrdszj5",
+     "order": 1
+    },
+    "bnlutdhn9": {
+     "id": "bnlutdhn9",
+     "a": "asrrdszj5",
+     "b": "abf8vgtze",
+     "order": 2
+    },
+    "b0totgyt7": {
+     "id": "b0totgyt7",
+     "a": "abf8vgtze",
+     "b": "a6e6dnbic",
+     "order": 1
+    },
+    "b2wvxhpli": {
+     "id": "b2wvxhpli",
+     "a": "a6e6dnbic",
+     "b": "a1h2gpbb9",
+     "order": 2
+    },
+    "blxcx30ux": {
+     "id": "blxcx30ux",
+     "a": "a6e6dnbic",
+     "b": "ao8b4hv23",
+     "order": 1
+    },
+    "b3qplw5n2": {
+     "id": "b3qplw5n2",
+     "a": "abf8vgtze",
+     "b": "an70cnqw4",
+     "order": 1
+    }
+   },
+   "name": "Salicylic acid"
+  },
+  "o1zmkposi": {
+   "id": "o1zmkposi",
+   "kind": "text",
+   "x": 60.0,
+   "y": 208.186,
+   "align": "l",
+   "runs": [
+    {
+     "t": "Step 2 mechanism: the phenol oxygen adds to a carbonyl carbon",
+     "b": true
+    }
+   ]
+  },
+  "oye0tbmol": {
+   "id": "oye0tbmol",
+   "kind": "arrow",
+   "type": "curved",
+   "x1": 263.487,
+   "y1": 237.422,
+   "x2": 109.579,
+   "y2": 251.479,
+   "bend": 90,
+   "head": "full",
+   "tail": "none",
+   "anchors": {
+    "tail": {
+     "object": "ffwvua9vu",
+     "atom": "at23qzyyp",
+     "lone_pair": 0
+    },
+    "head": {
+     "object": "fwcz6524n",
+     "atom": "a057qy2ga"
+    }
+   }
+  },
+  "o1gvsao1a": {
+   "id": "o1gvsao1a",
+   "kind": "arrow",
+   "type": "curved",
+   "x1": 107.447,
+   "y1": 242.315,
+   "x2": 107.453,
+   "y2": 239.435,
+   "bend": -220,
+   "head": "full",
+   "tail": "none",
+   "anchors": {
+    "tail": {
+     "object": "fwcz6524n",
+     "bond": "bda3ewbic"
+    },
+    "head": {
+     "object": "fwcz6524n",
+     "atom": "axd3ddfcw"
+    }
+   }
+  }
+ },
+ "meta": {
+  "locale": "en-US",
+  "app": "formchem 0.12.0"
+ }
+}

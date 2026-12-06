@@ -7,6 +7,7 @@ SEVERITY = {
     "coordinates_generated": INFO, "coordinates_flattened": INFO, "rescaled": INFO, "abbreviations_expanded": INFO,
     "inchi_normalised": INFO, "reaction_arrow": INFO, "v3000": INFO, "molfile_merged": INFO, "styles_dropped": INFO,
     "conditions_comment": INFO, "bond_length_changed": INFO, "names_dropped": INFO, "reaction_layout": INFO,
+    "abbreviations_kept": INFO, "abbreviations_contracted": INFO, "fasta_as_atoms": INFO,
     "parse_failed": ERROR, "record_failed": ERROR, "inchi_failed": ERROR, "engine_error": ERROR,
 }
 

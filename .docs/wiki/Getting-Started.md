@@ -1,5 +1,7 @@
 # Getting Started
 
+This page is for running FormChem from its source folder. The desktop app, where to download it and how to build it yourself are in the [Manual](Manual) and on [Desktop](Desktop).
+
 ## Requirements
 
 Python 3.12 or later, Node 20.19+ or 22.12+, and for desktop builds Rust with the Tauri toolchain. `./formchem doctor` checks them, the backend venv and its packages, and whether ports 5220 and 8220 are free.
@@ -65,7 +67,7 @@ An agent you connected to 0.7.0 over HTTP needs the token from 0.8.0 on: run `./
 | `./formchem edit-live ID` | open a live structure from the shared library in the running FormChem ([Command Line](Command-Line)) |
 | `./formchem i18n check`, `scan`, `export`, `import` | the interface languages: gaps, new strings, CSV out and in |
 | `./formchem counts` | lines of code per language |
-| `./formchem doctor`, `./formchem clean` | checks, cleanup |
+| `./formchem doctor`, `./formchem desktop check`, `./formchem clean` | checks, the desktop toolchain, cleanup ([Troubleshooting](Troubleshooting)) |
 | `./formchem mcp` | the MCP server over stdio |
 | `./formchem agents install`, `./formchem agents sync`, `./formchem agents token` | agent configs with the agent token, and skills; print the token |
 | `./formchem cli list`, `describe`, `run`, `batch` | the window's command catalogue from a terminal; `run` needs the window open |
@@ -75,4 +77,4 @@ Each command has a `formchem.bat` twin on Windows.
 
 ## Ports and folders
 
-The engine listens on 127.0.0.1:8220 (`FORMCHEM_PORT`), the Vite app on localhost:5220. The desktop shell starts the engine on a free port and prefers 8221. The data folder is `~/formchem` (`FORMCHEM_DATA_DIR`); it holds `settings.json`, `library.json` (Home's lists), `commands-catalogue.json`, `agent-token` (0.8.0), the `Agent log` folder (0.8.0), the `Databases` folder (0.11.0; new databases, and the short-lived `.uploads` and `.exports` copies of a browser window), the `Library` folder (0.12.0; the shared structure library other Form apps read, [Live Structures](Live-Structures)) and, while the engine runs, `engine.json`.
+The engine listens on 127.0.0.1:8220 (`FORMCHEM_PORT`), the Vite app on localhost:5220. The desktop shell starts the engine on a free port and prefers 8221. The data folder is `~/formchem` (`FORMCHEM_DATA_DIR`), shared by the desktop app and the source folder; it holds `Drawings`, `Autosave` and `Versions` (drawings saved without a chosen place, recovery copies, and the last 20 saved versions of each), `Logs` (`formchem-engine.log`), `settings.json`, `library.json` (Home's lists), `commands-catalogue.json`, `agent-token` (0.8.0), the `Agent log` folder (0.8.0), the `Databases` folder (0.11.0; new databases, and the short-lived `.uploads` and `.exports` copies of a browser window), the `Library` folder (0.12.0; the shared structure library other Form apps read, [Live Structures](Live-Structures)) and, while the engine runs, `engine.json`.

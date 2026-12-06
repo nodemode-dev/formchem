@@ -1,0 +1,7 @@
+@font-face {
+  font-family: 'Arimo';
+  src: url('../../frontend/public/fonts/Arimo-VariableFont_wght.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: block;
+}

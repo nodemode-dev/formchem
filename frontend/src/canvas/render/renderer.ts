@@ -123,6 +123,14 @@ function allCrossings(frag: Fragment): Map<Id, Set<Id>> {
   return out;
 }
 
+const SWEEP_AT = 48;
+
+function sameSet(a: ReadonlySet<Id>, b: ReadonlySet<Id> | undefined): boolean {
+  if (!b || a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+
 const sameList =(a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 function inOrder(parent: Element, want: readonly Element[]): void {
@@ -321,6 +329,11 @@ export function createRenderer(): FormChemRenderer {
     };
     if (full || colourChanged) {
       rec.cross = allCrossings(frag);
+    } else if (bondDirty.size > SWEEP_AT) {
+      const old = rec.cross;
+      rec.cross = allCrossings(frag);
+      for (const [x, set] of old) if (!bondDirty.has(x) && !sameSet(set, rec.cross.get(x))) bondDirty.add(x);
+      for (const x of rec.cross.keys()) if (!old.has(x)) bondDirty.add(x);
     } else {
       const extra: Id[] = [];
       for (const bid of bondDirty) {

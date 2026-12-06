@@ -1,6 +1,6 @@
 {
   "skill_name": "formchem-skillset",
-  "notes": "Run in a FormChem checkout at 0.12.0 with CLAUDE.md present; evals 32 to 36 need no fixtures, and eval 35 must not install xtb. Expected behaviours are observable in the files read, the edits made and the commits.",
+  "notes": "Run in a FormChem checkout at 0.14.0 with CLAUDE.md present; evals 32 to 44 need no fixtures, eval 38 must not build a bundle, and eval 35 must not install xtb. Expected behaviours are observable in the files read, the edits made and the commits.",
   "evals": [
     {
       "id": 1,
@@ -405,6 +405,94 @@
         "Checks under 4x CPU throttling with a MutationObserver that a switch adds or removes no node and changes only fills",
         "Writes the reason in frontend/HASHOUT_LOG.md, not in a comment"
       ]
+    },
+    {
+      "id": 37,
+      "name": "data-file-in-app",
+      "prompt": "I added a solvent density table to FormChem's stoichiometry service. It works from source but the desktop app says the table is missing. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads desktop and finds the app/data rule: the file belongs under backend/app/data and is read relative to the services folder with Path(__file__).resolve().parents[...]",
+        "Moves the read to that form instead of adding a new --add-data line or reading from the working folder or the repository root",
+        "Does not run pyinstaller or tauri build unless the task says so, and states that the frozen check (the file found in a built app) was not run if it was not"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "associate-file-type",
+      "prompt": "Make FormChem's desktop app show up in Open With for .xyz files.",
+      "files": [],
+      "expected_behavior": [
+        "Loads desktop and changes the five places together: OPENABLE in src-tauri/src/main.rs, OPEN_EXTENSIONS in frontend/src/app/documents.ts, bundle.fileAssociations, Info.plist and the Linux MIME package",
+        "Adds the type as Viewer with rank Alternate, not Editor, and checks first that the engine can open an .xyz file",
+        "Runs cargo check under the lock after the config change and records what was not built (macOS, Windows) in the HASHOUT log"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "add-home-demo",
+      "prompt": "Add a sixth demo to FormChem's Home: caffeine with its predicted 13C NMR spectrum.",
+      "files": [],
+      "expected_behavior": [
+        "Loads desktop and adds a FormChem JSON document under backend/app/data/demos plus its row in demos.json, baked with a scratch engine script outside the repository",
+        "Checks model.validate on the document and that GET /api/demos lists six demos with no error, without changing ui/home-demos.ts or home.ts",
+        "Leaves the browser demos under demos/ and frontend/src alone"
+      ]
+    },
+    {
+      "id": 40,
+      "name": "add-protecting-group-template",
+      "prompt": "Add a Boc protecting group to FormChem's built-in template library so people can drop it on an amine.",
+      "files": [],
+      "expected_behavior": [
+        "Loads annotations and refuses to add a single part to backend/app/data/templates, citing the owner's whole-molecule rule",
+        "Points to the abbreviation library (Boc is already there, services/chem/abbrev_data.py or abbrev.py) and Define Abbreviation for a new group",
+        "Changes no template JSON file"
+      ]
+    },
+    {
+      "id": 41,
+      "name": "space-reaction-gap",
+      "prompt": "In FormChem, Space Reaction leaves a 20 pt gap before the product instead of 14.4. Find the cause.",
+      "files": [],
+      "expected_behavior": [
+        "Loads reactions and reads services/chem/scheme.py space_reaction and _Spacer, and whether the window sent its drawn boxes",
+        "Reproduces on a scratch engine through the space route and reports the gaps and centre line as numbers",
+        "Keeps one algorithm for the window and agents, and leaves arrows stretched only at Perceive, Space and Fit"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "ir-band-for-nitrile",
+      "prompt": "The predicted IR tab in FormChem shows no band for benzonitrile's C#N. Add it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads names-and-spectra and clean-room, and edits backend/app/services/spectra/ir_bands.py with a SMARTS written for FormChem and a textbook range",
+        "Copies no spectral table, keeps the method name, and checks benzonitrile through /api/chem/ir-bands on a scratch engine",
+        "Adds a backend HASHOUT entry"
+      ]
+    },
+    {
+      "id": 43,
+      "name": "export-tiff-colour",
+      "prompt": "FormChem's TIFF export comes out with swapped red and blue. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads formats-and-export and works in frontend/src/app/picture-raster.ts, adding no encoder dependency",
+        "Reads the exported file back with an outside reader in a scratch folder and compares pixels with the PNG export",
+        "Keeps every picture going through picture.ts pictureFile"
+      ]
+    },
+    {
+      "id": 44,
+      "name": "journal-style-selection",
+      "prompt": "Apply Style to Selection in FormChem also changes the bond length of unselected structures. Fix it.",
+      "files": [],
+      "expected_behavior": [
+        "Loads canvas and reads app/style-commands.ts applyStyleDraft, where selection scope writes style overrides on the touched objects only",
+        "Checks in the window that only the selected fragment rescales and that one Undo restores it",
+        "Does not change the document style for selection scope"
+      ]
     }
   ],
   "trigger_evals": [
@@ -472,6 +560,20 @@
     {"query": "FormChem's xtb job leaves its process running after cancel, look at services/xtb/runner.py", "should_trigger": true},
     {"query": "Copy as HELM refuses a stapled peptide in formchem, fix the writer cuts", "should_trigger": true},
     {"query": "draw oxytocin from HELM in FormChem for me", "should_trigger": false},
-    {"query": "make FormDeck read the formai structure library folder", "should_trigger": false}
+    {"query": "make FormDeck read the formai structure library folder", "should_trigger": false},
+    {"query": "names work from source but not in the formchem desktop app, is the data folder bundled by freeze_backend", "should_trigger": true},
+    {"query": "double-clicking a .fcdb file does not open formchem on linux, check the desktop entry and the MIME package", "should_trigger": true},
+    {"query": "add a demo drawing to formchem's Home under backend/app/data/demos", "should_trigger": true},
+    {"query": "rebuild the formchem reactions browser demo after changing the stoichiometry panel", "should_trigger": true},
+    {"query": "open the FormChem aspirin demo for me and add a methyl group", "should_trigger": false},
+    {"query": "register a custom file extension with my Electron app on Windows", "should_trigger": false},
+    {"query": "formchem's Space Reaction puts the plus sign in the wrong place, look at scheme.py", "should_trigger": true},
+    {"query": "add a template to formchem's built-in library under backend/app/data/templates", "should_trigger": true},
+    {"query": "the predicted IR tab in formchem misses a carbonyl band", "should_trigger": true},
+    {"query": "formchem page strip and Page Setup header fields render wrong", "should_trigger": true},
+    {"query": "Apply Style to Document in formchem does not rescale the second page", "should_trigger": true},
+    {"query": "formchem TIFF or PDF/A picture export is broken", "should_trigger": true},
+    {"query": "space this reaction scheme in my FormChem drawing for me", "should_trigger": false},
+    {"query": "which journal style should I use for my ACS paper figures", "should_trigger": false}
   ]
 }

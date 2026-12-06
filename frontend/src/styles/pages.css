@@ -1,0 +1,20 @@
+.fc-pagestrip { position: absolute; left: 0; right: 0; bottom: 0; z-index: var(--z-local-5); display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 30px; padding: 0 6px; border-top: 1px solid var(--line-1); background: var(--surface-1); color: var(--text-secondary); font-size: var(--fc-11); contain: layout paint; }
+.fc-pagestrip[hidden] { display: none; }
+.fc-pagestrip-tabs { display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.fc-pagestrip-tabs::-webkit-scrollbar { display: none; }
+.fc-pagestrip-btn { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; cursor: pointer; }
+.fc-pagestrip-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text-primary); }
+.fc-pagestrip-btn:disabled { opacity: 0.4; cursor: default; }
+.fc-pagetab { flex: none; height: 24px; min-width: 54px; max-width: 160px; padding: 0 10px; overflow: hidden; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.fc-pagetab:hover { background: var(--surface-2); color: var(--text-primary); }
+.fc-pagetab.is-current { border-color: var(--accent-line); background: var(--accent-soft); color: var(--text-primary); }
+.fc-pagetab.is-dragging { opacity: 0.5; }
+.fc-pagetab:focus-visible, .fc-pagestrip-btn:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+.fc-pagestrip-size { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.fc-pagesetup { display: grid; gap: var(--space-2); min-width: 360px; }
+.fc-pagesetup-row { display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: var(--space-2); }
+.fc-pagesetup-pair { display: flex; align-items: center; gap: 6px; }
+.fc-pagesetup-pair .fc-input { width: 6.5em; }
+.fc-pagesetup-note { margin: 0; color: var(--text-muted); font-size: var(--fc-11); }
+.fc-pagesetup-row[hidden] { display: none; }

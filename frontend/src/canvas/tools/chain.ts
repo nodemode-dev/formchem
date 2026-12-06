@@ -2,7 +2,9 @@ import { isFragment, type Point } from '../../engine/model';
 import { angleFrom, DEG, dist, flipAbout, normAngle, rotateAbout, snapAngle, snapBondAngle, zigzag } from '../geom';
 import { latticeGrid, onGrid, settlePoint, snapActive, snapStart } from '../grid';
 import type { Hit, Tool, ToolContext, ToolPointer } from '../types';
-import { chainAlong, freeBond, growBond, isFull } from './build';
+import { chainAlong, freeBond, growBond, isCrowded, isFull } from './build';
+import { t } from '../../i18n';
+import { flashHint } from '../../ui/status';
 import { atomRef, commitDraft, draftFor, moved, noteOps, previewDraft } from './common';
 import type { AtomRef, Draft } from './draft';
 import { hoverKey } from './hotkeys';
@@ -63,9 +65,14 @@ export class ChainTool implements Tool {
     }
     if (pr.from) {
       const d = draftFor(ctx, [pr.from.frag]);
-      if (!isFragment(d.doc.objects[pr.from.frag]) || isFull(d, pr.from)) return;
+      if (!isFragment(d.doc.objects[pr.from.frag])) return;
+      if (isFull(d, pr.from)) {
+        flashHint(t('That atom has no room for another bond.'));
+        return;
+      }
+      const crowded = isCrowded(d, pr.from);
       growBond(d, pr.from, style, { order: 1 });
-      commitDraft(ctx, 'Add bond', d);
+      if (commitDraft(ctx, 'Add bond', d) && crowded) flashHint(t('Crowded atom: the new bond went into a gap under 60 degrees.'));
       return;
     }
     if (pr.at.hit.kind !== 'none') return;

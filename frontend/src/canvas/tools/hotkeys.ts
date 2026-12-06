@@ -11,9 +11,72 @@ export const clock = { now: (): number => Date.now() };
 interface Pending { frag: Id; atom: Id; first: string; at: number }
 let pending: Pending | null = null;
 
+export interface PendingReading { first: string; now: string; pairs: string[]; until: number }
+type PendingListener = (p: PendingReading | null) => void;
+const pendingListeners = new Set<PendingListener>();
+
+export function onPendingElement(fn: PendingListener): () => void {
+  pendingListeners.add(fn);
+  return () => { pendingListeners.delete(fn); };
+}
+
+function setPending(next: Pending | null, now?: string): void {
+  const was = pending;
+  pending = next;
+  if (!next) {
+    if (was) for (const fn of pendingListeners) fn(null);
+    return;
+  }
+  const first = next.first.toUpperCase();
+  const pairs = ELEMENTS.filter((s) => s.length === 2 && s[0] === first);
+  for (const fn of pendingListeners) fn({ first, now: now ?? first, pairs, until: next.at + TWO_LETTER_MS });
+}
+
+export interface HoverPanels {
+  atom?(ctx: ToolContext, at: AtomRef): void;
+  bond?(ctx: ToolContext, frag: Id, bond: Id): void;
+  abbreviation?(ctx: ToolContext, at: AtomRef): Promise<string | null>;
+}
+let panels: HoverPanels = {};
+
+export function setHoverPanels(next: HoverPanels): () => void {
+  panels = { ...panels, ...next };
+  return () => {
+    const kept = { ...panels };
+    for (const k of Object.keys(next) as (keyof HoverPanels)[]) if (kept[k] === next[k]) delete kept[k];
+    panels = kept;
+  };
+}
+
+interface LastLabel { frag: Id; atom: Id; text: string }
+let lastLabel: LastLabel | null = null;
+let lastTouched: AtomRef | null = null;
+
+export const repeatLabelState = (): { label: string | null; atom: AtomRef | null } => ({ label: lastLabel?.text ?? null, atom: lastTouched });
+
 export const resetHoverKeys = (): void => {
-  pending = null;
+  setPending(null);
 };
+
+function labelAt(ctx: ToolContext, at: AtomRef, initial: string): void {
+  const d = draftFor(ctx, [at.frag]);
+  const f = d.doc.objects[at.frag];
+  if (!isFragment(f) || !f.atoms[at.atom]) return;
+  const atom = f.atoms[at.atom];
+  ctx.editText([atom.x, atom.y], initial, (text) => {
+    if (text === null) return;
+    putLabel(ctx, at, text);
+  });
+}
+
+function putLabel(ctx: ToolContext, at: AtomRef, text: string): void {
+  const d2 = draftFor(ctx, [at.frag]);
+  if (!isFragment(d2.doc.objects[at.frag]) || !d2.frag(at.frag).atoms[at.atom]) return;
+  applyLabel(d2, at, text);
+  commitDraft(ctx, 'Set label', d2);
+  if (text.trim()) lastLabel = { frag: at.frag, atom: at.atom, text: text.trim() };
+  lastTouched = at;
+}
 
 type AtomSpec = { element: string; extra?: Partial<Atom> };
 
@@ -63,6 +126,10 @@ export const HOVER_KEY_MAP: readonly KeyRow[] = [
   { target: 'atom', keys: '.', action: 'toggle a radical dot' },
   { target: 'atom', keys: ':', action: 'add a lone pair (cycles 0 to 4)' },
   { target: 'atom', keys: 'Enter', action: 'type a label' },
+  { target: 'atom', keys: 'Enter, nothing hovered', action: 'repeat the last label at the last atom touched' },
+  { target: 'atom', keys: "'", action: 'show or hide the atom number' },
+  { target: 'atom', keys: '/', action: 'atom properties' },
+  { target: 'atom', keys: '=', action: 'pick an abbreviation for the atom' },
   { target: 'atom', keys: 'Space', action: 'revert to implicit carbon' },
   { target: 'atom', keys: 'Delete Backspace', action: 'delete the atom and its bonds' },
   { target: 'bond', keys: '1 2 3', action: 'single, double, triple' },
@@ -78,6 +145,7 @@ export const HOVER_KEY_MAP: readonly KeyRow[] = [
   { target: 'bond', keys: 'Shift+3 to Shift+8', action: 'fuse a saturated ring of that size' },
   { target: 'bond', keys: 'Shift+B', action: 'fuse a benzene ring' },
   { target: 'bond', keys: 'Delete Backspace', action: 'delete the bond and any bare carbon left alone' },
+  { target: 'bond', keys: '/', action: 'bond properties' },
 ];
 
 function digitOf(e: KeyboardEvent): number | null {
@@ -107,16 +175,17 @@ function atomKey(ctx: ToolContext, e: KeyboardEvent, at: AtomRef): boolean {
   const letter = letterOf(e);
   const digit = digitOf(e);
   const coalesce = `label:${at.atom}`;
+  lastTouched = at;
 
   if (letter && !e.shiftKey && !e.altKey && pending && pending.atom === at.atom && now - pending.at <= TWO_LETTER_MS) {
     const pair = pending.first.toUpperCase() + letter;
-    pending = null;
+    setPending(null);
     if (ELEMENTS.includes(pair)) {
       d.setAtom(at.frag, at.atom, elementPatch(pair));
       return done(ctx, e, 'Set element', d, coalesce);
     }
   }
-  pending = null;
+  setPending(null);
 
   if (letter === 'b' && e.altKey && !e.shiftKey) {
     substituentRing(d, at, RING_SPECS.benzene, style);
@@ -130,7 +199,7 @@ function atomKey(ctx: ToolContext, e: KeyboardEvent, at: AtomRef): boolean {
   if (letter && !e.shiftKey && !e.altKey && ATOM_LETTERS[letter]) {
     const s = ATOM_LETTERS[letter];
     d.setAtom(at.frag, at.atom, elementPatch(s.element, s.extra));
-    pending = { frag: at.frag, atom: at.atom, first: letter, at: now };
+    setPending({ frag: at.frag, atom: at.atom, first: letter, at: now }, s.extra?.label ?? s.element);
     return done(ctx, e, 'Set element', d, coalesce);
   }
   if (digit !== null && e.shiftKey && digit >= 3 && digit <= 8) {
@@ -167,16 +236,26 @@ function atomKey(ctx: ToolContext, e: KeyboardEvent, at: AtomRef): boolean {
     case 'Backspace':
       deleteHit(d, { kind: 'atom', frag: at.frag, atom: at.atom, d: 0 });
       return done(ctx, e, 'Delete atom', d);
-    case 'Enter': {
+    case 'Enter':
       e.preventDefault?.();
+      labelAt(ctx, at, labelText(d.atom(at.frag, at.atom)));
+      return true;
+    case "'": {
       const atom = d.atom(at.frag, at.atom);
-      ctx.editText([atom.x, atom.y], labelText(atom), (text) => {
-        if (text === null) return;
-        const d2 = draftFor(ctx, [at.frag]);
-        if (!isFragment(d2.doc.objects[at.frag]) || !d2.frag(at.frag).atoms[at.atom]) return;
-        applyLabel(d2, at, text);
-        commitDraft(ctx, 'Set label', d2);
-      });
+      if (atom.show_number) d.setAtom(at.frag, at.atom, { show_number: undefined });
+      else d.setAtom(at.frag, at.atom, { show_number: true, number: atom.number ?? String(Object.keys(f.atoms).indexOf(at.atom) + 1) });
+      return done(ctx, e, 'Show atom number', d);
+    }
+    case '/':
+      if (!panels.atom) return false;
+      e.preventDefault?.();
+      panels.atom(ctx, at);
+      return true;
+    case '=': {
+      const pick = panels.abbreviation;
+      if (!pick) return false;
+      e.preventDefault?.();
+      void pick(ctx, at).then((label) => { if (label) putLabel(ctx, at, label); });
       return true;
     }
     default:
@@ -192,8 +271,13 @@ function bondKey(ctx: ToolContext, e: KeyboardEvent, frag: Id, bid: Id): boolean
   const style = ctx.style();
   const letter = letterOf(e);
   const digit = digitOf(e);
-  pending = null;
+  setPending(null);
 
+  if (e.key === '/' && panels.bond) {
+    e.preventDefault?.();
+    panels.bond(ctx, frag, bid);
+    return true;
+  }
   if (digit !== null && e.shiftKey && digit >= 3 && digit <= 8) {
     fuseRing(d, frag, bid, RING_SPECS[`ring${digit}`], style);
     return done(ctx, e, 'Fuse ring', d);
@@ -258,6 +342,13 @@ export function hoverKey(ctx: ToolContext, e: KeyboardEvent, hover: Hit): boolea
   if (e.ctrlKey || e.metaKey) return false;
   if (hover.kind === 'atom') return atomKey(ctx, e, { frag: hover.frag, atom: hover.atom });
   if (hover.kind === 'bond') return bondKey(ctx, e, hover.frag, hover.bond);
-  pending = null;
+  setPending(null);
+  if (e.key === 'Enter' && !e.shiftKey && !e.altKey && lastLabel && lastTouched) {
+    const f = ctx.client.doc.objects[lastTouched.frag];
+    if (!isFragment(f) || !f.atoms[lastTouched.atom]) return false;
+    e.preventDefault?.();
+    labelAt(ctx, lastTouched, lastLabel.text);
+    return true;
+  }
   return false;
 }

@@ -29,6 +29,7 @@ export const SQUARE_SPACING = 7.2;
 export const SHOW_GRID_KEY = 'formchem.showGrid';
 export const SNAP_KEY = 'formchem.snapToGrid';
 export const GRID_DEFAULT_KEY = 'formchem.gridDefault';
+export const SNAP_ATOMS_KEY = 'formchem.snapAtomsToGrid';
 
 const SQ3 = Math.sqrt(3);
 const SETTLE = 0.02;
@@ -77,7 +78,7 @@ function wire(): void {
   if (wired) return;
   wired = true;
   window.addEventListener('storage', (e) => {
-    if (e.key === null || e.key === SNAP_KEY || e.key === GRID_DEFAULT_KEY || e.key === SHOW_GRID_KEY) emit();
+    if (e.key === null || e.key === SNAP_KEY || e.key === SNAP_ATOMS_KEY || e.key === GRID_DEFAULT_KEY || e.key === SHOW_GRID_KEY) emit();
   });
 }
 
@@ -87,7 +88,7 @@ export function onGridChange(fn: () => void): () => void {
   return () => { listeners.delete(fn); };
 }
 
-export const gridShown = (): boolean => local(SHOW_GRID_KEY) !== '0';
+export const gridShown = (): boolean => local(SHOW_GRID_KEY) === '1';
 
 export function setGridShown(on: boolean): boolean {
   setLocal(SHOW_GRID_KEY, on ? '1' : '0');
@@ -99,6 +100,14 @@ export const snapOn = (): boolean => local(SNAP_KEY) === '1';
 
 export function setSnap(on: boolean): boolean {
   setLocal(SNAP_KEY, on ? '1' : '0');
+  emit();
+  return on;
+}
+
+export const snapAtomsOn = (): boolean => local(SNAP_ATOMS_KEY) === '1';
+
+export function setSnapAtoms(on: boolean): boolean {
+  setLocal(SNAP_ATOMS_KEY, on ? '1' : '0');
   emit();
   return on;
 }
@@ -205,15 +214,15 @@ function hexClassFor(dir: number): 0 | 1 | null {
   return null;
 }
 
-function active(ctx: ToolContext, free?: boolean): Grid | null {
-  if (free || !snapOn()) return null;
+function active(ctx: ToolContext, free?: boolean, atoms = false): Grid | null {
+  if (free || !snapOn() || (atoms && !snapAtomsOn())) return null;
   try { return resolveSpec(docSpec(ctx.client.doc, false), ctx.style().bond_length); } catch { return null; }
 }
 
-export const snapActive = (ctx: ToolContext, free?: boolean): boolean => active(ctx, free) !== null;
+export const snapActive = (ctx: ToolContext, free?: boolean): boolean => active(ctx, free, true) !== null;
 
 export function latticeGrid(ctx: ToolContext, free?: boolean): Grid | null {
-  const g = active(ctx, free);
+  const g = active(ctx, free, true);
   if (!g || g.lattice === 'square') return null;
   return Math.abs(g.spacing - ctx.style().bond_length) <= 1e-6 * g.spacing ? g : null;
 }
@@ -241,29 +250,34 @@ export function snapPoint(ctx: ToolContext, p: Point, free?: boolean): Point {
   return g ? nearestPoint(g, p) : p;
 }
 
+export function snapAtomPoint(ctx: ToolContext, p: Point, free?: boolean): Point {
+  const g = active(ctx, free, true);
+  return g ? nearestPoint(g, p) : p;
+}
+
 export function snapStart(ctx: ToolContext, p: Point, dir: number | null, free?: boolean): Point {
-  const g = active(ctx, free);
+  const g = active(ctx, free, true);
   if (!g) return p;
   const want = g.lattice === 'hex' && dir !== null ? hexClassFor(dir) : null;
   return nearestPoint(g, p, want ?? 'vertex');
 }
 
 export function settlePoint(ctx: ToolContext, p: Point, free?: boolean): Point {
-  const g = active(ctx, free);
+  const g = active(ctx, free, true);
   if (!g) return p;
   const q = nearestPoint(g, p);
   return Math.hypot(q[0] - p[0], q[1] - p[1]) <= SETTLE * g.spacing ? q : p;
 }
 
 export function snapRingCentre(ctx: ToolContext, p: Point, free?: boolean): { centre: Point; turn: number } | null {
-  const g = active(ctx, free);
+  const g = active(ctx, free, true);
   if (!g) return null;
   if (g.lattice === 'square') return { centre: nearestPoint(g, p), turn: 0 };
   return { centre: nearestPoint(g, p, g.lattice === 'hex' ? 'centre' : 'any'), turn: 30 };
 }
 
-export function snapShift(ctx: ToolContext, ref: Point, dx: number, dy: number, opts: { free?: boolean; keepClass?: boolean } = {}): [number, number] {
-  const g = active(ctx, opts.free);
+export function snapShift(ctx: ToolContext, ref: Point, dx: number, dy: number, opts: { free?: boolean; keepClass?: boolean; atoms?: boolean } = {}): [number, number] {
+  const g = active(ctx, opts.free, !!opts.atoms);
   if (!g) return [dx, dy];
   const cls = opts.keepClass ? latticeClass(g, ref) : -1;
   const want: Want = cls === 0 || cls === 1 ? cls : 'vertex';

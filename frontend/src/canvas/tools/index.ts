@@ -16,8 +16,10 @@ import { RingTool } from './ring';
 import { SelectTool } from './select';
 import { ShapeTool } from './shape';
 import { TableTool } from './table';
+import { TemplateTool } from './template';
 import { TlcTool } from './tlc';
 import { HandTool, ZoomTool } from './view';
+import { ELEMENT_TOOL_DEF } from '../../ui/periodic-grid';
 
 const bond = (kind: BondKindId, label: string, icon: string, keys?: string[]): ToolDef => ({
   id: `bond-${kind}`,
@@ -59,13 +61,17 @@ export const TOOLS: ToolDef[] = [
   bond('single', 'Single bond', 'bondSingle', ['B']),
   bond('double', 'Double bond', 'bondDouble'),
   bond('triple', 'Triple bond', 'bondTriple'),
+  bond('quadruple', 'Quadruple bond', 'bondQuadruple'),
   bond('wedge', 'Wedge bond', 'bondWedge'),
   bond('hash', 'Hashed wedge bond', 'bondHash'),
+  bond('hollow', 'Hollow wedge bond', 'bondHollow'),
+  bond('hashed', 'Hashed bond', 'bondHashed'),
   bond('wavy', 'Wavy bond', 'bondWavy'),
   bond('bold', 'Bold bond', 'bondBold'),
   bond('dashed', 'Dashed bond', 'bondDashed'),
   bond('dative', 'Dative bond', 'bondDative'),
   bond('aromatic', 'Aromatic bond', 'bondAromatic'),
+  bond('crossed', 'Crossed double bond', 'bondCrossed'),
   { id: 'chain', label: 'Chain', icon: 'chain', group: 'chain', keys: ['C'], create: () => new ChainTool() },
   ring('benzene', 'Benzene', 'ringBenzene', ['R']),
   ring('ring3', 'Cyclopropane', 'ring3'),
@@ -74,7 +80,12 @@ export const TOOLS: ToolDef[] = [
   ring('ring6', 'Cyclohexane', 'ring6'),
   ring('ring7', 'Cycloheptane', 'ring7'),
   ring('ring8', 'Cyclooctane', 'ring8'),
+  ring('cyclopentadiene', 'Cyclopentadiene', 'ringCyclopentadiene'),
+  ring('chair', 'Chair cyclohexane', 'ringChair'),
+  ring('chair-flipped', 'Chair cyclohexane, flipped', 'ringChairFlipped'),
+  { id: 'template', label: 'Template', icon: 'template', group: 'template', create: () => new TemplateTool() },
   { id: 'label', label: 'Atom label', icon: 'atomLabel', group: 'atom', keys: ['A'], create: () => new LabelTool() },
+  ELEMENT_TOOL_DEF,
   { id: 'text', label: 'Text', icon: 'textBox', group: 'text', keys: ['T'], create: () => new TextTool() },
   { id: 'caption', label: 'Caption', icon: 'captions', group: 'text', create: () => new CaptionTool('caption') },
   { id: 'eraser', label: 'Eraser', icon: 'eraser', group: 'eraser', keys: ['E'], create: () => new EraserTool() },
@@ -133,6 +144,7 @@ export { RingTool } from './ring';
 export { SelectTool } from './select';
 export { ShapeTool } from './shape';
 export { TableTool, tableObject } from './table';
+export { TemplateTool, armTemplate, armedTemplate, onArmedTemplate, attachAtAtom, fuseOnBond, placeTemplate, type ArmedTemplate } from './template';
 export { TlcTool, addSpot, rfAt } from './tlc';
 export { HandTool, ZoomTool } from './view';
 export { HOVER_KEY_MAP, hoverKey, TWO_LETTER_MS } from './hotkeys';

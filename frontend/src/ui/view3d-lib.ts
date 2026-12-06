@@ -14,6 +14,8 @@ export interface Atom3d {
   hetflag?: boolean;
   properties?: Record<string, unknown>;
   partialCharge?: number;
+  b?: number;
+  ss?: string;
 }
 
 export type Selection3d = Record<string, unknown>;
@@ -50,6 +52,15 @@ export interface Viewer3d {
   getCanvas(): HTMLCanvasElement;
   selectedAtoms(sel: Selection3d): Atom3d[];
   clear(): void;
+  removeLabel(label: unknown): void;
+  removeShape(shape: unknown): void;
+  setCameraParameters(p: { fov?: number; z?: number; orthographic?: boolean }): void;
+  addModelsAsFrames(data: string, format: string, options?: Record<string, unknown>): Model3d;
+  setFrame(n: number): Promise<unknown> | void;
+  getNumFrames(): number;
+  addUnitCell(model?: Model3d, spec?: Record<string, unknown>): void;
+  removeUnitCell(model?: Model3d): void;
+  rotate(angle: number, axis?: string, ms?: number): void;
 }
 
 export interface Lib3d {

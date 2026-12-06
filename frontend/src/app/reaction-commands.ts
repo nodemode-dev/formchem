@@ -1,12 +1,18 @@
-import { fragmentsTouched, isEmpty } from '../canvas/selection';
+import type { FormChemRenderer } from '../canvas/render';
+import { setReactionMarkSource } from '../canvas/render/marks-reaction';
+import { fragmentsTouched, isEmpty, splitKey } from '../canvas/selection';
 import type { CanvasView } from '../canvas/view';
 import { quickFormula } from '../chem/formula';
 import { canTakeRole, reactionRoleOps, REACTION_ROLES, roleOf, type ReactionRole } from '../chem/reaction-roles';
 import { reactionSteps, stepFor } from '../chem/stoich';
 import { commands, type CommandDef } from '../commands/registry';
 import type { DocumentClient } from '../engine/client-api';
-import { isFragment, type Id } from '../engine/model';
-import { reactionsApi, warningText, type CheckAnswer, type ReactionFormat, type StepRef } from '../engine/reactions-api';
+import { docUrl } from '../engine/client';
+import { isFragment, type Id, type ReactingMark } from '../engine/model';
+import { atomPath, bondPath, type Op } from '../engine/ops';
+import { reactionsApi, warningText, type Changed, type CheckAnswer, type PerceiveAnswer, type ReactionFormat, type StepRef } from '../engine/reactions-api';
+import { post } from '../io/api';
+import { live } from '../io/live';
 import { session } from '../engine/session';
 import { t } from '../i18n';
 import { copyText, Dialog, promptName } from '../ui/dialogs';
@@ -49,7 +55,8 @@ async function ensureStep(view: CanvasView, client: DocumentClient): Promise<Ste
 }
 
 async function perceive(view: CanvasView, client: DocumentClient): Promise<void> {
-  const done = await reactionsApi.perceive(client.id, view.page()?.id);
+  const page = view.page()?.id;
+  const done = await post<PerceiveAnswer>(docUrl(client.id, 'reactions/perceive'), withClientId({ ...(page ? { page } : {}), boxes: pageBoxes(view, client) }));
   const steps = done.summary.reduce((n, s) => n + s.steps, 0);
   const found = done.summary.reduce((n, s) => n + s.reactions, 0);
   if (!steps) { toast(t('No reaction found: draw an arrow with structures on both sides.')); return; }
@@ -196,6 +203,116 @@ async function setRoles(view: CanvasView, client: DocumentClient, params?: Recor
   if (ops.length) client.commit(t('Set Reaction Roles'), ops);
 }
 
+type BoxList = Record<Id, [number, number, number, number]>;
+
+function pageBoxes(view: CanvasView, client: DocumentClient): BoxList {
+  const out: BoxList = {};
+  const r = view.renderer as Partial<FormChemRenderer>;
+  const page = view.page();
+  if (!page || typeof r.objectBox !== 'function') return out;
+  const walk = (ids: readonly Id[], depth: number): void => {
+    for (const id of ids) {
+      const o = client.doc.objects[id];
+      if (!o || o.hidden || depth > 32) continue;
+      if (o.kind === 'group') { walk(o.children, depth + 1); continue; }
+      const b = r.objectBox!(id);
+      if (b && [b.x, b.y, b.w, b.h].every(Number.isFinite)) out[id] = [b.x, b.y, b.x + Math.max(0, b.w), b.y + Math.max(0, b.h)];
+    }
+  };
+  walk(page.order, 0);
+  return out;
+}
+
+interface SpaceAnswer extends Changed { reactions: Array<{ reaction: Id; species: number; arrows: number; rows?: number; pluses_added: Id[] }> }
+interface StretchAnswer extends Changed { stretched: Array<{ step: Id; from: number; to: number }> }
+interface FootnoteAnswer extends Changed { steps: number; labels: Id[]; footnote: Id | null }
+
+const withClientId = (body: Record<string, unknown>): Record<string, unknown> => (live.clientId ? { ...body, client: live.clientId } : body);
+
+function chosenReaction(view: CanvasView, client: DocumentClient): Id | null {
+  const ids = scopeIds(view);
+  return ids ? stepFor(client.doc, ids, view.page()?.id ?? null)?.ref.reaction ?? null : null;
+}
+
+function printableWidth(view: CanvasView): number | null {
+  const page = view.page();
+  if (!page || page.size === 'auto') return null;
+  const m = typeof page.margins === 'number' ? page.margins : 36;
+  return page.size.w - 2 * m;
+}
+
+async function spaceReaction(view: CanvasView, client: DocumentClient, params?: Record<string, unknown>): Promise<void> {
+  if (!(await ensureStep(view, client))) return;
+  const reaction = chosenReaction(view, client);
+  const asked = typeof params?.wrap === 'number' ? params.wrap : params?.wrap === false ? null : printableWidth(view);
+  const mode = params?.wrap_mode === 'repeat' ? 'repeat' : 'dogleg';
+  const body = { page: view.page()?.id, boxes: pageBoxes(view, client), wrap_mode: mode, ...(asked && asked >= 72 ? { wrap: asked } : {}), ...(reaction ? { reaction } : {}) };
+  const done = await post<SpaceAnswer>(docUrl(client.id, 'reactions/space'), withClientId(body));
+  const n = done.reactions.length;
+  const rows = done.reactions.reduce((k, r) => Math.max(k, r.rows ?? 1), 1);
+  toast(!done.changed ? t('The reaction is already evenly spaced.') : rows > 1 ? t(`Spaced ${n} reactions and wrapped them onto ${rows} rows.`) : t(`Spaced ${n} reactions on one centre line.`));
+}
+
+async function fitArrows(view: CanvasView, client: DocumentClient): Promise<void> {
+  if (!(await ensureStep(view, client))) return;
+  const step = chosenStep(view, client);
+  const done = await post<StretchAnswer>(docUrl(client.id, 'reactions/stretch'), withClientId({ page: view.page()?.id, boxes: pageBoxes(view, client), ...(step && scopeIds(view) ? { step: step.step } : {}) }));
+  const n = done.stretched.length;
+  toast(n ? t(`Stretched ${n} arrows to fit their conditions.`) : t('Every arrow already fits its conditions.'));
+}
+
+async function footnotes(view: CanvasView, client: DocumentClient): Promise<void> {
+  if (!(await ensureStep(view, client))) return;
+  const reaction = chosenReaction(view, client);
+  const done = await post<FootnoteAnswer>(docUrl(client.id, 'reactions/footnotes'), withClientId({ page: view.page()?.id, ...(reaction ? { reaction } : {}) }));
+  toast(done.changed ? t(`Lettered ${done.steps} steps and listed their conditions as footnotes.`) : t('The steps are already lettered.'));
+}
+
+function selectedAtoms(view: CanvasView, client: DocumentClient): Array<{ frag: Id; atom: Id }> {
+  const out: Array<{ frag: Id; atom: Id }> = [];
+  for (const key of view.selection().atoms) {
+    const [frag, atom] = splitKey(key);
+    const f = client.doc.objects[frag];
+    if (isFragment(f) && f.atoms[atom]) out.push({ frag, atom });
+  }
+  return out;
+}
+
+async function setMapNumber(view: CanvasView, client: DocumentClient, params?: Record<string, unknown>): Promise<void> {
+  const atoms = selectedAtoms(view, client);
+  if (!atoms.length) { toast(t('Select the atoms to number first.'), 'error'); return; }
+  let value: number | null;
+  if (params && 'map' in params) {
+    value = params.map === null || params.map === 0 ? null : Number(params.map);
+  } else {
+    const f = client.doc.objects[atoms[0].frag];
+    const now = isFragment(f) ? f.atoms[atoms[0].atom]?.map : undefined;
+    const text = await promptName(t('Set Atom Map Number'), now ? String(now) : '', t('Set'), t('Map number (empty clears it)'));
+    if (text === null || view.client !== client) return;
+    value = text.trim() ? Number(text.trim()) : null;
+  }
+  if (value !== null && !(Number.isInteger(value) && value >= 1 && value <= 9999)) { toast(t('A map number is a whole number from 1 to 9999.'), 'error'); return; }
+  const ops: Op[] = atoms.map((a, i) => (value === null
+    ? { op: 'set', path: atomPath(a.frag, a.atom, 'map') }
+    : { op: 'set', path: atomPath(a.frag, a.atom, 'map'), value: value + (atoms.length > 1 && params?.sequence !== false ? i : 0) }));
+  client.commit(t('Set Atom Map Number'), ops);
+}
+
+type MarkChoice = ReactingMark | 'none';
+
+function setReacting(view: CanvasView, client: DocumentClient, mark: MarkChoice): void {
+  const ops: Op[] = [];
+  for (const key of view.selection().bonds) {
+    const [frag, bond] = splitKey(key);
+    const f = client.doc.objects[frag];
+    const b = isFragment(f) ? f.bonds[bond] : undefined;
+    if (!b || (b.reacting ?? 'none') === mark) continue;
+    ops.push(mark === 'none' ? { op: 'set', path: bondPath(frag, bond, 'reacting') } : { op: 'set', path: bondPath(frag, bond, 'reacting'), value: mark });
+  }
+  if (!view.selection().bonds.size) { toast(t('Select the bonds to mark first.'), 'error'); return; }
+  if (ops.length) client.commit(t('Set Reacting Centre'), ops);
+}
+
 async function readClipboard(): Promise<string | null> {
   try {
     const text = await navigator.clipboard.readText();
@@ -231,7 +348,30 @@ export function registerReactionCommands(deps: ReactionCommandDeps): () => void 
     { id: 'copy-reaction-rxn', label: () => t('Copy Reaction as RXN'), group: 'Reaction', icon: 'copy', when: NEED_DRAWING, enabled: open, run: on('Could not copy the reaction', (v, c) => copyReaction(v, c, 'rxn')) },
     { id: 'export-reaction-smiles', label: () => t('Export Reaction SMILES...'), group: 'Reaction', icon: 'download', when: NEED_DRAWING, enabled: open, run: on('Could not export the reaction', (v, c) => exportReaction(v, c, 'smiles')) },
     { id: 'export-reaction-rxn', label: () => t('Export Reaction as RXN...'), group: 'Reaction', icon: 'download', when: NEED_DRAWING, enabled: open, run: on('Could not export the reaction', (v, c) => exportReaction(v, c, 'rxn')) },
+    { id: 'space-reaction', label: () => t('Space Reaction'), group: 'Reaction', mutates: true, description: 'Lays the selected reaction (or every reaction on the page) out on one centre line: 1 bond length on each side of plus signs, 0.5 bond lengths between arrow ends and structures, plus signs centred and added where missing, conditions centred on their arrow and arrows stretched to fit them, as one undo step. A scheme wider than the page wraps to a new row joined by a dog-leg arrow line, or by repeating the last structure.', params: { wrap: { type: 'number', description: 'Row width in points; default the page width inside its margins; false turns wrapping off' }, wrap_mode: { type: 'string', enum: ['dogleg', 'repeat'], description: 'How a wrapped row joins the one before (default dogleg)' } }, when: NEED_DRAWING, enabled: open, run: (params) => { const c = view.client; if (c) return spaceReaction(view, c, params).catch(fail('Could not space the reaction')); return undefined; } },
+    { id: 'space-reaction-repeat', label: () => t('Space Reaction, Repeat Structure at Wraps'), group: 'Reaction', mutates: true, description: 'Space Reaction that starts each wrapped row with a copy of the last structure instead of a dog-leg line, as one undo step.', when: NEED_DRAWING, enabled: open, run: () => { const c = view.client; if (c) return spaceReaction(view, c, { wrap_mode: 'repeat' }).catch(fail('Could not space the reaction')); return undefined; } },
+    { id: 'fit-arrow-to-conditions', label: () => t('Fit Arrows to Conditions'), group: 'Reaction', mutates: true, description: 'Stretches each reaction arrow (or the selected step\'s arrow) to its widest condition plus 7.2 pt on each side, moving what lies past the head along, as one undo step.', when: NEED_DRAWING, enabled: open, run: on('Could not fit the arrows', fitArrows) },
+    { id: 'conditions-as-footnotes', label: () => t('Conditions as Footnotes'), group: 'Reaction', mutates: true, description: 'Letters the steps of the selected reaction (a), (b) above their arrows and moves each step\'s condition text into one footnote block under the scheme, as one undo step.', when: NEED_DRAWING, enabled: open, run: on('Could not make the footnotes', footnotes) },
+    { id: 'set-atom-map-number', label: () => t('Set Atom Map Number...'), group: 'Reaction', mutates: true, description: 'Sets the atom-atom map number of the selected atoms (several atoms are numbered upwards from the number), or clears it with map 0, as one undo step.', params: { map: { type: 'integer', description: 'Map number 1 to 9999; 0 clears; leave out to ask' }, sequence: { type: 'boolean', description: 'Number several atoms upwards (default true)' } }, when: 'Select atoms first', enabled: () => open() && view.selection().atoms.size > 0, run: (params) => { const c = view.client; if (c) return setMapNumber(view, c, params).catch(fail('Could not set the map number')); return undefined; } },
+    ...(['formed', 'broken', 'order', 'stereo', 'unchanged', 'none'] as const).map((mark): CommandDef => ({
+      id: `reacting-${mark}`,
+      label: () => ({ formed: t('Mark Bond Formed'), broken: t('Mark Bond Broken'), order: t('Mark Bond Order Changed'), stereo: t('Mark Bond Stereo Changed'), unchanged: t('Mark Bond Unchanged'), none: t('Clear Reacting Mark') })[mark],
+      group: 'Reaction',
+      mutates: true,
+      description: 'Sets the reaction-centre mark of the selected bonds, kept in RXN and V3000 files, as one undo step.',
+      when: 'Select bonds first',
+      enabled: () => open() && view.selection().bonds.size > 0,
+      run: () => { const c = view.client; if (c) setReacting(view, c, mark); },
+    })),
     { id: 'paste-reaction', label: () => t('Insert Reaction from Clipboard'), group: 'Reaction', icon: 'paste', mutates: true, description: 'Reads reaction SMILES or an RXN file from the clipboard and lays it out on the page with its roles set, as one undo step.', enabled: () => !deps.homeOpen(), run: () => { void importReaction(view).catch(fail('Could not insert the reaction')); } },
   ];
-  return commands.register(...defs);
+  const unregister = commands.register(...defs);
+  setReactionMarkSource((host) => {
+    const c = view.client;
+    return c ? { pages: c.doc.pages, derived: c.derived, badges: view.root.contains(host) } : null;
+  });
+  return () => {
+    setReactionMarkSource(null);
+    unregister();
+  };
 }

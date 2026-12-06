@@ -11,9 +11,11 @@ import { toast } from './toast';
 const DASH = '–';
 const DEBOUNCE_MS = 120;
 
+const MORE_IONS = ['[M+K]+', '[M+NH4]+', '[M+Cl]-', '[M+HCOO]-'] as const;
+
 export interface PropertiesSection {
   readonly root: HTMLElement;
-  update(doc: FormChemDocument | null, fragments: readonly Fragment[]): void;
+  update(doc: FormChemDocument | null, fragments: readonly Fragment[], inchikey?: string | null): void;
   current(): Properties | null;
   copyText(methods?: boolean): string;
   destroy(): void;
@@ -68,7 +70,24 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
   }
   const iso = mountIsotopePlot(root);
   root.insertBefore(iso.root, note);
+  const more = el(`<dl class="fc-iso-ions fc-apx-adducts">${MORE_IONS.map((i) => `<div class="fc-iso-ion is-empty" data-ion="${i}"><dt translate="no"></dt><dd translate="no">${DASH}</dd></div>`).join('')}</dl>`);
+  const moreRows = MORE_IONS.map((i, k) => { const row = q(more, `.fc-iso-ion:nth-child(${k + 1})`); setText(q(row, 'dt'), i); return row; });
+  root.insertBefore(more, note);
+  const ident = el(`<dl class="fc-apx-rows fc-apx-ident"><div class="fc-apx-row is-empty" data-row="inchikey"><dt></dt><dd class="fc-apx-val" translate="no">${DASH}</dd></div></dl>`);
+  const limits = el(`<p class="fc-note fc-apx-limits"></p>`);
+  const keyRow = q(ident, '.fc-apx-row');
+  const inchiLimits = t('InChIKey is the standard identifier: tautomers that standard InChI treats as one share a key, metals are disconnected from most ligands, and enhanced stereo, polymers and Markush structures are not encoded.');
+  setText(q(keyRow, 'dt'), t('InChIKey'));
+  setTitle(q(keyRow, 'dt'), inchiLimits);
+  setText(limits, inchiLimits);
+  root.insertBefore(ident, note);
+  root.insertBefore(limits, note);
   host.appendChild(root);
+
+  const paintKey = (key: string): void => {
+    setText(q(keyRow, 'dd'), key || DASH);
+    setClass(keyRow, 'is-empty', !key);
+  };
 
   let props: Properties | null = null;
   let pattern: IsotopePattern | null = null;
@@ -90,9 +109,18 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
         const l = props ? lipinskiRules(props) : null;
         setClass(row, 'is-pass', !!l && l.violations === 0);
         setClass(row, 'is-fail', !!l && l.violations > 0);
+      } else if (def.key === 'veber' || def.key === 'ghose') {
+        const r = props?.[def.key];
+        setClass(row, 'is-pass', !!r && r.violations === 0);
+        setClass(row, 'is-fail', !!r && r.violations > 0);
       }
     }
     iso.update(pattern);
+    MORE_IONS.forEach((ion, k) => {
+      const a = pattern?.charge === 0 ? pattern.adducts.find((x) => x.ion === ion) : undefined;
+      setText(q(moreRows[k], 'dd'), a ? a.mz.toFixed(4) : DASH);
+      setClass(moreRows[k], 'is-empty', !a);
+    });
     setDisabled(copyBtn, !props);
     showNotes([...new Set(props?.warnings.map((w) => w.text) ?? [])], false);
   };
@@ -141,8 +169,10 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
 
   return {
     root,
-    update(doc, fragments) {
+    update(doc, fragments, inchikey) {
       const frags = fragments.filter((f) => Object.keys(f.atoms).length > 0);
+      if (!doc || frags.length !== 1) paintKey('');
+      else if (typeof inchikey === 'string') paintKey(inchikey);
       const next = [doc?.expansions, ...frags];
       if (doc && frags.length && sameRefs(next, inputs)) return;
       inputs = next;

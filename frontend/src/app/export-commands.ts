@@ -4,11 +4,12 @@ import type { CanvasView } from '../canvas/view';
 import { commands, type CommandDef } from '../commands/registry';
 import { isFragment, type FormChemDocument, type Id, type Page } from '../engine/model';
 import { t } from '../i18n';
-import { get, post } from '../io/api';
+import { get } from '../io/api';
 import { askExport, type ExportChoice, type ExportScope, type PictureFormat } from '../ui/export-dialog';
+import { furnitureOf } from '../ui/page-furniture';
 import { toast } from '../ui/toast';
-import { sourceText, subsetDocument, type SourceScope } from './embedded-source';
-import { pictureSvg, picturePng, type Picture } from './picture';
+import { subsetDocument, type SourceScope } from './embedded-source';
+import { pictureFile, pictureSvg } from './picture';
 import { printPicture } from './print';
 import { safeFileName, saveFiles, type SaveFileRequest } from './save-file';
 
@@ -24,8 +25,6 @@ interface Job { doc: FormChemDocument; name: string; scope: SourceScope }
 interface ChemAnswer { format: string; filename: string; mime: string; binary: boolean; text: string | null; base64: string | null; report?: { severity?: string; text?: string }[] }
 
 const NEED_DRAWING = 'Open or create a drawing with something on the page first';
-const PICTURE_MIME: Record<PictureFormat, string> = { svg: 'image/svg+xml', png: 'image/png', pdf: 'application/pdf', eps: 'application/postscript' };
-const pictureKind = (f: PictureFormat): string => (f === 'svg' ? t('SVG picture') : f === 'png' ? t('PNG picture') : f === 'pdf' ? t('PDF document') : t('EPS picture'));
 const CHEM_KIND: Record<ChemFormat, string> = { cdxml: 'CDXML', molfile: 'MDL molfile', smiles: 'SMILES' };
 
 const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
@@ -106,22 +105,7 @@ export function registerExportCommands(deps: ExportCommandDeps): () => void {
   };
 
   async function render(job: Job, choice: ExportChoice): Promise<SaveFileRequest & { warnings: string[] }> {
-    const vector = choice.format === 'pdf' || choice.format === 'eps';
-    const pic: Picture = await pictureSvg(job.doc, view.client?.derived ?? null, {
-      scale: choice.scale / 100, margin: choice.margin, background: choice.background,
-      embedSource: choice.embed && !vector, fonts: vector ? 'none' : 'subset', display: deps.display(),
-    });
-    const name = `${job.name}.${choice.format}`;
-    const base = { name, mime: PICTURE_MIME[choice.format], kind: pictureKind(choice.format) };
-    if (choice.format === 'svg') return { ...base, data: pic.svg, warnings: pic.warnings };
-    if (choice.format === 'png') {
-      const data = await picturePng(pic, choice.dpi, choice.background, choice.embed ? job.doc : null);
-      return { ...base, data, warnings: pic.warnings };
-    }
-    const out = await post<{ base64: string; warnings?: string[] }>('/api/pictures/convert', {
-      format: choice.format, svg: pic.svg, title: job.doc.title, source: choice.embed ? sourceText(job.doc) : null,
-    });
-    return { ...base, data: bytesOf(out.base64), warnings: [...pic.warnings, ...(out.warnings ?? [])] };
+    return pictureFile(job.doc, view.client?.derived ?? null, deps.display(), choice, job.name);
   }
 
   async function exportPicture(format?: PictureFormat): Promise<void> {
@@ -167,6 +151,7 @@ export function registerExportCommands(deps: ExportCommandDeps): () => void {
     const fixed = page.size !== 'auto';
     const pic = await pictureSvg(doc, view.client?.derived ?? null, {
       scale: 1, margin: fixed ? 0 : page.margins ?? 36, background: 'white', embedSource: false, fonts: 'subset', crop: !fixed, display: deps.display(),
+      furniture: furnitureOf(view.doc, page, view.client?.path ?? null),
     });
     await printPicture(pic);
   }
@@ -179,6 +164,9 @@ export function registerExportCommands(deps: ExportCommandDeps): () => void {
   const defs: CommandDef[] = [
     { id: 'export-picture', label: () => t('Export Picture...'), group: 'File', icon: 'fileImage', description: describe('the last used format'), when: NEED_DRAWING, enabled: ready, run: picture() },
     { id: 'export-png', label: () => t('Export as PNG...'), group: 'File', icon: 'fileImage', description: describe('PNG (300 dpi by default, transparent or white)'), when: NEED_DRAWING, enabled: ready, run: picture('png') },
+    { id: 'export-tiff', label: () => t('Export as TIFF...'), group: 'File', icon: 'fileImage', description: describe('TIFF with LZW compression (300 to 1200 dpi, one-bit line art on request)'), when: NEED_DRAWING, enabled: ready, run: picture('tiff') },
+    { id: 'export-jpeg', label: () => t('Export as JPEG...'), group: 'File', icon: 'fileImage', description: describe('JPEG (white background, quality 90)'), when: NEED_DRAWING, enabled: ready, run: picture('jpeg') },
+    { id: 'export-webp', label: () => t('Export as WebP...'), group: 'File', icon: 'fileImage', description: describe('WebP'), when: NEED_DRAWING, enabled: ready, run: picture('webp') },
     { id: 'export-svg', label: () => t('Export as SVG...'), group: 'File', description: describe('SVG with the label fonts embedded'), when: NEED_DRAWING, enabled: ready, run: picture('svg') },
     { id: 'export-pdf', label: () => t('Export as PDF...'), group: 'File', icon: 'filePdf', description: describe('PDF'), when: NEED_DRAWING, enabled: ready, run: picture('pdf') },
     { id: 'export-eps', label: () => t('Export as EPS...'), group: 'File', description: describe('EPS'), when: NEED_DRAWING, enabled: ready, run: picture('eps') },

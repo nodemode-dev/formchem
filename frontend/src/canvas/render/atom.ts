@@ -51,7 +51,7 @@ function dots(c: V, along: V, n: number, sep: number, r: number, fill: string): 
   return out;
 }
 
-export function atomView(atom: Atom, nbrs: readonly Neighbour[], style: Style, h: number, colour: string): AtomView {
+export function atomView(atom: Atom, nbrs: readonly Neighbour[], style: Style, h: number, colour: string, index?: number): AtomView {
   const L = style.bond_length;
   const font = style.label_font;
   const family = cssFamily(font.family);
@@ -149,13 +149,17 @@ export function atomView(atom: Atom, nbrs: readonly Neighbour[], style: Style, h
     }
   }
 
-  if (atom.map !== undefined) {
+  const smallText = (text: string, cls: string): void => {
     const angle = freeAngles(atom, nbrs, taken)[0];
+    taken.push(angle);
     const size = font.size * 0.7;
     const p = reach(angle, 0.45 * L);
     const cap = measure.face(font.family).cap * size;
-    specs.push({ tag: 'text', a: textAttrs({ 'text-anchor': 'middle', class: 'fc-label fc-map' }), spans: [{ a: { x: fmt(p[0]), y: fmt(p[1] + cap / 2), 'font-size': fmt(size) }, text: String(atom.map) }] });
-  }
+    specs.push({ tag: 'text', a: textAttrs({ 'text-anchor': 'middle', class: `fc-label ${cls}` }), spans: [{ a: { x: fmt(p[0]), y: fmt(p[1] + cap / 2), 'font-size': fmt(size) }, text }] });
+  };
+  if (atom.map !== undefined) smallText(String(atom.map), 'fc-map');
+  const number = atom.show_number ? atom.number ?? (index !== undefined ? String(index) : '') : '';
+  if (number) smallText(number, 'fc-atom-number');
 
   return { specs, box, clip, labelled: !!model, pairs: pairAt };
 }

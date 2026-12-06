@@ -1,7 +1,13 @@
-import { CLIP_MIME } from './clip-data';
+import { CLIP_MIME, clipFragments, readClip } from './clip-data';
+import { clipText, isReactionClip } from './clip-formats';
 
 export const WEB_CLIP_MIME = `web ${CLIP_MIME}`;
+export const MOL_MIME = 'chemical/x-mdl-molfile';
+export const RXN_MIME = 'chemical/x-mdl-rxnfile';
+export const WEB_MOL_MIME = `web ${MOL_MIME}`;
+export const WEB_RXN_MIME = `web ${RXN_MIME}`;
 export const HTML_SOURCE_ATTR = 'data-formchem-source';
+export const HTML_MOLFILE_ATTR = 'data-molfile';
 
 export type FlavourValue = string | Blob;
 export interface Flavour { type: string; text?: string; blob?: Blob }
@@ -93,6 +99,28 @@ async function writeAsync(all: Record<string, Promise<FlavourValue | null>>): Pr
   }
 }
 
+function connectionTable(native: string): Promise<{ type: string; text: string } | null> {
+  const doc = readClip(native);
+  if (!doc || !clipFragments(doc).length) return Promise.resolve(null);
+  const reaction = isReactionClip(doc);
+  return clipText(doc, reaction ? 'rxn' : 'molfile')
+    .then((r) => (r.text ? { type: reaction ? WEB_RXN_MIME : WEB_MOL_MIME, text: r.text } : null))
+    .catch(() => null);
+}
+
+export function withMolfile(html: string, molfile: string): string {
+  if (html.includes(HTML_MOLFILE_ATTR)) return html;
+  return html.replace(`${HTML_SOURCE_ATTR}=`, `${HTML_MOLFILE_ATTR}="${esc(molfile).replace(/\n/g, '&#10;')}" ${HTML_SOURCE_ATTR}=`);
+}
+
+export function molfileFromHtml(html: string): string | null {
+  const m = new RegExp(`${HTML_MOLFILE_ATTR}="([^"]*)"`).exec(html);
+  if (!m) return null;
+  const box = document.createElement('textarea');
+  box.innerHTML = m[1];
+  return box.value || null;
+}
+
 export async function writeClipboard(sync: SyncFlavours, rich: RichFlavours, event?: ClipboardEvent): Promise<WriteResult> {
   const first = event ? writeEvent(event, sync) : execCopy(sync);
   const all: Record<string, Promise<FlavourValue | null>> = {};
@@ -100,6 +128,13 @@ export async function writeClipboard(sync: SyncFlavours, rich: RichFlavours, eve
   if (sync.html) all['text/html'] = Promise.resolve(sync.html);
   if (sync.native) all[WEB_CLIP_MIME] = Promise.resolve(sync.native);
   for (const [type, p] of Object.entries(rich)) if (p) all[type] = p;
+  if (sync.native && !all[WEB_MOL_MIME] && !all[WEB_RXN_MIME]) {
+    const table = connectionTable(sync.native);
+    all[WEB_MOL_MIME] = table.then((c) => (c?.type === WEB_MOL_MIME ? c.text : null));
+    all[WEB_RXN_MIME] = table.then((c) => (c?.type === WEB_RXN_MIME ? c.text : null));
+    const html = all['text/html'];
+    if (html) all['text/html'] = Promise.all([html, table]).then(([h, c]) => (typeof h === 'string' && c ? withMolfile(h, c.text) : h));
+  }
   let types: string[] = [];
   let error = '';
   try { types = await writeAsync(all); } catch (e) { error = e instanceof Error ? e.message : String(e); }
@@ -118,7 +153,22 @@ export async function writeBlob(blob: Promise<Blob | null>, type: string, alt?: 
   return writeClipboard(alt ?? {}, { [type]: blob });
 }
 
+const TABLE_TYPES = [MOL_MIME, WEB_MOL_MIME, RXN_MIME, WEB_RXN_MIME];
+
+export function promoteConnectionTable(flavours: Flavour[]): Flavour[] {
+  if (flavours.some((f) => (f.type === CLIP_MIME || f.type === WEB_CLIP_MIME) && f.text)) return flavours;
+  let table = flavours.find((f) => TABLE_TYPES.includes(f.type) && f.text)?.text ?? null;
+  const html = flavours.find((f) => f.type === 'text/html' && f.text)?.text;
+  if (!table && html && !html.includes(HTML_SOURCE_ATTR)) table = molfileFromHtml(html);
+  if (!table || !/M {2}END|\$RXN/.test(table)) return flavours;
+  return [{ type: 'text/plain', text: table }, ...flavours];
+}
+
 export function flavoursOfTransfer(dt: DataTransfer | null): Flavour[] {
+  return promoteConnectionTable(transferFlavours(dt));
+}
+
+function transferFlavours(dt: DataTransfer | null): Flavour[] {
   if (!dt) return [];
   const out: Flavour[] = [];
   for (const type of Array.from(dt.types)) {
@@ -156,7 +206,7 @@ export async function readClipboard(): Promise<ReadResult> {
           } catch { continue; }
         }
       }
-      return { flavours: out, denied: false };
+      return { flavours: promoteConnectionTable(out), denied: false };
     } catch (e) {
       denied = e instanceof DOMException && e.name === 'NotAllowedError';
       error = e instanceof Error ? e.message : String(e);

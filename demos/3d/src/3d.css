@@ -1,0 +1,42 @@
+.fc-workspace.fc-d3 { grid-template-columns: 208px minmax(0, 1fr) var(--fc-panel-w, 296px); }
+
+.fc-d3-list { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; padding: var(--space-3); overflow-y: auto; background: var(--surface-0); border-right: 1px solid var(--line-0); }
+.fc-d3-card { display: grid; gap: 2px; height: 76px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-1); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; flex: none; }
+.fc-d3-card:hover { background: var(--surface-raised); }
+.fc-d3-card.is-on { border-color: var(--accent-color); background: var(--accent-soft); }
+.fc-d3-card:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.fc-d3-card-name { font-size: var(--fc-13); font-weight: 600; }
+.fc-d3-card-note { color: var(--text-secondary); font-size: var(--fc-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-d3-card-formula { color: var(--text-muted); font-size: var(--fc-12); font-variant-numeric: tabular-nums; }
+
+.fc-d3-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--surface-1); contain: strict; }
+.fc-d3-gl { position: absolute; inset: 0; background: var(--canvas-bg); }
+.fc-d3-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: var(--space-6); color: var(--text-muted); text-align: center; pointer-events: none; }
+.fc-d3-empty[hidden] { display: none; }
+.fc-d3-status { position: absolute; left: var(--space-3); bottom: var(--space-3); height: 24px; margin: 0; padding: 0 var(--space-2); border-radius: var(--radius); background: var(--glass-bg); color: var(--text-secondary); font: var(--fc-12)/24px var(--font-ui); white-space: nowrap; pointer-events: none; }
+.fc-d3-status:empty { visibility: hidden; }
+
+.fc-d3-side { min-height: 0; background: var(--surface-0); border-left: 1px solid var(--line-0); }
+.fc-d3-h { margin: var(--space-3) 0 var(--space-2); color: var(--text-secondary); font-size: var(--fc-11); font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; }
+.fc-d3-h:first-child { margin-top: 0; }
+.fc-d3-seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface-1); }
+.fc-d3-seg.is-two { display: grid; grid-template-columns: 1fr 1fr; }
+.fc-d3-seg button { flex: 1 1 0; min-width: 0; height: 24px; padding: 0 6px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font: 500 var(--fc-12)/1 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.fc-d3-seg button.is-on { background: var(--surface-raised); color: var(--text-primary); }
+.fc-d3-seg button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.fc-d3-conf { width: 100%; height: var(--ctl-sm); padding: 0 6px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--surface-field); color: var(--text-primary); font: inherit; font-size: var(--fc-12); }
+.fc-d3-conf:disabled { color: var(--text-muted); }
+.fc-d3-pick { margin: var(--space-2) 0 0; color: var(--text-muted); font-size: var(--fc-12); }
+.fc-d3-marks { display: grid; gap: 2px; margin: var(--space-2) 0; padding: 0; list-style: none; }
+.fc-d3-mark { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); height: 26px; padding: 0 0 0 var(--space-2); border-radius: var(--radius); background: var(--surface-1); font-size: var(--fc-12); font-variant-numeric: tabular-nums; }
+.fc-d3-mark[hidden] { display: none; }
+.fc-d3-mark-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-d3-clear { margin-bottom: var(--space-3); }
+.fc-d3-info { margin-top: var(--space-2); }
+
+@media (max-width: 899px) {
+  .fc-workspace.fc-d3 { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 40%); }
+  .fc-d3-list { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line-0); }
+  .fc-d3-card { width: 176px; }
+  .fc-d3-side { border-left: 0; border-top: 1px solid var(--line-0); }
+}

@@ -1,0 +1,41 @@
+{
+ "format": "formchem-demos",
+ "version": 1,
+ "demos": [
+  {
+   "id": "aspirin",
+   "file": "aspirin.json",
+   "title": "Aspirin",
+   "description": "A single structure with the Analysis panel: formula, mass and SMILES.",
+   "kind": "drawing"
+  },
+  {
+   "id": "aspirin-synthesis",
+   "file": "aspirin-synthesis.json",
+   "title": "Aspirin in two steps",
+   "description": "A two-step scheme with conditions, stoichiometry amounts and a curved-arrow mechanism.",
+   "kind": "reaction"
+  },
+  {
+   "id": "enantiomers",
+   "file": "enantiomers.json",
+   "title": "Enantiomers",
+   "description": "L- and D-alanine, (S)- and (R)-ibuprofen with wedges and R and S labels.",
+   "kind": "stereo"
+  },
+  {
+   "id": "cholesterol-3d",
+   "file": "cholesterol-3d.json",
+   "title": "Cholesterol in 3D",
+   "description": "Cholesterol with three conformers built by the engine and a 3D view on the page.",
+   "kind": "3d"
+  },
+  {
+   "id": "benzocaine-nmr",
+   "file": "benzocaine-nmr.json",
+   "title": "Benzocaine with its 1H NMR",
+   "description": "A structure with its predicted proton NMR spectrum, peaks linked to atoms.",
+   "kind": "spectrum"
+  }
+ ]
+}

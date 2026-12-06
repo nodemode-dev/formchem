@@ -218,7 +218,7 @@ def _module_tools(modules: list[str]) -> list[dict]:
     code = ("import json, importlib, sys\n"
             "out = []\n"
             "for name in sys.argv[1:]:\n"
-            "    out += importlib.import_module('app.services.' + name).TOOLS\n"
+            "    out += importlib.import_module(name if '.' in name else 'app.services.' + name).TOOLS\n"
             "print(json.dumps(out))\n")
     done = subprocess.run([python, "-c", code, *modules], cwd=backend, capture_output=True, text=True)
     if done.returncode:
@@ -233,7 +233,8 @@ def tools_data() -> dict:
         tools.append({"name": _arg(tree, call, 0, "name", ""), "description": _arg(tree, call, 1, "description", ""), "props": _arg(tree, call, 2, "props", {}),
                       "required": _arg(tree, call, 3, "required", None) or [], "read": bool(_arg(tree, call, 4, "read", False))})
     module_writes = set()
-    for found in _module_tools([e.id for e in _assigned(tree, "AGENT_MODULES").elts]):
+    paths = {(a.asname or a.name): f"{node.module}.{a.name}" for node in tree.body if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("app.services") for a in node.names}
+    for found in _module_tools([paths.get(e.id, e.id) for e in _assigned(tree, "AGENT_MODULES").elts]):
         schema = found.get("inputSchema") or {}
         read = bool((found.get("annotations") or {}).get("readOnlyHint"))
         tools.append({"name": found.get("name", ""), "description": found.get("description", ""), "props": schema.get("properties") or {},

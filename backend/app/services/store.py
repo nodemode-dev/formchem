@@ -1,6 +1,7 @@
 import asyncio
 import copy
 import hashlib
+import json
 import logging
 import threading
 import time
@@ -16,6 +17,10 @@ from app.services.hub import HUB
 from app.services.three_d import stale
 
 HISTORY_LIMIT = 500
+HISTORY_BYTES = 200 * 1024 * 1024
+JOURNAL_BYTES = 20 * 1024 * 1024
+JOURNAL_KEY = "undo_journal"
+SAVE_HISTORY_KEY = "save_history"
 DRAWINGS = "Drawings"
 LABEL_LIMIT = 120
 OUTSIDE_ORIGINS = ("user", "agent", "system")
@@ -80,6 +85,7 @@ class Session:
     dirty: bool = False
     undo: list = field(default_factory=list)
     redo: list = field(default_factory=list)
+    sizes: dict = field(default_factory=dict)
     media: dict = field(default_factory=dict)
     chain: bool = False
     derived: dict | None = None
@@ -92,6 +98,75 @@ class Session:
     @property
     def id(self) -> str:
         return self.doc["id"]
+
+
+def _entry_bytes(s: Session, entry: dict) -> int:
+    key = entry.get("id")
+    stamp = (len(entry.get("ops") or ()), entry.get("at"))
+    found = s.sizes.get(key)
+    if found is not None and found[0] == stamp:
+        return found[1]
+    size = len(json.dumps([entry.get("ops"), entry.get("inverse")], separators=(",", ":"), default=str))
+    s.sizes[key] = (stamp, size)
+    return size
+
+
+def _trim_history(s: Session, cap: int = HISTORY_BYTES) -> int:
+    del s.undo[:-HISTORY_LIMIT]
+    total = sum(_entry_bytes(s, e) for e in s.undo) + sum(_entry_bytes(s, e) for e in s.redo)
+    dropped = 0
+    while total > cap and len(s.undo) > 1:
+        total -= _entry_bytes(s, s.undo.pop(0))
+        dropped += 1
+    live = {e.get("id") for e in s.undo} | {e.get("id") for e in s.redo}
+    for key in [k for k in s.sizes if k not in live]:
+        del s.sizes[key]
+    return dropped
+
+
+def history_bytes(s: Session) -> int:
+    with s.lock:
+        return sum(_entry_bytes(s, e) for e in s.undo) + sum(_entry_bytes(s, e) for e in s.redo)
+
+
+def _journal(s: Session) -> dict | None:
+    meta = s.doc.get("meta") if isinstance(s.doc.get("meta"), dict) else {}
+    if meta.get(SAVE_HISTORY_KEY) is not True or not s.undo:
+        return None
+    kept: list = []
+    total = 0
+    for entry in reversed(s.undo):
+        size = _entry_bytes(s, entry)
+        if total + size > JOURNAL_BYTES:
+            break
+        total += size
+        kept.append({k: entry[k] for k in ("id", "label", "origin", "ops", "inverse", "at", "agent") if k in entry})
+    kept.reverse()
+    return {"version": 1, "steps": copy.deepcopy(kept)}
+
+
+def _take_journal(doc: dict) -> list:
+    meta = doc.get("meta")
+    found = meta.pop(JOURNAL_KEY, None) if isinstance(meta, dict) else None
+    if not isinstance(found, dict) or found.get("version") != 1 or not isinstance(found.get("steps"), list):
+        return []
+    steps = []
+    for e in found["steps"]:
+        if not (isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("ops"), list) and isinstance(e.get("inverse"), list)):
+            return []
+        if e.get("origin") not in ("user", "agent", "system"):
+            e["origin"] = "user"
+        e.setdefault("label", "Edit")
+        e.setdefault("at", model.now_iso())
+        steps.append(e)
+    probe = copy.deepcopy(doc)
+    try:
+        for e in reversed(steps):
+            opsmod.apply_transaction(probe, {**opsmod.undo_of(e), "step": e["id"]})
+    except opsmod.OpError:
+        log.warning("the saved undo history does not fit the drawing; it was left out")
+        return []
+    return steps[-HISTORY_LIMIT:]
 
 
 def _remember(path: Path | None) -> None:
@@ -262,7 +337,12 @@ class Store:
             doc, media = await asyncio.to_thread(package.read, p)
         except package.PackageError as exc:
             raise StoreError(str(exc)) from exc
+        steps = _take_journal(doc)
         s = self.add(doc, media, p)
+        if steps:
+            with s.lock:
+                s.undo = steps
+                _trim_history(s)
         _remember(p)
         await self._announce("opened", s)
         return self.info(s)
@@ -352,6 +432,9 @@ class Store:
             s.doc["modified"] = model.now_iso()
             doc = copy.deepcopy(s.doc)
             media = dict(s.media)
+            journal = _journal(s)
+        if journal is not None:
+            doc.setdefault("meta", {})[JOURNAL_KEY] = journal
         try:
             written, data = await asyncio.to_thread(package.write, target, doc, media)
         except OSError as exc:
@@ -410,7 +493,7 @@ class Store:
             out["coalesce"] = key[:LABEL_LIMIT]
         return out
 
-    def apply_now(self, doc_id: str, tx: object, origin: str) -> dict:
+    def apply_now(self, doc_id: str, tx: object, origin: str, agent: str | None = None) -> dict:
         if origin not in OUTSIDE_ORIGINS:
             raise opsmod.OpError(f"origin {origin} cannot send a transaction")
         s = self.get(doc_id)
@@ -425,13 +508,13 @@ class Store:
             top = s.undo[-1] if s.chain and s.undo else None
             merged = opsmod.coalesce(top, done) if top is not None else None
             if merged is None:
-                s.undo.append(done)
-                del s.undo[:-HISTORY_LIMIT]
+                s.undo.append({**done, "agent": agent} if agent and origin == "agent" else done)
             elif merged["ops"]:
                 s.undo[-1] = merged
             else:
                 s.undo.pop()
             s.redo.clear()
+            _trim_history(s)
             s.chain = True
             return {"tx": done, "rev": s.rev, "changed": True, "merged": merged["id"] if merged else None}
 
@@ -442,7 +525,7 @@ class Store:
             if not source:
                 return None
             entry = source[-1]
-            step = opsmod.undo_of(entry) if back else opsmod.redo_of(entry)
+            step = {**(opsmod.undo_of(entry) if back else opsmod.redo_of(entry)), "step": entry["id"]}
             done = opsmod.apply_transaction(s.doc, step)
             source.pop()
             target.append(entry)
@@ -452,7 +535,7 @@ class Store:
             return {"tx": done, "rev": s.rev, "changed": True, "merged": None}
 
     async def apply(self, doc_id: str, tx: object, origin: str = "user", agent: str | None = None, client: str | None = None) -> dict:
-        result = self.apply_now(doc_id, tx, origin)
+        result = self.apply_now(doc_id, tx, origin, agent)
         if result["changed"]:
             await self._applied(doc_id, result, client, agent)
         return {"tx": result["tx"], "rev": result["rev"], "merged": result["merged"]}
@@ -462,6 +545,42 @@ class Store:
         if result is not None:
             await self._applied(doc_id, result, client, None)
         return result
+
+    def agent_steps(self, doc_id: str) -> list[dict]:
+        s = self.get(doc_id)
+        with s.lock:
+            out = []
+            depth = 0
+            users = 0
+            for entry in reversed(s.undo):
+                depth += 1
+                if entry.get("origin") != "agent":
+                    users += 1
+                    continue
+                out.append({"step": entry["id"], "label": entry.get("label") or "Edit", "at": entry.get("at"), "agent": entry.get("agent"),
+                            "steps": depth, "user_steps": users})
+            return out
+
+    async def undo_agent_since(self, doc_id: str, step: str, client: str | None = None) -> dict:
+        found = next((a for a in self.agent_steps(doc_id) if a["step"] == step), None)
+        if found is None:
+            raise StoreError("That agent step is no longer in the undo history.")
+        s = self.get(doc_id)
+        done = 0
+        users = 0
+        while done < found["steps"]:
+            with s.lock:
+                top = s.undo[-1] if s.undo else None
+            if top is None:
+                break
+            users += top.get("origin") != "agent"
+            result = await self.undo(doc_id, client)
+            if result is None:
+                break
+            done += 1
+            if top.get("id") == step:
+                break
+        return {"undone": done, "agent_steps": done - users, "user_steps": users, "rev": s.rev, "since": found["at"], "agent": found["agent"]}
 
     async def redo(self, doc_id: str, client: str | None = None) -> dict | None:
         result = self.travel_now(doc_id, False)

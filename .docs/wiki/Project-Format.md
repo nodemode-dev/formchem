@@ -8,8 +8,8 @@ A FormChem drawing is a `.fchem` file: a zip package with MIME type `application
 | --- | --- |
 | `mimetype` | `application/x-formchem`, the first entry, stored uncompressed |
 | `document.json` | The document: pages, structures, text and their styles, UTF-8 |
-| `media/[id].[ext]` | Pictures placed in the document |
-| `thumbs/page-[n].png` | Optional page previews, 512 px on the longer side |
+| `media/[id].[ext]` | Pictures placed in the document, and from 0.9.0 and 0.10.0 the JCAMP-DX, PDB, mmCIF and 3D SD files kept byte for byte with their spectrum and 3D objects |
+| `thumbs/page-[n].png` | Optional page previews, 512 px on the longer side (the 0.12.0 window does not write them yet, so Home shows a placeholder) |
 
 The engine writes the package to a temporary file in the same folder and renames it into place, so a failed save never leaves half a file. Readers ignore entries they do not know. When the code disagrees with FORMAT.md, the code is the bug, and a format change updates FORMAT.md, the window model (`frontend/src/engine/model.ts`) and the engine model (`backend/app/services/model.py`) together.
 
@@ -29,6 +29,8 @@ The engine writes the package to a temporary file in the same folder and renames
 - `expansions` hold what an abbreviation atom stands for (its atoms, bonds, attachment atoms and reversed label); `source` is `builtin` when the expansion came from the shipped library and `user` otherwise.
 - `media` maps a media id to `{name, mime, bytes, w, h, sha256}`; an `image` object names the id. The bytes go into the package as `media/[id].[ext]`, and only ids listed in `media` are written.
 - From 0.7.0 `style.grid` may hold the drawing's page grid: `{type, spacing, major, strength}`, where `type` is `lines`, `dots`, `crosses`, `isometric`, `isometric-dots`, `hex` or `hex-dots` and `spacing` is points or `"bond"` (the bond length). It is read only from the document's own style, never from presets or an object's style, and it changes only the screen and snapping, never exports or the chemistry. A drawing without it shows the window's default grid and saves unchanged. Whether the grid is shown and whether snapping is on belong to the window, not the file ([Grid and Page](Grid-and-Page)).
+- From 0.9.0 a `spectrum` object holds a measured or predicted spectrum: its JCAMP-DX file kept byte for byte as media (or the prediction it came from), the range and y mode shown, and its `peaks`, `integrals` and `multiplets`, each of which may name the atoms it belongs to. Spectrum points are computed on request and never stored.
+- From 0.10.0 a fragment may carry `conformers`, its 3D coordinates in ångström with the hydrogens, each with its energy, method and whether it converged, and a `model3d` object places a 3D view on the page: its source (a structure on the page or a PDB, mmCIF or 3D SD file kept as media), display style, surface, camera, focus, measurements and a PNG snapshot for exports. Editing a structure drops its conformers in the same transaction.
 - `meta.imported` records a file opened from another format (`name`, `format`, and from 0.7.0 `report`, the import report items).
 
 ## What is not in the file

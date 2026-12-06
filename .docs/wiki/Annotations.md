@@ -45,9 +45,7 @@ Align, distribute, flip and rotate work on objects as on structures. A click on 
 
 ## Templates
 
-Insert > Template... opens the library: 206 original templates in nine categories (rings, polycycles, heterocycles, amino acids, sugars, nucleotides, protecting groups, reagents and solvents, glassware), with search by name and tag. Home shows the same library on Start and on its Templates page. A click inserts the template in the middle of the view as one undo step, at the drawing's bond length, and selects it; with no drawing open, a new one is made.
-
-Your own templates: put JSON files in `~/formchem/templates` (or `FORMCHEM_DATA_DIR/templates`) in the format of [`docs/TEMPLATES.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/TEMPLATES.md); they show with the built-in ones.
+Insert > Template... opens the library of 260 whole molecules, and Insert > Glassware... the glassware drawings; both are described on the [Templates](Templates) page, with the Template tool that attaches a template to an atom or fuses it onto a bond.
 
 ## Find
 
@@ -59,4 +57,12 @@ View > Show Rulers shows rulers along the top and left edges of the canvas; they
 
 ## Not yet
 
-`Enter` does not finish a polyline. Templates cannot be fused onto an atom or a bond yet, and land in the middle of the view even if something is there. Bracket tilt for slanted bonds, table cell editing, dragging TLC spots and choosing an orbital's phase or fill come later.
+`Enter` does not finish a polyline, and there is no free-form pen tool. Brackets do not tilt for slanted bonds, and a bracket's connectivity and copolymer kinds have no control in the window.
+
+## From 0.14.0
+
+- **Tables**: click a cell with the Table tool, or use Edit Table Cell on its right-click menu, to type in it; `Tab` and `Shift+Tab` move between cells, and with Auto-Grow Table on the column widens and the row grows to fit, and `Tab` past the last cell (or `Enter` in the last column) adds a row, all in one undo step with the text. Add Table Row and Add Table Column are on the same menu. Stoichiometry tables are edited in the Stoichiometry panel instead.
+- **TLC plates**: drag a spot to move it (its Rf changes as you drag, across lanes too), `Alt`-drag to copy it, `Shift`-drag to resize it, and `Mod`-click or `Delete` over a spot to remove it; deleting a lane's last spot removes the lane when the plate has another. Drag a lane's origin tick to reorder lanes, and click under a lane to type its label. The plate's right-click menu adds, duplicates and deletes lanes and shows Rf values. The Rf values are kept with the plate for notebooks and agents.
+- **Object Style...** (Format menu, or the right-click menu of a shape, line or orbital) sets stroke, dash, colour, fill (solid or a linear gradient), opacity and shadow, and an orbital's fill (filled, hollow, shaded) and phase.
+- **Symbols**: Insert > Symbol adds Heat (Δ), Light (hν) and Arrow-Equals above the selected arrow.
+- **Selection**: a second click on a selected group selects inside it, `Escape` selects the group around it, a triple-click selects the outermost group or the reaction scheme, and Arrange > Integral Group makes a group that is always moved whole.

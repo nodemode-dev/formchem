@@ -99,10 +99,10 @@ def minimise(mol: Chem.Mol, conf_id: int, method: str, max_iters: int = MAX_ITER
     return run(field, max_iters, gradient), fallback_warning(field)
 
 
-def optimise_all(mol: Chem.Mol, method: str, max_iters: int = MAX_ITERS) -> tuple[str, list[tuple[bool, float]], list[dict]]:
+def optimise_all(mol: Chem.Mol, method: str, max_iters: int = MAX_ITERS, threads: int = 1) -> tuple[str, list[tuple[bool, float]], list[dict]]:
     probe = setup(mol, method, mol.GetConformers()[0].GetId())
     if probe.method == "UFF":
-        done = ffh.UFFOptimizeMoleculeConfs(mol, numThreads=1, maxIters=int(max_iters))
+        done = ffh.UFFOptimizeMoleculeConfs(mol, numThreads=int(threads), maxIters=int(max_iters))
     else:
-        done = ffh.MMFFOptimizeMoleculeConfs(mol, numThreads=1, maxIters=int(max_iters), mmffVariant=probe.method)
+        done = ffh.MMFFOptimizeMoleculeConfs(mol, numThreads=int(threads), maxIters=int(max_iters), mmffVariant=probe.method)
     return probe.method, [(flag == 0, float(e)) for flag, e in done], fallback_warning(probe)

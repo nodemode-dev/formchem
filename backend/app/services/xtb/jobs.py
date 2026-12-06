@@ -251,8 +251,10 @@ async def _run_all(job: Job) -> list[writeback.Result] | None:
             _end(job, "timeout", f"Stopped at the time limit of {job.options.limit:g} s; the drawing was not changed.")
             return None
         if outcome.state != "done":
-            code = f"exit code {outcome.code}" if outcome.code is not None else "it did not start"
-            _end(job, "failed", f"{job.found.title} stopped with {code}; its last lines are below.")
+            if outcome.code is not None:
+                _end(job, "failed", f"{job.found.title} stopped with exit code {outcome.code}; its last lines are below.")
+            else:
+                _end(job, "failed", f"{job.found.title} did not start; the messages it left are below.")
             return None
         out += await asyncio.to_thread(_collect, job, folder, points, proc.output(), job.start.ids[k] if k < len(job.start.ids) else None)
     return out
@@ -292,7 +294,7 @@ async def _finish(job: Job, results: list[writeback.Result]) -> None:
     if any(r.converged is False for r in results):
         warnings.append(warning("not_converged", "The geometry optimisation did not converge within xtb's cycle limit; try a looser level or a better start."))
     if job.kind == "crest" and job.total > len(results):
-        warnings.append(warning("ensemble_cut", f"CREST found {job.total} conformers; the lowest {len(results)} were kept (keep)."))
+        warnings.append(warning("ensemble_cut", f"CREST found {job.total} conformers; the lowest {len(results)} were kept."))
     job.report = {"program": prog, "label": writeback.label(prog), "engine": f"{prog['name']} {prog['version']}", "method": METHODS[job.options.method],
                   "solvent": prog["solvent"], "warnings": warnings, "built": job.start.built, "kept": len(records), "found": job.total or len(results),
                   "command": job.command,

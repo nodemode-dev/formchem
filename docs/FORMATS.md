@@ -11,6 +11,8 @@ How FormChem reads and writes chemistry files and pictures, what each format kee
 - 3D files (0.10.0)
 - Databases (0.11.0)
 - HELM and live structures (0.12.0)
+- Opening files from the system (0.13.0)
+- The parity pass (0.14.0)
 - Reports
 - HTTP API
 - The window
@@ -52,17 +54,17 @@ What a format cannot hold is listed by feature in `GET /api/formats` (`loses`, p
 
 | Format | Loses |
 | --- | --- |
-| molfile, molfile3000 | text, drawing objects, positions on the page, abbreviations (written expanded), data fields, reaction roles, styles; V2000 also loses enhanced stereo, queries and R-groups |
-| sdf | text, drawing objects, positions, abbreviations, reaction roles, styles; V2000 records also lose enhanced stereo, queries and R-groups |
-| rxn | text, drawing objects, positions, abbreviations, data, every step after the first, styles; V2000 as above |
-| rdf | text, drawing objects, positions, abbreviations, styles; V2000 as above |
+| molfile, molfile3000 | text, drawing objects, positions on the page, data fields, reaction roles, styles; V2000 also loses enhanced stereo, queries and R-groups (from 0.14.0 abbreviations are kept as superatom Sgroups) |
+| sdf | text, drawing objects, positions, reaction roles, styles; V2000 records also lose enhanced stereo, queries and R-groups |
+| rxn | text, drawing objects, positions, data, every step after the first, styles; V2000 as above |
+| rdf | text, drawing objects, positions, styles; V2000 as above |
 | smiles, rsmiles | text, drawing objects, positions, coordinates, enhanced stereo, queries, R-groups, abbreviations, data, conditions, styles |
 | cxsmiles | text, drawing objects, positions, queries, R-groups, abbreviations, data, conditions, styles (it keeps enhanced stereo, labels and, with `coords`, coordinates) |
 | smarts | text, drawing objects, positions, coordinates, enhanced stereo, R-groups (written as any atom), abbreviations, data, reaction roles, styles |
 | inchi | everything but the structure: text, drawing objects, positions, coordinates, enhanced stereo, queries, R-groups, abbreviations, data, names, map numbers, reaction roles, styles, and the drawn tautomer and charge placement (InChI normalises them) |
 | inchikey | everything except a hashed identity |
 | cml | text, drawing objects, positions, enhanced stereo, queries, R-groups, abbreviations, map numbers, styles |
-| cdxml, cdx | R-groups, abbreviations, data, names, styles (colours, fonts and the bond length; Indigo writes Arial and Times and a bond length of 30) |
+| cdxml, cdx | R-groups, data, names, the bond length (Indigo writes 30); CDX also loses colours and fonts. From 0.14.0 CDXML keeps text fonts, sizes, faces and colours, atom and bond colours, and abbreviations |
 
 More about the formats that need it:
 
@@ -159,6 +161,36 @@ A live structure is a structure that other Form apps keep as a picture with the 
 | the clipboard | Copy as Live Structure: the object as `web application/x-formai-structure+json` (browsers allow custom types only with the `web ` prefix), `image/svg+xml`, `image/png`, `text/html` (an `img` with the SVG as a data URL and the object's base64 in `data-formai-structure`), `text/plain` (SMILES) and FormChem's own drawing |
 
 Because the item SVG and PNG are pictures with the drawing inside, File > Open reads them and dropping them on the canvas inserts their drawing, like any FormChem picture. A drawing opened as a live structure saves to its library item; Save As writes an ordinary `.fchem`.
+
+## Opening files from the system (0.13.0)
+
+In the desktop app a file you double-click, open with FormChem or send to it while it runs opens as File > Open opens it: the same 30 extensions (`OPENABLE` in `src-tauri/src/main.rs`, `OPEN_EXTENSIONS` in `frontend/src/app/documents.ts`), the same import report, a drawing for structure and picture files, a drawing with the spectrum for JCAMP-DX, a drawing with the 3D object for PDB and mmCIF, and the database workspace for `.fcdb`. These types are registered with the system:
+
+| Extension | Role | MIME type |
+| --- | --- | --- |
+| `.fchem` | Editor (FormChem's own) | `application/x-formchem` |
+| `.fcdb` | Editor (FormChem's own) | `application/x-formchem-database` |
+| `.mol`, `.sdf`, `.rxn` | Viewer, Alternate | `chemical/x-mdl-molfile`, `chemical/x-mdl-sdfile`, `chemical/x-mdl-rxnfile` |
+| `.cdxml`, `.cdx` | Viewer, Alternate | `chemical/x-cdxml`, `chemical/x-cdx` |
+| `.smi` | Viewer, Alternate | `chemical/x-daylight-smiles` |
+| `.pdb`, `.cif`, `.mmcif` | Viewer, Alternate | `chemical/x-pdb`, `chemical/x-cif`, `chemical/x-mmcif` |
+| `.jdx`, `.jcamp` | Viewer, Alternate | `chemical/x-jcamp-dx` |
+
+Viewer with rank Alternate puts FormChem in Open With without taking the type from the program that owns it. On Linux the `.deb` and `.rpm` install a MIME package that recognises `.fchem` by its zip entry and `.fcdb` by its SQLite application id, so both are typed even without their extension. `.helm` is not registered: FormChem reads HELM notation, not HELM files. Document icons per platform are on the wiki's Desktop page.
+
+## The parity pass (0.14.0)
+
+- **Text encodings**: every text file is read with one decoder: a byte order mark (UTF-32, UTF-16), then UTF-16 without a mark (told by the zero bytes), then UTF-8, Windows-1252 and Latin-1, never with replacement marks. A molfile with an accented name read the same from nine encodings and line-ending variants. SD streaming, batch and database import still read UTF-8 with replacement marks.
+- **FASTA** (`.fasta`, `.fa`, and pasted `>` records): protein, DNA and RNA records become HELM and are drawn as atoms, one structure per record, up to 300 residues and 20 records; B, J, O, U, X and Z are refused by name. The report says the records were drawn as atoms (`fasta_as_atoms`, information).
+- **Abbreviations in molfiles**: labels are written as superatom (SUP) Sgroups in V2000, V3000, SD and RXN files and read back as labels when the Sgroup's atoms match the library entry of its label, so the chemistry cannot change; otherwise the atoms stay expanded (`abbreviations_kept`, `abbreviations_contracted`, information). OMe and Ph round-trip as labels through V2000, V3000 and CDXML. Polymer SRU Sgroups are still not read into brackets.
+- **CDXML styling**: fonts and colours used by text runs go into the colour and font tables, label and caption fonts point at fonts that exist, free text runs keep font, size, face and colour, and atom and bond colours are written and read. A hand-written CDXML with bold Times, italic Arial, coloured text, a 7 pt subscript and coloured atoms and bonds kept every run and the SMILES through open, save, open. Binary CDX still goes through Indigo alone.
+- **Query structures**: plain SMILES and CXSMILES of a structure with query features are refused everywhere (derived data, the convert route with 422, Copy), with `query_smiles_refused` naming the atoms and bonds.
+- **Pictures**: Export Picture writes PNG from 72 to 1200 dpi, TIFF (LZW), JPEG (quality 90, white background), WebP and one-bit line art (PNG or TIFF), SVG with text as text or as outlines (no text elements, the drawing still inside), PDF/A-2b and EPS, with a transparent background by default. TIFF, JPEG and WebP cannot carry the drawing. PDF/A-2b leaves the editable drawing out, because PDF/A-2 allows only PDF/A attachments, and says so; it was checked with qpdf and pdfinfo, not veraPDF. WebKit cannot write WebP from a canvas, so WebP is refused in the macOS and Linux desktop apps with a message. Two SVG exports of the same drawing are byte for byte the same.
+- **Print**: File > Print... opens a dialog with paper (the drawing's page, Letter or A4), scale (fit, 100 percent or custom), tiling with 10 pt overlap up to 64 sheets, crop marks, a preview and the page header and footer. It prints the current page.
+- **Clipboard**: Copy adds a molfile (or RXN) flavour and the molfile inside the HTML picture as `data-molfile`; on paste a molfile flavour wins over plain SMILES text. Chromium drops the custom flavour, so there the molfile reaches other programs inside the HTML picture only.
+- **Agents**: `export_helm` writes HELM, `isotope_pattern`, `standardise` and `balance_reaction` are typed tools (see [AGENTS.md](AGENTS.md)).
+
+`POST /api/pictures/convert` also takes `"format": "pdfa"` (PDF/A-2b) and `"svg"` (the SVG with its text turned into outlines).
 
 ## Reports
 
@@ -320,7 +352,8 @@ Timings on a two-core Linux machine: the whole corpus to every format and back i
 ## Known limits
 
 - CDXML and CDX go through Indigo, which does not carry colours, fonts (it writes Arial and Times), the bond length (it writes 30), line breaks in text (read back as spaces), curved arrows (written straight), shapes, brackets, tables, TLC plates and images, structure names and data, or R-group members on reading. Query structures cannot be written as CDX. Only files written by Indigo were tested, not files from the program that made the format.
-- Enhanced stereo is lost in CML, SMILES, InChI and SMARTS, conditions in SMILES, and every step after the first in RXN: these are limits of the formats. Abbreviations are written as their full structures in every format but `.fchem`.
+- Enhanced stereo is lost in CML, SMILES, InChI and SMARTS, conditions in SMILES, and every step after the first in RXN: these are limits of the formats. Abbreviations are written as their full structures in every format but `.fchem`, the molfile family and CDXML (0.14.0). Axial chirality (M and P, 0.14.0) has no notation in SMILES, InChI or V2000 and FormChem writes none to V3000 or CXSMILES; an information note says so.
+- Export works on one page at a time; there is no single export of every page. EMF is not written.
 - From 0.9.0 a chemical name pasted as text opens Structure from Name with its structure (see [NAMES.md](NAMES.md)); a name the engine cannot read still becomes a text object. JCAMP-DX spectra (`.jdx`, `.dx`, `.jcamp`) open and import as spectrum objects, not structures; they are described in [SPECTRA.md](SPECTRA.md). From 0.10.0 PDB and mmCIF files open as 3D objects and 3D SD and MOL files keep their coordinates as conformers (above, and [3D.md](3D.md)); XYZ and glTF are written, not read, and mmCIF is written back only as the original file. From 0.11.0 `.fcdb` files open as databases, and database import and export (above) read and write records with fields, not drawings. From 0.12.0 HELM is read and written only through its dialog, Copy as HELM and its routes (there is no `.helm` file type and no HELM in `./formchem convert`), and the molfile flavour of Copy as Live Structure is dropped by browsers.
 - EPS was checked by reopening its drawing, not by drawing it in a PostScript viewer.
 - In the desktop app the engine writes where the window says the person chose; it cannot prove a save dialog produced the path, and relies on the window key and its list of extensions.

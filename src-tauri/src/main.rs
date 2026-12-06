@@ -26,7 +26,10 @@ const FALLBACK_LOGICAL: (f64, f64) = (1323.0, 860.0);
 const MIN_LOGICAL: (f64, f64) = (980.0, 640.0);
 const SCREEN_FRACTION: f64 = 0.9;
 const CASCADE_LOGICAL: f64 = 28.0;
-const OPENABLE: [&str; 7] = ["fchem", "mol", "sdf", "rxn", "cdxml", "cdx", "smi"];
+const OPENABLE: [&str; 30] = [
+    "fchem", "fcdb", "mol", "mdl", "sdf", "sd", "rxn", "rdf", "rd", "smi", "smiles", "cxsmi", "cxsmiles", "sma", "smarts", "inchi", "cml",
+    "cdxml", "cdx", "pdb", "ent", "cif", "mmcif", "jdx", "dx", "jcamp", "svg", "png", "pdf", "eps",
+];
 static NEXT_WINDOW: AtomicUsize = AtomicUsize::new(1);
 
 type EngineStep = Result<CommandEvent, Option<engine_start::Wait>>;
@@ -78,6 +81,21 @@ fn openable(path: &std::path::Path) -> bool {
             .and_then(|ext| ext.to_str())
             .map(|ext| OPENABLE.contains(&ext.to_ascii_lowercase().as_str()))
             .unwrap_or(false)
+}
+
+fn system_paths<I: IntoIterator<Item = String>>(args: I, cwd: &std::path::Path) -> Vec<String> {
+    args.into_iter()
+        .filter_map(|arg| {
+            if arg.starts_with("file://") {
+                arg.parse::<tauri::Url>().ok().and_then(|url| url.to_file_path().ok())
+            } else {
+                Some(std::path::PathBuf::from(arg))
+            }
+        })
+        .map(|path| if path.is_absolute() { path } else { cwd.join(path) })
+        .filter(|path| openable(path))
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect()
 }
 
 fn doc_window(handle: &AppHandle) -> Option<tauri::WebviewWindow> {
@@ -292,17 +310,7 @@ fn main() {
     reveal::mark_launch();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            let paths = argv
-                .into_iter()
-                .skip(1)
-                .map(|arg| {
-                    let path = std::path::PathBuf::from(&arg);
-                    if path.is_absolute() { path } else { std::path::Path::new(&cwd).join(path) }
-                })
-                .filter(|path| openable(path))
-                .map(|path| path.to_string_lossy().into_owned())
-                .collect();
-            hand_over(app, paths);
+            hand_over(app, system_paths(argv.into_iter().skip(1), std::path::Path::new(&cwd)));
             if let Some(window) = doc_window(app).or_else(|| app.get_webview_window("splash")) {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -366,12 +374,8 @@ fn main() {
             #[cfg(windows)]
             win_job::hold_pid(child.pid());
             app.state::<Backend>().0.lock().unwrap().replace(child);
-            let from_args: Vec<String> = std::env::args()
-                .skip(1)
-                .map(std::path::PathBuf::from)
-                .filter(|path| openable(path))
-                .map(|path| path.to_string_lossy().into_owned())
-                .collect();
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let from_args = system_paths(std::env::args().skip(1), &cwd);
             app.state::<Pending>().0.lock().unwrap().extend(from_args);
 
             tauri::async_runtime::spawn(async move {

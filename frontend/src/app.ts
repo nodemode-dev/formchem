@@ -15,6 +15,10 @@ import { session } from './engine/session';
 import { showHandoffs } from './app/handoffs';
 import { buildMenus } from './app/menus';
 import { registerNameCommands } from './app/name-commands';
+import { registerAnnotationCommands } from './app/annotation-commands';
+import { registerPageCommands } from './app/page-commands';
+import { registerStyleCommands } from './app/style-commands';
+import { registerGlasswareCommands } from './ui/glassware-dialog';
 import { registerHelmCommands } from './app/helm-commands';
 import { handleDeepLink, liveActive, mountLiveStructures, saveLive, type LiveDeps } from './app/live-structures';
 import { mountA11y, prepareA11y } from './canvas/a11y';
@@ -50,6 +54,7 @@ import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from 
 import { insertTemplate, templateDialog, type TemplateHooks } from './ui/template-dialog';
 import { applyTheme, readDensity, watchSharedTheme } from './ui/themes';
 import { fitMenuRow, mountTitleTools } from './ui/titlebar';
+import { registerSystemOpen } from './app/system-open';
 import { toast } from './ui/toast';
 import { checkForUpdates, checkUpdatesAtStart } from './ui/updates';
 import { VERSION } from './version';
@@ -250,6 +255,7 @@ export function startApp(): ShellHosts {
   const leaveHome = (): void => { if (home?.isOpen()) home.close(); };
   registerNameCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
   registerHelmCommands({ host: canvas.view, hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
+  registerGlasswareCommands({ hooks: tplHooks, homeOpen: () => !!home?.isOpen(), leaveHome: () => leaveHome() });
   const liveDeps: LiveDeps = { view: canvas.view, clip, homeOpen: () => !!home?.isOpen(), display: canvasDisplay, docSlot: h.docSlot, leaveHome: () => leaveHome() };
   mountLiveStructures(liveDeps);
   registerStructureLibrary({ clip, leaveHome: () => leaveHome() });
@@ -322,6 +328,7 @@ export function startApp(): ShellHosts {
     agents: agentsDialog,
     about: aboutDialog,
     help: helpDialog,
+    demos: () => home?.showDemos(),
     shortcuts: shortcutsDialog,
     whatsNew: whatsNewDialog,
     systemInfo: systemInfoDialog,
@@ -369,6 +376,9 @@ export function startApp(): ShellHosts {
   }
 
   registerDatabaseCommands({ workspace: dbws, view: canvas.view, homeOpen: () => !!home?.isOpen(), leaveHome });
+  registerPageCommands({ view: canvas.view, stage: h.stage, homeOpen: () => !!home?.isOpen() });
+  registerAnnotationCommands({ view: canvas.view, homeOpen: () => !!home?.isOpen() });
+  registerStyleCommands({ view: canvas.view });
   setFindDrawing(canvas.view);
   registerDatabaseFind(dbws);
   registerNotebook(dbws);
@@ -412,6 +422,7 @@ export function startApp(): ShellHosts {
   session.onRecent(() => { void home?.refresh(); });
   live.connect();
   if (inTauri()) void followDeepLinks().catch(() => undefined);
+  registerSystemOpen((path) => docs.openPath(path), () => dbws.hide());
   revealApp();
   window.setTimeout(() => { void checkUpdatesAtStart(); }, 0);
   return h;

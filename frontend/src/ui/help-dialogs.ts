@@ -1,3 +1,4 @@
+import { HOVER_KEY_MAP } from '../canvas/tools/hotkeys';
 import { commands, formatKeys, type CatalogueEntry } from '../commands/registry';
 import { language, t } from '../i18n';
 import { api } from '../io/api';
@@ -87,7 +88,40 @@ class HelpDialog extends Dialog {
 }
 
 const GROUP_ORDER = ['File', 'Edit', 'View', 'Insert', 'Structure', 'Reaction', 'Arrange', 'Analysis', '3D', 'Window', 'Extensions', 'Help'];
-type KeyItem = { key: string; group: string; cmd: CatalogueEntry | null };
+type KeyRowItem = { label: string; keys: string[]; note?: string };
+type KeyItem = { key: string; group: string; cmd: CatalogueEntry | null; row?: KeyRowItem };
+
+const HOVER_GROUPS = { atom: 'Keys on a hovered atom', bond: 'Keys on a hovered bond' } as const;
+const CONFLICT_GROUP = 'Key conflicts';
+
+function hoverTokens(keys: string): string[] {
+  if (/\bto\b|letter/.test(keys)) return [keys];
+  return keys.split(' ').filter(Boolean);
+}
+
+export function hoverRows(): KeyItem[] {
+  const out: KeyItem[] = [];
+  for (const target of ['atom', 'bond'] as const) {
+    const g = HOVER_GROUPS[target];
+    out.push({ key: `g:${g}`, group: g, cmd: null });
+    HOVER_KEY_MAP.filter((r) => r.target === target).forEach((r, i) => out.push({ key: `h:${target}:${i}`, group: g, cmd: null, row: { label: r.action, keys: hoverTokens(r.keys) } }));
+  }
+  return out;
+}
+
+export function keyConflicts(all: CatalogueEntry[]): KeyRowItem[] {
+  const hover = new Map<string, string[]>();
+  for (const r of HOVER_KEY_MAP) for (const k of hoverTokens(r.keys)) if (/^[A-Z]$|^Shift\+[A-Z0-9]$/.test(k)) hover.set(k, [...(hover.get(k) ?? []), r.target === 'atom' ? t(`atom: ${t(r.action)}`) : t(`bond: ${t(r.action)}`)]);
+  const byKey = new Map<string, string[]>();
+  for (const c of all) for (const k of c.keys) byKey.set(k, [...(byKey.get(k) ?? []), c.label.replace(/\.\.\.$/, '')]);
+  const out: KeyRowItem[] = [];
+  for (const [k, labels] of byKey) {
+    if (labels.length > 1) out.push({ label: labels.join(', '), keys: [k], note: t('Two commands share this key; only the first one runs.') });
+    const h = hover.get(k);
+    if (h) out.push({ label: `${labels.join(', ')} / ${h.join('; ')}`, keys: [k], note: t('Over an atom or bond the hover key wins; elsewhere the command runs.') });
+  }
+  return out;
+}
 
 class ShortcutsDialog extends Dialog {
   private readonly search: HTMLInputElement;
@@ -103,7 +137,8 @@ class ShortcutsDialog extends Dialog {
     this.table = el('<div class="fc-dlg-keys" role="table"></div>');
     this.table.setAttribute('aria-label', t('Keyboard Shortcuts'));
     this.empty = el(`<p class="fc-note" hidden>${h('No command matches that search.')}</p>`);
-    this.body.append(bar, this.table, this.empty);
+    const hoverNote = el(`<p class="fc-note">${h('Single-letter tool keys act only when no atom or bond is under the pointer; over one, its hover key wins. The status bar says which will apply.')}</p>`);
+    this.body.append(bar, hoverNote, this.table, this.empty);
     this.search.addEventListener('input', () => this.filter());
     this.button(t('Close'), 'primary', () => this.close());
     commands.onChange(() => { if (this.isOpen) this.fill(); });
@@ -126,10 +161,16 @@ class ShortcutsDialog extends Dialog {
       items.push({ key: `g:${g}`, group: g, cmd: null });
       for (const c of inGroup) items.push({ key: `c:${c.id}`, group: g, cmd: c });
     }
+    items.push(...hoverRows());
+    const clashes = keyConflicts(all);
+    if (clashes.length) {
+      items.push({ key: `g:${CONFLICT_GROUP}`, group: CONFLICT_GROUP, cmd: null });
+      clashes.forEach((r, i) => items.push({ key: `x:${i}:${r.keys[0]}`, group: CONFLICT_GROUP, cmd: null, row: r }));
+    }
     patchList(this.table, items, {
       key: (i) => i.key,
       create: (i) => {
-        const n = i.cmd ? el('<div class="fc-dlg-key-row" role="row"><span class="fc-dlg-key-icon" role="cell"></span><span class="fc-dlg-key-label" role="cell"></span><span class="fc-dlg-key-combos" role="cell"></span></div>') : el('<div class="fc-dlg-key-head" role="row"></div>');
+        const n = i.cmd || i.row ? el('<div class="fc-dlg-key-row" role="row"><span class="fc-dlg-key-icon" role="cell"></span><span class="fc-dlg-key-label" role="cell"></span><span class="fc-dlg-key-combos" role="cell"></span></div>') : el('<div class="fc-dlg-key-head" role="row"></div>');
         this.fillRow(n, i);
         return n;
       },
@@ -139,6 +180,16 @@ class ShortcutsDialog extends Dialog {
 
   private fillRow(n: HTMLElement, i: KeyItem): void {
     n.dataset.group = i.group;
+    if (i.row) {
+      const shown = i.row.keys.map((k) => (/^[A-Za-z]+\+/.test(k) ? formatKeys(k) : k));
+      setHtml(q(n, '.fc-dlg-key-icon'), '', '');
+      setText(q(n, '.fc-dlg-key-label'), i.row.note ? `${t(i.row.label)} (${i.row.note})` : t(i.row.label));
+      setHtml(q(n, '.fc-dlg-key-combos'), shown.map((k) => `<kbd class="fc-key">${escapeHtml(k)}</kbd>`).join(''), shown.join('|'));
+      n.classList.toggle('is-unbound', false);
+      n.classList.toggle('is-later', false);
+      n.dataset.search = `${i.row.label} ${i.group} ${shown.join(' ')}`.toLowerCase();
+      return;
+    }
     if (!i.cmd) { setText(n, t(i.group)); return; }
     const label = i.cmd.label.replace(/\.\.\.$/, '');
     const shown = i.cmd.keys.map((k) => formatKeys(k));
@@ -254,6 +305,15 @@ class AboutDialog extends Dialog {
     this.body.appendChild(el(`<p class="fc-note">${h('Source:')} ${link(REPO, 'github.com/nodemode-dev/formchem')} · ${h('Downloads:')} ${link(DOWNLOADS, 'formai.tools/download')}</p>`));
     this.body.appendChild(el(`<p class="fc-note">${h('Apache License 2.0.')} Copyright 2026 NodeAgentc, Inc. · ${link(LICENCE, t('Licence'))}</p>`));
     this.body.appendChild(el(`<p class="fc-note">${h('Credits: FormChem is built on open-source components. Each one with its licence is listed in NOTICE.md beside the app.')}</p>`));
+    this.body.appendChild(el(`<details class="fc-dlg-notices"><summary>${h('Data sources')}</summary><ul class="fc-note">${[
+      'Standard atomic weights: CIAAW 2024 (Atomic Weights 2021, Gd, Lu and Zr revised 2024)',
+      'NMR shift increments: FormChem 0.9.0, own data',
+      'IR band table: FormChem 0.14.0, textbook ranges',
+      'EI fragment rules: FormChem 0.14.0',
+      'Solvent residual peaks: Fulmer et al., Organometallics 2010, 29, 2176',
+      'Liquid densities: FormChem 0.14.0, handbook values',
+      'Periodic table data: PubChem (NCBI), public domain; physical constants: CODATA 2022',
+    ].map((s) => `<li>${h(s)}</li>`).join('')}</ul></details>`));
     this.notices = el<HTMLDetailsElement>(`<details class="fc-dlg-notices"><summary>${h('Third-party notices')}</summary><pre class="fc-dlg-notices-text" tabindex="0"></pre></details>`);
     this.noticesText = q(this.notices, '.fc-dlg-notices-text');
     this.notices.addEventListener('toggle', () => { if (this.notices.open) this.loadNotices(); });

@@ -36,10 +36,14 @@ export type PropertyKey =
 
 export interface LipinskiRule { rule: string; value: number | null; limit: number; pass: boolean }
 
+export interface RuleSet { name: string; method?: string; violations: number; pass: boolean; failed: string[] }
+
 export interface Properties {
   values: Partial<Record<PropertyKey, PropertyValue>>;
   elemental: Record<string, number>;
   lipinski: { violations: number; rules: LipinskiRule[]; method?: string } | null;
+  veber?: RuleSet | null;
+  ghose?: RuleSet | null;
   warnings: EngineWarning[];
 }
 
@@ -184,7 +188,17 @@ export function propertiesOf(v: unknown): Properties {
     const violations = num(L.violations) ?? rules.filter((x) => !x.pass).length;
     lipinski = { violations, rules, method: typeof L.method === 'string' ? L.method : undefined };
   }
-  return { values, elemental, lipinski, warnings: warningsOf(r.warnings) };
+  return { values, elemental, lipinski, veber: ruleSetOf(r.veber), ghose: ruleSetOf(r.ghose), warnings: warningsOf(r.warnings) };
+}
+
+const RULE_KEYS: Readonly<Record<string, string>> = { mw: 'MW', clogp: 'cLogP', mr: 'MR', tpsa: 'tPSA', rotatable_bonds: 'rotatable bonds', total_atoms: 'atoms', hbd: 'HBD', hba: 'HBA' };
+
+function ruleSetOf(v: unknown): RuleSet | null {
+  if (!isRec(v)) return null;
+  const rules = Array.isArray(v.rules) ? v.rules.filter(isRec) : [];
+  const failed = rules.filter((x) => x.ok === false).map((x) => (typeof x.key === 'string' ? RULE_KEYS[x.key] ?? x.key : '')).filter(Boolean);
+  const violations = num(v.violations) ?? failed.length;
+  return { name: typeof v.name === 'string' ? v.name : '', method: typeof v.method === 'string' ? v.method : undefined, violations, pass: v.pass !== false && violations === 0, failed };
 }
 
 export function stereoOf(v: unknown): StereoInfo {

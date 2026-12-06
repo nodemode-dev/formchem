@@ -7,6 +7,20 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled):not([typ
 let openCount = 0;
 export const anyDialogOpen = (): boolean => openCount > 0;
 
+const stack: Dialog[] = [];
+let strayKeys = false;
+
+function watchStrayKeys(): void {
+  if (strayKeys) return;
+  strayKeys = true;
+  window.addEventListener('keydown', (e) => {
+    const top = stack[stack.length - 1];
+    if (!top || e.defaultPrevented || top.scrim.contains(document.activeElement)) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); top.close(); }
+    else if (e.key === 'Tab') { e.preventDefault(); top.frame.focus({ preventScroll: true }); }
+  }, { capture: true });
+}
+
 export class Dialog {
   readonly scrim: HTMLElement;
   readonly frame: HTMLElement;
@@ -51,6 +65,8 @@ export class Dialog {
     if (this.scrim.parentElement !== root || root.lastElementChild !== this.scrim) root.appendChild(this.scrim);
     this.scrim.hidden = false;
     openCount += 1;
+    stack.push(this);
+    watchStrayKeys();
     setClass(document.documentElement, 'fc-modal-open', true);
     const preferred = focus ?? this.scrim.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, .fc-btn-primary:not(:disabled)');
     preferred?.focus({ preventScroll: true });
@@ -61,6 +77,8 @@ export class Dialog {
     if (!this.isOpen) return;
     this.scrim.hidden = true;
     openCount = Math.max(0, openCount - 1);
+    const at = stack.lastIndexOf(this);
+    if (at >= 0) stack.splice(at, 1);
     setClass(document.documentElement, 'fc-modal-open', openCount > 0);
     this.onClose?.();
     if (this.scrim.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();

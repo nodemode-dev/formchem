@@ -9,13 +9,18 @@ from rdkit.Geometry import Point3D
 
 from app.services.chem import DEFAULT_BOND_LENGTH, convert, ids, perceive, report, warning
 
-FORMATS = ("smiles", "cxsmiles", "rsmiles", "smarts", "molfile", "sdf", "rxn", "rdf", "cml", "cdxml", "cdx", "inchi")
+FORMATS = ("smiles", "cxsmiles", "rsmiles", "smarts", "molfile", "sdf", "rxn", "rdf", "cml", "cdxml", "cdx", "inchi", "fasta")
 EXTENSIONS = {
     ".smi": "smiles", ".smiles": "smiles", ".cxsmi": "cxsmiles", ".cxsmiles": "cxsmiles", ".txt": None,
     ".mol": "molfile", ".mdl": "molfile", ".sdf": "sdf", ".sd": "sdf", ".rxn": "rxn", ".rdf": "rdf", ".rd": "rdf",
     ".cml": "cml", ".cdxml": "cdxml", ".cdx": "cdx", ".inchi": "inchi", ".sma": "smarts", ".smarts": "smarts",
+    ".fasta": "fasta", ".fa": "fasta", ".faa": "fasta", ".fna": "fasta", ".fas": "fasta",
 }
 MAX_RECORDS = 1000
+FASTA_SEQUENCE = re.compile(r"^[A-Za-z*\-\s]+$")
+FASTA_MAX_RESIDUES = 300
+FASTA_MAX_RECORDS = 20
+AMINO_ACIDS = frozenset("ACDEFGHIKLMNPQRSTVWY")
 ROLE_TAGS = {"reactant": "reactants", "product": "products", "spectator": "agents", "substance": "agents", "agent": "agents"}
 
 
@@ -101,6 +106,8 @@ def detect(text: str) -> str:
         return "cdxml" if "<cdxml" in low else "cml"
     if head.startswith("InChI="):
         return "inchi"
+    if head.startswith(">") and _looks_fasta(head):
+        return "fasta"
     first = head.split()[0] if head.split() else ""
     if ">" in first.replace("->", "").replace("<-", ""):
         return "rsmiles"
@@ -198,7 +205,8 @@ def _molblock_mol(block: str, where: str, warnings: list[dict]) -> Chem.Mol | No
     mol = Chem.MolFromMolBlock(block, sanitize=True, removeHs=False, strictParsing=False)
     raw = Chem.MolFromMolBlock(block, sanitize=False, removeHs=False, strictParsing=False)
     if mol is not None:
-        return _fixed(mol, raw, where, warnings)
+        fixed = _fixed(mol, raw, where, warnings)
+        return _contract_superatoms(fixed, where, warnings)
     if raw is None:
         warnings.append(warning("parse_failed", f"{where}: not a readable molfile."))
         return None
@@ -482,6 +490,72 @@ def _read_smarts(text: str, res: ParseResult, row: _Row) -> None:
         if name.strip():
             frag["name"] = name.strip()
         res.warnings.extend(notes)
+        res.fragments.extend(row.take([frag]))
+
+
+def _looks_fasta(head: str) -> bool:
+    lines = [l for l in head.splitlines() if l.strip()]
+    body = [l for l in lines[1:6] if not l.startswith(">") and not l.startswith(";")]
+    return bool(body) and all(FASTA_SEQUENCE.match(l) for l in body)
+
+
+def fasta_records(text: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    name, parts = None, []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith(";"):
+            continue
+        if s.startswith(">"):
+            if name is not None or parts:
+                out.append((name or "", "".join(parts)))
+            name, parts = s[1:].strip(), []
+        else:
+            parts.append("".join(ch for ch in s if ch.isalpha()).upper())
+    if name is not None or parts:
+        out.append((name or "", "".join(parts)))
+    return out
+
+
+def fasta_helm(seq: str) -> tuple[str, str]:
+    letters = set(seq)
+    if letters <= set("ACGTUN") and "N" not in letters and not ("T" in letters and "U" in letters):
+        if "U" in letters:
+            return "RNA", "RNA1{" + ".".join(f"R({b})P" for b in seq[:-1]) + (f"{'.' if len(seq) > 1 else ''}R({seq[-1]})") + "}$$$$V2.0"
+        return "DNA", "RNA1{" + ".".join(f"[dR]({b})P" for b in seq[:-1]) + (f"{'.' if len(seq) > 1 else ''}[dR]({seq[-1]})") + "}$$$$V2.0"
+    unknown = sorted(letters - AMINO_ACIDS)
+    if unknown:
+        raise ValueError(f"{', '.join(unknown)} {'is not a' if len(unknown) == 1 else 'are not'} standard one-letter amino acid code{'' if len(unknown) == 1 else 's'}")
+    return "protein", "PEPTIDE1{" + ".".join(seq) + "}$$$$V2.0"
+
+
+def _read_fasta(text: str, res: ParseResult, row: _Row, max_records: int) -> None:
+    from app.services import helm
+    records = fasta_records(text)
+    limit = min(max_records, FASTA_MAX_RECORDS)
+    if len(records) > limit:
+        res.warnings.append(counted("records_skipped", f"Only the first {limit} FASTA records were read.", len(records) - limit))
+    for n, (name, seq) in enumerate(records[:limit]):
+        where = f"record {n + 1}" + (f" ({name[:40]})" if name else "")
+        if not seq:
+            res.warnings.append(counted("record_failed", f"{where}: no sequence.", 1))
+            continue
+        if len(seq) > FASTA_MAX_RESIDUES:
+            res.warnings.append(counted("record_failed", f"{where}: {len(seq)} residues; FASTA is drawn as atoms only up to {FASTA_MAX_RESIDUES} residues.", 1))
+            continue
+        try:
+            kind, text_helm = fasta_helm(seq)
+        except ValueError as exc:
+            res.warnings.append(counted("record_failed", f"{where}: {exc}.", 1))
+            continue
+        found = helm.read(text_helm, row.bond_length, (row.x, row.y), True)
+        if not found["ok"]:
+            res.warnings.append(counted("record_failed", f"{where}: {(found['error'] or {}).get('text', 'could not be built')}", 1))
+            continue
+        frag = found["fragment"]
+        frag["name"] = (name or f"{kind} {n + 1}")[:200]
+        res.warnings.append(warning("fasta_as_atoms", f"{where}: the {kind} sequence of {len(seq)} residues was drawn as atoms through HELM ({text_helm[:60]}{'...' if len(text_helm) > 60 else ''}); "
+                                    f"{found['method']['monomers']}."))
         res.fragments.extend(row.take([frag]))
 
 
@@ -838,6 +912,8 @@ def read_text(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BO
         _read_inchi(text, res, row)
     elif kind == "smarts":
         _read_smarts(text, res, row)
+    elif kind == "fasta":
+        _read_fasta(text, res, row, max_records)
     else:
         raise ValueError(f"unknown format {fmt}")
     return res
@@ -849,8 +925,7 @@ def read_bytes(data: bytes, fmt: str | None = None, bond_length: float = DEFAULT
         res = ParseResult("cdx")
         _read_indigo(data, False, "cdx", res, _Row(bond_length, origin))
         return res
-    text = data.decode("utf-16") if data[:2] in (b"\xff\xfe", b"\xfe\xff") else _decode(data)
-    return read_text(text, fmt, bond_length, origin, max_records)
+    return read_text(_decode(data), fmt, bond_length, origin, max_records)
 
 
 def parse_text(text: str, fmt: str | None = None, bond_length: float = DEFAULT_BOND_LENGTH) -> list[dict]:
@@ -870,15 +945,40 @@ def read_file(path: str | Path, bond_length: float = DEFAULT_BOND_LENGTH, origin
         _read_indigo(str(p), True, "cdxml", res, _Row(bond_length, origin))
         return res
     raw = p.read_bytes()
-    text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else _decode(raw)
-    return read_text(text, kind, bond_length, origin, max_records)
+    return read_text(_decode(raw), kind, bond_length, origin, max_records)
+
+
+def _utf16_guess(raw: bytes) -> str | None:
+    sample = raw[:4096]
+    if len(sample) < 4:
+        return None
+    even, odd = sample[0::2], sample[1::2]
+    if odd.count(0) > 0.6 * len(odd) and even.count(0) < 0.1 * len(even):
+        return "utf-16-le"
+    if even.count(0) > 0.6 * len(even) and odd.count(0) < 0.1 * len(odd):
+        return "utf-16-be"
+    return None
 
 
 def _decode(raw: bytes) -> str:
+    if raw[:4] in (b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff"):
+        return raw.decode("utf-32")
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16")
+    guess = _utf16_guess(raw)
+    if guess:
+        try:
+            return raw.decode(guess)
+        except UnicodeDecodeError:
+            pass
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
+        pass
+    try:
+        return raw.decode("cp1252")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
 
 
 def parse_file(path: str | Path) -> list[dict]:
@@ -904,9 +1004,103 @@ def _writable(fragment: dict, expansions: dict | None) -> tuple[Chem.Mol, list[d
     if fragment.get("name"):
         mol.SetProp("_Name", str(fragment["name"]))
     notes = list(conv.warnings)
-    if conv.expanded:
+    kept = _superatom_groups(mol, conv)
+    if len(kept) < len(conv.expanded):
         notes.append(warning("abbreviations_expanded", "Abbreviations are written as their full structures."))
+    elif kept:
+        notes.append(warning("abbreviations_kept", f"{len(kept)} abbreviation{'s are' if len(kept) > 1 else ' is'} written as superatom Sgroups ({', '.join(sorted(set(kept)))}) that other programs show contracted."))
     return mol, notes
+
+
+def _superatom_groups(mol: Chem.RWMol, conv) -> list[str]:
+    labels: list[str] = []
+    for aid, label in sorted(conv.expanded.items()):
+        inside = {i for i, o in enumerate(conv.owner) if o == aid and i < mol.GetNumAtoms()}
+        if not inside or not label:
+            continue
+        crossing = [b for b in mol.GetBonds() if (b.GetBeginAtomIdx() in inside) != (b.GetEndAtomIdx() in inside)]
+        try:
+            sg = Chem.CreateMolSubstanceGroup(mol, "SUP")
+            for i in sorted(inside):
+                sg.AddAtomWithIdx(i)
+            for b in crossing:
+                sg.AddBondWithIdx(b.GetIdx())
+                inner, outer = (b.GetBeginAtomIdx(), b.GetEndAtomIdx()) if b.GetBeginAtomIdx() in inside else (b.GetEndAtomIdx(), b.GetBeginAtomIdx())
+                sg.AddAttachPoint(inner, outer, "1 ")
+            sg.SetProp("LABEL", str(label))
+        except Exception:
+            continue
+        labels.append(str(label))
+    return labels
+
+
+def _contract_superatoms(mol: Chem.Mol, where: str, warnings: list[dict]) -> Chem.Mol:
+    from app.services.chem import abbrev
+    try:
+        groups = [g for g in Chem.GetMolSubstanceGroups(mol) if g.HasProp("TYPE") and g.GetProp("TYPE") == "SUP"]
+    except Exception:
+        return mol
+    if not groups:
+        return mol
+    rw = Chem.RWMol(mol)
+    drop: set[int] = set()
+    done: list[str] = []
+    for g in groups:
+        label = g.GetProp("LABEL") if g.HasProp("LABEL") else ""
+        inside = set(g.GetAtoms())
+        found = abbrev.entry(label) if label else None
+        crossing = [b for b in mol.GetBonds() if (b.GetBeginAtomIdx() in inside) != (b.GetEndAtomIdx() in inside)]
+        if not found or len(crossing) != 1 or inside & drop:
+            continue
+        b = crossing[0]
+        inner = b.GetBeginAtomIdx() if b.GetBeginAtomIdx() in inside else b.GetEndAtomIdx()
+        if abbrev.canonical(_substituent(mol, inside, inner, b.GetBondType())) != abbrev.canonical(found[0]):
+            continue
+        a = rw.GetAtomWithIdx(inner)
+        a.SetAtomicNum(0)
+        a.SetFormalCharge(0)
+        a.SetIsotope(0)
+        a.SetNumExplicitHs(0)
+        a.SetNoImplicit(True)
+        a.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        a.SetIsAromatic(False)
+        rw.GetBondWithIdx(b.GetIdx()).SetIsAromatic(False)
+        a.SetProp("molFileAlias", label)
+        a.SetProp("dummyLabel", label)
+        drop |= inside - {inner}
+        done.append(label)
+    if not done:
+        return mol
+    for idx in sorted(drop, reverse=True):
+        rw.RemoveAtom(idx)
+    out = rw.GetMol()
+    try:
+        Chem.SanitizeMol(out)
+    except Exception:
+        return mol
+    warnings.append(counted("abbreviations_contracted", f"{where}: {len(done)} superatom Sgroup{'s were' if len(done) > 1 else ' was'} read as abbreviation{'s' if len(done) > 1 else ''} ({', '.join(sorted(set(done)))}).", len(done)))
+    return out
+
+
+def _substituent(mol: Chem.Mol, inside: set[int], inner: int, order) -> str:
+    sub = Chem.RWMol()
+    index: dict[int, int] = {}
+    for i in sorted(inside):
+        atom = Chem.Atom(mol.GetAtomWithIdx(i))
+        atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        index[i] = sub.AddAtom(atom)
+    for b in mol.GetBonds():
+        x, y = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
+        if x in inside and y in inside:
+            sub.AddBond(index[x], index[y], b.GetBondType())
+    star = sub.AddAtom(Chem.Atom(0))
+    sub.AddBond(index[inner], star, order)
+    try:
+        out = sub.GetMol()
+        Chem.SanitizeMol(out)
+        return Chem.MolToSmiles(out)
+    except Exception:
+        return ""
 
 
 def to_molfile(fragment: dict, v3000: bool = False, expansions: dict | None = None) -> str:
@@ -936,6 +1130,8 @@ def export(fragment: dict, to: str, expansions: dict | None = None) -> tuple[str
     if to in ("molfile", "molfile3000"):
         return export_molfile(fragment, to == "molfile3000", expansions)
     conv = perceive.prepare(fragment, expansions)
+    if to in ("smiles", "cxsmiles") and (refused := ids.query_refusal(conv)):
+        raise ValueError(refused["text"])
     out = ids.identifiers(conv)
     if to not in ("smiles", "cxsmiles", "inchi", "inchikey"):
         raise ValueError(f"unknown target {to}")

@@ -2,14 +2,19 @@ import { fragmentSelection, fragmentsTouched, isEmpty } from '../canvas/selectio
 import type { CanvasView } from '../canvas/view';
 import { commands, type CommandDef } from '../commands/registry';
 import { fragmentBounds, newId, type Id, type Model3dObject, type Model3dStyle } from '../engine/model';
-import { threeApi, untilRev, type StructureFormat } from '../engine/three-api';
+import { threeApi, untilRev, type Constraint3d, type StructureFormat } from '../engine/three-api';
 import { t } from '../i18n';
 import type { File3dFormat } from '../ui/structure3d-dialogs';
 import { toast } from '../ui/toast';
+import type { PngAsk } from '../ui/view3d-dialogs';
 import type { ExportKind, SurfaceChoice, View3dHost, View3dPanel, View3dTarget } from '../ui/view3d-panel';
+import type { ColourScheme, LabelKind } from '../ui/view3d-viewer';
 import { VERSION } from '../version';
 import { commandStateChanged } from './commands-shell';
 import { safeFileName, saveFile } from './save-file';
+import { addWindowTool } from './window-tools';
+import { registerConstants } from '../ui/constants-dialog';
+import { registerPeriodicTable } from '../ui/periodic-table-window';
 
 export interface View3dDeps { view: CanvasView; homeOpen(): boolean }
 
@@ -17,11 +22,13 @@ export const VIEW3D_COMMAND_IDS: readonly string[] = [
   'view-3d', 'build-3d', 'minimize-3d', 'conformers', 'insert-3d-view', 'open-3d-structure', 'extract-ligand', 'dihedral-scan', 'measure-3d', 'export-3d-png', 'export-gltf', 'export-3d-file',
   'surface-none', 'surface-vdw', 'surface-sas', 'surface-ses', 'surface-esp',
   'style-wire', 'style-stick', 'style-ballstick', 'style-spacefill', 'style-cartoon',
+  'open-pdb-id', 'repair-hydrogens-3d', 'rotate-bond-3d', 'cancel-conformers', 'energy-terms-3d', 'surface-metrics-3d', 'hbonds-3d', 'labels-3d', 'colour-3d',
+  'projection-3d', 'binding-site-3d',
 ];
 
 export const VIEW3D_MENU: readonly (string | '-')[] = [
-  'view-3d', 'insert-3d-view', 'open-3d-structure', 'extract-ligand', '-', 'build-3d', 'minimize-3d', 'conformers', 'dihedral-scan', 'measure-3d', '-',
-  'style-wire', 'style-stick', 'style-ballstick', 'style-spacefill', 'style-cartoon', '-', 'surface-none', 'surface-vdw', 'surface-sas', 'surface-ses', 'surface-esp', '-', 'export-3d-png', 'export-gltf', 'export-3d-file',
+  'view-3d', 'insert-3d-view', 'open-3d-structure', 'open-pdb-id', 'extract-ligand', '-', 'build-3d', 'minimize-3d', 'repair-hydrogens-3d', 'conformers', 'cancel-conformers', 'dihedral-scan', 'measure-3d', 'rotate-bond-3d', 'energy-terms-3d', 'surface-metrics-3d', '-',
+  'style-wire', 'style-stick', 'style-ballstick', 'style-spacefill', 'style-cartoon', 'colour-3d', 'labels-3d', 'hbonds-3d', 'binding-site-3d', 'projection-3d', '-', 'surface-none', 'surface-vdw', 'surface-sas', 'surface-ses', 'surface-esp', '-', 'export-3d-png', 'export-gltf', 'export-3d-file',
 ];
 
 const FILE_MIME: Record<File3dFormat, string> = { mol: 'chemical/x-mdl-molfile', sdf: 'chemical/x-mdl-sdfile', pdb: 'chemical/x-pdb', xyz: 'chemical/x-xyz' };
@@ -62,11 +69,27 @@ function pickFile(): Promise<File | null> {
   });
 }
 
+async function exportSized(ask: PngAsk | null): Promise<unknown> {
+  const p = panel;
+  if (!p || !ask) return null;
+  const base = safeFileName(p.title(), 'Molecule');
+  const pic = await p.pngAt(ask);
+  if (!pic) { toast(t('Nothing to export: the 3D view is empty.')); return null; }
+  const data = new Uint8Array(await pic.blob.arrayBuffer());
+  const r = await saveFile({ name: `${base}-3d-${pic.width}x${pic.height}.png`, mime: 'image/png', data, kind: 'PNG' });
+  if (r.saved) toast(t(`Exported ${r.name}`));
+  return r.saved ? `Saved a ${pic.width} x ${pic.height} PNG to ${r.path ?? r.name}` : 'Cancelled';
+}
+
 async function exportView(kind: ExportKind): Promise<void> {
   const p = panel;
   if (!p) return;
   const base = safeFileName(p.title(), 'Molecule');
   try {
+    if (kind === 'png-size') {
+      await exportSized(await (await import('../ui/view3d-dialogs')).askPng());
+      return;
+    }
     if (kind === 'glb') {
       const scene = p.scene();
       if (!scene?.atoms.length) { toast(t('Nothing to export: the 3D view is empty.')); return; }
@@ -117,7 +140,53 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
     client: () => (deps.homeOpen() ? null : view.client),
     selectedFragment,
     onSelection: (fn) => view.on('selection', fn),
+    selectedAtoms: (fragment) => [...view.selection().atoms].filter((k) => k.startsWith(`${fragment}/`)).map((k) => k.slice(fragment.length + 1)),
   };
+
+  async function openPdb(given?: { id: string; format: 'cif' | 'pdb' }): Promise<unknown> {
+    const client = view.client, page = view.page();
+    if (!client || !page || deps.homeOpen()) { toast(t('Open or create a drawing first')); return null; }
+    const ask = given ?? await (await import('../ui/view3d-dialogs')).askPdbId();
+    if (!ask) return null;
+    const r = view.root.getBoundingClientRect();
+    const at = view.toDoc(r.left + r.width / 2, r.top + r.height / 2);
+    try {
+      const a = await threeApi.fetchPdb(client.id, ask.id, { page: page.id, x: at[0] - MODEL_PT / 2, y: at[1] - MODEL_PT / 2 }, ask.format);
+      await untilRev(client, a.rev);
+      const id = a.object?.id ?? null;
+      if (id && client.doc.objects[id]) await show({ object: id });
+      toast(t(`Opened ${ask.id} from RCSB PDB`));
+      return { object: id, url: a.url, chains: a.summary?.chains.length ?? 0, ligands: a.summary?.ligands.map((l) => l.key) ?? [] };
+    } catch (e) {
+      toast(t(`Could not download the structure: ${errText(e)}`), 'error');
+      throw e;
+    }
+  }
+
+  const render3d = async (args: Record<string, unknown>) => {
+    const fail = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true });
+    const client = view.client;
+    if (!client || deps.homeOpen()) return fail('No drawing is shown in the FormChem window; call show {doc} first.');
+    if (typeof args.doc === 'string' && args.doc && args.doc !== client.id) return fail(`The window shows ${client.id}, not ${args.doc}.`);
+    const oid = typeof args.object === 'string' ? args.object : '';
+    const o = oid ? client.doc.objects[oid] : null;
+    if (oid && o?.kind !== 'fragment' && o?.kind !== 'model3d') return fail(`${oid} is not a structure or a 3D object.`);
+    const target: View3dTarget = o?.kind === 'model3d' ? { object: oid } : o?.kind === 'fragment' ? { fragment: oid } : {};
+    const p = await show(target);
+    if (!(await p.waitReady())) return fail('The 3D View has nothing to show: the structure needs 3D coordinates (build_3d) or WebGL is unavailable.');
+    if (typeof args.display === 'string' && ['wire', 'stick', 'ballstick', 'spacefill', 'cartoon'].includes(args.display)) p.setDisplay(args.display as Model3dStyle);
+    if (typeof args.surface === 'string' && ['none', 'vdw', 'sas', 'ses'].includes(args.surface)) p.setSurface(args.surface as SurfaceChoice);
+    if (typeof args.labels === 'string') await p.setLabels(args.labels as LabelKind);
+    if (typeof args.hbonds === 'boolean') p.setHBonds(args.hbonds);
+    const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(8192, Math.max(64, v))) : d);
+    const pic = await p.pngAt({ width: num(args.width, 800), height: num(args.height, 600), transparent: args.transparent === true, stereo: 'none', separation: 5 });
+    if (!pic) return fail('The 3D View could not draw the picture.');
+    const bytes = new Uint8Array(await pic.blob.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { content: [{ type: 'text' as const, text: `Drew the 3D View as a ${pic.width} x ${pic.height} PNG in the window.` }], structuredContent: { format: 'png', base64: btoa(bin), width: pic.width, height: pic.height, hbonds: p.hbondCount() } };
+  };
+  const offTool = addWindowTool('render3d', render3d);
 
   const show = async (target?: View3dTarget): Promise<View3dPanel> => {
     const p = await loadPanel();
@@ -376,6 +445,132 @@ export function registerView3dCommands(deps: View3dDeps): () => void {
     style('cartoon', 'Cartoon', 'Shows the 3D View in cartoon style (proteins and nucleic acids; ligands stay ball and stick); on a 3D object on the page the choice is saved with it.'),
   ];
 
+  const withFragment = (): boolean => open() && !!selectedFragment();
+  defs.push(
+    {
+      id: 'open-pdb-id', label: () => t('Open from PDB by ID...'), group: '3D', icon: 'download', mutates: true,
+      description: 'Downloads an entry from RCSB PDB (files.rcsb.org) by its four-character identifier, only when asked, and opens it as a 3D object on the page. Only the identifier is sent. With id it skips the dialog; format cif (default) or pdb.',
+      params: { id: { type: 'string', description: 'PDB identifier such as 1CRN', example: '1CRN' }, format: { type: 'string', enum: ['cif', 'pdb'], description: 'File format' } },
+      when: needDrawing, enabled: open,
+      run: (params) => openPdb(typeof params?.id === 'string' ? { id: params.id.toUpperCase(), format: params?.format === 'pdb' ? 'pdb' : 'cif' } : undefined),
+    },
+    {
+      id: 'repair-hydrogens-3d', label: () => t('Repair Hydrogens in 3D'), group: '3D', icon: 'hydrogenAdd', mutates: true,
+      description: 'Adds missing and removes extra hydrogens on the shown conformer from valence and charge without moving any heavy atom (only the hydrogens are relaxed), as one undo step; reports the hydrogen count before and after and the heavy-atom RMSD (0).',
+      when: needDrawing, enabled: withFragment, run: withPanel((p) => p.rectify()),
+    },
+    {
+      id: 'rotate-bond-3d', label: () => t('Rotate Bond in 3D'), group: '3D', icon: 'rotate', mutates: true,
+      description: 'Turns the smaller side of a bond of the shown conformer: with four atoms and value it sets that dihedral, with two atoms and angle it turns by that many degrees; side other moves the larger side. Ring bonds are refused. Without atoms it uses the last distance or dihedral measured in the 3D View and the Measure tab slider.',
+      params: {
+        atoms: { type: 'array', description: 'Two bonded atom ids, or four for a dihedral', example: '["a1", "a2", "a3", "a4"]' },
+        value: { type: 'number', min: -180, max: 180, description: 'Dihedral to set, degrees (four atoms)' },
+        angle: { type: 'number', min: -360, max: 360, description: 'Degrees to turn by (two atoms)' },
+        side: { type: 'string', enum: ['smaller', 'other'], description: 'Which side moves' },
+      },
+      when: needView, enabled: panelOpen,
+      run: async (params) => {
+        const p = await show(currentTarget());
+        const atoms = Array.isArray(params?.atoms) ? params.atoms.map(String) : undefined;
+        if (!atoms) { p.setTab('measure'); return { tab: 'measure' }; }
+        const value = typeof params?.value === 'number' ? params.value : typeof params?.angle === 'number' ? params.angle : 0;
+        return { rotated: await p.rotateBond(value, atoms) };
+      },
+    },
+    {
+      id: 'cancel-conformers', label: () => t('Cancel Conformer Search'), group: '3D',
+      description: 'Stops a running conformer search; the conformers made so far are kept and stored.',
+      when: needView, enabled: panelOpen, run: withPanel((p) => p.cancelJob()),
+    },
+    {
+      id: 'energy-terms-3d', label: () => t('Energy Terms'), group: '3D',
+      description: 'Shows the force-field energy of the shown conformer split into bond stretch, angle bend, stretch-bend, out-of-plane, torsion, van der Waals and electrostatics (MMFF94), with the total, on the Energy tab of the 3D View; minimisation settings and constraints live there too.',
+      when: needView, enabled: panelOpen, run: withPanel(async (p) => { p.setTab('energy'); return p.computeTerms(); }),
+    },
+    {
+      id: 'surface-metrics-3d', label: () => t('Surface Area and Volume'), group: '3D',
+      description: 'Shows the van der Waals, solvent-accessible and solvent-excluded surface areas (Å²) and volumes (Å³) of the shown conformer on the Surface tab, with a solvent picker, probe radius and low, medium or high resolution; values update when the probe changes.',
+      when: needView, enabled: panelOpen, run: withPanel((p) => p.setTab('surface')),
+    },
+    {
+      id: 'hbonds-3d', label: () => t('Show Hydrogen Bonds'), group: '3D', mutates: false,
+      description: 'Draws hydrogen bonds as dashed lines in the 3D View: donor to acceptor at most 3.5 Å and a D-H...A angle of at least 120 degrees (hydrogens must be present).',
+      when: needView, enabled: panelOpen, checked: () => panelOpen() && (panel?.hbondCount() ?? 0) >= 0 && !!panel?.root.querySelector('[data-act="hbonds"].is-on'),
+      run: withPanel((p) => p.setHBonds(!p.root.querySelector('[data-act="hbonds"].is-on'))),
+    },
+    {
+      id: 'labels-3d', label: () => t('Atom Labels in 3D...'), group: '3D',
+      description: 'Labels the atoms in the 3D View with element symbols, atom numbers, partial charges, CIP labels or residue names (kind), or none.',
+      params: { kind: { type: 'string', enum: ['none', 'symbol', 'index', 'charge', 'cip', 'residue'], description: 'What to show' } },
+      when: needView, enabled: panelOpen, run: withPanel((p) => p.setLabels('symbol')),
+    },
+    {
+      id: 'colour-3d', label: () => t('Colour 3D By...'), group: '3D',
+      description: 'Colours the 3D View by element, chain, residue type, secondary structure, B-factor, partial charge or one colour (scheme).',
+      params: { scheme: { type: 'string', enum: ['element', 'chain', 'residue', 'structure', 'bfactor', 'charge', 'single'], description: 'Colour scheme' } },
+      when: needView, enabled: panelOpen, run: withPanel((p) => p.setColour('element')),
+    },
+    {
+      id: 'projection-3d', label: () => t('Orthographic Projection'), group: '3D',
+      description: 'Switches the 3D View between perspective and orthographic projection.',
+      when: needView, enabled: panelOpen, checked: () => !!panel?.root.querySelector('[data-act="ortho"].is-on'),
+      run: withPanel((p) => p.setOrtho(!p.root.querySelector('[data-act="ortho"].is-on'))),
+    },
+    {
+      id: 'binding-site-3d', label: () => t('Binding Site'), group: '3D',
+      description: 'For a protein with a ligand: focuses the ligand, shows the residues within 5 Å of it as sticks and draws hydrogen bonds.',
+      when: needView, enabled: panelOpen, run: withPanel((p) => { p.setTab('model'); p.setSite(true); }),
+    },
+  );
+  const byId = (id: string): CommandDef | undefined => defs.find((d) => d.id === id);
+  const labels = byId('labels-3d'), colour = byId('colour-3d');
+  if (labels) labels.run = async (params) => { const p = await show(currentTarget()); const k = typeof params?.kind === 'string' ? params.kind as LabelKind : 'symbol'; await p.setLabels(k); return { labels: k }; };
+  if (colour) colour.run = async (params) => { const p = await show(currentTarget()); const s = typeof params?.scheme === 'string' ? params.scheme as ColourScheme : 'element'; await p.setColour(s); return { colour: s }; };
+  const png = byId('export-3d-png');
+  if (png) {
+    png.params = {
+      transparent: { type: 'boolean', description: 'Transparent background' },
+      width: { type: 'integer', min: 64, max: 8192, description: 'Width in pixels; with height, renders at that size in one pass' },
+      height: { type: 'integer', min: 64, max: 8192, description: 'Height in pixels' },
+      stereo: { type: 'string', enum: ['none', 'cross', 'parallel'], description: 'Side-by-side stereo pair' },
+    };
+    png.description = 'Saves the 3D View as a PNG: at its on-screen size, or with width and height at any size up to 8192 pixels a side in one pass (no tiles), optionally as a cross-eyed or parallel stereo pair; transparent leaves out the background.';
+    png.run = (params) => {
+      const w = typeof params?.width === 'number' ? params.width : 0, h = typeof params?.height === 'number' ? params.height : 0;
+      if (w && h) return exportSized({ width: w, height: h, transparent: params?.transparent === true, stereo: params?.stereo === 'cross' || params?.stereo === 'parallel' ? params.stereo : 'none', separation: 5 });
+      return exportView(params?.transparent === true ? 'png-clear' : 'png');
+    };
+  }
+  const mini = byId('minimize-3d');
+  if (mini) {
+    mini.params = {
+      only: { type: 'array', description: 'Atom ids that may move; every other atom is held fixed', example: '["a1", "a2"]' },
+      constraints: { type: 'array', description: 'Held values: [{kind: distance | angle | dihedral, atoms, value}]', example: '[{"kind": "dihedral", "atoms": ["a1", "a2", "a3", "a4"], "value": 60}]' },
+      max_iters: { type: 'integer', min: 1, max: 100000, description: 'Most steps (default 2000)' },
+      gradient: { type: 'number', min: 0.000001, max: 10, description: 'RMS gradient to stop at, kcal/mol/Å (default 0.01)' },
+    };
+    mini.description = 'Minimises the shown conformer with the force field chosen in the 3D View (MMFF94 by default, UFF when MMFF94 has no parameters), optionally only some atoms (the rest held fixed) and with distance, angle or dihedral constraints, and reports the energy before and after, each held value and the energy terms, as one undo step. Steps and gradient are set on the Energy tab or with max_iters and gradient.';
+    mini.run = async (params) => {
+      const p = await show(panel?.isOpen ? currentTarget() : undefined);
+      const list = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String) : undefined);
+      const cons = Array.isArray(params?.constraints) ? (params.constraints as Constraint3d[]) : undefined;
+      return p.minimise({ only: list(params?.only), constraints: cons, max_iters: typeof params?.max_iters === 'number' ? params.max_iters : undefined, gradient: typeof params?.gradient === 'number' ? params.gradient : undefined });
+    };
+  }
+  const conf = byId('conformers');
+  if (conf?.params) {
+    conf.params = { ...conf.params, n: { type: 'integer', min: 1, max: 5000, description: 'Conformers to generate', example: '50' }, seed: { type: 'integer', min: 0, description: 'Random seed (the same seed gives the same conformers)' }, threads: { type: 'integer', min: 1, max: 64, description: 'Threads (default every core)' } };
+    conf.run = async (params) => {
+      const p = await show(panel?.isOpen ? currentTarget() : undefined);
+      const n = typeof params?.n === 'number' ? params.n : undefined;
+      if (n === undefined) return p.conformers();
+      const method = params?.method === 'UFF' || params?.method === 'MMFF94s' ? params.method : 'MMFF94';
+      return p.conformers({ n, window: typeof params?.window === 'number' ? params.window : 10, method, seed: typeof params?.seed === 'number' ? params.seed : undefined, threads: typeof params?.threads === 'number' ? params.threads : undefined });
+    };
+  }
+
   for (const id of VIEW3D_COMMAND_IDS) if (commands.get(id)?.enabled?.() === false && commands.get(id)?.description?.startsWith('Arrives in')) commands.unregister(id);
-  return commands.register(...defs);
+  const off = commands.register(...defs);
+  const offRef = [registerPeriodicTable(), registerConstants()];
+  return () => { off(); offTool(); for (const f of offRef) f(); };
 }

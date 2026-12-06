@@ -7,7 +7,9 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from app.core import files, window_key
 from app.services import ops as opsmod
-from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, balance, mapping, reactions, rxnio, scheme, stoich
+from app.routers.analysis import source as fragment_source
+from app.services.chem import DEFAULT_BOND_LENGTH, ENGINE, balance, io, mapping, reactions, rxnio, scheme, stoich
+from app.services.spectra import ir_bands, ms_fragments
 from app.services.store import STORE
 
 router = APIRouter()
@@ -83,16 +85,111 @@ def preview_reactions(doc_id: str, page: str | None = None) -> dict:
     return {"rev": s.rev, "pages": [{**{k: v for k, v in p.items() if k != "list"}, "reactions": p["list"]} for p in found]}
 
 
+def _boxes(value: object) -> dict | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict) or len(value) > 20000:
+        raise HTTPException(422, "boxes must map object ids to [x0, y0, x1, y1]")
+    out = {}
+    for k, v in value.items():
+        if not (isinstance(k, str) and isinstance(v, list) and len(v) == 4 and all(
+                isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n) for n in v) and v[0] <= v[2] and v[1] <= v[3]):
+            raise HTTPException(422, "boxes must map object ids to [x0, y0, x1, y1]")
+        out[k] = tuple(float(n) for n in v)
+    return out
+
+
+def _perceive_and_stretch(doc: dict, page_ids: list[str] | None, stretch: bool, boxes: dict | None) -> tuple[list[dict], list[dict], list[dict]]:
+    ops, summaries = reactions.perceive_ops(doc, page_ids)
+    if not stretch:
+        return ops, summaries, []
+    work = copy.deepcopy(doc)
+    opsmod.apply_ops(work, copy.deepcopy(ops))
+    more: list[dict] = []
+    stretched: list[dict] = []
+    for page in reactions._pages(work, page_ids):
+        steps = [st for r in page.get("reactions") or [] if isinstance(r, dict) for st in r.get("steps") or [] if isinstance(st, dict)]
+        found, done = scheme.stretch_ops(work, page, steps, boxes)
+        more += found
+        stretched += done
+    return ops + more, summaries, stretched
+
+
 @router.post("/api/documents/{doc_id}/reactions/perceive", dependencies=GUARD)
 async def perceive_reactions(doc_id: str, body: dict = Body(default={})) -> dict:
     s, doc = _snapshot(doc_id)
     try:
-        ops, summaries = await asyncio.to_thread(reactions.perceive_ops, doc, _page_ids(body.get("page")))
+        ops, summaries, stretched = await asyncio.to_thread(
+            _perceive_and_stretch, doc, _page_ids(body.get("page")), body.get("stretch", True) is not False, _boxes(body.get("boxes")))
     except reactions.ReactionError as exc:
         raise _failed(exc)
     out = await _commit(doc_id, "Perceive reactions", ops, body, s.rev)
     _, after = _snapshot(doc_id)
-    return {**out, "summary": summaries, "pages": _listing(after)}
+    return {**out, "summary": summaries, "pages": _listing(after), "stretched": stretched}
+
+
+def _space(doc: dict, body: dict, boxes: dict | None) -> tuple[list[dict], list[dict]]:
+    page = reactions.page_of(doc, body.get("page") if isinstance(body.get("page"), str) else None)
+    wanted = body.get("reaction")
+    chosen = [r for r in page.get("reactions") or [] if isinstance(r, dict) and (wanted is None or r.get("id") == wanted)]
+    if not chosen:
+        raise reactions.NotFound(f"No reaction {wanted} on the page." if wanted else "The page has no reactions yet: perceive reactions first.")
+    wrap = body.get("wrap")
+    if wrap is not None and (isinstance(wrap, bool) or not isinstance(wrap, (int, float)) or not 72 <= wrap <= 20000):
+        raise HTTPException(422, "wrap must be a row width in points from 72 to 20000")
+    mode = body.get("wrap_mode", "dogleg")
+    if mode not in ("dogleg", "repeat"):
+        raise HTTPException(422, "wrap_mode must be dogleg or repeat")
+    work = copy.deepcopy(doc)
+    used = reactions.used_ids(doc)
+    ops: list[dict] = []
+    infos: list[dict] = []
+    for r in chosen:
+        found, info = scheme.space_reaction(work, reactions.page_of(work, page["id"]), r, used, boxes, body.get("stretch", True) is not False,
+                                            float(wrap) if wrap else None, mode)
+        opsmod.apply_ops(work, copy.deepcopy(found))
+        ops += found
+        infos.append(info)
+    return ops, infos
+
+
+@router.post("/api/documents/{doc_id}/reactions/space", dependencies=GUARD)
+async def space_reactions(doc_id: str, body: dict = Body(default={})) -> dict:
+    s, doc = _snapshot(doc_id)
+    try:
+        ops, infos = await asyncio.to_thread(_space, doc, body, _boxes(body.get("boxes")))
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    return {**await _commit(doc_id, "Space reaction", ops, body, s.rev), "reactions": infos, "method": "FormChem scheme spacing 0.14.0"}
+
+
+@router.post("/api/documents/{doc_id}/reactions/footnotes", dependencies=GUARD)
+async def footnote_conditions(doc_id: str, body: dict = Body(default={})) -> dict:
+    s, doc = _snapshot(doc_id)
+    try:
+        page = reactions.page_of(doc, body.get("page") if isinstance(body.get("page"), str) else None)
+        wanted = body.get("reaction")
+        chosen = next((r for r in page.get("reactions") or [] if isinstance(r, dict) and (wanted is None or r.get("id") == wanted)), None)
+        if chosen is None:
+            raise reactions.NotFound(f"No reaction {wanted} on the page." if wanted else "The page has no reactions yet: perceive reactions first.")
+        ops, info = scheme.footnote_ops(doc, page, chosen, reactions.used_ids(doc))
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    return {**await _commit(doc_id, "Conditions as footnotes", ops, body, s.rev), **info}
+
+
+@router.post("/api/documents/{doc_id}/reactions/stretch", dependencies=GUARD)
+async def stretch_arrows(doc_id: str, body: dict = Body(default={})) -> dict:
+    s, doc = _snapshot(doc_id)
+    try:
+        page = reactions.page_of(doc, body.get("page") if isinstance(body.get("page"), str) else None)
+    except reactions.ReactionError as exc:
+        raise _failed(exc)
+    want = body.get("step")
+    steps = [st for r in page.get("reactions") or [] if isinstance(r, dict) for st in r.get("steps") or []
+             if isinstance(st, dict) and (want is None or st.get("id") == want)]
+    ops, done = await asyncio.to_thread(scheme.stretch_ops, doc, page, steps, _boxes(body.get("boxes")))
+    return {**await _commit(doc_id, "Fit arrow to conditions", ops, body, s.rev), "stretched": done}
 
 
 def _step(doc: dict, reaction_id: str, step_id: str) -> tuple[dict, dict, dict]:
@@ -166,6 +263,41 @@ def _point(value: object) -> tuple[float, float] | None:
     if isinstance(value, list) and len(value) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value):
         return (float(value[0]), float(value[1]))
     return None
+
+
+@router.get("/api/chem/densities")
+def densities() -> dict:
+    table = stoich.density_table()
+    return {"version": table["version"], "source": table["source"], "units": table["units"], "by_inchikey": table["by_key"]}
+
+
+@router.post("/api/chem/ms-fragments")
+async def ms_fragment_list(body: dict = Body(default={})) -> dict:
+    frag, expansions = _spectrum_structure(body)
+    return await asyncio.to_thread(ms_fragments.predict, frag, expansions)
+
+
+@router.post("/api/chem/ir-bands")
+async def ir_band_list(body: dict = Body(default={})) -> dict:
+    frag, expansions = _spectrum_structure(body)
+    return await asyncio.to_thread(ir_bands.predict, frag, expansions)
+
+
+def _spectrum_structure(body: dict) -> tuple[dict, dict | None]:
+    smiles = body.get("smiles")
+    if isinstance(smiles, str) and smiles.strip():
+        try:
+            parsed = io.read_text(smiles.strip(), "smiles", DEFAULT_BOND_LENGTH, (0.0, 0.0))
+        except ValueError as exc:
+            raise HTTPException(422, f"smiles: {exc}")
+        frags = [f for f in parsed.fragments if f.get("atoms")]
+        if not frags:
+            raise HTTPException(422, "smiles holds no structure")
+        frag, expansions = frags[0], None
+    else:
+        src = fragment_source(body, single=True)
+        frag, expansions = src.one, src.expansions
+    return frag, expansions
 
 
 @router.post("/api/chem/reactions/import")

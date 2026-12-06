@@ -1,6 +1,11 @@
+import { elementPatch } from '../canvas/tools/build';
+import { commitDraft, draftFor } from '../canvas/tools/common';
+import { hoverKey } from '../canvas/tools/hotkeys';
+import type { Hit, Tool, ToolContext, ToolDef, ToolPointer } from '../canvas/types';
 import { elementInfo } from '../chem/elements';
-import { ELEMENTS } from '../engine/model';
-import { el, setAttr, setClass } from './dom';
+import { ELEMENTS, isFragment } from '../engine/model';
+import { t } from '../i18n';
+import { el, overlayRoot, patchList, q, setAttr, setClass, setHidden, setText } from './dom';
 
 export interface PeriodicGrid {
   readonly root: HTMLElement;
@@ -66,4 +71,133 @@ export function createPeriodicGrid(onPick: (symbol: string, e: MouseEvent | Keyb
     },
     focusSymbol(symbol) { buttons.get(symbol)?.focus(); },
   };
+}
+
+const RECENT_KEY = 'formchem.recentElements';
+const RECENT_MAX = 8;
+let current = 'C';
+
+export const currentElement = (): string => current;
+
+export function recentElements(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as unknown;
+    return Array.isArray(raw) ? raw.filter((s): s is string => typeof s === 'string' && ELEMENTS.includes(s)).slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+function remember(symbol: string): void {
+  current = symbol;
+  const next = [symbol, ...recentElements().filter((s) => s !== symbol)].slice(0, RECENT_MAX);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { return; }
+}
+
+class PickedElementTool implements Tool {
+  readonly id = 'element';
+  readonly cursor = 'crosshair';
+
+  move(ctx: ToolContext, p: ToolPointer): void {
+    ctx.setHover(p.hit);
+  }
+
+  up(ctx: ToolContext, p: ToolPointer): void {
+    if (p.button !== 0) return;
+    const h = p.hit;
+    if (h.kind === 'atom') {
+      const d = draftFor(ctx, [h.frag]);
+      if (!isFragment(d.doc.objects[h.frag])) return;
+      d.setAtom(h.frag, h.atom, elementPatch(current));
+      commitDraft(ctx, 'Set element', d);
+    } else if (h.kind === 'none') {
+      const d = draftFor(ctx);
+      const fid = d.newFragment();
+      d.addAtom(fid, p.doc, current);
+      commitDraft(ctx, 'Add atom', d);
+    }
+  }
+
+  key(ctx: ToolContext, e: KeyboardEvent, hover: Hit): boolean {
+    return hoverKey(ctx, e, hover);
+  }
+}
+
+export const ELEMENT_TOOL_DEF: ToolDef = { id: 'element', label: 'Element from the periodic table', icon: 'periodicTable', group: 'atom', create: () => new PickedElementTool() };
+
+class ElementPicker {
+  private readonly root: HTMLElement;
+  private readonly recent: HTMLElement;
+  private readonly grid: PeriodicGrid;
+  private onPick: ((symbol: string) => void) | null = null;
+  private back: HTMLElement | null = null;
+
+  constructor() {
+    this.root = el(`<div class="fc-popover" role="dialog" hidden tabindex="-1" style="display:grid;gap:8px;width:min(560px,calc(100vw - 16px));padding:10px 12px 12px">
+<div style="display:flex;align-items:center;gap:6px;color:var(--text-secondary);font-size:var(--fc-12);font-weight:600"><span class="fc-elpick-title"></span></div>
+<div class="fc-elpick-recent" role="group" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;min-height:26px"></div>
+</div>`);
+    setText(q(this.root, '.fc-elpick-title'), t('Periodic Table'));
+    setAttr(this.root, 'aria-label', t('Periodic Table'));
+    this.recent = q(this.root, '.fc-elpick-recent');
+    setAttr(this.recent, 'aria-label', t('Recent elements'));
+    this.grid = createPeriodicGrid((s) => this.pick(s));
+    this.root.appendChild(this.grid.root);
+    this.recent.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-el]');
+      if (b?.dataset.el) this.pick(b.dataset.el);
+    });
+    this.root.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); this.close(); }
+    });
+    document.addEventListener('pointerdown', (e) => { if (!this.root.hidden && !this.root.contains(e.target as Node)) this.close(); }, true);
+    overlayRoot().appendChild(this.root);
+  }
+
+  open(x: number, y: number, onPick: (symbol: string) => void): void {
+    this.onPick = onPick;
+    patchList(this.recent, recentElements(), {
+      key: (s) => s,
+      create: (s) => {
+        const b = el<HTMLButtonElement>('<button class="fc-ptable-el is-organic" type="button" translate="no"></button>');
+        b.dataset.el = s;
+        b.textContent = s;
+        setClass(b, 'is-on', s === current);
+        return b;
+      },
+      update: (b, s) => setClass(b, 'is-on', s === current),
+    });
+    this.grid.set([current]);
+    if (this.root.hidden) this.back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.root.style.visibility = 'hidden';
+    setHidden(this.root, false);
+    const r = this.root.getBoundingClientRect();
+    this.root.style.left = `${Math.round(Math.max(8, Math.min(x, window.innerWidth - r.width - 8)))}px`;
+    this.root.style.top = `${Math.round(y + r.height + 8 > window.innerHeight ? Math.max(8, window.innerHeight - r.height - 8) : y)}px`;
+    this.root.style.visibility = '';
+    this.grid.focusSymbol(current);
+  }
+
+  close(): void {
+    if (this.root.hidden) return;
+    setHidden(this.root, true);
+    this.onPick = null;
+    if (this.root.contains(document.activeElement) && this.back?.isConnected) this.back.focus();
+    this.back = null;
+  }
+
+  private pick(symbol: string): void {
+    const fn = this.onPick;
+    remember(symbol);
+    this.close();
+    fn?.(symbol);
+  }
+}
+
+let picker: ElementPicker | null = null;
+
+export function openElementPicker(x: number, y: number, onPick: (symbol: string) => void): void {
+  picker ??= new ElementPicker();
+  picker.open(x, y, onPick);
 }

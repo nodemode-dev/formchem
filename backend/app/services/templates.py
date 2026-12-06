@@ -1,6 +1,7 @@
 import copy
 import json
 import math
+import re
 import sys
 import threading
 from dataclasses import dataclass, field
@@ -13,6 +14,7 @@ from app.services.model import ELEMENTS, new_id
 BUILTIN_DIR = Path(__file__).resolve().parents[1] / "data" / "templates"
 MAX_FILE_BYTES = 4 * 1024 * 1024
 ID_OK = set("abcdefghijklmnopqrstuvwxyz0123456789-_")
+INCHIKEY = re.compile(r"[A-Z]{14}-[A-Z]{10}-[A-Z]")
 _LOCK = threading.RLock()
 
 
@@ -27,6 +29,7 @@ class Template:
     objects: list[dict] | None = None
     order: list[str] = field(default_factory=list)
     error: str | None = None
+    inchikey: str | None = None
 
 
 @dataclass
@@ -36,7 +39,7 @@ class Catalogue:
     stamp: tuple
 
 
-_catalogue: Catalogue | None = None
+_catalogues: dict[str, Catalogue] = {}
 
 
 def builtin_dir() -> Path:
@@ -49,9 +52,13 @@ def user_dir() -> Path:
     return config.data_dir() / "templates"
 
 
-def _files() -> list[tuple[Path, str]]:
+def glassware_dir() -> Path:
+    return builtin_dir() / "glassware"
+
+
+def _files(roots: tuple[tuple[Path, str], ...] | None = None) -> list[tuple[Path, str]]:
     out: list[tuple[Path, str]] = []
-    for root, origin in ((builtin_dir(), "builtin"), (user_dir(), "user")):
+    for root, origin in roots or ((builtin_dir(), "builtin"), (user_dir(), "user")):
         try:
             out.extend((p, origin) for p in sorted(root.glob("*.json")) if p.is_file())
         except OSError:
@@ -119,24 +126,33 @@ def _read_file(path: Path, origin: str, cats: dict[str, dict], found: dict[str, 
             continue
         tags = [t for t in raw.get("tags", []) if isinstance(t, str)] if isinstance(raw.get("tags"), list) else []
         label = raw.get("name") if isinstance(raw.get("name"), str) and raw.get("name") else tid
-        found[tid] = Template(tid, label, cat, tags, src, origin)
+        key = raw.get("inchikey") if isinstance(raw.get("inchikey"), str) and INCHIKEY.fullmatch(raw["inchikey"]) else None
+        found[tid] = Template(tid, label, cat, tags, src, origin, inchikey=key)
         entry["count"] += 1
 
 
-def catalogue() -> Catalogue:
-    global _catalogue
+def _load(kind: str, files: list[tuple[Path, str]]) -> Catalogue:
     with _LOCK:
-        files = _files()
         stamp = _stamp(files)
-        if _catalogue is not None and _catalogue.stamp == stamp:
-            return _catalogue
+        have = _catalogues.get(kind)
+        if have is not None and have.stamp == stamp:
+            return have
         cats: dict[str, dict] = {}
         found: dict[str, Template] = {}
         for path, origin in files:
             _read_file(path, origin, cats, found)
         ordered = sorted((c for c in cats.values() if c["count"]), key=lambda c: (c["order"], c["name"].lower()))
-        _catalogue = Catalogue([{k: c[k] for k in ("id", "name", "count", "origin")} for c in ordered], found, stamp)
-        return _catalogue
+        made = Catalogue([{k: c[k] for k in ("id", "name", "count", "origin")} for c in ordered], found, stamp)
+        _catalogues[kind] = made
+        return made
+
+
+def catalogue() -> Catalogue:
+    return _load("templates", _files())
+
+
+def glassware_catalogue() -> Catalogue:
+    return _load("glassware", _files(((glassware_dir(), "builtin"),)))
 
 
 def _ring(spec: dict, length: float) -> list[dict]:
@@ -262,11 +278,14 @@ def _fresh(objects: list[dict], order: list[str]) -> tuple[list[dict], list[str]
 
 
 def _summary(t: Template) -> dict:
-    return {"id": t.id, "name": t.name, "category": t.category, "tags": t.tags, "origin": t.origin}
+    out = {"id": t.id, "name": t.name, "category": t.category, "tags": t.tags, "origin": t.origin}
+    if t.inchikey:
+        out["inchikey"] = t.inchikey
+    return out
 
 
-def listing(with_objects: bool = False) -> dict:
-    cat = catalogue()
+def listing(with_objects: bool = False, source: Catalogue | None = None) -> dict:
+    cat = source or catalogue()
     items = []
     with _LOCK:
         for t in cat.templates.values():
@@ -285,8 +304,8 @@ def listing(with_objects: bool = False) -> dict:
     return {"categories": cat.categories, "templates": items, "count": len(items)}
 
 
-def fragment(template_id: str, bond_length: float | None = None) -> dict | None:
-    cat = catalogue()
+def fragment(template_id: str, bond_length: float | None = None, source: Catalogue | None = None) -> dict | None:
+    cat = source or catalogue()
     t = cat.templates.get(template_id)
     if t is None:
         return None
@@ -299,3 +318,11 @@ def fragment(template_id: str, bond_length: float | None = None) -> dict | None:
     k = (bond_length / DEFAULT_BOND_LENGTH) if bond_length else 1.0
     objects, top = _fresh(_scaled(base, k), order)
     return {**_summary(t), "objects": objects, "order": top, "bounds": bounds(objects)}
+
+
+def glassware_listing(with_objects: bool = False) -> dict:
+    return listing(with_objects, glassware_catalogue())
+
+
+def glassware_item(item_id: str) -> dict | None:
+    return fragment(item_id, None, glassware_catalogue())

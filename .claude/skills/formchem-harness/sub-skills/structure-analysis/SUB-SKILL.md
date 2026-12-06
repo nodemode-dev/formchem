@@ -26,6 +26,19 @@ From 0.8.0 `compute_properties` and `validate` are the same answers as `properti
 
 `doc` may be left out when one drawing is open (the four 0.6.0 tools need it when several are open); `object` left out means every fragment. `structuredContent` carries the same JSON as the engine's `/api/analysis` routes. The isotope pattern has no tool: it is in the person's Analysis panel (`show-analysis`).
 
+### More reading tools (0.14.0)
+
+| Goal | Call | What comes back |
+| --- | --- | --- |
+| Isotope pattern | `isotope_pattern {formula or smiles or doc, objects?, threshold?}` | every peak's neutral mass, m/z and abundance; a charge may follow a space (`SO4 2-`) |
+| IR bands | `predict_ir_bands {smiles or doc, object?}` | characteristic bands by functional group, textbook ranges, labelled indicative |
+| MS fragments | `predict_ms_fragments {smiles or doc, object?}` | indicative EI fragment ions with their neutral losses |
+| HELM text | `export_helm {smiles or molfile or doc, object?}` | HELM version 2, refused when it would not read back |
+| Abbreviations | `abbreviation_list {label?, filter?}`; `abbreviation_define {label, smiles}` (one `*`, or `[*:1]`, `[*:2]`), `abbreviation_remove {label}` (built-ins refused) | the library; the two writes change the person's own library file and ask first |
+| Standardise | `standardise {smiles or doc, objects?, steps?, apply?}` | what the window's Standardise would do; it writes only with `apply: true` |
+
+Molecular weights use the CIAAW 2024 table and properties add Veber and Ghose; quote the method the answer gives. Typed labels such as CH2CH2OH are chemistry now, and a molecular formula typed on an atom stays text with its own note. Plain SMILES of a query structure is refused (`query_smiles_refused`): use SMARTS or a V3000 molfile through `convert`.
+
 ## Chemistry commands (run_command)
 
 They act on the person's selection, or on the page when nothing is selected; the agent selects only with `select-all` or by inserting. Check `list_commands {id}` for params and the off reason first.
@@ -46,7 +59,7 @@ They act on the person's selection, or on the page when nothing is selected; the
 1. **Context.** `get_context`; name the drawing and pick fragment ids from the tool answers, never by guess.
 2. **Read with the tool, not the command.** For values, issues, labels or matches call the analysis tool; the command opens a panel the agent cannot read.
 3. **Quote with the method.** Report each value as the tool printed it, with its unit and method ("cLogP 3.07, Crippen.MolLogP; typical error 0.5 to 0.7 log units"). Never compute a property, a CIP label or a SMARTS match with your own chemistry and present it as FormChem's.
-4. **Stereo states matter.** An `undefined` centre has no label because nothing fixes it; say so instead of guessing R or S. Allene axial chirality and drawn atropisomers are not perceived in this version.
+4. **Stereo states matter.** An `undefined` centre has no label because nothing fixes it; say so instead of guessing R or S. From 0.14.0 atropisomers and allenes get M or P from their wedges, listed as axes; SMILES, InChI and V2000 drop the axis, and the answer's note says so.
 5. **Change through commands, then read back.** After `assign-wedges`, a stereo group or `add-hydrogens`, call `stereo` or `check_structure` again and report what changed, with Undo as the way back.
 6. **Hand off** with what changed or what the person should look at (`handoff`).
 

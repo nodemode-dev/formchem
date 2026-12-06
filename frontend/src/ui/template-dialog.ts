@@ -1,3 +1,4 @@
+import { armTemplate } from '../canvas/tools/template';
 import type { EngineDocumentClient } from '../engine/client';
 import { isFragment, resolveStyle, type DocObject, type Fragment, type Id, type Point, type StyleOverride } from '../engine/model';
 import type { Op } from '../engine/ops';
@@ -127,6 +128,32 @@ export async function insertTemplate(id: string, hooks: TemplateHooks = {}, from
   return `Inserted template ${found.name} (${found.order.join(', ')}) into "${c.title || 'Untitled'}" (${c.id}) as one undo step`;
 }
 
+export const TEMPLATE_TOOL_EVENT = 'formchem:template-tool';
+const CLICK_KEY = 'formchem.templates.clickToPlace';
+
+export function clickToPlace(): boolean {
+  try { return localStorage.getItem(CLICK_KEY) !== '0'; } catch { return true; }
+}
+
+function setClickToPlace(on: boolean): void {
+  try { localStorage.setItem(CLICK_KEY, on ? '1' : '0'); } catch { void 0; }
+}
+
+export async function armForCanvas(id: string): Promise<boolean> {
+  const c = session.active;
+  if (!c) return false;
+  try {
+    const found = await get<TemplateInsert>(`${ITEM_URL(id)}?bond_length=${resolveStyle(c.doc).bond_length}`);
+    if (!Array.isArray(found.objects) || !found.objects.length) { toast(t('The template is empty.'), 'error'); return false; }
+    armTemplate({ id: found.id, name: found.name, objects: found.objects, order: found.order });
+    document.dispatchEvent(new CustomEvent(TEMPLATE_TOOL_EVENT));
+    return true;
+  } catch (e) {
+    toast(t(`Could not load the template: ${t(e instanceof Error ? e.message : String(e))}`), 'error');
+    return false;
+  }
+}
+
 export function templateCard(item: TemplateItem): HTMLElement {
   const n = el(`<button class="fc-tl-card" type="button" data-tl-id="${escapeHtml(item.id)}"><span class="fc-tl-thumb" aria-hidden="true"></span><span class="fc-tl-name" translate="no"></span></button>`);
   setText(q(n, '.fc-tl-name'), item.name);
@@ -159,6 +186,7 @@ class TemplateDialog extends Dialog {
   private readonly chips = el('<div class="fc-tl-chips" role="group"></div>');
   private readonly grid = el('<div class="fc-tl-grid" role="list"></div>');
   private readonly status = el('<p class="fc-tl-status" aria-live="polite"></p>');
+  private readonly clickPlace = el<HTMLInputElement>('<input type="checkbox">');
   private readonly items = new Map<string, TemplateItem>();
   private category: string | null = null;
   private query = '';
@@ -178,7 +206,11 @@ class TemplateDialog extends Dialog {
     bar.appendChild(this.chips);
     const scroll = el('<div class="fc-tl-scroll"></div>');
     scroll.append(this.grid, this.status);
-    this.body.append(bar, scroll);
+    const place = el('<label class="fc-check"></label>');
+    this.clickPlace.checked = clickToPlace();
+    place.append(this.clickPlace, document.createTextNode(t('Place by clicking on the canvas (click an atom or bond to fuse)')));
+    this.clickPlace.addEventListener('change', () => setClickToPlace(this.clickPlace.checked));
+    this.body.append(bar, scroll, place);
     setText(this.status, t('Loading templates...'));
     this.search.addEventListener('input', () => { this.query = this.search.value.trim().toLowerCase(); this.filter(); });
     this.search.addEventListener('keydown', (e) => {
@@ -250,7 +282,7 @@ class TemplateDialog extends Dialog {
     this.busy = true;
     setClass(this.grid, 'is-busy', true);
     try {
-      const done = await insertTemplate(id, this.hooks);
+      const done = this.clickPlace.checked && session.active ? await armForCanvas(id) : await insertTemplate(id, this.hooks);
       if (done) this.close();
     } finally {
       this.busy = false;

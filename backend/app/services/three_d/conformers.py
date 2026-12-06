@@ -1,4 +1,6 @@
 import math
+import os
+import threading
 import time
 
 from rdkit import Chem
@@ -6,9 +8,39 @@ from rdkit.Chem import rdDistGeom, rdMolAlign
 
 from app.services.three_d import EMBED, ENGINE, KCAL_K, MAX_ITERS, SEED, TEMPERATURE, ThreeDError, build, forcefield, molecule, rounded, verify, warning
 
-MAX_N = 1000
+MAX_N = 5000
 MAX_KEEP = 200
-THREADS = 2
+MAX_THREADS = 64
+CHUNK = 25
+JOBS: dict[str, threading.Event] = {}
+_LOCK = threading.Lock()
+
+
+def default_threads() -> int:
+    return max(1, os.cpu_count() or 1)
+
+
+def start_job(job: str | None) -> threading.Event:
+    event = threading.Event()
+    if job:
+        with _LOCK:
+            JOBS[job] = event
+    return event
+
+
+def finish_job(job: str | None) -> None:
+    if job:
+        with _LOCK:
+            JOBS.pop(job, None)
+
+
+def cancel_job(job: str) -> bool:
+    with _LOCK:
+        event = JOBS.get(job)
+    if event is None:
+        return False
+    event.set()
+    return True
 
 
 def _best_rms(heavy: Chem.Mol, a: int, b: int) -> float:
@@ -28,34 +60,68 @@ def populations(energies: list[float], temperature: float = TEMPERATURE) -> list
     return [w / total for w in weights]
 
 
-def _embed_all(model: molecule.Model, n: int, rmsd: float, seed: int) -> list[int]:
+def _embed(mol: Chem.Mol, n: int, rmsd: float, seed: int, threads: int) -> list[int]:
     for random_coords in (False, True):
         p = build.embed_params(seed, random_coords)
         p.pruneRmsThresh = rmsd
         p.useSymmetryForPruning = True
         p.onlyHeavyAtomsForRMS = True
-        p.numThreads = THREADS
+        p.numThreads = threads
         try:
-            ids = list(rdDistGeom.EmbedMultipleConfs(model.mol, numConfs=n, params=p))
+            ids = list(rdDistGeom.EmbedMultipleConfs(mol, numConfs=n, params=p))
         except Exception as exc:
             raise ThreeDError(f"Conformers could not be embedded: {exc}") from exc
         if ids:
             return ids
-    raise ThreeDError("No conformer could be embedded; check the structure's valences and stereo.")
+    return []
+
+
+def _chunks(model: molecule.Model, n: int, rmsd: float, seed: int, method: str, max_iters: int, threads: int,
+            cancel: threading.Event | None) -> tuple[list[tuple[int, bool, float]], str, list[dict], dict]:
+    made: list[tuple[int, bool, float]] = []
+    used, notes = method, []
+    asked = embedded = 0
+    t_embed = t_min = 0.0
+    k = 0
+    while asked < n:
+        if cancel is not None and cancel.is_set():
+            break
+        size = min(CHUNK, n - asked)
+        work = Chem.Mol(model.mol)
+        work.RemoveAllConformers()
+        t = time.perf_counter()
+        ids = _embed(work, size, rmsd, seed + k, threads)
+        t_embed += time.perf_counter() - t
+        asked += size
+        k += 1
+        if not ids:
+            continue
+        embedded += len(ids)
+        t = time.perf_counter()
+        used, results, notes = forcefield.optimise_all(work, method, max_iters, threads)
+        t_min += time.perf_counter() - t
+        for conf, (converged, energy) in zip(work.GetConformers(), results):
+            cid = model.mol.AddConformer(Chem.Conformer(conf), assignId=True)
+            made.append((cid, converged, energy))
+    stats = {"asked_run": asked, "embedded": embedded, "chunks": k, "embed_s": t_embed, "minimise_s": t_min}
+    return made, used, notes, stats
 
 
 def search(frag: dict, expansions: dict | None = None, n: int = 50, window: float = 10.0, keep: int = 10, rmsd: float = 0.5,
-           method: str = "MMFF94", seed: int = SEED, max_iters: int = MAX_ITERS) -> dict:
+           method: str = "MMFF94", seed: int = SEED, max_iters: int = MAX_ITERS, threads: int | None = None,
+           cancel: threading.Event | None = None) -> dict:
     start = time.perf_counter()
+    threads = min(MAX_THREADS, max(1, int(threads))) if threads else default_threads()
     model = molecule.prepare(frag, expansions)
     want = verify.expected(model)
-    ids = _embed_all(model, n, rmsd, seed)
-    t_embed = time.perf_counter()
-    used, results, notes = forcefield.optimise_all(model.mol, method, max_iters)
-    t_min = time.perf_counter()
-    order = [c.GetId() for c in model.mol.GetConformers()]
+    made, used, notes, stats = _chunks(model, n, rmsd, seed, method, max_iters, threads, cancel)
+    cancelled = stats["asked_run"] < n
+    if not made:
+        if cancelled:
+            raise ThreeDError("The conformer search was cancelled before any conformer was made.", 409)
+        raise ThreeDError("No conformer could be embedded; check the structure's valences and stereo.")
     rows, dropped = [], 0
-    for cid, (converged, energy) in zip(order, results):
+    for cid, converged, energy in made:
         if not verify.stereo(model, cid, want)["kept"]:
             dropped += 1
             continue
@@ -87,11 +153,14 @@ def search(frag: dict, expansions: dict | None = None, n: int = 50, window: floa
     note = verify.enhanced_note(model)
     if note:
         warnings.append(warning("enhanced_stereo", note))
+    if cancelled:
+        warnings.append(warning("cancelled", f"Cancelled after {stats['asked_run']} of {n} attempts; the conformers made so far are kept."))
     end = time.perf_counter()
     report = {
-        "asked": n, "embedded": len(ids), "minimised": len(results), "within_window": sum(1 for r in rows if r[0] - low <= window),
-        "kept": len(kept), "window": window, "rmsd": rmsd, "seed": seed, "temperature": TEMPERATURE, "warnings": warnings,
-        "timing_ms": {"embed": round((t_embed - start) * 1000, 1), "minimise": round((t_min - t_embed) * 1000, 1),
+        "asked": n, "attempted": stats["asked_run"], "embedded": stats["embedded"], "minimised": len(made),
+        "within_window": sum(1 for r in rows if r[0] - low <= window), "kept": len(kept), "window": window, "rmsd": rmsd, "seed": seed,
+        "threads": threads, "chunks": stats["chunks"], "cancelled": cancelled, "temperature": TEMPERATURE, "warnings": warnings,
+        "timing_ms": {"embed": round(stats["embed_s"] * 1000, 1), "minimise": round(stats["minimise_s"] * 1000, 1),
                       "total": round((end - start) * 1000, 1)},
         "engine": ENGINE, "method": f"{EMBED}+{used}",
     }

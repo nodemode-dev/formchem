@@ -49,6 +49,8 @@ class Style(TypedDict, total=False):
     units: Literal["pt", "mm", "cm", "in"]
     show_hetero_h: bool
     terminal_carbon: Literal["line", "ch3", "me"]
+    allene_dot: bool
+    vertical_labels: bool
     aromatic_circle: bool
     charge_circle: bool
     lone_pair: Literal["dots", "bar"]
@@ -78,6 +80,8 @@ class Atom(TypedDict):
     query: NotRequired[dict[str, Any]]
     note: NotRequired[str]
     ignore_warnings: NotRequired[bool]
+    show_number: NotRequired[bool]
+    number: NotRequired[str]
     color: NotRequired[str]
     data: NotRequired[dict[str, Any]]
 
@@ -242,6 +246,8 @@ def default_style() -> Style:
         "units": "pt",
         "show_hetero_h": True,
         "terminal_carbon": "line",
+        "allene_dot": False,
+        "vertical_labels": False,
         "aromatic_circle": False,
         "charge_circle": False,
         "lone_pair": "dots",
@@ -429,6 +435,10 @@ def _check_atom(id_: str, a: dict, errors: list[str]) -> None:
         errors.append(f"atom {id_}: bad label_side")
     if "show_carbon" in a and not _one_of(a["show_carbon"], SHOW_CARBON):
         errors.append(f"atom {id_}: bad show_carbon")
+    if "show_number" in a and not isinstance(a["show_number"], bool):
+        errors.append(f"atom {id_}: bad show_number")
+    if "number" in a and not (isinstance(a["number"], str) and 1 <= len(a["number"]) <= 8):
+        errors.append(f"atom {id_}: bad number")
 
 
 def _check_bond(id_: str, b: dict, atoms: dict, pairs: dict[str, str], errors: list[str]) -> None:

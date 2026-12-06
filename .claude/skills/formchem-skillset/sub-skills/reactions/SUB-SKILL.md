@@ -32,6 +32,20 @@ Read `docs/FORMAT.md` (Reactions on a page, the table `stoich` rule, the derived
 | `frontend/src/engine/reactions-api.ts`, `app/reaction-commands.ts` | the typed route client and the Reaction menu commands |
 | `frontend/src/chem/reaction-roles.ts`, `ui/roles-dialog.ts` | Set Reaction Roles (0.6.0): `reactionRoleOps` moves changed ids between role lists, sets `explicit: true` and drops coefficients and `stoich` entries that no longer fit, in one transaction; `canTakeRole` (fragments, text, captions, groups, images, shapes, tables, never the arrow); the keyed roles dialog. Window-side, no engine route |
 
+### Scheme layout, marks and stoichiometry extras (0.14.0)
+
+| Path | Role |
+| --- | --- |
+| `chem/scheme.py` `space_reaction`, `stretch_ops`, `footnote_ops`, `_Spacer` | Space Reaction (equal gaps on the first arrow's centre line, wrap with `dogleg` or `repeat`), arrow stretch to the widest follower plus 2 x 7.2 pt moving everything past the head, step letters and the footnote text; `layout_steps` puts conditions at the arrow tail with `w` the arrow length |
+| `routers/reactions.py` `_space`, `/api/chem/densities`, `/ir-bands`, `/ms-fragments` | the space, stretch and footnote routes (window boxes in `boxes`, else `geometry.object_box`); stretch runs on perceive unless `stretch: false` |
+| `data/densities.json`, `chem/stoich.py` `density_lookup` | 65 neat liquids matched by InChIKey; used when no density or concentration is typed (`density_source`) |
+| `fe/canvas/tools/transform.ts` `arrowFollowers`, `keepConditionsCentred` | agents and conditions move with their arrow in the same draft; the end-handle drag in `select.ts` keeps them centred |
+| `fe/canvas/render/marks-reaction.ts`, `app/reaction-commands.ts` `setReactionMarkSource` | reacting-centre marks, coefficients over 1, the arrow badge (live canvas only, never in exports) |
+| `fe/ui/stoich-panel.ts` `stoichGrid` | the table density as placeholder, written with the amount; copy as TSV and save as CSV |
+| `routers/mcp.py` `t_space_reaction`, `t_fit_arrows_to_conditions`, `t_conditions_as_footnotes` | the agent tools over the same functions, one agent undo step each |
+
+Rules: stretching happens at Perceive, Space Reaction and Fit Arrows, never per keystroke (roles are recomputed only by Perceive), and MCP `perceive_reactions` does not stretch. Wrapped steps get `explicit: true`. A footnote sits at least 2 bond lengths under the shaft so a later Perceive never reads it as a condition, and an existing (a) label is reused. The window's grid maths reads only typed densities, so the panel writes the table value with the amount in one transaction. Reasons: `backend/HASHOUT_LOG.md` 304 to 307, `frontend/HASHOUT_LOG.md` 343, 344, 346. Gate additions: Space Reaction gaps 14.4, 14.4, 7.2, 7.2 with centres within 0.1 pt; a 30 pt arrow drag moves its condition 30 pt in one undo step; a second Space or footnote run writes nothing; 1.00 g benzoic acid gives 0.713 mL thionyl chloride with no density typed.
+
 ## Laws
 
 - **One reading of stoichiometry.** The engine's `stoich.py` and the window's `chem/stoich.ts` follow the same precedence: `scale_mmol` is the reference when present, else the limiting reagent's typed amount over its equiv, else the first amount; typed amounts beat typed equivalents. Never add a third computation; the renderer's own copy was deleted for disagreeing. Only typed values are stored, and the window's write rules (mass, volume or equiv replaces the other two; scale and the limiting reagent's amount replace each other) keep the two readings equal.

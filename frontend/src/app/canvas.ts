@@ -9,7 +9,9 @@ import { commands } from '../commands/registry';
 import type { EngineDocumentClient } from '../engine/client';
 import type { Fragment, Id, Point, StyleOverride } from '../engine/model';
 import { session } from '../engine/session';
+import { registerAbbreviationCommands } from '../ui/abbreviation-dialog';
 import { setAnalysisScope } from '../ui/analysis-panel';
+import { registerAtomPropertyCommands } from '../ui/atom-properties';
 import { mountFindBar } from '../ui/find-bar';
 import { drawStyleOverride, drawStylePreset, loadSettings, pref, PREFS_EVENT } from '../ui/prefs/store';
 import { setStoichScope } from '../ui/stoich-panel';
@@ -64,6 +66,8 @@ export function mountCanvas(h: CanvasHosts, homeOpen: () => boolean): MountedCan
   commands.register(...objectCommandDefs(view, () => open() && !isEmpty(view.selection())));
   registerReactionCommands({ view, homeOpen });
   registerChemCommands({ host: view, homeOpen });
+  registerAtomPropertyCommands({ view, homeOpen });
+  registerAbbreviationCommands({ view, homeOpen });
   registerExportCommands({ view, homeOpen, display });
   registerStandardiseCommand({ host: view, homeOpen });
   registerView3dCommands({ view, homeOpen });

@@ -29,6 +29,8 @@ from app.routers import structures
 from app.routers import describe as describe_routes
 from app.routers import helm as helm_routes
 from app.routers import xtb as xtb_routes
+from app.routers import demos as demo_routes
+from app.routers import undo_history
 from app.services import file_watch
 
 mimetypes.add_type("text/javascript", ".js")
@@ -79,6 +81,7 @@ app.add_middleware(LocalGuard, origins=config.cors_origins())
 app.include_router(system.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
 app.include_router(library.router)
+app.include_router(undo_history.router)
 app.include_router(documents.router)
 app.include_router(chem.router)
 app.include_router(reactions.router)
@@ -103,6 +106,7 @@ app.include_router(structures.router)
 app.include_router(describe_routes.router)
 app.include_router(helm_routes.router)
 app.include_router(xtb_routes.router)
+app.include_router(demo_routes.router)
 
 _dist = config.dist_dir()
 if _dist is not None:

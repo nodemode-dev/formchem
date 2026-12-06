@@ -1,6 +1,7 @@
 from rdkit import Chem
 
 from app.services.chem import ENGINE, abbrev, convert, markush, perceive, query, warning
+from app.services.ops import atom_path, bond_path
 
 PT = Chem.GetPeriodicTable()
 ERROR, WARN, INFO = "error", "warning", "info"
@@ -12,7 +13,7 @@ SEVERITY = {
     "stereo_group_not_centre": WARN, "undefined_double_bond": WARN, "unusual_charge": WARN, "wedge_between_centres": WARN,
     "ring_double_bond_stereo": WARN, "stereo_ignored": WARN, "unsupported_bond": WARN, "rgroup_undefined": WARN, "rgroup_member_missing": WARN,
     "rgroup_bonds": WARN, "cip_failed": WARN,
-    "undefined_stereocentre": INFO, "stereo_unknown": INFO, "unknown_ez": INFO, "charge_imbalance": INFO, "query_feature": INFO,
+    "undefined_stereocentre": INFO, "stereo_unknown": INFO, "axial_stereo": INFO, "unknown_ez": INFO, "charge_imbalance": INFO, "query_feature": INFO,
     "uncommon_isotope": INFO, "crossing_bonds": INFO, "label_collides": INFO, "rgroup_unused": INFO, "rgroup_attachment_guessed": INFO,
 }
 FIX = {"misplaced_wedge": "wedges", "ambiguous_wedge": "wedges", "conflicting_wedges": "wedges", "wedge_between_centres": "wedges",
@@ -115,6 +116,32 @@ def _labels(frag: dict) -> list[dict]:
     return [warning("label_collides", "This label is also an element symbol; it is read as the abbreviation (acetyl, propyl, neopentyl).", hits)] if hits else []
 
 
+def hypervalent_fix(frag: dict, atom_ids: list[str]) -> dict | None:
+    atoms = frag.get("atoms") or {}
+    bonds = frag.get("bonds") or {}
+    degree: dict[str, int] = {}
+    for b in bonds.values():
+        for end in (b["a"], b["b"]):
+            degree[end] = degree.get(end, 0) + 1
+    ops: list[dict] = []
+    for aid in atom_ids:
+        a = atoms.get(aid)
+        if not a or a.get("element") != "N" or a.get("charge", 0) or a.get("expansion"):
+            continue
+        for bid in sorted(bonds):
+            b = bonds[bid]
+            if aid not in (b["a"], b["b"]) or b.get("order", 1) != 2 or b.get("query"):
+                continue
+            other = b["b"] if b["a"] == aid else b["a"]
+            o = atoms.get(other) or {}
+            if o.get("element") == "O" and not o.get("charge", 0) and not o.get("label") and degree.get(other) == 1:
+                ops += [{"op": "set", "path": atom_path(frag["id"], aid, "charge"), "value": 1},
+                        {"op": "set", "path": atom_path(frag["id"], other, "charge"), "value": -1},
+                        {"op": "set", "path": bond_path(frag["id"], bid, "order"), "value": 1}]
+                break
+    return {"label": "Convert to charge-separated form", "ops": ops} if ops else None
+
+
 def check(frag: dict, expansions: dict | None = None, members: dict[str, dict] | None = None, is_query: bool = False) -> dict:
     if not frag.get("atoms"):
         return {"issues": [], "counts": {ERROR: 0, WARN: 0, INFO: 0}, "engine": ENGINE}
@@ -132,6 +159,11 @@ def check(frag: dict, expansions: dict | None = None, members: dict[str, dict] |
         extra += markush.describe(frag, members or {})["warnings"]
     found.extend(w for w in extra if not w.get("atoms") or not set(w["atoms"]) <= ignored)
     issues = [_issue(w) for w in found]
+    for issue in issues:
+        if issue["code"] == "hypervalent" and frag.get("id"):
+            tx = hypervalent_fix(frag, issue.get("atoms", []))
+            if tx:
+                issue["fix"] = tx
     rank = {ERROR: 0, WARN: 1, INFO: 2}
     issues.sort(key=lambda i: rank[i["severity"]])
     counts = {ERROR: 0, WARN: 0, INFO: 0}

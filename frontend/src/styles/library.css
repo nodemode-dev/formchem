@@ -3,7 +3,7 @@
 .fc-live-badge svg { flex: none; }
 
 .fc-lib-dialog .fc-dialog-body { grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; padding-bottom: var(--space-2); }
-.fc-lib-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 220px); align-items: center; gap: var(--space-2); }
+.fc-lib-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 268px); align-items: center; gap: var(--space-2); }
 .fc-lib-tabs button { gap: 6px; grid-auto-flow: column; }
 .fc-lib-count { color: var(--text-muted); font-size: var(--fc-11); font-variant-numeric: tabular-nums; }
 .fc-lib-scroll { position: relative; height: min(440px, calc(100vh - 280px)); min-height: 200px; margin: 0 calc(-1 * var(--space-4)); padding: 2px var(--space-4) var(--space-3); overflow-y: auto; overscroll-behavior: contain; }

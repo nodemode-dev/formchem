@@ -27,12 +27,15 @@ Answer reaction questions from what FormChem computes, not from the agent's own 
 | Map atoms | `map_reaction {doc?, reaction?, step?, mode?}`: `discard` (default) maps from scratch, `keep` keeps drawn numbers, `alter` may change them, `clear` removes them; the answer gives map numbers and bonds broken and formed | yes, one undo step |
 | The reaction as text | `export_reaction {doc?, reaction?, step?, format?}`: `smiles`, `rxn` (V2000) or `rxnv3000`, with map numbers | no |
 | Amounts and yields | `reaction_stoichiometry {doc?, reaction?, step?}`: rows with mmol, equiv, mass, volume, the limiting reagent, the theoretical and percent yield, and the balance check | no |
-| Balance coefficients | `run_command {id: "balance-reaction"}` on the selected or first step; `check-reaction` opens the balance dialog for the person | yes, one undo step |
-| Insert a template | `run_command {id: "insert-template", params: {id: "[template id]"}}`; the ids come from the engine's `GET /api/templates` | yes, one undo step |
+| Balance coefficients | `balance_reaction {doc?, reaction?, step?}` previews the coefficients and co-product hints; with `apply: true` it writes them (drawn before each species); `check-reaction` opens the balance dialog for the person | only with `apply` |
+| Lay the scheme out (0.14.0) | `space_reaction {page?, reaction?, wrap?, wrap_mode?}`: one centre line, 14.4 pt between a structure and an arrow, 7.2 pt around a plus, arrows stretched to their conditions; `wrap` (points) starts a new row with a `dogleg` line or by `repeat`ing the structure | yes, one undo step |
+| Fit arrows (0.14.0) | `fit_arrows_to_conditions {page?, step?}`: each arrow to its widest condition plus 7.2 pt a side, moving what follows. `perceive_reactions` does not stretch; call this or `space_reaction` after it | yes, one undo step |
+| Footnotes (0.14.0) | `conditions_as_footnotes {page?, reaction?}`: letters the steps (a), (b) and moves their conditions into one footnote under the scheme; a second call changes nothing | yes, one undo step |
+| Insert a template | `attach_template {id, x?, y?}` (or on an atom or bond, see `drawing`); the ids come from the engine's `GET /api/templates`, whole molecules only | yes, one undo step |
 | Paste a reaction | `paste-reaction` reads the person's clipboard; an agent cannot fill the clipboard, so it is the person's | yes |
 | The grid on the page | `stoichiometry-grid` inserts or refreshes the grid for the selected or first step; `show-stoichiometry` opens the panel for the person | yes for the grid |
 
-`doc` may be left out when one drawing is open; `reaction` and `step` default to the first. The two changing tools ask the person the first time like any change.
+`doc` may be left out when one drawing is open; `reaction` and `step` default to the first. The changing tools ask the person the first time like any change. Map numbers by hand and reacting-centre marks are window commands (`set-atom-map-number {map}`, `reacting-formed` and the other `reacting-*` ids, through `run_command` on the selection); the arrow badge they feed is on screen only. Densities for 65 common liquids come from FormChem's table when the person leaves the density empty; say so when you quote a volume.
 
 ## Procedure
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "FormChem",
-  "version": "0.12.0",
+  "version": "0.14.0",
   "identifier": "ai.nodemode.formchem",
   "build": {
     "frontendDist": "../frontend/dist"
@@ -33,7 +33,7 @@
     "targets": "all",
     "category": "Productivity",
     "shortDescription": "Chemical structure drawing",
-    "longDescription": "FormChem is the structure drawing suite of the FormAI family: draw molecules and reactions, keep them in its own .fchem documents, and open common chemistry files such as MOL, SDF, RXN, ChemDraw CDXML and CDX, and SMILES.",
+    "longDescription": "FormChem is the structure drawing suite of the FormAI family: draw molecules and reactions, keep them in its own .fchem documents and .fcdb structure databases, and open common chemistry files such as MOL, SDF, RXN, ChemDraw CDXML and CDX, SMILES, PDB, CIF and mmCIF, and JCAMP-DX spectra.",
     "publisher": "NodeAgentc, Inc.",
     "copyright": "Copyright 2026 NodeAgentc, Inc. Apache-2.0",
     "license": "Apache-2.0",
@@ -52,21 +52,79 @@
     },
     "linux": {
       "deb": {
-        "section": "science"
+        "section": "science",
+        "desktopTemplate": "linux/formchem.desktop",
+        "files": {
+          "/usr/share/mime/packages/ai.nodemode.formchem.xml": "linux/ai.nodemode.formchem.xml",
+          "/usr/share/icons/hicolor/16x16/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-16.png",
+          "/usr/share/icons/hicolor/32x32/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-32.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-48.png",
+          "/usr/share/icons/hicolor/64x64/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-64.png",
+          "/usr/share/icons/hicolor/128x128/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-128.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-256.png",
+          "/usr/share/icons/hicolor/512x512/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-512.png",
+          "/usr/share/icons/hicolor/16x16/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-16.png",
+          "/usr/share/icons/hicolor/32x32/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-32.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-48.png",
+          "/usr/share/icons/hicolor/64x64/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-64.png",
+          "/usr/share/icons/hicolor/128x128/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-128.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-256.png",
+          "/usr/share/icons/hicolor/512x512/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-512.png"
+        }
       },
-      "rpm": {},
+      "rpm": {
+        "desktopTemplate": "linux/formchem.desktop",
+        "files": {
+          "/usr/share/mime/packages/ai.nodemode.formchem.xml": "linux/ai.nodemode.formchem.xml",
+          "/usr/share/icons/hicolor/16x16/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-16.png",
+          "/usr/share/icons/hicolor/32x32/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-32.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-48.png",
+          "/usr/share/icons/hicolor/64x64/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-64.png",
+          "/usr/share/icons/hicolor/128x128/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-128.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-256.png",
+          "/usr/share/icons/hicolor/512x512/mimetypes/ai.nodemode.formchem.document.png": "icons/documents/fchem-512.png",
+          "/usr/share/icons/hicolor/16x16/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-16.png",
+          "/usr/share/icons/hicolor/32x32/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-32.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-48.png",
+          "/usr/share/icons/hicolor/64x64/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-64.png",
+          "/usr/share/icons/hicolor/128x128/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-128.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-256.png",
+          "/usr/share/icons/hicolor/512x512/mimetypes/ai.nodemode.formchem.database.png": "icons/documents/fcdb-512.png"
+        }
+      },
       "appimage": {
         "bundleMediaFramework": false
       }
     },
     "fileAssociations": [
-      { "ext": ["fchem"], "name": "FormChem Document", "description": "FormChem structure document", "role": "Editor", "mimeType": "application/x-formchem" },
+      {
+        "ext": ["fchem"],
+        "name": "FormChem Document",
+        "description": "FormChem structure document",
+        "role": "Editor",
+        "mimeType": "application/x-formchem",
+        "contentTypes": ["ai.nodemode.formchem.document"],
+        "exportedType": { "identifier": "ai.nodemode.formchem.document", "conformsTo": ["public.data", "public.content"] }
+      },
+      {
+        "ext": ["fcdb"],
+        "name": "FormChem Database",
+        "description": "FormChem structure database",
+        "role": "Editor",
+        "mimeType": "application/x-formchem-database",
+        "contentTypes": ["ai.nodemode.formchem.database"],
+        "exportedType": { "identifier": "ai.nodemode.formchem.database", "conformsTo": ["public.database", "public.data"] }
+      },
       { "ext": ["mol"], "name": "MDL Molfile", "description": "MDL molfile", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-molfile" },
       { "ext": ["sdf"], "name": "Structure Data File", "description": "MDL structure data file", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-sdfile" },
       { "ext": ["rxn"], "name": "MDL Reaction File", "description": "MDL reaction file", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mdl-rxnfile" },
       { "ext": ["cdxml"], "name": "ChemDraw XML", "description": "ChemDraw XML document", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-cdxml" },
       { "ext": ["cdx"], "name": "ChemDraw Document", "description": "ChemDraw binary document", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-cdx" },
-      { "ext": ["smi"], "name": "SMILES", "description": "SMILES line notation", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-daylight-smiles" }
+      { "ext": ["smi"], "name": "SMILES", "description": "SMILES line notation", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-daylight-smiles" },
+      { "ext": ["pdb"], "name": "Protein Data Bank File", "description": "Protein Data Bank structure", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-pdb" },
+      { "ext": ["cif"], "name": "Crystallographic Information File", "description": "CIF structure", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-cif" },
+      { "ext": ["mmcif"], "name": "Macromolecular CIF", "description": "mmCIF structure", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-mmcif" },
+      { "ext": ["jdx", "jcamp"], "name": "JCAMP-DX Spectrum", "description": "JCAMP-DX spectrum", "role": "Viewer", "rank": "Alternate", "mimeType": "chemical/x-jcamp-dx" }
     ],
     "createUpdaterArtifacts": false
   },

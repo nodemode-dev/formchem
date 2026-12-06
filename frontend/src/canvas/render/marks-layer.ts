@@ -2,6 +2,7 @@ import type { DocObject, Fragment, Id, Style } from '../../engine/model';
 import type { MarksView } from '../marks-options';
 import type { Box } from './geom';
 import { queryMarkSpecs, type QueryMarkOptions } from './marks-query';
+import { reactingMarkSpecs, reactionSource, schemeMarkSpecs, type SchemeFragment } from './marks-reaction';
 import { stereoMarkSpecs, type MarkSpec, type StereoMarkOptions } from './marks-stereo';
 import { Keyed, specKey, svgEl } from './svg';
 
@@ -35,7 +36,7 @@ export class ChemMarks {
   private readonly keyed: Keyed<SVGGElement>;
   private readonly cache = new Map<Id, Cached>();
 
-  constructor(parent: SVGGElement) {
+  constructor(private readonly parent: SVGGElement) {
     this.keyed = new Keyed(parent, (id) => svgEl('g', { class: 'fc-chem-mark', 'data-id': id }));
   }
 
@@ -48,6 +49,7 @@ export class ChemMarks {
   ): number {
     const keep = new Set<string>();
     const live = new Set<Id>();
+    const scheme = new Map<Id, SchemeFragment>();
     let patched = 0;
     for (const f of frags) {
       live.add(f.id);
@@ -59,11 +61,22 @@ export class ChemMarks {
         const marks = [
           ...stereoMarkSpecs(f.id, f.frag, f.cip, f.style, f.colour, (a) => labelBox(f.id, a), opts),
           ...queryMarkSpecs(f.id, f.frag, objects, f.style, labelBox, opts),
+          ...reactingMarkSpecs(f.id, f.frag, f.style),
         ];
         hit = { inputs, marks };
         this.cache.set(f.id, hit);
       }
       for (const m of hit.marks) {
+        if (keep.has(m.key)) continue;
+        keep.add(m.key);
+        if (this.keyed.patch(m.key, m.specs, specKey(m.specs))) patched++;
+      }
+      scheme.set(f.id, { id: f.id, frag: f.frag, style: f.style });
+    }
+    const src = reactionSource(this.parent);
+    if (src) {
+      const first = scheme.values().next().value?.style ?? null;
+      for (const m of schemeMarkSpecs(objects, src, scheme, labelBox, first)) {
         if (keep.has(m.key)) continue;
         keep.add(m.key);
         if (this.keyed.patch(m.key, m.specs, specKey(m.specs))) patched++;

@@ -20,7 +20,7 @@ The full reference, with every tool's arguments and result shape and the recorde
 
 ## Tools
 
-77 tools. Reading never asks you; a tool that changes something asks you in the window the first time (Consent, below).
+104 tools (27 of them new in 0.14.0). Reading never asks you; a tool that changes something asks you in the window the first time (Consent, below).
 
 | Group | Tools | Kind |
 | --- | --- | --- |
@@ -43,6 +43,13 @@ The full reference, with every tool's arguments and result shape and the recorde
 | Handoff | `handoff` | change with a state |
 | Reactions (0.5.0) | `perceive_reactions`, `map_reaction` (change); `export_reaction`, `reaction_stoichiometry` (read) | |
 | Analysis (0.6.0) | `properties`, `check_structure`, `stereo`, `substructure` | read |
+| Pages and objects (0.14.0) | `add_page`, `delete_page`, `set_page`, `fit_page_to_drawing` (change); `list_pages`, `list_objects` (read) | |
+| Agent undo (0.14.0) | `undo_agent_changes` | change only with `step` |
+| Drawing gestures (0.14.0) | `fuse_ring`, `attach_template` (need the window) | change |
+| Reaction layout (0.14.0) | `space_reaction`, `fit_arrows_to_conditions`, `conditions_as_footnotes` | change |
+| Chemistry as tools (0.14.0) | `standardise`, `balance_reaction` (change only with `apply`); `isotope_pattern`, `export_helm`, `predict_ir_bands`, `predict_ms_fragments` (read) | |
+| Abbreviations (0.14.0) | `abbreviation_define`, `abbreviation_remove` (change); `abbreviation_list` (read) | |
+| 3D (0.14.0) | `rotate_bond_3d`, `repair_hydrogens_3d`, `fetch_pdb` (change); `compute_surface`, `energy_terms_3d`, `render_3d` (read; `render_3d` needs the window) | |
 
 | Tool | What it does |
 | --- | --- |
@@ -103,6 +110,15 @@ The full reference, with every tool's arguments and result shape and the recorde
 | `handoff {state?, note?}` | working, ready or question, with a note the person sees |
 | `perceive_reactions`, `map_reaction`, `export_reaction`, `reaction_stoichiometry` | reaction steps, atom mapping, reaction SMILES and RXN, amounts and yields ([Reactions](Reactions)) |
 | `properties`, `check_structure`, `stereo`, `substructure` | the 0.6.0 analysis tools ([Analysis](Analysis), [Stereo and Queries](Stereo-and-Queries)) |
+| `list_pages {doc?}`, `add_page {after?, paper?, orientation?}`, `delete_page {page}`, `set_page {page?, width?, height?, paper?, orientation?, auto?, margins?, header?, footer?, name?, all?}`, `fit_page_to_drawing {page?}` | pages, their setup and headers and footers ([Printing and pages](Printing-and-Pages)) |
+| `list_objects {doc?, page?, kind?}` | every object on a page with its bounding box in points, to check a layout |
+| `undo_agent_changes {doc?, step?}` | lists the agent steps on the undo stack; with `step`, goes back to before it (your steps in between included, counted), each an ordinary undo you can redo |
+| `fuse_ring {bond, size?, benzene?}`, `attach_template {id, atom?, bond?, x?, y?}` | the ring and Template tool gestures, through the window ([Templates](Templates)) |
+| `space_reaction {page?, reaction?, wrap?, wrap_mode?, stretch?}`, `fit_arrows_to_conditions {page?, step?}`, `conditions_as_footnotes {page?, reaction?}` | Space Reaction, arrows stretched to their conditions, step letters and footnotes ([Reactions](Reactions)) |
+| `standardise {smiles or doc, objects?, steps?, apply?}`, `balance_reaction {smiles or doc, reaction?, step?, coefficients?, apply?}` | Standardise and Balance Reaction; they preview unless `apply` is true |
+| `isotope_pattern {formula or smiles or doc}`, `export_helm {smiles or molfile or doc}`, `predict_ir_bands`, `predict_ms_fragments` | the isotope pattern, HELM text, IR bands and EI fragments |
+| `abbreviation_list {label?, filter?}`, `abbreviation_define {label, smiles, ...}`, `abbreviation_remove {label}` | the abbreviation library and your own entries |
+| `compute_surface`, `energy_terms_3d`, `rotate_bond_3d`, `repair_hydrogens_3d`, `render_3d`, `fetch_pdb {id}` | 3D surfaces and volumes, energy terms, bond rotation, hydrogen repair, a PNG of the 3D View, a PDB entry by id ([3D](3D)) |
 
 ## Drawing directly
 
@@ -177,4 +193,4 @@ Every tool call, from any transport or from the window's own chat, is logged by 
 
 ## Skills
 
-`formchem-harness` (using FormChem: drawing with the tools, checking with render and get_structure, names, NMR prediction and spectra, 3D and xtb, databases and the notebook, the structure library and HELM, commands, reactions, analysis, handoff) and `formchem-skillset` (developing FormChem), in `.claude/skills` and mirrored to `.agents/skills`. The harness's `references/tools.md` is generated from the server and lists every argument of all 77 tools.
+`formchem-harness` (using FormChem: drawing with the tools, checking with render and get_structure, names, NMR prediction and spectra, 3D and xtb, databases and the notebook, the structure library and HELM, commands, reactions, analysis, handoff) and `formchem-skillset` (developing FormChem), in `.claude/skills` and mirrored to `.agents/skills`. The harness's `references/tools.md` is generated from the server and lists every argument of all 104 tools.

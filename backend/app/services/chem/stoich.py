@@ -1,4 +1,9 @@
+import functools
+import json
 import math
+from pathlib import Path
+
+from rdkit import Chem
 
 from app.services import model
 from app.services.chem import geometry, warning
@@ -45,9 +50,32 @@ def _label(doc: dict, oid: str, comp: dict, formula: str) -> str:
     return formula or plain_text(obj) or oid
 
 
-def _fixed(comp: dict, mw: float | None, purity: float) -> tuple[float | None, float | None, str | None]:
+DENSITY_FILE = Path(__file__).resolve().parents[2] / "data" / "densities.json"
+
+
+@functools.lru_cache(maxsize=1)
+def density_table() -> dict:
+    data = json.loads(DENSITY_FILE.read_text(encoding="utf-8"))
+    by_key: dict[str, dict] = {}
+    for e in data.get("entries") or []:
+        mol = Chem.MolFromSmiles(e["smiles"])
+        key = Chem.MolToInchiKey(mol) if mol is not None else ""
+        if key:
+            by_key[key] = {"name": e["name"], "density": float(e["density"])}
+    return {"version": data.get("version"), "source": data.get("source"), "units": data.get("units"), "by_key": by_key}
+
+
+def density_lookup(doc: dict, oid: str, derived: dict | None) -> dict | None:
+    frags = fragments_in(doc, oid)
+    if len(frags) != 1:
+        return None
+    key = (((derived or {}).get("fragments") or {}).get(frags[0]["id"]) or {}).get("inchikey")
+    return density_table()["by_key"].get(key) if isinstance(key, str) and key else None
+
+
+def _fixed(comp: dict, mw: float | None, purity: float, table_density: float | None = None) -> tuple[float | None, float | None, str | None]:
     mass, volume = _pos(comp.get("mass_mg")), _pos(comp.get("volume_ml"))
-    density, conc = _pos(comp.get("density_g_ml")), _pos(comp.get("conc_m"))
+    density, conc = _pos(comp.get("density_g_ml")) or table_density, _pos(comp.get("conc_m"))
     if mass is not None:
         return (mass * purity / 100 / mw if mw else None), mass, "mass"
     if volume is not None and conc is not None:
@@ -70,12 +98,15 @@ def compute(doc: dict, reaction: dict, step: dict, derived: dict | None) -> dict
         entered = _pos(comp.get("mw"))
         mw = entered or found_mw
         purity = _pos(comp.get("purity_pct")) or 100.0
-        mmol, mass, source = _fixed(comp, mw, purity)
+        table = density_lookup(doc, oid, derived) if role != "product" and not _pos(comp.get("density_g_ml")) and not _pos(comp.get("conc_m")) else None
+        mmol, mass, source = _fixed(comp, mw, purity, table["density"] if table else None)
         if mw is None:
             notes.append(warning("no_mw", f"{_label(doc, oid, comp, formula)} has no molecular weight yet; enter one to compute its amounts."))
         rows.append({"id": oid, "role": role, "label": _label(doc, oid, comp, formula), "formula": formula or None, "mw": _r(mw),
                      "mw_source": "entered" if entered else "derived" if found_mw else None, "coefficient": coefficient(step, oid),
-                     "purity_pct": purity, "density_g_ml": _pos(comp.get("density_g_ml")), "conc_m": _pos(comp.get("conc_m")),
+                     "purity_pct": purity, "density_g_ml": _pos(comp.get("density_g_ml")) or (table["density"] if table else None),
+                     "density_source": "entered" if _pos(comp.get("density_g_ml")) else f"table {density_table()['version']}: {table['name']}" if table else None,
+                     "conc_m": _pos(comp.get("conc_m")),
                      "equiv_entered": _pos(comp.get("equiv")), "mmol": mmol, "mass_mg": mass, "source": source if role != "product" else None,
                      "actual_mg": mass if role == "product" else None})
     by_id = {r["id"]: r for r in rows}
@@ -138,7 +169,8 @@ def compute(doc: dict, reaction: dict, step: dict, derived: dict | None) -> dict
         r.setdefault("yield_pct", None)
     return {"reaction": reaction.get("id"), "step": step.get("id"), "scale_mmol": scale, "reference_mmol": _r(reference),
             "limiting": limiting["id"] if limiting else None, "limiting_source": "entered" if limiting_set else "computed" if limiting else None,
-            "rows": rows, "yield": summary, "warnings": notes}
+            "rows": rows, "yield": summary, "warnings": notes,
+            "densities": {"version": density_table()["version"], "source": density_table()["source"], "units": density_table()["units"]}}
 
 
 HEADERS = ("Compound", "Formula", "Role", "MW", "Equiv", "Amount", "Mass", "Volume", "Isolated", "Yield")

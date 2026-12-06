@@ -4,6 +4,8 @@ import { chemContextItems } from '../app/chem-commands';
 import { isFragment, type Atom, type Bond, type BondOrder, type BondStereo, type DoublePosition, type FormChemDocument, type Fragment, type Id, type Page, type Point } from '../engine/model';
 import { atomPath, bondPath, deleteAtomsOps, objectPath, pagePath, type Op } from '../engine/ops';
 import { t } from '../i18n';
+import { openAtomProperties } from '../ui/atom-properties';
+import { openBondProperties } from '../ui/bond-properties';
 import { openContextMenu } from '../ui/context-menu';
 import type { MenuItem } from '../ui/menu';
 import { atomsByFragment, bondsByFragment, hasHit, isEmpty, selectHit, selectionSize } from './selection';
@@ -173,7 +175,21 @@ function atomItems(host: CanvasMenuHost, fid: Id, aid: Id, temp: Temp[]): MenuIt
       },
     },
   );
-  return [{ label: 'Element', items: elements }, '-', `${PREFIX}charge-plus`, `${PREFIX}charge-minus`, `${PREFIX}show-carbon`, '-', `${PREFIX}delete-atom`];
+  return [{ label: 'Element', items: elements }, '-', `${PREFIX}charge-plus`, `${PREFIX}charge-minus`, `${PREFIX}show-carbon`, propertiesItem(host, temp, 'atom', fid, aid), '-', `${PREFIX}delete-atom`];
+}
+
+function propertiesItem(host: CanvasMenuHost, temp: Temp[], kind: 'atom' | 'bond', fid: Id, id: Id): string {
+  const cid = `${PREFIX}${kind}-properties`;
+  temp.push({
+    id: cid,
+    label: () => (kind === 'atom' ? t('Atom Properties...') : t('Bond Properties...')),
+    run: () => {
+      if (!host.client) return;
+      if (kind === 'atom') openAtomProperties({ client: host.client, frag: fid, atom: id });
+      else openBondProperties({ client: host.client, frag: fid, bond: id });
+    },
+  });
+  return cid;
 }
 
 const ORDERS: Array<[BondOrder, string]> = [[1, 'Single'], [2, 'Double'], [3, 'Triple']];
@@ -227,6 +243,7 @@ function bondItems(host: CanvasMenuHost, fid: Id, bid: Id, temp: Temp[]): MenuIt
     { label: 'Stereo', items: stereos },
     { label: 'Double Bond Position', items: positions },
     `${PREFIX}reverse-bond`,
+    propertiesItem(host, temp, 'bond', fid, bid),
     '-',
     `${PREFIX}delete-bond`,
   ];
@@ -273,6 +290,9 @@ export function canvasMenuItems(host: CanvasMenuHost, hit: Hit): { items: MenuIt
     const o = host.doc.objects[hit.object];
     const spectrum: MenuItem[] = o?.kind === 'spectrum'
       ? ['edit-spectrum', 'pick-peaks', o.technique === 'nmr' ? 'integrate' : 'spectrum-y-mode', ...('predicted' in o.source ? ['nmr-refresh'] : []), 'export-spectrum', '-']
+      : o?.kind === 'table' ? ['edit-table-cell', 'table-add-row', 'table-add-column', 'table-auto-grow', '-']
+      : o?.kind === 'tlc' ? ['tlc-add-lane', 'tlc-duplicate-lane', 'tlc-delete-lane', 'tlc-lane-label', 'tlc-show-rf', '-']
+      : o?.kind === 'shape' || o?.kind === 'line' || o?.kind === 'orbital' ? ['object-style', '-']
       : [];
     items = [...spectrum, ...selectionItems(host, temp)];
   } else items = backgroundItems(host, temp);

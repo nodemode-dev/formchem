@@ -5,7 +5,7 @@ from app.services.chem import ENGINE, ids, mass, perceive, warning
 
 ROWS = (
     ("formula", "Formula", "", "ids.formula (Hill order)", "Hill order with charge"),
-    ("mw", "Molecular weight", "g/mol", "mass.average_mass (RDKit periodic table)", "standard atomic weights"),
+    ("mw", "Molecular weight", "g/mol", f"mass.average_mass ({mass.weight_method()})", "standard atomic weights, two decimals"),
     ("exact_mass", "Exact mass", "Da", "mass.exact_mass (most abundant isotopes)", "monoisotopic, electron mass removed per charge"),
     ("clogp", "cLogP", "", "Crippen.MolLogP", "Wildman and Crippen 1999 atom contributions; typical error 0.5 to 0.7 log units"),
     ("mr", "Molar refractivity", "cm3/mol", "Crippen.MolMR", "Wildman and Crippen 1999 atom contributions"),
@@ -18,7 +18,7 @@ ROWS = (
     ("rotatable_bonds", "Rotatable bonds", "", "rdMolDescriptors.CalcNumRotatableBonds", "strict: no amide C-N, no bonds to triple-bonded atoms"),
     ("heavy_atoms", "Heavy atoms", "", "Mol.GetNumHeavyAtoms", "atoms other than hydrogen"),
     ("rings", "Rings", "", "rdMolDescriptors.CalcNumRings", "smallest set of smallest rings"),
-    ("aromatic_rings", "Aromatic rings", "", "rdMolDescriptors.CalcNumAromaticRings", "RDKit aromaticity model"),
+    ("aromatic_rings", "Aromatic rings", "", "perceive.aromatic_rings", "RDKit default aromaticity model; rings of a fused aromatic system such as azulene count"),
     ("fraction_csp3", "Fraction Csp3", "", "rdMolDescriptors.CalcFractionCSP3", "sp3 carbons over all carbons"),
     ("formal_charge", "Formal charge", "", "Chem.GetFormalCharge", "sum of formal charges"),
     ("stereocentres", "Stereocentres", "", "Chem.FindPotentialStereo", "tetrahedral centres, defined and undefined"),
@@ -27,6 +27,15 @@ ROWS = (
 )
 LIPINSKI = (("mw", 500.0), ("clogp", 5.0), ("hbd", 5), ("hba", 10))
 VEBER = (("rotatable_bonds", 10), ("tpsa", 140.0))
+GHOSE = (("mw", 160.0, 480.0), ("clogp", -0.4, 5.6), ("mr", 40.0, 130.0), ("total_atoms", 20, 70))
+GHOSE_METHOD = ("Ghose 1999 qualifying range: MW 160 to 480, cLogP -0.4 to 5.6, molar refractivity 40 to 130, 20 to 70 atoms counting hydrogens; "
+                "cLogP and MR by Wildman and Crippen 1999, which stands in for the paper's own ALOGP")
+
+
+def _range_rule(values: dict, rules: tuple, name: str, method: str) -> dict:
+    rows = [{"key": k, "value": values.get(k), "min": lo, "max": hi, "ok": values.get(k) is not None and lo <= values[k] <= hi} for k, lo, hi in rules]
+    bad = sum(1 for r in rows if not r["ok"])
+    return {"name": name, "method": method, "rules": rows, "violations": bad, "pass": bad == 0}
 ROUND = {"mw": 2, "exact_mass": 4, "clogp": 2, "mr": 2, "tpsa": 2, "tpsa_sp": 2, "fraction_csp3": 3}
 
 
@@ -56,6 +65,7 @@ def measure(whole: Chem.Mol, conv=None) -> tuple[dict, list[dict]]:
         "exact_mass": mass.exact_mass(whole),
         "formal_charge": Chem.GetFormalCharge(mol),
         "heavy_atoms": mol.GetNumHeavyAtoms(),
+        "total_atoms": mol.GetNumHeavyAtoms() + sum(a.GetTotalNumHs() for a in mol.GetAtoms()) + sum(1 for a in mol.GetAtoms() if a.GetAtomicNum() == 1),
         "pieces": len(Chem.GetMolFrags(mol, sanitizeFrags=False)),
     }
     calls = {
@@ -69,7 +79,7 @@ def measure(whole: Chem.Mol, conv=None) -> tuple[dict, list[dict]]:
         "hba_refined": lambda: rdMolDescriptors.CalcNumHBA(mol),
         "rotatable_bonds": lambda: rdMolDescriptors.CalcNumRotatableBonds(mol, rdMolDescriptors.NumRotatableBondsOptions.Strict),
         "rings": lambda: rdMolDescriptors.CalcNumRings(mol),
-        "aromatic_rings": lambda: rdMolDescriptors.CalcNumAromaticRings(mol),
+        "aromatic_rings": lambda: len(perceive.aromatic_rings(mol)),
         "fraction_csp3": lambda: rdMolDescriptors.CalcFractionCSP3(mol),
     }
     for key, fn in calls.items():
@@ -99,6 +109,7 @@ def compute(frag: dict, expansions: dict | None = None) -> dict:
         "values": values,
         "lipinski": _rule(values, LIPINSKI, "Lipinski", "Lipinski rule of five: MW <= 500, cLogP <= 5, HBD <= 5, HBA <= 10; one violation allowed"),
         "veber": _rule(values, VEBER, "Veber", "Veber: rotatable bonds <= 10, TPSA <= 140"),
+        "ghose": _range_rule(values, GHOSE, "Ghose", GHOSE_METHOD),
         "elemental_analysis": mass.elemental_analysis(conv.mol),
         "excluded": excluded,
         "engine": ENGINE,

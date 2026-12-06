@@ -2,6 +2,124 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.14.0 · 2026-12-06
+
+The parity pass, the last phase of the plan: FormChem now does what a chemist reaches for daily when drawing for a paper, a lab or a class. Reaction schemes hold together (Space Reaction, conditions that follow their arrow, arrows that stretch to their conditions, step letters with footnotes, wrapping), journal styles apply to a drawing you already have, rings and templates fuse onto the bond or atom you click, labels such as CH2CH2OH and C(O)NHMe become chemistry, and a drawing can have many pages with headers and footers. Pictures leave in the formats journals ask for, the Analysis panel shows predicted 1H, 13C, IR and MS tables, the 3D View gains energy terms, surfaces, bond rotation, crystal packing and proteins by id, and a periodic table and a constants window join the reference tools. The template library was rebuilt as the owner asked: "the templates are only starter molecule structures and whole real molecules, not single parts". Every requirement of the specifications FormChem is measured against is now either met or carries a written decision in `docs/PARITY.md`.
+
+### New
+
+- Reactions: Reaction > Space Reaction lays a scheme out on one centre line with even gaps, and wraps a long scheme onto the next row with a dog-leg line or by repeating the structure (Space Reaction, Repeat Structure at Wraps).
+- Reactions: conditions and agents move, rotate and flip with their arrow, stay centred while you drag an arrow end, and arrows stretch to the widest condition when reactions are perceived, spaced, or with Reaction > Fit Arrows to Conditions.
+- Reactions: Reaction > Conditions as Footnotes letters each step (a), (b) and moves its conditions into one footnote under the scheme.
+- Reactions: Set Atom Map Number... numbers the selected atoms by hand, Reaction > Reacting Centre marks bonds as formed, broken or changed, and the canvas draws those marks, coefficients before their species and a badge on the arrow (a green tick when balanced and mapped, amber with the mapped count otherwise).
+- Stoichiometry: a built-in density table for 65 common solvents and reagents fills the density when you enter a mass, volume or equivalents, and the grid copies as text or saves as CSV.
+- Analysis: predicted 1H and 13C peak tables in journal style with a DEPT-135 column and a copyable journal line, a solvent choice that changes only the residual and water peaks, characteristic IR bands from functional groups, and indicative EI fragment ions with their neutral losses.
+- Analysis: molecular weights use the CIAAW 2024 standard atomic weights and say so; seven adducts ([M+K]+, [M+NH4]+, [M+Cl]- and [M+HCOO]- join the three before); isotope patterns prune at 0.01 percent and take a resolution; Elemental analysis takes your found values and flags differences over 0.4; the InChIKey row explains InChI's limits; Veber and Ghose filters sit beside Lipinski; brackets marked as repeat units give the polymer formula, such as (C2H4)n.
+- Stereo: atropisomers and allenes get M and P from their wedges, drawn on the axis and listed in the stereo report.
+- Labels: condensed labels such as CH2CH2OH, (CH2)3CH3, HOCH2 and C(O)NHMe become chemistry, a typed molecular formula stays text with its own message, and the abbreviation library has 221 entries with amino acid residues, nucleobases and ligands. Structure > Define Abbreviation... and Window > Abbreviation Library... add, browse and remove your own.
+- Atoms and bonds: hover keys `'` (atom number), `/` (Atom Properties or Bond Properties) and `=` (the abbreviation picker); Enter with nothing hovered reopens the last label; a tip shows the pending element while you type two letters; the periodic table picker on `Shift+Mod+E` keeps your recent elements; Circled Charges and Lone Pairs as Bars are menu switches.
+- Drawing: quadruple, hollow wedge, plain hashed and crossed double bond tools, cyclopentadiene and two chair rings; Mod+click places benzene with an inscribed circle, Shift+click swaps its Kekule form and dragging from an atom turns the ring; a double-click cycles the bond order; clicks stop at full valence with a hint, and a crowded atom is flagged.
+- Templates: picking a template arms the Template tool, so a click on an atom attaches it and a click on a bond fuses it. Insert > Glassware... places the glassware drawings, and Home's Templates search also finds a compound by its InChIKey.
+- Selection: a second click drills into a group and Escape goes back up, Arrange > Integral Group keeps a group whole, a triple-click selects the group or the reaction scheme, Alt+click sets the rotation pivot, Rotate 90 Degrees Counter-clockwise and Rotate by Angle..., Flip Keeps Wedges with a status message, Structure > Join Atoms (`Shift+Mod+J`), Fixed Bond Length and Smart Guides as switches, and Clean Up reports any new overlaps.
+- Styles: Format > Document Style... shows all nine values of the drawing's style, Apply Style to Document or to Selection rescales every structure about its own centre, and styles export and import as `.fcstyle` files. Texts take bold, italic, underline, subscript, superscript and normal per character, justified alignment and line spacing; Format > Colour... starts with an emphasis red; Renumber Compounds, labels placed left, right, centred, above or below, vertical labels, the allene dot and "Me" for terminal methyls; Insert > Symbol adds heat, light and arrow-equals above an arrow.
+- Pages: a drawing can have many pages, shown in a strip under the canvas, with New, Duplicate, Delete and Move Page, File > Page Setup... for size, orientation, poster tiles, auto-grow and a header and footer with page number, page count, file name and date, and Fit Page to Drawing.
+- Tables and TLC: table cells are edited on the canvas with Tab and auto-grow; TLC spots drag, duplicate with Alt, resize with Shift and delete, lanes reorder and take labels, and the Rf values are kept with the plate. Format > Object Style... sets stroke, fill, gradient, opacity, shadow and orbital fill and phase.
+- Undo: Edit > Undo Agent Changes Since... goes back to before a chosen agent step, undo brings back the selection that went with each step, the history is capped at 200 MB as well as 500 steps, and Save Undo History with the File keeps it in the drawing.
+- Pictures: Export Picture writes PNG up to 1200 dpi, TIFF, JPEG, WebP and one-bit line art, SVG with text as outlines and PDF/A-2b for archives, with a transparent background by default. File > Print... has paper, scale, tiling with crop marks, a preview, and the page header and footer.
+- Files: FASTA files and pasted FASTA records become peptide, DNA and RNA structures; abbreviations survive molfile, SD, RXN and CDXML as abbreviations; CDXML keeps text fonts, sizes, faces and colours and atom and bond colours; Copy adds a molfile for other chemistry programs.
+- 3D: a live link rebuilds 3D after a 2D edit; 3D > Repair Hydrogens in 3D keeps every heavy atom where it is; the conformer search takes a seed, threads and up to 5000, can be cancelled keeping what it found, and its table shows kcal or kJ, temperature, RMSD and a dihedral, plays and exports the ticked rows; minimise the 2D selection only, with fixed atoms and distance, angle and dihedral constraints; energy by force-field term; surface areas and volumes with a solvent picker; bond rotation that refuses ring bonds; rigid scans and CSV; colour schemes, trace and ribbon, labels, hydrogen bonds, orthographic view, PNG at any size and stereo pairs.
+- Proteins and crystals: 3D > Open from PDB by ID... (FormChem asks before each download), a model player, alternate locations, biological assemblies, the binding site within 5 Å, and small-molecule CIF packing with symmetry, completed molecules and disorder parts.
+- Reference: Window > Periodic Table with sourced element data and isotopes, and Window > Constants and Units... with CODATA 2022 values and a unit converter. Help > About lists the data sources.
+- Agents: 104 MCP tools, 27 of them new: page and object tools, undo of agent changes, abbreviations, standardise, balance_reaction, isotope_pattern, export_helm, fuse_ring, attach_template, space_reaction and the other scheme tools, predicted IR bands and MS fragments, and 3D surfaces, energy terms, bond rotation, hydrogen repair, 3D pictures and PDB download. See `docs/AGENTS.md`.
+- `docs/PARITY.md` rescored at 0.14.0: 443 of the 560 v1 rows are Full and the other 117 carry a written decision.
+
+### Changed
+
+- Templates: the library holds only starter structures and whole, real molecules (260 named compounds in 10 categories, from cyclohexane to morphine, each checked against its InChIKey). Protecting groups, bare ring skeletons, the generic Haworth rings and linkage fragments are gone: use the abbreviation library for Boc, Fmoc and the like. Glassware moved to Insert > Glassware....
+- The grid starts hidden, and atoms snap to it only with View > Grid > Snap Atoms to Grid on.
+- Pictures have a transparent background by default; Print opens a dialog before printing.
+- Molecular weights follow the CIAAW 2024 table, so some differ from 0.13.0 in the last places (chloroform 119.369, was 119.378).
+- The text tool opens texts and captions in the formatted editor; Enter finishes, Shift+Enter starts a new line.
+- `Mod+N`, `Mod+O` and `Mod+W` make, open and close drawings, `Shift+Mod+K` runs Clean Up, and `Mod+B`, `Mod+I` and `Mod+U` format a selected text.
+- Bond lines end square with mitred joins, and wedge and bold bond ends meet their neighbours.
+
+### Fixed
+
+- Conditions the engine places (agents, imported schemes) start at the arrow's tail and span it; they started at its middle and could run into the product. A scheme row no longer starts with a stray plus sign.
+- The 3D dihedral sign follows the IUPAC convention; +60 read as -60 before.
+- Azulene counts as two aromatic rings; it counted none.
+- Plain SMILES of a structure with query features is refused with the reason; it was written as an ordinary molecule.
+- Arrow nudges move 1 pt, 10 pt with Alt and 0.1 pt with Shift (the modifiers were swapped), and they reach the selection after a click on the canvas.
+- Files in UTF-16 or UTF-32 open; they were read as garbled text.
+- An isotope pattern for a formula written with a spaced charge, such as `SO4 2-`, reads the charge; it read SO42-.
+- A label set to centre was drawn as right; a run marked normal in a formula text is no longer subscripted.
+- The xtb and CREST dialogs close with Escape while they look for the programs; they stayed open.
+
+### Known issues
+
+- macOS and Windows builds were not made for this release, so nothing in it was seen there.
+- `Mod+J` opens the terminal dock, so Join Atoms is on `Shift+Mod+J`. `Alt+Mod+Tab` may be kept by the system; Switch Between Selection and Last Tool works from the menu. In a browser tab the browser keeps `Mod+N` and `Mod+W`.
+- Structure > Expand Abbreviation expands labels with one attachment point only.
+- CIP labels agree with the published hard validation set for 91.6 percent of its labels; the rest are mostly missing E and Z labels in large rings and cumulenes.
+- PDF/A files were checked with qpdf and pdfinfo, not veraPDF. WebP export is refused in WebKit, whose canvas cannot write WebP. In Chromium the molfile reaches other programs inside the HTML picture only.
+- Export covers one page at a time, and Print prints the current page.
+- Haworth and Fischer drawings carry their stereo by convention only; FormChem reads no stereo from the projection.
+- The agent tools fuse_ring, attach_template, render_3d and fetch_pdb, and the Undo Agent Changes dialog, were not tried with a real agent or by hand.
+
+### Under the hood
+
+- The format gains atom `show_number` and `number`, the style values `allene_dot` and `vertical_labels`, and the derived `polymer` field; older drawings open unchanged (`docs/FORMAT.md`).
+- New engine services: `condensed` and `abbrev_data` (labels), `ir_bands` and `ms_fragments` (spectra), the 3D `terms`, `rectify`, `rotate`, `surface`, `crystal`, `variants` and `fetch`, scheme spacing, stretching and footnotes, the undo journal and agent undo, and seven agent modules. New data: `atomic_weights.json` (CIAAW 2024), `densities.json`, the 260 templates with their InChIKeys and the glassware catalogue.
+- Moving many atoms is one change instead of two per atom, and bond crossings are swept once when many bonds change: nudging a 2,083-atom peptide went from 12.3 s to 0.8 s at 4x CPU throttling.
+- No new dependency.
+- The 0.13.0 and 0.14.0 strings are translated into all 25 languages in 0.14.0.
+
+## 0.13.0 · 2026-12-06
+
+Desktop, release and docs: the desktop app now opens the files you double-click, open with or send to it, FormChem databases, PDB, CIF, mmCIF and JCAMP-DX files included, and `.fchem` and `.fcdb` files get their own document icons. Home has five prepared demos that open as new drawings, and three demos (drawing, reactions, 3D) open in a browser straight from the folder with nothing installed. The person's manual covers the whole app, the README shows it in screenshots and says how to build it, and a parity document scores FormChem against its specifications row by row. Two faults of the earlier desktop builds are gone: names and HELM work in the app again.
+
+### New
+
+- Desktop: a file you double-click or open with FormChem opens in the window, and a file sent to FormChem while it runs opens in the window already there, brought to the front. Relative paths given on the command line and `file://` links from launchers work too.
+- Desktop: `.fcdb` databases open in the database workspace from the system, and FormChem is offered in Open With for PDB, CIF, mmCIF and JCAMP-DX (`.jdx`, `.jcamp`) files, beside MOL, SDF, RXN, CDXML, CDX and SMILES, without taking them over from the program that owns them. Every file type File > Open accepts can be handed over.
+- Desktop: `.fchem` and `.fcdb` files show FormChem's document icons, a folded sheet labelled FCHEM and a stacked sheet labelled FCDB, in Finder on macOS, in Explorer after the Windows `.exe` installer, and in Linux file managers after the `.deb` or `.rpm`.
+- Linux: the `.deb` and `.rpm` install FormChem's file types, so file managers know `.fchem`, `.fcdb`, MOL, SDF, RXN, CDXML, CDX, SMILES, CIF, mmCIF and JCAMP-DX files by name, and `.fchem` and `.fcdb` by their content as well. The Flatpak carries the same types and icons, and its software centre listing names them.
+- Home > Demos shows five prepared drawings with a preview of each: aspirin, aspirin in two steps with its curved-arrow mechanism, the alanine and ibuprofen enantiomers with R and S labels, cholesterol in 3D with three conformers, and benzocaine with its predicted 1H NMR spectrum. Each opens as a new unsaved drawing, so your changes stay in the copy. Help > Demos shows Home at the Demos.
+- Browser demos: `demos/drawing`, `demos/reactions` and `demos/3d` open by double-click from the repository with no engine, install or network. Drawing has the tool rail, hover keys, undo, the formula and mass, and SVG and PNG export; reactions has a two-step aspirin scheme with its mechanism and the stoichiometry grid you can edit; 3D shows aspirin, caffeine and cholesterol with styles, surfaces, conformers and measurements.
+- The manual, `docs/MANUAL.md`, takes a person from installing FormChem through every part of the window, with every keyboard shortcut and a troubleshooting section, and links the specialised pages. The wiki has Manual and Troubleshooting pages.
+- The README shows FormChem in a hero screenshot and a gallery of six, and its Build it yourself section says what `./build_app`, `build_app.bat`, `install`, `install-desktop` and `desktop build` do on each system.
+- `docs/PARITY.md` scores FormChem against the three clean-room specifications row by row (684 rows; 286 of the 560 v1 rows Full) and ends with the v1 gaps in the order a chemist would miss them.
+- `./formchem desktop check` names a missing document icon or file type file, and the command that makes it, before a build starts.
+
+### Fixed
+
+- Desktop: Structure from Name and pasted names understood only systematic names in the 0.10.0 to 0.12.0 desktop builds (caffeine drew nothing), and every HELM call failed with a server error in 0.12.0. The app now carries the names dictionary, the HELM monomers and the rest of the engine's data; caffeine and `PEPTIDE1{G.G}$$$$` draw in the built app.
+- Desktop: files the system handed to FormChem (a double-click, Open With, a file sent to the running app) opened nothing in 0.12.0, because nothing in the window acted on them. They now open as File > Open does; on Linux the desktop entry also passes the file, which Open With left out before.
+
+### Changed
+
+- Help > Demos was a placeholder; it now shows Home's Demos section with the first card focused. Home's Demos section shows the demo cards instead of "Demos arrive with the drawing tools".
+- The deb, rpm and installer descriptions and the Flatpak listing name databases, 3D structures and spectra among the files FormChem opens.
+- `.helm` files are not associated: FormChem reads HELM from Insert > Biopolymer from HELM... and the agents' tool, not from files.
+- `docs/EXTENSIONS.md` and the wiki pages Desktop, Extensions, Getting Started and Project Format describe 0.12.0 as it is.
+
+### Known issues
+
+- macOS and Windows builds were not made for this release: the document icons in Finder and Explorer, the Info.plist merge and the Windows installer hook were read against Tauri's templates, not seen. Only the Linux deb, rpm and AppImage were built and run.
+- The Windows `.msi` gives `.fchem` and `.fcdb` the app icon, not the document icons (its installer template has no hook); the `.exe` installer gives the document icons.
+- An AppImage cannot register file types or icons on its own; a desktop integration tool that reads its desktop entry adds Open With, but not the icons.
+- The Flatpak was not built here.
+- The browser demos were run in headless Chromium on Linux only, the 3D demo on software WebGL; Firefox, Safari and a real double-click on each desktop were not tried. The 3D demo leaves out ESP surfaces, which need the engine.
+- Reaction conditions placed by the engine (by agents, or in imported schemes) start at the middle of their arrow, so a long condition can run into the product; the drawn conditions in the demos are set to the arrow's width.
+- Recent drawings on Home still show a placeholder instead of a picture.
+
+### Under the hood
+
+- New engine service `demos` and routes `GET /api/demos`, `GET /api/demos/{id}/thumbnail.svg` and `POST /api/demos/{id}/open`; the demo drawings live in `backend/app/data/demos/` and the previews are drawn by the engine as SVG. The window gains `ui/home-demos.ts` and `app/system-open.ts`.
+- The frozen engine carries all of `backend/app/data` at `app/data`. The desktop shell gains the Linux MIME package and desktop entry, the macOS document types in `Info.plist`, the Windows installer hook and the document icons made by `assets/icon_src/build.py`.
+- The browser demos build from the window's own code with an offline stand-in for the engine; no new dependency.
+- The new strings (Home's Demos and the demo titles) are in English; their translations come with 0.14.0.
+
 ## 0.12.0 · 2026-12-05
 
 Family integration: a structure you copy out of FormChem into another Form app stays a FormChem drawing, and comes back editable. Copy as Live Structure puts the structure on the clipboard with its drawing inside and keeps it in a shared structure library that every Form app can read; a sibling app asks FormChem to edit it again with a `formai://formchem/edit` link or `./formchem edit-live`, and saving writes the new picture back for the sibling. FormChem can now be used from the keyboard alone, speaks every atom and bond it focuses, describes a whole structure in words, and offers high-contrast and colour-blind safe element colours. Peptides and nucleic acids written in HELM become structures and go back to HELM, and xtb and CREST run as programs you install yourself. Agents reach the library, HELM and xtb through six new MCP tools.

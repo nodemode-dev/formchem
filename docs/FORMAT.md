@@ -77,7 +77,7 @@ In a map (a JSON object keyed by id, such as `objects`, `atoms`, `bonds`), the k
 | `objects` | the map of every object in the document by id, on every page |
 | `expansions` | optional map of abbreviation expansions by id (built from 0.6.0) |
 | `media` | optional map of media files by id: `{ "name": "tlc.png", "mime": "image/png", "bytes": 48211, "w": 800, "h": 600, "sha256": "..." }`. The bytes live in the package, never in document.json |
-| `meta` | free metadata: `author`, `app` (the writer and its version), `locale`, `notes`, and `data` (free key-value pairs for agents and lab notebooks). Keys the app writes itself: `imported` (`name`, `format` and, from 0.7.0, `report`, the import report items of a file opened from another format), `embedded` (`scope` and `from`, on the copy of a drawing carried inside an exported picture, 0.7.0) and `clipboard` (`kind`, `from`, `page`, optional `media`, on a clipboard payload, 0.7.0). Readers keep keys they do not know |
+| `meta` | free metadata: `author`, `app` (the writer and its version), `locale`, `notes`, and `data` (free key-value pairs for agents and lab notebooks). Keys the app writes itself: `imported` (`name`, `format` and, from 0.7.0, `report`, the import report items of a file opened from another format), `embedded` (`scope` and `from`, on the copy of a drawing carried inside an exported picture, 0.7.0) and `clipboard` (`kind`, `from`, `page`, optional `media`, on a clipboard payload, 0.7.0). From 0.14.0: `save_history` (true keeps the undo history in the file) and `undo_journal` (`version` 1 and `steps`, the newest undo transactions oldest first, up to 20 MB, written into the saved file only when `save_history` is true and checked on open; a journal that does not apply cleanly is dropped). Readers keep keys they do not know |
 
 Readers keep top-level keys they do not know and write them back unchanged. A document never contains `derived` (see The derived cache); a reader that finds one drops it.
 
@@ -103,6 +103,8 @@ The document has exactly one active style. Every field is optional in the file; 
 | `units` | enum | `"pt"` | lengths shown to the person: `pt`, `mm`, `cm`, `in` (storage is always points) |
 | `show_hetero_h` | boolean | true | show implicit hydrogens on heteroatoms (OH, NH2) |
 | `terminal_carbon` | enum | `"line"` | terminal methyls as bare line ends, `"ch3"` or `"me"` |
+| `allene_dot` | boolean | false | a carbon between two collinear carbon neighbours (an allene centre) is drawn as a dot instead of `C`. Built from 0.14.0 |
+| `vertical_labels` | boolean | false | a label whose bonds all come from directly above or below stacks its hydrogens on the other side (H2 under N), and a label with bonds from both left and right puts them below or above. Built from 0.14.0 |
 | `aromatic_circle` | boolean | false | draw rings whose bonds are all aromatic as a circle instead of a dashed inner line |
 | `charge_circle` | boolean | false | circled charge signs |
 | `lone_pair` | enum | `"dots"` | `"dots"` or `"bar"` |
@@ -250,6 +252,8 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | `query` | absent | query features (built from 0.6.0): `list` (element symbols, `["C", "N", "O"]`), `not` (true makes `list` a not-list), `generic` (`"A"`, `"AH"`, `"Q"`, `"QH"`, `"X"`, `"XH"`, `"M"`, `"MH"`), `ring_bonds`, `subst` (integers, or `-2` for "as drawn"), `unsat` (boolean), `h_min` (integer), `aromatic` (boolean), `smarts` (the SMARTS text of an atom query the fields above cannot express, kept as it is; SMARTS import writes it, and it wins over the other fields when present) |
 | `note` | absent | a short atom note |
 | `ignore_warnings` | false | suppress valence and check warnings on this atom |
+| `show_number` | false | draw the atom number next to the atom, at 70 percent of the label size in the largest free gap (built from 0.14.0) |
+| `number` | absent | the atom number text, 1 to 8 characters (`"5"`, `"3a"`, `"C7"`); absent shows the atom's 1-based position in the fragment's `atoms` (built from 0.14.0). The 0.14.0 window always writes `number` when it turns a number on, and draws no number for `show_number` without `number`, so other writers should set both |
 | `color` | absent | colour override for the label and the atom's marks |
 | `data` | absent | free key-value pairs, kept through every round trip |
 
@@ -396,6 +400,7 @@ What the engine computes from a fragment is engine output, never user data. It i
 | `aromatic_rings` | lists of atom ids, one per aromatic ring |
 | `cip` | map of atom or bond id to `R`, `S`, `r`, `s`, `E`, `Z`, `M`, `P` (built from 0.6.0) |
 | `warnings` | `[ { "code": "...", "atoms": [], "bonds": [], "text": "..." } ]` |
+| `polymer` | present only when the fragment has `sru`, `copolymer` or `multiple` brackets: `formula` (for example `C2H6(C2H4)n`, end groups outside the repeat unit), `end_groups`, `brackets` (per bracket: the unit formula and its mass "per repeat unit", or the count of a multiple group) and `method` (built from 0.14.0) |
 | `reactions` | map of reaction step id to the step's balance check: `{ "balanced": true, "elements": [ { "element": "C", "left": 4, "right": 4, "diff": 0 } ], "charge": { "left": 0, "right": 0, "diff": 0 }, "mass": { "left": 106.12, "right": 106.12, "diff": 0 }, "warnings": [] }` (built from 0.5.0). This slot sits beside `fragments` at the top level of the derived message, not inside a fragment; it counts reactants and products with their coefficients (agents are not counted) and covers at most 64 steps |
 
 The window draws immediately from its own default-valence table and ring perception, and replaces its guesses with the engine's values when they arrive for the current revision.
@@ -465,6 +470,7 @@ Ops never touch the root keys `format`, `format_version`, `id`, `created`, `modi
 | `inverse` | the inverses of `ops` in reverse order: applying `inverse` after `ops` restores the document exactly |
 | `at` | when it was made |
 | `coalesce` | optional coalescing key (see Coalescing) |
+| `step` | on a transaction made by Undo or Redo, the id of the transaction it undoes or redoes (from 0.14.0); readers ignore it |
 
 Undo applies `inverse` as a new transaction with origin `"history"`, label `"Undo [label]"`, and `ops` and `inverse` swapped; redo does the same again. One transaction is one undo step: one per gesture, per command and per agent call. The engine keeps undo per document, raises the document's revision by one per applied transaction, and broadcasts each applied transaction to every window and agent. Undo history is not part of document.json.
 
@@ -475,7 +481,7 @@ The engine checks the document after applying a transaction and rejects the whol
 1. The root has `format` `"formchem"`, `format_version` 1, a string `id`, a `style` object, an `objects` map and a non-empty `pages` list.
 2. Every page, object, atom and bond id matches `^[A-Za-z0-9_-]{1,64}$`; in every map the key equals the record's `id`; and no id appears twice anywhere among pages, objects, atoms and bonds.
 3. Every id in a page `order` or a group's `children` names an object in `objects`; every object appears exactly once among all of them; every object is reachable from a page (no group cycles); every group has at least one child.
-4. Every atom has a valid `element` (one of the 118 symbols, `"*"` or `"R#"`) and finite `x` and `y`; `charge` is an integer from -15 to 15; `isotope` is an integer from 1 to 300; `hydrogens` an integer from 0 to 12; `lone_pairs` 0 to 4; `map` an integer from 1; `rgroup` 1 to 32 and present exactly when `element` is `"R#"`; `radical`, `label_side` and `show_carbon` are among their values.
+4. Every atom has a valid `element` (one of the 118 symbols, `"*"` or `"R#"`) and finite `x` and `y`; `charge` is an integer from -15 to 15; `isotope` is an integer from 1 to 300; `hydrogens` an integer from 0 to 12; `lone_pairs` 0 to 4; `map` an integer from 1; `rgroup` 1 to 32 and present exactly when `element` is `"R#"`; `radical`, `label_side` and `show_carbon` are among their values; `show_number` is a boolean and `number` a string of 1 to 8 characters.
 5. Every bond's `a` and `b` name atoms of the same fragment and differ; no two bonds of a fragment join the same pair of atoms (in either direction); `order`, `stereo`, `double`, `query` and `topology` are among their values.
 
 Rule 5 means deleting an atom must delete its bonds in the same transaction; a transaction that leaves a bond pointing at a missing atom is rejected. Valence problems are never validation errors: they are warnings in the derived cache.

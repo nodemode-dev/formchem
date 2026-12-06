@@ -1,6 +1,6 @@
 # Commands that touch a drawing
 
-The window's command registry, as far as it concerns drawings, for FormChem 0.12.0 (the commands of 0.7.0, plus `agent-activity` from 0.8.0, which opens Window > Agent Activity for the person, plus the name, spectrum and NMR commands of 0.9.0, the 3D commands of 0.10.0, the database and notebook commands of 0.11.0, and the library, live structure, HELM, xtb and accessibility commands of 0.12.0). From 0.8.0 the agent's own tools draw, edit, read back, render and convert; this page covers what the window's commands add. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
+The window's command registry, as far as it concerns drawings, for FormChem 0.13.0 (the commands of 0.7.0, plus `agent-activity` from 0.8.0, which opens Window > Agent Activity for the person, plus the name, spectrum and NMR commands of 0.9.0, the 3D commands of 0.10.0, the database and notebook commands of 0.11.0, the library, live structure, HELM, xtb and accessibility commands of 0.12.0, and Help > Demos of 0.13.0). From 0.8.0 the agent's own tools draw, edit, read back, render and convert; this page covers what the window's commands add. This page is a map, not the authority: `list_commands` is. A command marked `off now` there is not available in the running build, whatever this page says, and a command that lists `params` there takes exactly those.
 
 ## Contents
 
@@ -17,6 +17,8 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.12
 - Databases and the notebook
 - Library, live structures, HELM, xtb and accessibility
 - The canvas, the view and the grid
+- Help > Demos (0.13.0)
+- The parity pass (0.14.0)
 - Registered but off until a later version
 - What no command does yet
 
@@ -29,7 +31,7 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.12
 | Command | Params | What it does |
 | --- | --- | --- |
 | `new-document` | | creates an empty drawing and makes it active (Home closes) |
-| `open-recent` | `path` (absolute) | opens that file: a `.fchem` drawing, a chemistry file (molfile, SD, RXN, RD, SMILES, CXSMILES, SMARTS, InChI, CML, CDXML, CDX) imported into a new unsaved drawing with an import report for the person, or a picture FormChem exported with its drawing inside; without `path` it shows Home |
+| `open-recent` | `path` (absolute) | opens that file: a `.fchem` drawing, a chemistry file (molfile, SD, RXN, RD, SMILES, CXSMILES, SMARTS, InChI, CML, CDXML, CDX, PDB, mmCIF, JCAMP-DX) imported into a new unsaved drawing with an import report for the person, a picture FormChem exported with its drawing inside, or an `.fcdb` database in the database workspace; the same path the desktop app uses for files the system hands it; without `path` it shows Home |
 | `open` | | shows the file chooser to the person; an agent cannot answer it |
 | `save` | | saves the active drawing; a drawing with no file yet asks the person for a name in the browser window |
 | `save-as`, `save-copy` | | ask the person where or under what name |
@@ -230,9 +232,31 @@ From 0.12.0. Adding to the library, the live structure object, drawing from HELM
 | `toggle-analysis`, `analysis-panel` | shows or hides the Analysis panel (formula, masses, m/z, elemental analysis from the engine, for the selection or the whole page) |
 | `tool-select`, `tool-bond`, `tool-chain`, `tool-ring`, `tool-atom`, `tool-text`, `tool-eraser`, `tool-hand`, `tool-zoom`, `tool:[id]` | pick a drawing tool for the person; they do not draw by themselves |
 
+## Help > Demos (0.13.0)
+
+| Command | Params | What it does |
+| --- | --- | --- |
+| `demos` | none | shows Home scrolled to its Demos with the first card focused: Aspirin, Aspirin in two steps (scheme, stoichiometry amounts, curved-arrow mechanism), Enantiomers (L- and D-alanine, (S)- and (R)-ibuprofen with R and S labels), Cholesterol in 3D (three conformers and a 3D view), Benzocaine with its 1H NMR. The person clicks a card to open a new unsaved copy; no command or tool opens one for the agent |
+
+## The parity pass (0.14.0)
+
+The catalogue has 422 commands. Check `list_commands {id}` for each one's params before running it; the rows below are the groups, and the commands act on the selection or the active page like the others.
+
+| Commands | Do |
+| --- | --- |
+| `new-page`, `duplicate-page`, `delete-page`, `move-page-left`, `move-page-right`, `move-page {to}`, `next-page`, `previous-page`, `go-to-page {page}`, `page-setup`, `fit-page-to-drawing` | pages; `page-setup` with params sets size, orientation, auto-grow, margins, header and footer without the dialog (the `*_page` tools do the same and answer) |
+| `document-style`, `apply-style-document {preset, discard_overrides?}`, `apply-style-selection`, `export-style`, `import-style` | journal styles: `apply-style-document {"preset": "large-screen"}` rescales every structure to the preset |
+| `object-style`, `set-colour`, `text-bold`, `text-italic`, `text-underline`, `text-subscript`, `text-superscript`, `text-plain`, `text-formula`, `text-align-*`, `text-line-spacing`, `label-position-*`, `renumber-compounds`, `insert-heat`, `insert-light`, `insert-arrow-equals` | object and text formatting on the selection, label position, compound renumbering, heat, light and arrow-equals captions above the selected arrow |
+| `space-reaction`, `space-reaction-repeat`, `fit-arrow-to-conditions`, `conditions-as-footnotes`, `set-atom-map-number {map, sequence?}`, `reacting-formed`, `reacting-broken`, `reacting-order`, `reacting-stereo`, `reacting-unchanged`, `reacting-none` | scheme layout and mapping by hand (the scheme tools answer the agent directly) |
+| `atom-properties`, `toggle-atom-numbers`, `periodic-table-tool`, `toggle-circled-charges`, `toggle-lone-pair-bars`, `define-abbreviation`, `abbreviation-library` | atom display and the abbreviation library; the dialogs belong to the person |
+| `rotate-90-left`, `rotate-by-angle {degrees}`, `flip-keeps-wedges`, `fixed-bond-length`, `smart-guides`, `snap-atoms-to-grid`, `group-integral`, `select-scheme`, `join-atoms`, `fuse-ring {bond, size}`, `attach-template {id, atom?, bond?}`, `toggle-select-tool` | transforms, switches and gestures; `fuse_ring` and `attach_template` tools answer with the new ids |
+| `insert-glassware {id}`, `edit-table-cell`, `table-add-row`, `table-add-column`, `table-auto-grow`, `tlc-add-lane`, `tlc-duplicate-lane`, `tlc-delete-lane`, `tlc-lane-label`, `tlc-show-rf`, `tlc-rf-values` | glassware drawings, tables and TLC plates |
+| `export-tiff`, `export-jpeg`, `export-webp`, `print` (now a dialog), `save-undo-history`, `undo-agent-changes` | pictures and print hand their file or dialog to the person; `undo_agent_changes` is the agent's own way back |
+| `open-pdb-id`, `repair-hydrogens-3d`, `cancel-conformers`, `rotate-bond-3d`, `energy-terms-3d`, `surface-metrics-3d`, `colour-3d`, `labels-3d`, `hbonds-3d`, `binding-site-3d`, `projection-3d`, `periodic-table`, `constants-units` | the 3D View and the reference windows, for the person; the 3D tools answer the agent |
+
 ## Registered but off until a later version
 
-`demos` (0.13.0). Every 0.7.0, 0.9.0 and 0.10.0 placeholder is now a working command (`insert-name`, `view-3d`, `build-3d`, `minimize-3d` and `conformers` among them). Running an off one returns "is not available right now: Arrives in [version]". Say so; do not retry.
+None at 0.13.0: `demos` was the last placeholder. Every 0.7.0, 0.9.0 and 0.10.0 placeholder is a working command (`insert-name`, `view-3d`, `build-3d`, `minimize-3d` and `conformers` among them). If a command still answers "is not available right now: Arrives in [version]", say so; do not retry.
 
 ## What no command does yet
 

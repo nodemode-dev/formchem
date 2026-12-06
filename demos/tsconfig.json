@@ -1,0 +1,8 @@
+{
+  "extends": "../frontend/tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["shared/*.ts", "drawing/src", "reactions/src", "3d/src", "../frontend/src/types"],
+  "exclude": ["shared/vite-base.ts"]
+}

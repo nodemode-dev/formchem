@@ -32,6 +32,9 @@ export class CanvasA11y {
     this.off.push(view.on('viewport', () => this.ring.place()));
     this.off.push(view.on('hover', () => this.sync()));
     this.off.push(view.on('client', () => this.watch(view.client)));
+    const pointer = (): void => { if (view.keyboardCursor()) view.setKeyCursor(null, false); };
+    view.root.addEventListener('pointerdown', pointer, { capture: true });
+    this.off.push(() => view.root.removeEventListener('pointerdown', pointer, { capture: true }));
     this.relayCanvasPrompts();
     this.watch(view.client);
   }

@@ -95,6 +95,20 @@ These ship with the engine and are FormChem's own work under Apache-2.0; no thir
 - The HELM monomer data in `backend/app/data/helm_monomers.json` (from 0.12.0): 55 monomers (the 20 amino acids, 19 D forms, six non-standard residues, two caps, two sugars, phosphate and five bases) written for FormChem from textbook structures. No HELM monomer library (including the Pistoia Alliance's) was consulted or copied; the file says so in its `source` fields.
 - The functional group table (42 SMARTS patterns) and the ring system names (51 ring skeletons) in `backend/app/services/describe.py` (from 0.12.0), written for FormChem for the spoken Structure Summary.
 - The high-contrast and colour-blind safe element palettes in `frontend/src/canvas/render/atom.ts` (from 0.12.0). The colour-blind palette uses four colour values of the Okabe-Ito palette (Okabe and Ito, Color Universal Design), a published colour recommendation; no code or file was copied.
+- The density table in `backend/app/data/densities.json` (from 0.14.0): 65 neat liquids, densities in g/mL at 20 to 25 °C to three significant figures, typed by the FormChem authors as physical facts from handbook values (the CRC Handbook of Chemistry and Physics names the source in the file); no table or file was copied, and the structures are matched by InChIKeys FormChem computes with RDKit.
+- The IR band table in `backend/app/services/spectra/ir_bands.py` (from 0.14.0): about 25 functional groups written as SMARTS by the FormChem authors, with the textbook wavenumber ranges any spectroscopy course teaches; no spectral database was used.
+- The EI fragment rules in `backend/app/services/spectra/ms_fragments.py` (from 0.14.0): alpha cleavage at a heteroatom, C-X, benzylic and allylic cleavage, the McLafferty rearrangement and the common neutral losses, written by the FormChem authors from textbook mass spectrometry; no spectral database was used.
+- The abbreviation entries added in `backend/app/services/chem/abbrev_data.py` (from 0.14.0): 115 labels with SMILES written for FormChem (amino acid residues, nucleobases, ligands and common groups).
+- The template library in `backend/app/data/templates/` (rebuilt in 0.14.0): 260 compounds written for FormChem as SMILES or drawn objects. Morphine and codeine start from PubChem's 2D depiction coordinates (NCBI, public domain) with two atoms moved by hand; each entry's InChIKey was compared with PubChem's record for the compound (public domain identifiers).
+
+## Published values FormChem uses (from 0.14.0)
+
+These are published scientific values, not licensed databases; FormChem typed or transcribed them and names each source where the value is shown:
+
+- **Standard atomic weights**: `backend/app/data/atomic_weights.json` holds the CIAAW Standard Atomic Weights 2024 (Commission on Isotopic Abundances and Atomic Weights of IUPAC; the Atomic Weights 2021 report, Prohaska et al., Pure Appl. Chem. 2022, with gadolinium, lutetium and zirconium revised in 2024), with the conventional values for the interval elements, retrieved from ciaaw.org on 5 December 2026. Atomic weights are physical constants that IUPAC publishes for everyone's use; the file names its source and the year shows in every mass's method. Elements without a standard weight use RDKit's table (BSD-3-Clause).
+- **Solvent residual and water peaks** in the predicted NMR tables: values from Fulmer et al., Organometallics 2010, 29, 2176, cited in the Analysis panel and the About dialog.
+- **Element data** in `frontend/src/ui/periodic-table-data.ts`: names, electron configurations, Pauling electronegativities, oxidation states, standard states and families transcribed from the PubChem periodic table (NCBI, public domain), retrieved 5 December 2026; weight intervals from CIAAW 2021; isotopes, radii and other weights from RDKit. The window's About panel names each source.
+- **Physical constants** in `frontend/src/ui/constants-dialog.ts`: CODATA 2022 recommended values and the exact SI defining constants (NIST publishes them for public use); 1 kcal = 4.184 kJ.
 
 ## Trademarks
 

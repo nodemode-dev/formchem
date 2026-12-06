@@ -42,6 +42,13 @@ A reaction SMILES (`reactants>agents>products`, such as `CCO.CC(=O)O>[H+]>CC(=O)
 
 `convert` and `batch_convert` ask the person only when they write outside the temporary folder.
 
+## Workflow 4: pages, templates and taking back your work (0.14.0)
+
+1. Pages: `list_pages` first; `add_page {paper, orientation}`, `set_page {page, header, footer, margins, auto}` (fields `{page}`, `{pages}`, `{file}`, `{date}`), `fit_page_to_drawing {page}` for a single-figure file, `delete_page {page}` (the last page is refused). Each is one undo step.
+2. Layout checks: `list_objects {page}` gives every object's box in points; use it to see that nothing overlaps before you `render`.
+3. Rings and templates on what is there: `fuse_ring {bond, size, benzene}` fuses onto a drawn bond on the emptier side; `attach_template {id, atom}` attaches, `{id, bond}` fuses, `{id, x, y}` places (ids from `GET /api/templates`, such as `pyridine`). Both run the window's own commands, so a window must be open, and both answer the new atom ids. The template library holds only starter structures and whole molecules; a group such as Boc is an abbreviation (`structure-analysis`).
+4. Taking back: `undo_agent_changes {}` lists your steps still on the undo stack and how many steps going back would undo, the person's included; `undo_agent_changes {step}` goes back to before one. Tell the person how many of their own steps it took with it.
+
 ## Rules
 
 - **Which drawing.** `doc` when given; else the only open drawing; else the one the window shows; else the tool asks for `doc`. When the person has several open, say which one you drew in.

@@ -158,7 +158,7 @@ export class BondPainter {
       const a1 = t1 === 1 ? q : add(p, mul(sub(q, p), t1));
       const a: Record<string, string> = {
         x1: fmt(a0[0]), y1: fmt(a0[1]), x2: fmt(a1[0]), y2: fmt(a1[1]),
-        stroke: this.ctx.colour, 'stroke-width': fmt(this.lw), 'stroke-linecap': t0 > 0 || t1 < 1 ? 'butt' : o.cap ?? 'round', class: 'fc-ln',
+        stroke: this.ctx.colour, 'stroke-width': fmt(this.lw), 'stroke-linecap': t0 > 0 || t1 < 1 ? 'butt' : o.cap ?? 'butt', class: 'fc-ln',
       };
       if (o.dash) a['stroke-dasharray'] = o.dash;
       this.specs.push({ tag: 'line', a });
@@ -184,10 +184,17 @@ export class BondPainter {
     this.specs.push({ tag: 'path', a: { d, fill: 'none', stroke: this.ctx.colour, 'stroke-width': fmt(this.lw), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'fc-ln' } });
   }
 
+  joins(pieces: readonly JoinPiece[]): void {
+    for (const p of pieces) {
+      if (p.kind === 'mitre') this.poly(p.points);
+      else this.specs.push({ tag: 'circle', a: { cx: fmt(p.at[0]), cy: fmt(p.at[1]), r: fmt(this.lw / 2), fill: this.ctx.colour, class: 'fc-fill' } });
+    }
+  }
+
   done(): NodeSpec[] { return this.specs; }
 
-  plain(e: Ends, offset = 0): [V, V] {
-    const pull = this.lw / 2;
+  plain(e: Ends, offset = 0, round = false): [V, V] {
+    const pull = round ? this.lw / 2 : 0;
     const o = mul(e.n, offset);
     const p = add(e.la ? add(e.P, mul(e.d, pull)) : e.P, o);
     const q = add(e.lb ? sub(e.Q, mul(e.d, pull)) : e.Q, o);
@@ -198,8 +205,8 @@ export class BondPainter {
     const o = mul(e.n, offset);
     const A2 = add(e.A, o), B2 = add(e.B, o);
     const va = this.ctx.view(bond.a), vb = this.ctx.view(bond.b);
-    const ta = e.la && va ? exitParam(A2, e.d, va.clip) + this.lw / 2 : 0;
-    const tb = e.lb && vb ? exitParam(B2, mul(e.d, -1), vb.clip) + this.lw / 2 : 0;
+    const ta = e.la && va ? exitParam(A2, e.d, va.clip) : 0;
+    const tb = e.lb && vb ? exitParam(B2, mul(e.d, -1), vb.clip) : 0;
     return [add(A2, mul(e.d, ta)), sub(B2, mul(e.d, tb))];
   }
 }
@@ -211,6 +218,56 @@ function wedgeCorner(B: V, tip: V, corner: V, adj: readonly V[], side: number, A
   const t = intersectLines(tip, edge, B, u);
   if (t === null || t < 0.85 || t > 1.6) return corner;
   return add(tip, mul(edge, t));
+}
+
+const MITRE_MIN_ANGLE = Math.PI / 3;
+
+function lineThrough(bond: Bond, ctx: BondCtx): boolean {
+  if (bond.bold || bond.hashed || bond.dashed) return false;
+  const order = bond.order ?? 1;
+  const stereo = bond.stereo ?? 'none';
+  if (order === 1) return stereo === 'none';
+  if (order === 3) return true;
+  if (order !== 2 && order !== 1.5) return false;
+  if (stereo === 'either' && order === 2) return false;
+  const e = ends(bond, ctx);
+  return !!e && doubleSide(bond, ctx, e) !== 0;
+}
+
+export type JoinPiece = { kind: 'mitre'; points: V[] } | { kind: 'round'; at: V };
+
+export function mitreHalves(bond: Bond, ctx: BondCtx, at: Id, other: Id): JoinPiece[] {
+  const list = ctx.topo.adj.get(at) ?? [];
+  if (list.length < 2 || ctx.view(at)?.labelled) return [];
+  const X = pos(ctx.frag.atoms[at]);
+  const dir = unit(sub(pos(ctx.frag.atoms[other]), X));
+  const a0 = Math.atan2(dir[1], dir[0]);
+  const TAU = 2 * Math.PI;
+  let ccw: { gap: number; u: V; bond: Id } | null = null;
+  let cw: { gap: number; u: V; bond: Id } | null = null;
+  for (const n of list) {
+    if (n.bond === bond.id) continue;
+    const u = unit(sub(pos(ctx.frag.atoms[n.atom]), X));
+    const g = (((Math.atan2(u[1], u[0]) - a0) % TAU) + TAU) % TAU;
+    if (g < 1e-6) continue;
+    if (!ccw || g < ccw.gap) ccw = { gap: g, u, bond: n.bond };
+    if (!cw || TAU - g < cw.gap) cw = { gap: TAU - g, u, bond: n.bond };
+  }
+  const h = ctx.style.line_width / 2;
+  const out: JoinPiece[] = [];
+  for (const [side, nb] of [[1, ccw], [-1, cw]] as const) {
+    if (!nb || nb.gap <= Math.PI + 1e-6) continue;
+    const theta = TAU - nb.gap;
+    const nbBond = ctx.frag.bonds[nb.bond];
+    if (theta < MITRE_MIN_ANGLE || !nbBond || !lineThrough(nbBond, ctx)) {
+      if (!out.some((p) => p.kind === 'round')) out.push({ kind: 'round', at: X });
+      continue;
+    }
+    const nOut: V = side === 1 ? [-dir[1], dir[0]] : [dir[1], -dir[0]];
+    const w = mul(unit(add(dir, nb.u)), -1);
+    out.push({ kind: 'mitre', points: [X, add(X, mul(nOut, h)), add(X, mul(w, h / Math.sin(theta / 2)))] });
+  }
+  return out;
 }
 
 function wavy(p: V, q: V, d: V, n: V, L: number, amp: number): string {
@@ -275,8 +332,8 @@ export function bondView(bond: Bond, ctx: BondCtx, cuts: readonly Cut[] = []): N
   const adjB = others(ctx, bond.b, bond.a);
 
   if (order === 'zero' || order === 'hydrogen' || order === 'ionic') {
-    const [p, q] = g.plain(e);
-    g.line(p, q, { dash: `0 ${fmt(Math.max(lw * 2.5, 1.2))}` });
+    const [p, q] = g.plain(e, 0, true);
+    g.line(p, q, { dash: `0 ${fmt(Math.max(lw * 2.5, 1.2))}`, cap: 'round' });
     return g.done();
   }
 
@@ -284,13 +341,25 @@ export function bondView(bond: Bond, ctx: BondCtx, cuts: readonly Cut[] = []): N
     const [p, q] = g.plain(e);
     if (bond.bold) {
       const h = mul(e.n, st.bold_width / 2);
-      g.poly([add(e.P, h), add(e.Q, h), sub(e.Q, h), sub(e.P, h)]);
+      let pl = add(e.P, h), ql = add(e.Q, h), qr = sub(e.Q, h), pr = sub(e.P, h);
+      if (!e.lb) {
+        const nl = wedgeCorner(e.B, pl, ql, adjB, sideOf(e.B, e.A, ql), e.A);
+        const nr = wedgeCorner(e.B, pr, qr, adjB, sideOf(e.B, e.A, qr), e.A);
+        ql = nl; qr = nr;
+      }
+      if (!e.la) {
+        const nl = wedgeCorner(e.A, ql, pl, adjA, sideOf(e.A, e.B, pl), e.B);
+        const nr = wedgeCorner(e.A, qr, pr, adjA, sideOf(e.A, e.B, pr), e.B);
+        pl = nl; pr = nr;
+      }
+      g.poly([pl, ql, qr, pr]);
     } else if (bond.hashed) {
       hashes(g, e.P, e.Q, e.n, st.bold_width, st.bold_width, lw, st.hash_spacing);
     } else if (bond.dashed) {
       g.line(p, q, { dash: `${fmt(st.hash_spacing * 0.6)} ${fmt(st.hash_spacing * 0.6)}`, cap: 'butt' });
     } else {
       g.line(p, q);
+      g.joins([...mitreHalves(bond, ctx, bond.a, bond.b), ...mitreHalves(bond, ctx, bond.b, bond.a)]);
     }
   };
 
@@ -302,22 +371,18 @@ export function bondView(bond: Bond, ctx: BondCtx, cuts: readonly Cut[] = []): N
       if (tb >= dist(e.B, e.P) - 0.5) return [];
       e.Q = sub(e.B, mul(e.d, tb));
     }
-    if (order === 1 && stereo === 'wedge') {
+    if (order === 1 && (stereo === 'wedge' || stereo === 'hollow')) {
       let c1 = add(e.Q, mul(e.n, wide / 2));
       let c2 = sub(e.Q, mul(e.n, wide / 2));
       if (!e.lb) {
         c1 = wedgeCorner(e.B, e.P, c1, adjB, sideOf(e.B, e.A, c1), e.A);
         c2 = wedgeCorner(e.B, e.P, c2, adjB, sideOf(e.B, e.A, c2), e.A);
       }
-      g.poly([e.P, c1, c2]);
+      g.poly([e.P, c1, c2], stereo === 'wedge');
       return g.done();
     }
     if (order === 1 && stereo === 'hash') {
       hashes(g, e.P, e.Q, e.n, lw, wide, lw, st.hash_spacing);
-      return g.done();
-    }
-    if (order === 1 && stereo === 'hollow') {
-      g.poly([e.P, add(e.Q, mul(e.n, wide / 2)), sub(e.Q, mul(e.n, wide / 2))], false);
       return g.done();
     }
     if (order === 1 && stereo === 'wavy') {
@@ -378,9 +443,8 @@ export function bondView(bond: Bond, ctx: BondCtx, cuts: readonly Cut[] = []): N
       const B2 = add(e.B, mul(e.n, o));
       const ta = centredEnd(e.A, e.B, A2, e.d, sgn, s, e.la, ctx.view(bond.a), adjA);
       const tb = centredEnd(e.B, e.A, B2, mul(e.d, -1), -sgn, s, e.lb, ctx.view(bond.b), adjB);
-      const pull = lw / 2;
-      const p = add(A2, mul(e.d, ta + (e.la ? pull : 0)));
-      const q = sub(B2, mul(e.d, tb + (e.lb ? pull : 0)));
+      const p = add(A2, mul(e.d, ta));
+      const q = sub(B2, mul(e.d, tb));
       if (dot(sub(q, p), e.d) <= 0) continue;
       g.line(p, q, innerDash && o < 0 ? { dash: innerDash, cap: 'butt' } : {});
     }
@@ -392,8 +456,8 @@ export function bondView(bond: Bond, ctx: BondCtx, cuts: readonly Cut[] = []): N
   const B2 = add(e.B, mul(e.n, side * s));
   const ta = innerEnd(e.A, e.B, A2, e.d, side, s, e.la, ctx.view(bond.a), adjA);
   const tb = innerEnd(e.B, e.A, B2, mul(e.d, -1), -side, s, e.lb, ctx.view(bond.b), adjB);
-  const p = add(A2, mul(e.d, ta + (e.la ? lw / 2 : 0)));
-  const q = sub(B2, mul(e.d, tb + (e.lb ? lw / 2 : 0)));
+  const p = add(A2, mul(e.d, ta));
+  const q = sub(B2, mul(e.d, tb));
   if (dot(sub(q, p), e.d) > 0) g.line(p, q, innerDash ? { dash: innerDash, cap: 'butt' } : {});
   return g.done();
 }
