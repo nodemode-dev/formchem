@@ -541,7 +541,9 @@ export class View3dPanel {
     if (format === 'cif' && /_atom_site[._]fract_x/.test(raw)) {
       const a = await threeApi.crystal(client.id, obj.id, this.crystal.cells, this.crystal.hidden);
       this.crystal.answer = a;
-      this.modelPane.say([t(`${a.group || t('Unknown space group')}: ${a.molecules} molecules in the cell${a.z !== null ? ` (Z = ${a.z})` : ''}, ${a.operations} symmetry operations`), ...a.warnings.map((w) => t(w.text))].join(' · '));
+      const group = a.group || t('Unknown space group');
+      const cell = a.z !== null ? t(`${group}: ${a.molecules} molecules in the cell (Z = ${a.z}), ${a.operations} symmetry operations`) : t(`${group}: ${a.molecules} molecules in the cell, ${a.operations} symmetry operations`);
+      this.modelPane.say([cell, ...a.warnings.map((w) => t(w.text))].join(' · '));
       return { src: { kind: 'structure', text: a.text, format: 'pdb' }, opts: { cell: true } };
     }
     if (format === 'pdb' || format === 'cif') {
