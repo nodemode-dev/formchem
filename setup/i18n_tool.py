@@ -60,6 +60,17 @@ NOT_TEXT = {
     "Wrote", "Could not read the HELM at character {0}: {1}", "Opened live structure {0} rev {1} as drawing {2}", "{0}, {1}; masses: {2}",
     'Inserted {0} (average mass {1}, monoisotopic {2}; {3}) from HELM into "{4}" ({5}) as one undo step',
     "{0} {1} at {2}", "{0}. {1} Eh", "+{0} kcal/mol, {1}%",
+    "page {0} of {1}", "{0}: now on page {1} of {2} ({3})", "Attached {0}; new atoms {1}", "select one atom in each of two structures first",
+    "degrees must be a number from {0} to {1}", "bond must name a bond in the active drawing", "size must be a whole number from 3 to 8",
+    "id must be a template id", "the template is empty", "atom must name an atom in the active drawing", "Saved a {0} x {1} PNG to {2}",
+    "The window shows {0}, not {1}.", "{0} is not a structure or a 3D object.", "The 3D View could not draw the picture.",
+    "The 3D View has nothing to show: the structure needs 3D coordinates (build_3d) or WebGL is unavailable.",
+    "Drew the 3D View as a {0} x {1} PNG in the window.", 'Inserted glassware {0} ({1}) into "{2}" ({3}) as one undo step',
+    "1CRN", '[{"kind": "dihedral", "atoms": ["a1", "a2", "a3", "a4"], "value": 60}]', "FormChem\\0", "IDAT", "JFIF", "TIFF", "JPEG", "WebP",
+    "DIV", "BR", "Minus", "Equal", "Digit0", "0 {0}px", "0 6px", "WEBGL_lose_context", "CA", "PRT", "DS{0}", "RMSD", "kcal/mol, {0}, {1}",
+    "[M+NH4]+", "[M+Cl]-", "[M+HCOO]-", "DEPT-135", "br s", "($1 MHz, {0},", ", br", "CDCl3", "CHCl3", "DMSO-d6", "DMSO-d5", "CD3OD",
+    "CD2HOD", "HOD", "CD3CN", "CD2HCN", "CD2Cl2", "CDHCl2", "HDO", "J mol⁻¹ K⁻¹", "C mol⁻¹", "Pa", "CODATA 2022", "IUPAC", "IUPAC (1 bar)",
+    "CH3", "{0} (g/mL)", ",\\n\\r]/.test(s) ? `", "protecting group", "amino acid residue",
 }
 KEYED_WHOLE = {
     "1 thing was lost or changed on import", "things were lost or changed on import", "opened with notes",
