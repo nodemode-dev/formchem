@@ -17,6 +17,11 @@ export interface HomeTemplates {
 
 const x = (s: string): string => escapeHtml(t(s));
 
+function byKey(item: TemplateItem, category: string | null, query: string): boolean {
+  const key = (item as TemplateItem & { inchikey?: string }).inchikey;
+  return query.length >= 14 && !!key && key.toLowerCase().startsWith(query) && (!category || item.category === category);
+}
+
 function markup(opts: HomeTemplatesOptions): string {
   const head = opts.title === false ? '' : `<h2 class="fc-home-block-title">${x('Templates')}</h2>`;
   const more = opts.limit ? `<button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="templates">${x('See all')}</button>` : '';
@@ -54,7 +59,7 @@ export function homeTemplatesSection(host: HTMLElement, opts: HomeTemplatesOptio
     let shown = 0;
     for (const card of qa(grid, '.fc-tl-card')) {
       const item = items.get(card.dataset.tlId ?? '');
-      const on = !!item && matches(item, category, query) && (!opts.limit || shown < opts.limit);
+      const on = !!item && (matches(item, category, query) || byKey(item, category, query)) && (!opts.limit || shown < opts.limit);
       setHidden(card, !on);
       if (on) shown++;
     }
