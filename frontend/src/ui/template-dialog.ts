@@ -149,7 +149,7 @@ export async function armForCanvas(id: string): Promise<boolean> {
     document.dispatchEvent(new CustomEvent(TEMPLATE_TOOL_EVENT));
     return true;
   } catch (e) {
-    toast(`${t('Could not load the template')}: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    toast(t(`Could not load the template: ${t(e instanceof Error ? e.message : String(e))}`), 'error');
     return false;
   }
 }
