@@ -3,7 +3,9 @@ import { computeStoich, findStep, fixed, parseAmount, reactionSteps, sig, stepFo
 import { componentEdit, stepEdit, stoichTableOps, type ComponentField, type StepField } from '../chem/stoich-ops';
 import type { DocEvent } from '../engine/client-api';
 import type { Derived, FormChemDocument, Id } from '../engine/model';
-import type { Op } from '../engine/ops';
+import { apply as applyOp, type Op } from '../engine/ops';
+import { saveFile } from '../app/save-file';
+import { copyText } from './dialogs';
 import { reactionsApi } from '../engine/reactions-api';
 import { t } from '../i18n';
 import { get } from '../io/api';
@@ -83,6 +85,8 @@ function markup(): string {
 <span class="fc-sp-title">${escapeHtml(t('Stoichiometry'))}</span>
 <select class="fc-sp-step" data-sp="step" aria-label="${escapeHtml(t('Reaction step'))}"></select>
 <span class="fc-sp-spacer"></span>
+<button class="fc-icon-btn is-sm" type="button" data-sp="copy" disabled title="${escapeHtml(t('Copy the grid as tab-separated text'))}" aria-label="${escapeHtml(t('Copy the grid as tab-separated text'))}">${icon('copy', 14)}</button>
+<button class="fc-icon-btn is-sm" type="button" data-sp="csv" disabled title="${escapeHtml(t('Export the grid as a CSV file'))}" aria-label="${escapeHtml(t('Export the grid as a CSV file'))}">${icon('download', 14)}</button>
 <button class="fc-btn fc-btn-sm fc-btn-ghost" type="button" data-sp="table" disabled title="${escapeHtml(t('Insert the grid into the drawing as a table under the reaction'))}">${icon('table', 14)}<span>${escapeHtml(t('Insert as table'))}</span></button>
 <button class="fc-icon-btn is-sm" type="button" data-sp="close" title="${escapeHtml(t('Close'))}" aria-label="${escapeHtml(t('Close'))}">${icon('close', 14)}</button>
 </div>
@@ -148,7 +152,10 @@ export function setStoichSource(next: StoichSource | null): void {
   pinned = null;
   engineMw = {};
   engineKey = '';
-  if (next) sourceOff = next.on((e) => { if (e.type === 'tx' || e.type === 'reset' || e.type === 'derived') refreshSoon(); });
+  if (next) {
+    sourceOff = next.on((e) => { if (e.type === 'tx' || e.type === 'reset' || e.type === 'derived') refreshSoon(); });
+    loadDensities();
+  }
   refreshSoon();
 }
 
@@ -225,6 +232,27 @@ function rowNode(row: StoichRow): HTMLElement {
   return tr;
 }
 
+interface DensityEntry { name: string; density: number }
+interface DensityTable { version: string; source: string; byKey: Record<string, DensityEntry> }
+let densities: DensityTable | null = null;
+let densityAsked = false;
+
+function loadDensities(): void {
+  if (densityAsked) return;
+  densityAsked = true;
+  get<{ version: string; source: string; by_inchikey: Record<string, DensityEntry> }>('/api/chem/densities').then((raw) => {
+    densities = { version: raw.version, source: raw.source, byKey: raw.by_inchikey ?? {} };
+    refreshSoon();
+  }).catch(() => { densities = null; });
+}
+
+function tableDensity(id: Id): DensityEntry | null {
+  const s = source;
+  if (!densities || !s) return null;
+  const key = s.derived?.fragments[id]?.inchikey;
+  return key ? densities.byKey[key] ?? null : null;
+}
+
 function typedOf(row: StoichRow, key: ComponentField): string {
   const v = (row.typed as Record<string, unknown>)[key];
   if (key === 'label') return typeof v === 'string' ? v : '';
@@ -238,7 +266,10 @@ function computedOf(row: StoichRow, key: ComponentField): string {
     case 'equiv': return sig(row.equiv, 3);
     case 'mass_mg': return sig(row.massMg, 3);
     case 'volume_ml': return sig(row.volumeMl, 3);
-    case 'density_g_ml': return '';
+    case 'density_g_ml': {
+      const found = row.role === 'product' ? null : tableDensity(row.id);
+      return found ? sig(found.density, 3) : '';
+    }
     case 'conc_m': return '';
     case 'purity_pct': return row.role === 'product' ? '' : '100';
   }
@@ -263,6 +294,9 @@ function updateRow(tr: HTMLElement, row: StoichRow): void {
   }
   const name = tr.querySelector<HTMLInputElement>('input[data-f="label"]');
   if (name) setTitle(name, row.formula ? `${row.name} (${row.formula})` : row.name);
+  const dens = tr.querySelector<HTMLInputElement>('input[data-f="density_g_ml"]');
+  const found = row.role === 'product' ? null : tableDensity(row.id);
+  if (dens) setTitle(dens, found && densities && !typedOf(row, 'density_g_ml') ? t(`Density of ${found.name} from the built-in table ${densities.version}; it is filled in when you enter an amount.`) : '');
 }
 
 function renderOptions(sel: HTMLSelectElement, items: { id: Id; label: string }[], value: string, auto: string | null): void {
@@ -281,6 +315,8 @@ function render(view: { entry: StepEntry; result: StoichResult } | null, all: St
   setHidden(q(root, '.fc-sp-empty'), rows.length > 0);
   setClass(root, 'is-empty', rows.length === 0);
   setDisabled(q<HTMLButtonElement>(root, '[data-sp="table"]'), rows.length === 0);
+  setDisabled(q<HTMLButtonElement>(root, '[data-sp="copy"]'), rows.length === 0);
+  setDisabled(q<HTMLButtonElement>(root, '[data-sp="csv"]'), rows.length === 0);
   const r = view?.result;
   const data = view?.entry.step.stoich;
   const scale = q<HTMLInputElement>(root, '[data-step="scale_mmol"]');
@@ -320,6 +356,11 @@ function commitCell(input: HTMLInputElement): void {
     value = parsed === 0 && key !== 'equiv' ? null : parsed;
   }
   const ops = componentEdit(source.doc, view.entry.ref, comp, key, value);
+  const found = row.role === 'product' ? null : tableDensity(comp);
+  if (ops.length && found && value !== null && (key === 'mass_mg' || key === 'volume_ml' || key === 'equiv') && !typedOf(row, 'density_g_ml') && !typedOf(row, 'conc_m')) {
+    const after = ops.reduce((d, op) => applyOp(d, op), source.doc);
+    ops.push(...componentEdit(after, view.entry.ref, comp, 'density_g_ml', found.density));
+  }
   const scaleSet = view.entry.step.stoich?.scale_mmol !== undefined;
   if (ops.length && row.limiting && scaleSet && value !== null && (key === 'mass_mg' || key === 'volume_ml')) ops.push(...stepEdit(source.doc, view.entry.ref, 'scale_mmol', null));
   commit(ops, t('Edit Stoichiometry'));
@@ -370,7 +411,54 @@ function wire(root: HTMLElement): void {
     if (!b || b.disabled) return;
     if (b.dataset.sp === 'close') setStoichOpen(false);
     else if (b.dataset.sp === 'table') insertStoichTable();
+    else if (b.dataset.sp === 'copy') void copyGrid();
+    else if (b.dataset.sp === 'csv') void exportGridCsv();
   });
+}
+
+export function stoichGrid(): string[][] | null {
+  const view = shown;
+  if (!view) return null;
+  const r = view.result;
+  const head = [t('Component'), t('Formula'), t('Role'), 'MW (g/mol)', t('Equiv'), 'mmol', `${t('Mass')} (mg)`, `${t('Volume')} (mL)`, `${t('Density')} (g/mL)`, `${t('Purity')} (%)`, t('Limiting'), `${t('Yield')} (%)`];
+  const body = r.rows.map((row) => {
+    const typed = row.typed as Record<string, unknown>;
+    const dens = typeof typed.density_g_ml === 'number' ? typed.density_g_ml : null;
+    const purity = typeof typed.purity_pct === 'number' ? typed.purity_pct : row.role === 'product' ? null : 100;
+    const isTarget = row.role === 'product' && row.id === r.product;
+    return [
+      row.name,
+      row.formula ?? '',
+      t(ROLE_LABEL[row.role]),
+      fixed(row.mw, 2),
+      row.role === 'product' ? '' : sig(row.equiv, 3),
+      sig(row.mmol, 3),
+      sig(row.massMg, 3),
+      row.role === 'product' ? '' : sig(row.volumeMl, 3),
+      dens === null ? '' : sig(dens, 3),
+      purity === null ? '' : String(purity),
+      row.limiting ? t('yes') : '',
+      isTarget && r.yieldPct !== null && r.yieldPct !== undefined ? fixed(r.yieldPct, 1) : '',
+    ];
+  });
+  return [head, ...body];
+}
+
+const csvCell = (s: string): string => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+
+async function copyGrid(): Promise<void> {
+  const grid = stoichGrid();
+  if (!grid) return;
+  const ok = await copyText(grid.map((line) => line.map((c) => c.replace(/[\t\n\r]+/g, ' ')).join('\t')).join('\n') + '\n');
+  toast(ok ? t('Copied the stoichiometry grid as text.') : t('The clipboard is not available.'), ok ? 'info' : 'error');
+}
+
+async function exportGridCsv(): Promise<void> {
+  const grid = stoichGrid();
+  if (!grid || !source) return;
+  const title = (source.doc.title || 'reaction').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'reaction';
+  const done = await saveFile({ name: `${title} stoichiometry.csv`, mime: 'text/csv', data: grid.map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n', kind: 'CSV' });
+  if (done.saved) toast(t(`Exported the grid to ${done.path ?? done.name}`));
 }
 
 export function insertStoichTable(): Id | null {
