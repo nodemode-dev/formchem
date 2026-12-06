@@ -1,8 +1,8 @@
-import type { LipinskiRule, Properties, PropertyKey } from '../engine/analysis-api';
+import type { LipinskiRule, Properties, PropertyKey, RuleSet } from '../engine/analysis-api';
 import type { IsotopePattern } from '../engine/client-api';
 import { t } from '../i18n';
 
-export type RowKey = PropertyKey | 'elemental' | 'lipinski';
+export type RowKey = PropertyKey | 'elemental' | 'lipinski' | 'veber' | 'ghose';
 
 export interface PropertyRowDef {
   key: RowKey;
@@ -26,7 +26,15 @@ export const PROPERTY_ROWS: readonly PropertyRowDef[] = [
   { key: 'hba', label: 'H-bond acceptors', method: 'Lipinski counting: N and O atoms', width: 3 },
   { key: 'rotatable', label: 'Rotatable bonds', method: 'Non-ring single bonds between non-terminal heavy atoms, amide C-N excluded', width: 3 },
   { key: 'lipinski', label: 'Lipinski rule of five', method: 'MW at most 500, cLogP at most 5, donors at most 5, acceptors at most 10', width: 16 },
+  { key: 'veber', label: 'Veber rules', method: 'Veber: rotatable bonds at most 10, tPSA at most 140', width: 16 },
+  { key: 'ghose', label: 'Ghose filter', method: 'Ghose 1999 qualifying ranges', width: 16 },
 ];
+
+export function ruleSetText(r: RuleSet | null | undefined): string {
+  if (!r) return '';
+  if (!r.violations) return t('Pass (0 violations)');
+  return `${r.violations} ${r.violations === 1 ? t('violation') : t('violations')}${r.failed.length ? ` (${r.failed.join(', ')})` : ''}`;
+}
 
 const LIMITS: ReadonlyArray<[string, PropertyKey, number]> = [['MW', 'mw', 500], ['cLogP', 'clogp', 5], ['HBD', 'hbd', 5], ['HBA', 'hba', 10]];
 
@@ -56,6 +64,7 @@ export function elementalText(ea: Record<string, number>): string {
 export function rowValue(def: PropertyRowDef, p: Properties): string {
   if (def.key === 'elemental') return elementalText(p.elemental);
   if (def.key === 'lipinski') return lipinskiText(p);
+  if (def.key === 'veber' || def.key === 'ghose') return ruleSetText(p[def.key]);
   const v = p.values[def.key]?.value;
   if (v === undefined || v === null || v === '') return '';
   if (typeof v === 'string') return v;
@@ -66,6 +75,7 @@ export function rowValue(def: PropertyRowDef, p: Properties): string {
 
 export function rowMethod(def: PropertyRowDef, p: Properties | null): string {
   if (def.key === 'lipinski') return p?.lipinski?.method ?? def.method;
+  if (def.key === 'veber' || def.key === 'ghose') return p?.[def.key]?.method ?? def.method;
   if (def.key === 'elemental') return def.method;
   return p?.values[def.key]?.method ?? def.method;
 }

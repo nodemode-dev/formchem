@@ -109,6 +109,10 @@ export function mountAnalysisProperties(host: HTMLElement): PropertiesSection {
         const l = props ? lipinskiRules(props) : null;
         setClass(row, 'is-pass', !!l && l.violations === 0);
         setClass(row, 'is-fail', !!l && l.violations > 0);
+      } else if (def.key === 'veber' || def.key === 'ghose') {
+        const r = props?.[def.key];
+        setClass(row, 'is-pass', !!r && r.violations === 0);
+        setClass(row, 'is-fail', !!r && r.violations > 0);
       }
     }
     iso.update(pattern);
