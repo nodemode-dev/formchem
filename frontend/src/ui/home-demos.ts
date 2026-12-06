@@ -72,7 +72,7 @@ export async function openDemo(id: string): Promise<string | null> {
     session.activate(client.id);
     return client.id;
   } catch (e) {
-    toast(`${t('Could not open the demo')}: ${t(e instanceof Error ? e.message : String(e))}`, 'error');
+    toast(t(`Could not open the demo: ${t(e instanceof Error ? e.message : String(e))}`), 'error');
     return null;
   }
 }
@@ -125,7 +125,7 @@ export function mountHomeDemos(host: HTMLElement, opts: HomeDemosOptions = {}): 
         if (!list.length) setText(note, t('No demos are installed with this copy of FormChem.'));
         setHidden(note, list.length > 0);
       } catch (e) {
-        setText(note, `${t('Could not load the demos')}: ${t(e instanceof Error ? e.message : String(e))}`);
+        setText(note, t(`Could not load the demos: ${t(e instanceof Error ? e.message : String(e))}`));
         setHidden(note, false);
       } finally {
         busy = null;
