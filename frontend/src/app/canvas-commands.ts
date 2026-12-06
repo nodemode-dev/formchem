@@ -1,22 +1,29 @@
 import { darkPageOn, initDarkPage, onDarkPage, setDarkPage, toggleDarkPage } from '../canvas/dark-page';
 import { fragmentsTouched, isEmpty, makeSelection } from '../canvas/selection';
-import { align, distribute, flipHorizontal, flipVertical, rotate90, type AlignHow } from '../canvas/tools';
+import { align, distribute, flipHorizontal, flipVertical, rotate90, rotateBy, type AlignHow } from '../canvas/tools';
 import { atomsOfSelection, commitDraft, draftFor } from '../canvas/tools/common';
 import { deleteSelection } from '../canvas/tools/edit';
+import { mode, onModes, toggleMode } from '../canvas/tools/modes';
+import { joinAtoms, joinPair } from '../canvas/tools/select';
+import { selectionKey } from '../canvas/types';
+import { askRotate, ANGLE_LIMIT } from '../ui/rotate-dialog';
+import { fuseRing, RING_SPECS } from '../canvas/tools/build';
+import { attachAtAtom, fuseOnBond, placeTemplate, type ArmedTemplate } from '../canvas/tools/template';
+import { TEMPLATE_TOOL_EVENT } from '../ui/template-dialog';
 import type { Rulers } from '../canvas/rulers';
 import { placeImage } from '../canvas/tools/image';
 import { scaleBy, scaleTargets, targetsBondLength, SCALE_STEP } from '../canvas/tools/scale';
 import type { CanvasView } from '../canvas/view';
 import { commands, type CommandDef } from '../commands/registry';
 import type { Fragment, Id, Point } from '../engine/model';
-import { atomPath, bondPath, type Op } from '../engine/ops';
+import { atomPath, bondPath, objectPath, type Op } from '../engine/ops';
 import { t } from '../i18n';
-import { post } from '../io/api';
+import { get, post } from '../io/api';
 import { setAnalysisOpen } from '../ui/analysis-panel';
 import type { FindBar } from '../ui/find-bar';
 import { pref, setPref } from '../ui/prefs/store';
 import { askScale, PERCENT_MAX, PERCENT_MIN } from '../ui/scale-dialog';
-import { flashHint } from '../ui/status';
+import { flashHint, setHint } from '../ui/status';
 import { toast } from '../ui/toast';
 import { extractClip, pastePlan } from './clip-data';
 import { commandStateChanged } from './commands-shell';
@@ -108,6 +115,209 @@ function scaleCommands(view: CanvasView, open: () => boolean): CommandDef[] {
   ];
 }
 
+function stereoBondsIn(view: CanvasView): number {
+  let n = 0;
+  for (const [fid, atoms] of atomsOfSelection(view.doc, view.selection())) {
+    const f = view.doc.objects[fid];
+    if (f?.kind !== 'fragment') continue;
+    for (const b of Object.values(f.bonds)) if ((b.stereo === 'wedge' || b.stereo === 'hash') && atoms.has(b.a) && atoms.has(b.b)) n++;
+  }
+  return n;
+}
+
+function flipWith(view: CanvasView, axis: 'h' | 'v'): string {
+  const keep = mode('flipKeepsWedges');
+  const wedges = stereoBondsIn(view);
+  const done = axis === 'h' ? flipHorizontal(view.context, { keepWedges: keep }) : flipVertical(view.context, { keepWedges: keep });
+  if (!done) return t('Nothing changed.');
+  let text: string;
+  if (!wedges) text = axis === 'h' ? t('Flipped horizontally.') : t('Flipped vertically.');
+  else if (keep) text = axis === 'h' ? t(`Flipped horizontally keeping ${wedges} wedge bonds, so the stereocentres are now the mirror image.`) : t(`Flipped vertically keeping ${wedges} wedge bonds, so the stereocentres are now the mirror image.`);
+  else text = axis === 'h' ? t(`Flipped horizontally and inverted ${wedges} wedge bonds, so the configuration is unchanged.`) : t(`Flipped vertically and inverted ${wedges} wedge bonds, so the configuration is unchanged.`);
+  flashHint(text, 4000);
+  return text;
+}
+
+function joinSelected(view: CanvasView): string {
+  const pair = joinPair(view.selection());
+  if (!pair) throw new Error('select one atom in each of two structures first');
+  const d = draftFor(view.context, [pair[0].frag]);
+  if (!joinAtoms(d, pair[0], pair[1]) || !commitDraft(view.context, t('Join Atoms'), d)) return t('Nothing changed.');
+  const fid = d.fragOfAtom(pair[0].atom) ?? pair[0].frag;
+  view.setSelection(makeSelection([selectionKey(fid, pair[0].atom)]));
+  return t('Joined the two structures at the selected atoms.');
+}
+
+function integralTarget(view: CanvasView): Id | null {
+  const sel = view.selection();
+  if (sel.objects.size !== 1 || sel.atoms.size || sel.bonds.size) return null;
+  const id = [...sel.objects][0];
+  return view.doc.objects[id]?.kind === 'group' ? id : null;
+}
+
+function transformCommands(view: CanvasView, open: () => boolean, selected: () => boolean): CommandDef[] {
+  const NEED_SELECTION = 'Select something on the canvas first';
+  const NEED_PAIR = 'Select one atom in each of two structures first';
+  const NEED_GROUP = 'Select one group first';
+  return [
+    { id: 'rotate-90-left', label: () => t('Rotate 90 Degrees Counter-clockwise'), group: 'Arrange', icon: 'rotate', mutates: true, description: 'Turns the selection a quarter turn counter-clockwise about its centre as one undo step. Labels stay upright.', when: NEED_SELECTION, enabled: selected, run: () => { rotate90(view.context, 'left'); } },
+    {
+      id: 'rotate-by-angle', label: () => t('Rotate by Angle...'), group: 'Arrange', icon: 'rotate', mutates: true,
+      description: 'Turns the selection about its centre by an exact angle as one undo step; positive degrees turn counter-clockwise, negative clockwise. Without degrees it asks the person. Labels stay upright.',
+      params: { degrees: { type: 'number', min: -ANGLE_LIMIT, max: ANGLE_LIMIT, description: 'Angle in degrees, positive counter-clockwise, such as 30 or -45', example: '30' } },
+      when: NEED_SELECTION, enabled: selected,
+      run: async (p) => {
+        let deg = typeof p?.degrees === 'number' ? p.degrees : p?.degrees !== undefined ? Number.parseFloat(String(p.degrees)) : NaN;
+        if (p?.degrees !== undefined && (!Number.isFinite(deg) || Math.abs(deg) > ANGLE_LIMIT)) throw new Error(`degrees must be a number from ${-ANGLE_LIMIT} to ${ANGLE_LIMIT}`);
+        if (p?.degrees === undefined) {
+          const a = await askRotate();
+          if (!a) return null;
+          deg = a.degrees;
+          view.focus();
+        }
+        if (!rotateBy(view.context, deg)) return t('Nothing changed.');
+        const text = t(`Rotated by ${Math.round(deg * 10) / 10} degrees.`);
+        flashHint(text);
+        return text;
+      },
+    },
+    { id: 'flip-keeps-wedges', label: () => t('Flip Keeps Wedges'), group: 'Structure', description: 'When on, Flip Horizontal and Flip Vertical keep wedge and hash bonds as drawn, so stereocentres become their mirror image; when off (the default) wedges are inverted so the configuration is kept. The choice is remembered.', checked: () => mode('flipKeepsWedges'), run: () => toggleMode('flipKeepsWedges') },
+    { id: 'fixed-bond-length', label: () => t('Fixed Bond Length'), group: 'Structure', description: 'When on (the default), every new bond is drawn at the drawing style bond length; when off, dragging with a bond tool sets the length. The choice is remembered.', checked: () => mode('fixedLength'), run: () => toggleMode('fixedLength') },
+    { id: 'join-atoms', label: () => t('Join Atoms'), group: 'Structure', keys: ['Mod+J'], icon: 'link', mutates: true, description: 'Joins two structures: with one atom selected in each, the second structure moves so the two atoms coincide, the atoms merge into one, and both structures keep their own shape. One undo step.', when: NEED_PAIR, enabled: () => open() && !!joinPair(view.selection()), run: () => joinSelected(view) },
+    {
+      id: 'group-integral', label: () => t('Integral Group'), group: 'Arrange', description: 'Marks the selected group as integral: its members can no longer be picked one by one (no drill-down) until the mark is cleared. Moving, rotating and scaling still act on the whole group.',
+      when: NEED_GROUP, enabled: () => open() && !!integralTarget(view),
+      checked: () => { const g = integralTarget(view); const o = g ? view.doc.objects[g] : undefined; return o?.kind === 'group' && !!o.integral; },
+      mutates: true,
+      run: () => {
+        const g = integralTarget(view);
+        const o = g ? view.doc.objects[g] : undefined;
+        if (!g || o?.kind !== 'group' || !view.client) return;
+        const op: Op = o.integral ? { op: 'set', path: objectPath(g, 'integral') } : { op: 'set', path: objectPath(g, 'integral'), value: true };
+        view.client.commit(o.integral ? t('Clear Integral Group') : t('Make Integral Group'), [op]);
+      },
+    },
+  ];
+}
+
+function findBond(view: CanvasView, ref: string): { frag: Id; bond: Id } | null {
+  const [a, b] = ref.includes('/') ? ref.split('/') : [null, ref];
+  for (const o of Object.values(view.doc.objects)) if (o.kind === 'fragment' && (!a || o.id === a) && o.bonds[b]) return { frag: o.id, bond: b };
+  return null;
+}
+
+function findAtom(view: CanvasView, ref: string): { frag: Id; atom: Id } | null {
+  const [a, b] = ref.includes('/') ? ref.split('/') : [null, ref];
+  for (const o of Object.values(view.doc.objects)) if (o.kind === 'fragment' && (!a || o.id === a) && o.atoms[b]) return { frag: o.id, atom: b };
+  return null;
+}
+
+function newAtomIds(before: Record<Id, unknown>, view: CanvasView): Id[] {
+  const out: Id[] = [];
+  for (const o of Object.values(view.doc.objects)) if (o.kind === 'fragment') for (const id of Object.keys(o.atoms)) if (!before[id]) out.push(id);
+  return out;
+}
+
+function atomIndex(view: CanvasView): Record<Id, true> {
+  const out: Record<Id, true> = {};
+  for (const o of Object.values(view.doc.objects)) if (o.kind === 'fragment') for (const id of Object.keys(o.atoms)) out[id] = true;
+  return out;
+}
+
+const TEMPLATE_ITEM_URL = (id: string, length: number): string => `/api/templates/${encodeURIComponent(id)}?bond_length=${length}`;
+
+function gestureCommands(view: CanvasView, open: () => boolean): { defs: CommandDef[]; off: () => void } {
+  let previous = 'bond-single';
+  let current = view.activeTool();
+  const offTool = view.on('tool', () => {
+    const now = view.activeTool();
+    if (now !== current && current !== 'select' && current !== 'lasso') previous = current;
+    current = now;
+  });
+  const hoverText = (): string => {
+    const h = view.hover();
+    if (h.kind === 'atom') return t('Keys now act on the hovered atom; move off it to switch tools with a key.');
+    if (h.kind === 'bond') return t('Keys now act on the hovered bond; move off it to switch tools with a key.');
+    return '';
+  };
+  let shown = '';
+  const offHover = view.on('hover', () => {
+    const text = hoverText();
+    if (text === shown) return;
+    shown = text;
+    setHint(text);
+  });
+  const arm = (): void => { if (open()) { view.setTool('template'); view.focus(); } };
+  document.addEventListener(TEMPLATE_TOOL_EVENT, arm);
+  const NEED_DRAWING = 'Open or create a drawing first';
+  const defs: CommandDef[] = [
+    { id: 'toggle-select-tool', label: () => t('Switch Between Selection and Last Tool'), group: 'Tools', keys: ['Alt+Mod+Tab'], description: 'Switches to the selection tool, or back to the drawing tool used before it.', when: NEED_DRAWING, enabled: open, run: () => { view.setTool(view.activeTool() === 'select' || view.activeTool() === 'lasso' ? previous : 'select'); view.focus(); } },
+    { id: 'smart-guides', label: () => t('Smart Guides'), group: 'View', description: 'When on (the default), dragging arrows, text, shapes and other non-chemical objects snaps their edges and centres to other objects within 4 screen pixels and shows a dashed guide. Hold Alt to drag freely. The choice is remembered.', checked: () => mode('smartGuides'), run: () => toggleMode('smartGuides') },
+    {
+      id: 'fuse-ring', label: () => t('Fuse Ring onto Bond'), group: 'Structure', mutates: true,
+      description: 'Fuses a ring onto an existing bond, on the side with fewer atoms nearby, as one undo step. bond is a bond id (or fragment/bond); size is 3 to 8; benzene makes an aromatic six-membered ring with alternating double bonds. Returns the new atom ids.',
+      params: {
+        bond: { type: 'string', description: 'Bond id, or fragment id/bond id', example: 'b1a2b3c4' },
+        size: { type: 'number', min: 3, max: 8, description: 'Ring size from 3 to 8', example: '6' },
+        benzene: { type: 'boolean', description: 'Fuse a benzene ring (size 6 with alternating double bonds)' },
+      },
+      when: NEED_DRAWING, enabled: open,
+      run: (p) => {
+        const ref = typeof p?.bond === 'string' ? findBond(view, p.bond) : null;
+        if (!ref) throw new Error('bond must name a bond in the active drawing');
+        const benzene = p?.benzene === true;
+        const size = benzene ? 6 : Number(p?.size ?? 6);
+        if (!Number.isInteger(size) || size < 3 || size > 8) throw new Error('size must be a whole number from 3 to 8');
+        const before = atomIndex(view);
+        const d = draftFor(view.context, [ref.frag]);
+        fuseRing(d, ref.frag, ref.bond, benzene ? RING_SPECS.benzene : RING_SPECS[`ring${size}`], view.style());
+        if (!commitDraft(view.context, t('Fuse ring'), d)) return t('Nothing changed.');
+        return `Fused a ${benzene ? 'benzene' : `${size}-membered`} ring; new atoms ${newAtomIds(before, view).join(', ')}`;
+      },
+    },
+    {
+      id: 'attach-template', label: () => t('Attach Template'), group: 'Structure', mutates: true,
+      description: 'Puts a template from GET /api/templates into the active drawing as one undo step: on atom it merges the template\'s attachment atom (its * atom, or its least connected atom) into that atom; on bond it fuses the template\'s first ring bond onto that bond; otherwise it places it centred at x, y (points). Scaled to the drawing bond length. Returns the new atom ids.',
+      params: {
+        id: { type: 'string', description: 'Template id, such as benzene or boc', example: 'boc' },
+        atom: { type: 'string', description: 'Atom id (or fragment/atom) to attach at' },
+        bond: { type: 'string', description: 'Bond id (or fragment/bond) to fuse onto' },
+        x: { type: 'number', description: 'Page x in points when neither atom nor bond is given' },
+        y: { type: 'number', description: 'Page y in points when neither atom nor bond is given' },
+      },
+      when: NEED_DRAWING, enabled: open,
+      run: async (p) => {
+        if (typeof p?.id !== 'string' || !p.id) throw new Error('id must be a template id');
+        const style = view.style();
+        const found = await get<ArmedTemplate & { error?: string }>(TEMPLATE_ITEM_URL(p.id, style.bond_length));
+        if (!Array.isArray(found.objects) || !found.objects.length) throw new Error('the template is empty');
+        const tpl: ArmedTemplate = { id: found.id, name: found.name, objects: found.objects, order: found.order };
+        const before = atomIndex(view);
+        let d;
+        if (typeof p.atom === 'string') {
+          const at = findAtom(view, p.atom);
+          if (!at) throw new Error('atom must name an atom in the active drawing');
+          d = draftFor(view.context, [at.frag]);
+          attachAtAtom(d, tpl, at, style);
+        } else if (typeof p.bond === 'string') {
+          const b = findBond(view, p.bond);
+          if (!b) throw new Error('bond must name a bond in the active drawing');
+          d = draftFor(view.context, [b.frag]);
+          fuseOnBond(d, tpl, b.frag, b.bond, style);
+        } else {
+          d = draftFor(view.context);
+          const page = view.page();
+          const size = page && page.size !== 'auto' ? page.size : { w: 612, h: 792 };
+          placeTemplate(d, tpl, [typeof p.x === 'number' ? p.x : size.w / 2, typeof p.y === 'number' ? p.y : size.h / 2]);
+        }
+        if (!commitDraft(view.context, `${t('Attach Template')}: ${tpl.name}`, d)) return t('Nothing changed.');
+        return `Attached ${tpl.name}; new atoms ${newAtomIds(before, view).join(', ')}`;
+      },
+    },
+  ];
+  return { defs, off: () => { offTool(); offHover(); document.removeEventListener(TEMPLATE_TOOL_EVENT, arm); } };
+}
+
 interface LayoutAnswer { coords?: Record<Id, [number, number]>; stereo?: Record<Id, string>; warnings?: { text?: string }[] }
 
 const LAYOUT_URL = '/api/chem/layout';
@@ -180,8 +390,43 @@ async function relayout(view: CanvasView, clean: boolean): Promise<void> {
     toast(t('The drawing changed while the engine worked; try again.'), 'error');
     return;
   }
+  const before = overlapCount([...asked.values()], bond_length);
   if (ops.length) client.commit(clean ? t('Clean Up Structure') : t('Lay Out Structure'), ops);
   if (notes.length) toast(notes[0]);
+  const now = [...asked.keys()].map((id) => client.doc.objects[id]).filter((o): o is Fragment => o?.kind === 'fragment');
+  const after = overlapCount(now, bond_length);
+  const close = Math.max(0, after.close - before.close);
+  const cross = Math.max(0, after.cross - before.cross);
+  if (close || cross) toast(t(`Layout check: ${close} pairs of atoms closer than 0.3 bond lengths and ${cross} new bond crossings.`), 'error');
+  else flashHint(t('Layout check: no overlapping atoms and no new bond crossings.'));
+}
+
+const OVERLAP_FRACTION = 0.3;
+
+function segmentsCross(p1: Point, p2: Point, q1: Point, q2: Point): boolean {
+  const d = (a: Point, b: Point, c: Point): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const d1 = d(q1, q2, p1), d2 = d(q1, q2, p2), d3 = d(p1, p2, q1), d4 = d(p1, p2, q2);
+  return ((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9));
+}
+
+export function overlapCount(frags: Fragment[], bondLength: number): { close: number; cross: number } {
+  let close = 0;
+  let cross = 0;
+  const lim = bondLength * OVERLAP_FRACTION;
+  for (const f of frags) {
+    const atoms = Object.values(f.atoms);
+    for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) if (Math.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y) < lim) close++;
+    const bonds = Object.values(f.bonds);
+    const at = (id: Id): Point => [f.atoms[id]?.x ?? 0, f.atoms[id]?.y ?? 0];
+    for (let i = 0; i < bonds.length; i++) {
+      for (let j = i + 1; j < bonds.length; j++) {
+        const a = bonds[i], b = bonds[j];
+        if (a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b) continue;
+        if (segmentsCross(at(a.a), at(a.b), at(b.a), at(b.b))) cross++;
+      }
+    }
+  }
+  return { close, cross };
 }
 
 function visibleCentre(view: CanvasView): Point {
@@ -229,9 +474,9 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
     { id: 'zoom-100', label: () => t('Actual Size'), group: 'View', keys: ['Mod+1'], when: NEED_DRAWING, enabled: open, run: () => view.zoom100() },
     { id: 'duplicate', label: () => t('Duplicate'), group: 'Edit', keys: ['Mod+D'], icon: 'duplicate', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => duplicate(view) },
     { id: 'delete', label: () => t('Delete'), group: 'Edit', keys: ['Delete', 'Backspace'], icon: 'delete', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => remove(view) },
-    { id: 'flip-horizontal', label: () => t('Flip Horizontal'), group: 'Structure', icon: 'flipH', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => { flipHorizontal(ctx()); } },
-    { id: 'flip-vertical', label: () => t('Flip Vertical'), group: 'Structure', icon: 'flipV', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => { flipVertical(ctx()); } },
-    { id: 'rotate-90', label: () => t('Rotate 90 Degrees'), group: 'Arrange', icon: 'rotate', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => { rotate90(ctx(), 'right'); } },
+    { id: 'flip-horizontal', label: () => t('Flip Horizontal'), group: 'Structure', icon: 'flipH', mutates: true, description: 'Mirrors the selection left to right about its centre. Wedges are inverted so the configuration is kept, unless Flip Keeps Wedges is on; the status bar says which happened.', when: NEED_SELECTION, enabled: selected, run: () => flipWith(view, 'h') },
+    { id: 'flip-vertical', label: () => t('Flip Vertical'), group: 'Structure', icon: 'flipV', mutates: true, description: 'Mirrors the selection top to bottom about its centre. Wedges are inverted so the configuration is kept, unless Flip Keeps Wedges is on; the status bar says which happened.', when: NEED_SELECTION, enabled: selected, run: () => flipWith(view, 'v') },
+    { id: 'rotate-90', label: () => t('Rotate 90 Degrees Clockwise'), group: 'Arrange', icon: 'rotate', mutates: true, description: 'Turns the selection a quarter turn clockwise about its centre as one undo step. Labels stay upright.', when: NEED_SELECTION, enabled: selected, run: () => { rotate90(ctx(), 'right'); } },
     alignCmd('align-left', 'Align Left', 'alignLeftEdge', 'left'),
     alignCmd('align-center', 'Align Centre', 'alignHcenterEdge', 'centre'),
     alignCmd('align-right', 'Align Right', 'alignRightEdge', 'right'),
@@ -240,7 +485,7 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
     alignCmd('align-bottom', 'Align Bottom', 'alignBottomEdge', 'bottom'),
     { id: 'distribute-h', label: () => t('Distribute Horizontally'), group: 'Arrange', icon: 'distributeH', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => { distribute(ctx(), 'h'); } },
     { id: 'distribute-v', label: () => t('Distribute Vertically'), group: 'Arrange', icon: 'distributeV', mutates: true, when: NEED_SELECTION, enabled: selected, run: () => { distribute(ctx(), 'v'); } },
-    { id: 'clean-structure', label: () => t('Clean Up Structure'), group: 'Structure', icon: 'magic', mutates: true, description: 'Tidies bond lengths and angles of the selection (or every structure on the page) in one undo step, keeping its place and stereochemistry.', when: NEED_DRAWING, enabled: open, run: () => relayout(view, true) },
+    { id: 'clean-structure', label: () => t('Clean Up Structure'), group: 'Structure', keys: ['Shift+Mod+K'], icon: 'magic', mutates: true, description: 'Tidies bond lengths and angles of the selection (or every structure on the page) in one undo step, keeping its place and stereochemistry.', when: NEED_DRAWING, enabled: open, run: () => relayout(view, true) },
     { id: 'layout-structure', label: () => t('Lay Out Structure'), group: 'Structure', icon: 'layout', mutates: true, description: 'Computes fresh 2D coordinates for the selected structures (or every structure on the page) in one undo step.', when: NEED_DRAWING, enabled: open, run: () => relayout(view, false) },
     { id: 'show-analysis', label: () => t('Show Analysis'), group: 'Analysis', icon: 'panelProps', run: () => setAnalysisOpen(true) },
     { id: 'insert-text', label: () => t('Text'), group: 'Insert', icon: 'textBox', when: NEED_DRAWING, enabled: open, run: () => { view.setTool('text'); view.focus(); } },
@@ -249,6 +494,7 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
     tool('insert-table', 'Table', 'table', 'table', 'Insert'),
     { id: 'insert-image', label: () => t('Image...'), group: 'Insert', icon: 'image', mutates: true, description: 'Asks the person for a PNG, JPEG, GIF, WebP or SVG picture and places it in the middle of the visible page as one undo step.', when: NEED_DRAWING, enabled: open, run: () => { void placeImage(view.context, visibleCentre(view), null); } },
     tool('add-reaction-arrow', 'Add Reaction Arrow', 'arrow', 'arrow-forward', 'Reaction'),
+    ...transformCommands(view, open, selected),
     ...scaleCommands(view, open),
     ...(deps.find ? findCommands(deps.find, open) : []),
     ...(deps.rulers ? rulerCommands(deps.rulers) : []),
@@ -256,6 +502,8 @@ export function registerCanvasCommands(deps: CanvasCommandDeps): () => void {
   ];
   initDarkPage(view.root);
   const offDark = onDarkPage(() => commandStateChanged());
-  const off = commands.register(...defs);
-  return () => { offDark(); off(); };
+  const offModes = onModes(() => commandStateChanged());
+  const gestures = gestureCommands(view, open);
+  const off = commands.register(...defs, ...gestures.defs);
+  return () => { offDark(); offModes(); gestures.off(); off(); };
 }
