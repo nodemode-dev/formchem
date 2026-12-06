@@ -35,7 +35,7 @@ Answer reaction questions from what FormChem computes, not from the agent's own 
 | Paste a reaction | `paste-reaction` reads the person's clipboard; an agent cannot fill the clipboard, so it is the person's | yes |
 | The grid on the page | `stoichiometry-grid` inserts or refreshes the grid for the selected or first step; `show-stoichiometry` opens the panel for the person | yes for the grid |
 
-`doc` may be left out when one drawing is open; `reaction` and `step` default to the first. The changing tools ask the person the first time like any change. Map numbers by hand and reacting-centre marks are window commands (`set-atom-map-number {value}`, `reacting-formed` and the other `reacting-*` ids, through `run_command` on the selection); the arrow badge they feed is on screen only. Densities for 65 common liquids come from FormChem's table when the person leaves the density empty; say so when you quote a volume.
+`doc` may be left out when one drawing is open; `reaction` and `step` default to the first. The changing tools ask the person the first time like any change. Map numbers by hand and reacting-centre marks are window commands (`set-atom-map-number {map}`, `reacting-formed` and the other `reacting-*` ids, through `run_command` on the selection); the arrow badge they feed is on screen only. Densities for 65 common liquids come from FormChem's table when the person leaves the density empty; say so when you quote a volume.
 
 ## Procedure
 

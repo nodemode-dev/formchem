@@ -18,6 +18,7 @@ The window's command registry, as far as it concerns drawings, for FormChem 0.13
 - Library, live structures, HELM, xtb and accessibility
 - The canvas, the view and the grid
 - Help > Demos (0.13.0)
+- The parity pass (0.14.0)
 - Registered but off until a later version
 - What no command does yet
 
@@ -236,6 +237,22 @@ From 0.12.0. Adding to the library, the live structure object, drawing from HELM
 | Command | Params | What it does |
 | --- | --- | --- |
 | `demos` | none | shows Home scrolled to its Demos with the first card focused: Aspirin, Aspirin in two steps (scheme, stoichiometry amounts, curved-arrow mechanism), Enantiomers (L- and D-alanine, (S)- and (R)-ibuprofen with R and S labels), Cholesterol in 3D (three conformers and a 3D view), Benzocaine with its 1H NMR. The person clicks a card to open a new unsaved copy; no command or tool opens one for the agent |
+
+## The parity pass (0.14.0)
+
+The catalogue has 422 commands. Check `list_commands {id}` for each one's params before running it; the rows below are the groups, and the commands act on the selection or the active page like the others.
+
+| Commands | Do |
+| --- | --- |
+| `new-page`, `duplicate-page`, `delete-page`, `move-page-left`, `move-page-right`, `move-page {to}`, `next-page`, `previous-page`, `go-to-page {page}`, `page-setup`, `fit-page-to-drawing` | pages; `page-setup` with params sets size, orientation, auto-grow, margins, header and footer without the dialog (the `*_page` tools do the same and answer) |
+| `document-style`, `apply-style-document {preset, discard_overrides?}`, `apply-style-selection`, `export-style`, `import-style` | journal styles: `apply-style-document {"preset": "large-screen"}` rescales every structure to the preset |
+| `object-style`, `set-colour`, `text-bold`, `text-italic`, `text-underline`, `text-subscript`, `text-superscript`, `text-plain`, `text-formula`, `text-align-*`, `text-line-spacing`, `label-position-*`, `renumber-compounds`, `insert-heat`, `insert-light`, `insert-arrow-equals` | object and text formatting on the selection, label position, compound renumbering, heat, light and arrow-equals captions above the selected arrow |
+| `space-reaction`, `space-reaction-repeat`, `fit-arrow-to-conditions`, `conditions-as-footnotes`, `set-atom-map-number {map, sequence?}`, `reacting-formed`, `reacting-broken`, `reacting-order`, `reacting-stereo`, `reacting-unchanged`, `reacting-none` | scheme layout and mapping by hand (the scheme tools answer the agent directly) |
+| `atom-properties`, `toggle-atom-numbers`, `periodic-table-tool`, `toggle-circled-charges`, `toggle-lone-pair-bars`, `define-abbreviation`, `abbreviation-library` | atom display and the abbreviation library; the dialogs belong to the person |
+| `rotate-90-left`, `rotate-by-angle {degrees}`, `flip-keeps-wedges`, `fixed-bond-length`, `smart-guides`, `snap-atoms-to-grid`, `group-integral`, `select-scheme`, `join-atoms`, `fuse-ring {bond, size}`, `attach-template {id, atom?, bond?}`, `toggle-select-tool` | transforms, switches and gestures; `fuse_ring` and `attach_template` tools answer with the new ids |
+| `insert-glassware {id}`, `edit-table-cell`, `table-add-row`, `table-add-column`, `table-auto-grow`, `tlc-add-lane`, `tlc-duplicate-lane`, `tlc-delete-lane`, `tlc-lane-label`, `tlc-show-rf`, `tlc-rf-values` | glassware drawings, tables and TLC plates |
+| `export-tiff`, `export-jpeg`, `export-webp`, `print` (now a dialog), `save-undo-history`, `undo-agent-changes` | pictures and print hand their file or dialog to the person; `undo_agent_changes` is the agent's own way back |
+| `open-pdb-id`, `repair-hydrogens-3d`, `cancel-conformers`, `rotate-bond-3d`, `energy-terms-3d`, `surface-metrics-3d`, `colour-3d`, `labels-3d`, `hbonds-3d`, `binding-site-3d`, `projection-3d`, `periodic-table`, `constants-units` | the 3D View and the reference windows, for the person; the 3D tools answer the agent |
 
 ## Registered but off until a later version
 
