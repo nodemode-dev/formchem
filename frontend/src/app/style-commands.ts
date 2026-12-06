@@ -69,6 +69,11 @@ function discardRunOverrides(d: Draft, obj: DocObject): void {
   if (obj.kind === 'arrow') {
     for (const key of ['line_width', 'head_length', 'head_width'] as const) if (obj[key] !== undefined) d.push({ op: 'set', path: objectPath(obj.id, key) });
   }
+  if (obj.kind === 'plus' && obj.size !== undefined) d.push({ op: 'set', path: objectPath(obj.id, 'size') });
+  if ((obj.kind === 'line' || obj.kind === 'shape') && obj.stroke?.width !== undefined) {
+    const { width: _w, ...stroke } = obj.stroke;
+    d.push({ op: 'set', path: objectPath(obj.id, 'stroke'), value: Object.keys(stroke).length ? stroke : undefined });
+  }
 }
 
 function objectStyle(own: StyleOverride | undefined, applied: Style, docStyle: Style, discard: boolean): StyleOverride | undefined {
