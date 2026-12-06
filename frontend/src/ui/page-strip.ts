@@ -54,8 +54,7 @@ export function mountPageStrip(stage: HTMLElement, deps: PageStripDeps): PageStr
   const sizeText = (p: Page): string => {
     if (p.size === 'auto') return t('Auto-grow');
     const w = Math.round(p.size.w), h = Math.round(p.size.h);
-    const orient = w > h ? t('landscape') : t('portrait');
-    return t(`${w} x ${h} pt, ${orient}`);
+    return w > h ? t(`${w} x ${h} pt, landscape`) : t(`${w} x ${h} pt, portrait`);
   };
 
   const sync = (): void => {
