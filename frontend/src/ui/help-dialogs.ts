@@ -137,7 +137,8 @@ class ShortcutsDialog extends Dialog {
     this.table = el('<div class="fc-dlg-keys" role="table"></div>');
     this.table.setAttribute('aria-label', t('Keyboard Shortcuts'));
     this.empty = el(`<p class="fc-note" hidden>${h('No command matches that search.')}</p>`);
-    this.body.append(bar, this.table, this.empty);
+    const hoverNote = el(`<p class="fc-note">${h('Single-letter tool keys act only when no atom or bond is under the pointer; over one, its hover key wins. The status bar says which will apply.')}</p>`);
+    this.body.append(bar, hoverNote, this.table, this.empty);
     this.search.addEventListener('input', () => this.filter());
     this.button(t('Close'), 'primary', () => this.close());
     commands.onChange(() => { if (this.isOpen) this.fill(); });
