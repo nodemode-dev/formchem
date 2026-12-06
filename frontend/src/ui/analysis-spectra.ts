@@ -190,7 +190,7 @@ export function mountAnalysisSpectra(host: HTMLElement): SpectraSection {
     }, (e: unknown) => {
       if (mine !== ticket) return;
       settle();
-      setText(empty, `${t('Could not predict')}: ${t(e instanceof Error ? e.message : String(e))}`);
+      setText(empty, t(`Could not predict: ${t(e instanceof Error ? e.message : String(e))}`));
       setHidden(empty, false);
     });
   };
