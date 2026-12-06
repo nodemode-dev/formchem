@@ -270,6 +270,8 @@ The shared structure library is the folder every Form app reads ([LIVE_STRUCTURE
 
 The commands reach what the drawing tools do not: export and print (the person picks where to save), the clipboard, Standardise, the grid and dark page, templates, the chemistry commands and dialogs.
 
+From 0.13.0 `run_command {"id": "demos"}` (Help > Demos) shows Home at its five demos: aspirin, aspirin in two steps with its mechanism, the alanine and ibuprofen enantiomers, cholesterol in 3D and benzocaine with its predicted 1H NMR. No MCP tool opens a demo; `GET /api/demos` lists them and `POST /api/demos/{id}/open` (window key) opens one as a new unsaved drawing, which the drawing tools then reach like any other.
+
 ### Reactions and analysis (0.5.0 and 0.6.0)
 
 `perceive_reactions {doc?, page?}` and `map_reaction {doc?, reaction?, step?, mode?}` write; `export_reaction {doc?, reaction?, step?, format?}`, `reaction_stoichiometry {doc?, reaction?, step?}`, `properties {doc?, object?}`, `check_structure {doc?, object?, query?}`, `stereo {doc?, object?}` and `substructure {doc?, smarts or query_object, objects?, chirality?, max_hits?}` read. They are described in [REACTIONS.md](REACTIONS.md) and [ANALYSIS.md](ANALYSIS.md).
