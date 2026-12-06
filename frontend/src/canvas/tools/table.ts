@@ -1,6 +1,8 @@
 import type { Id, Point, TableObject, TableRow } from '../../engine/model';
 import type { Rect } from '../geom';
+import { cellAt, editTableCell, isEditableTable } from '../table-edit';
 import type { ToolContext, ToolPointer } from '../types';
+import type { ViewToolContext } from '../view';
 import type { Draft } from './draft';
 import { BoxTool, boxFrom, itemId } from './objects';
 
@@ -24,6 +26,17 @@ export const tableFor = (id: Id, r: Rect): TableObject => tableObject(id, r.x, r
 export class TableTool extends BoxTool {
   constructor(id: string) {
     super(id, 'Add table');
+  }
+
+  protected click(ctx: ToolContext, p: ToolPointer): boolean {
+    const h = p.hit;
+    if (h.kind !== 'object') return false;
+    const tb = ctx.client.doc.objects[h.object];
+    if (tb?.kind !== 'table') return false;
+    const ref = isEditableTable(tb) ? cellAt(tb, p.doc) : null;
+    const view = (ctx as Partial<ViewToolContext>).view;
+    if (ref && view) editTableCell(view, tb.id, ref);
+    return true;
   }
 
   protected clickBox(_ctx: ToolContext, at: Point): Rect {
