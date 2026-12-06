@@ -29,6 +29,7 @@ from app.routers import structures
 from app.routers import describe as describe_routes
 from app.routers import helm as helm_routes
 from app.routers import xtb as xtb_routes
+from app.routers import demos as demo_routes
 from app.services import file_watch
 
 mimetypes.add_type("text/javascript", ".js")
@@ -103,6 +104,7 @@ app.include_router(structures.router)
 app.include_router(describe_routes.router)
 app.include_router(helm_routes.router)
 app.include_router(xtb_routes.router)
+app.include_router(demo_routes.router)
 
 _dist = config.dist_dir()
 if _dist is not None:
