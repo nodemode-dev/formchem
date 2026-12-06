@@ -467,8 +467,9 @@ function textCommandDefs(view: CanvasView): CommandDef[] {
     const texts = selectedTexts(c.doc, view.selection());
     return texts.length > 0 && texts.every((o) => o.runs.length > 0 && o.runs.every((r) => r[flag]));
   };
+  const FLAG_KEYS: Partial<Record<RunFlag, string[]>> = { b: ['Mod+B'], i: ['Mod+I'], u: ['Mod+U'] };
   const flag = (id: string, label: string, icon: string, f: RunFlag, description: string): CommandDef => ({
-    id, label: () => t(label), group: 'Text', icon, mutates: true, description, when: NEED, enabled: hasText, checked: () => allOn(f),
+    id, label: () => t(label), group: 'Text', icon, mutates: true, description, when: NEED, enabled: hasText, checked: () => allOn(f), ...(FLAG_KEYS[f] ? { keys: FLAG_KEYS[f] } : {}),
     run: () => editTexts(view, t(label), (o) => [{ op: 'set', path: objectPath(o.id, 'runs'), value: toggleRunFlag(o.runs, f) }]),
   });
   const align = (id: string, label: string, icon: string, a: Align): CommandDef => ({
