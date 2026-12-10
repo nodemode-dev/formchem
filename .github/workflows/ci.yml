@@ -48,6 +48,12 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m compileall -q app formchem_engine.py
       - run: python formchem_engine.py --selfcheck
+      - name: Tests
+        run: |
+          pip install pytest==9.2.0
+          python -m pytest -q tests
+      - name: Agent kit matches the tools
+        run: python ../setup/agents.py sync --check
       - name: Boot the engine and probe it
         run: |
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8220 &
