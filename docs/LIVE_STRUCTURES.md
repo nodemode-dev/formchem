@@ -108,7 +108,7 @@ A sibling that finds no FormChem still shows the picture, and offers to save the
 | `GET /api/structures/links` | | `{links}`: the open live drawings |
 | `GET /api/structures/{id}/picture.svg`, `picture.png` | | the item's picture, for tiles |
 
-The routes need the window key or the agent token, except the picture route, which an `img` element loads without headers (local origins only). The agent token may write to `/api/structures` and nothing else in the engine. Items in `library.json` written by FormChem also carry `method` (how formula and mass were computed) and `used` (the last copy, insert or adoption, which orders `recent`). Agent tools `library_list`, `library_add` and `live_structure_object` use the same service.
+The routes need the window key. The agent key (`Authorization: Bearer`, from the `agent-token` file the engine writes at each start) may read them with GET and change nothing; agents add items with the `library_add` tool, which asks the person. The picture route takes a signed address from the window, because an `img` element cannot send headers. Items in `library.json` written by FormChem also carry `method` (how formula and mass were computed) and `used` (the last copy, insert or adoption, which orders `recent`). Agent tools `library_list`, `library_add` and `live_structure_object` use the same service.
 
 ## Versioning
 

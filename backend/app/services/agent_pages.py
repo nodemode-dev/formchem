@@ -1,6 +1,6 @@
 import copy
 
-from app.services import model
+from app.services import mcp_contract, model
 from app.services.chem import geometry
 
 SIDE = (36.0, 5000.0)
@@ -12,9 +12,7 @@ class ToolError(Exception):
     pass
 
 
-def _tool(name: str, description: str, props: dict, required: list[str] | None = None, read: bool = False, destructive: bool = False) -> dict:
-    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": required or []},
-            "annotations": {"readOnlyHint": read, "destructiveHint": destructive, "openWorldHint": False}}
+_tool = mcp_contract.described
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -33,26 +31,33 @@ _PAGE = {"type": "integer", "description": "Page number, 1 based (default 1)"}
 
 TOOLS = [
     _tool("list_pages", "The pages of a drawing in order: number, id, name, size in points (or auto for an auto-grow canvas), orientation, margins, header, "
-          "footer and how many top-level objects each holds.", {"doc": _DOC}, read=True),
+          "footer and how many top-level objects each holds.", {"doc": _DOC},
+          title="List a drawing's pages", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("add_page", "Adds an empty page to a drawing after page after (default the last), with that page's size, margins, header and footer unless given. "
           "One undo step labelled with the tool name.",
           {"doc": _DOC, "after": {"type": "integer", "description": "Page number to add after, 1 based; 0 adds a first page"},
-           "paper": {"type": "string", "enum": sorted(PAPERS)}, "orientation": {"type": "string", "enum": ["portrait", "landscape"]}}),
-    _tool("delete_page", "Deletes a page and every object on it as one undo step. A drawing keeps at least one page.", {"doc": _DOC, "page": _PAGE}, ["page"], destructive=True),
+           "paper": {"type": "string", "enum": sorted(PAPERS)}, "orientation": {"type": "string", "enum": ["portrait", "landscape"]}},
+          title="Add a page", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    _tool("delete_page", "Deletes a page and every object on it as one undo step. A drawing keeps at least one page.", {"doc": _DOC, "page": _PAGE}, ["page"],
+          title="Delete a page", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("set_page", "Changes a page's setup: size (width and height in points, 36 to 5000, or paper with orientation), auto (an auto-grow canvas that "
           "fits the drawing plus the margin), margins, header and footer (fields {page}, {pages}, {file}, {date}) and name. all applies the size, margins, "
           "header and footer to every page. Objects never move.",
           {"doc": _DOC, "page": _PAGE, "width": {"type": "number"}, "height": {"type": "number"}, "paper": {"type": "string", "enum": sorted(PAPERS)},
            "orientation": {"type": "string", "enum": ["portrait", "landscape"]}, "auto": {"type": "boolean"}, "margins": {"type": "number"},
-           "header": {"type": "string"}, "footer": {"type": "string"}, "name": {"type": "string"}, "all": {"type": "boolean"}}),
+           "header": {"type": "string"}, "footer": {"type": "string"}, "name": {"type": "string"}, "all": {"type": "boolean"}},
+          title="Change a page's setup", readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("fit_page_to_drawing", "Shrinks a page to its drawing plus the page margin and moves the drawing to the top left margin, for a single-figure "
-          "journal file. Bounds are the engine's estimate (fragment atoms and labels, text, arrows, shapes).", {"doc": _DOC, "page": _PAGE}),
+          "journal file. Bounds are the engine's estimate (fragment atoms and labels, text, arrows, shapes).", {"doc": _DOC, "page": _PAGE},
+          title="Fit a page to its drawing", readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("list_objects", "The objects on a page, top level first, with id, kind, name, parent group, hidden and locked flags and the bounding box in "
           "points (x, y, w, h, the engine's estimate). kind filters by object kind.",
-          {"doc": _DOC, "page": _PAGE, "kind": {"type": "string", "description": "Only objects of this kind (fragment, text, arrow, table, tlc ...)"}}, read=True),
+          {"doc": _DOC, "page": _PAGE, "kind": {"type": "string", "description": "Only objects of this kind (fragment, text, arrow, table, tlc ...)"}},
+          title="List the objects on a page", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("undo_agent_changes", "Takes back agent changes in a drawing: without step it lists the agent steps still on the undo stack (newest first, with "
           "how many steps going back to each costs and how many of those are the person's); with step it undoes every step back to before it. "
-          "Every undone step can be redone.", {"doc": _DOC, "step": {"type": "string", "description": "Agent step id from the listing"}}, destructive=True),
+          "Every undone step can be redone.", {"doc": _DOC, "step": {"type": "string", "description": "Agent step id from the listing"}},
+          title="Take back agent changes", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
 ]
 NAMES = frozenset(t["name"] for t in TOOLS)
 MUTATING = frozenset({"add_page", "delete_page", "set_page", "fit_page_to_drawing"})

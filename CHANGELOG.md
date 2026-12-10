@@ -2,6 +2,22 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.15.0 · 2026-12-09
+
+Agents reach FormChem only with the person's say. The window claims its key with a one-time code, agents get their own key for each run, files stay in the folders the person grants, and every change an agent asks for is asked about in the window, tool by tool.
+
+### Changed
+
+- The window claims its key with the one-time code in the address FormChem prints in its terminal, or the app hands it over. A second window, or a page that only guessed the address, gets nothing.
+- Agents use a key FormChem makes fresh at each start and keeps in `agent-token` in its data folder, readable only by you. It reaches `/mcp` and the few reads the command line needs, and nothing else. Agent configs read it from the file; none hold it.
+- Agents read and write in FormChem's `Agent` and `Drawings` folders and the folders you add under Agent folders. Any other file, and any write over an existing file, is asked about every time, with the file named.
+- Each changing tool is asked about in the window: Deny, Allow once, or Always for that tool until FormChem restarts. Window and extension commands are asked every time, and a call carrying a password or key never offers Always. With no window open, the change is refused.
+- Pictures and live updates in the window load through signed addresses that last half an hour.
+
+### Fixed
+
+- Every tool carries a title, the four hints and a strict argument list; save, close and run_command are marked as the changes they are.
+
 ## 0.14.1 · 2026-12-06
 
 The 3D View fills the window. It opened as a small floating panel, which left little room to turn, zoom and pan a molecule; it now opens across the whole window between the title bar and the status bar, and says how to move the model.

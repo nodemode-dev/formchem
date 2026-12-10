@@ -9,6 +9,7 @@ import { session } from '../engine/session';
 import { t } from '../i18n';
 import { del, get, post, request, upload } from '../io/api';
 import { live } from '../io/live';
+import { signedUrl } from '../io/signed-url';
 import { anyDialogOpen, promptName } from '../ui/dialogs';
 import { setHidden, setText, setTitle } from '../ui/dom';
 import { icon } from '../ui/icons';
@@ -89,7 +90,7 @@ export const structuresApi = {
   open: (body: { id?: string; object?: unknown; from?: string }): Promise<LiveLink> => post<LiveLink>(`${BASE}/open`, body),
   save: (id: string, body: { doc: string } & Partial<ItemPictures>): Promise<LibraryItem> => post<LibraryItem>(`${one(id)}/save`, body),
   links: (): Promise<{ links: LiveLink[] }> => get<{ links: LiveLink[] }>(`${BASE}/links`),
-  pictureUrl: (item: Pick<LibraryItem, 'id' | 'rev'>): string => `${one(item.id)}/picture.svg?rev=${item.rev}`,
+  pictureUrl: (item: Pick<LibraryItem, 'id' | 'rev'>): string => signedUrl(`${one(item.id)}/picture.svg?rev=${item.rev}`),
 };
 
 const links = new Map<string, LiveLink>();

@@ -1,8 +1,13 @@
 import asyncio
 import base64
 import copy
+import functools
+import hashlib
 import json
+import os
+import re
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -12,6 +17,7 @@ from app.core import config
 from app.routers import live
 from app.routers.live import local_origin
 from app.services import agent_abbrev, agent_balance, agent_db, agent_helm, agent_helm_out, agent_isotopes, agent_library, agent_notebook, agent_pages, agent_standardise, agent_xtb, bridge
+from app.services import agent_paths, mcp_contract
 from app.services.three_d import agent as agent_three_d
 from app.services.hub import HUB, Client
 
@@ -160,9 +166,7 @@ SESSIONS: dict[str, Agent] = {}
 HANDOFFS: dict[str, dict] = {}
 
 
-def _tool(name: str, description: str, props: dict, required: list[str] | None = None, read: bool = False, destructive: bool = False) -> dict:
-    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": required or []},
-            "annotations": {"readOnlyHint": read, "destructiveHint": destructive, "openWorldHint": False}}
+_tool = mcp_contract.described
 
 
 _S = {"type": "string"}
@@ -174,23 +178,27 @@ TOOLS = [
     _tool("get_context", "FormChem's version, whether a window is open, whether agents are allowed, the drawings open in the window (id, title, path, unsaved changes, revision, fragment count, formula), "
           "the command catalogue size and your last handoff. Draw with draw_from_smiles and draw_from_molfile and check with render, get_structure and validate; "
           "get_atoms names atoms and bonds by id for the edit tools (add_atom, add_bond and the rest); "
-          "run_command reaches the window's own commands; perceive_reactions and map_reaction write reactions; compute_properties, stereo and substructure read chemistry.", {}, read=True),
+          "run_command reaches the window's own commands; perceive_reactions and map_reaction write reactions; compute_properties, stereo and substructure read chemistry.", {},
+          title="Read FormChem's context", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("render", "A picture of what the person sees: objects by id, the person's selection in the window or the whole page, as PNG (an image) or SVG (text). With a FormChem window open, the window's own "
           "renderer draws it, arrows, plus signs and text included; with none open the engine draws the structures in the journal style. The answer says which renderer drew it.",
           {"doc": _DOC, "scope": {"type": "string", "enum": ["object", "selection", "page"], "description": "object (the ids given), selection (what the person selected in the window) or page; default object when ids are given, else page"},
            "ids": _IDS, "format": {"type": "string", "enum": ["png", "svg"], "description": "png (default) or svg"},
            "width": {"type": "integer", "description": "Fit into this many pixels across (16 to 8192)"}, "height": {"type": "integer", "description": "Fit into this many pixels down (16 to 8192)"},
-           "dpi": {"type": "integer", "description": "PNG resolution at 72 points to the inch (default 144; 18 to 1200)"}}, read=True),
+           "dpi": {"type": "integer", "description": "PNG resolution at 72 points to the inch (default 144; 18 to 1200)"}},
+          title="Render a drawing as a picture", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("draw_from_smiles", "Draws a structure from SMILES or CXSMILES in a drawing with FormChem's scored 2D layout, placed in free space right of or below what is on the page, as one undo step. "
           "A reaction SMILES (reactants>agents>products) draws a scheme with an arrow and plus signs, as Insert Reaction does. With no drawing open it makes one and shows it in the window. "
           "Returns the new object ids with SMILES, CXSMILES, InChIKey, formula and warnings, and a picture to check.",
           {"smiles": {"type": "string", "description": "SMILES, CXSMILES or reaction SMILES, such as CC(=O)Oc1ccccc1C(=O)O; one structure per line"}, "doc": _DOC,
            "x": {"type": "number", "description": "Left edge in points (x to the right); left out: free space"}, "y": {"type": "number", "description": "Top edge in points (y down); left out: free space"},
-           "name": {"type": "string", "description": "Name given to the new structure"}}, ["smiles"]),
+           "name": {"type": "string", "description": "Name given to the new structure"}}, ["smiles"],
+          title="Draw a structure from SMILES", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("draw_from_molfile", "Draws the structure of an MDL molfile (V2000 or V3000) or the first records of SD text in a drawing, keeping the file's own 2D coordinates at the drawing's bond length "
           "(laid out when it has none), placed in free space right of or below what is on the page, as one undo step. With no drawing open it makes one. Returns ids, SMILES, InChIKey, formula, warnings and a picture.",
           {"molfile": {"type": "string", "description": "Molfile or SD text, with its line breaks"}, "doc": _DOC,
-           "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"}}, ["molfile"]),
+           "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"}}, ["molfile"],
+          title="Draw a structure from a molfile", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("draw_from_name", "Draws the structure of a chemical name in a drawing, read offline by FormChem: a common name from its dictionary (aspirin, caffeine, THF, L-alanine, Taxol) "
           "or a systematic IUPAC name for the common classes (2,2,4-trimethylpentane, (2R)-butan-2-ol, ethyl propanoate, N,N-dimethylpropan-1-amine, pyridine-3-carboxylic acid). "
           "Laid out with the scored 2D layout and placed in free space right of or below what is on the page, as one undo step; with no drawing open it makes one. "
@@ -199,33 +207,39 @@ TOOLS = [
           "inverted index names and D-/L- outside the dictionary are refused too. Prefer draw_from_smiles when you know the SMILES.",
           {"name": {"type": "string", "description": "Chemical name, such as aspirin or 2-methylpropan-1-ol (up to 300 characters)"}, "doc": _DOC,
            "x": {"type": "number", "description": "Left edge in points; left out: free space"}, "y": {"type": "number", "description": "Top edge in points; left out: free space"},
-           "label": {"type": "string", "description": "Name given to the new structure; default the name read"}}, ["name"]),
+           "label": {"type": "string", "description": "Name given to the new structure; default the name read"}}, ["name"],
+          title="Draw a structure from a chemical name", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("name_structure", "Names structures without changing anything: for SMILES, one object (a fragment or group), the person's selection in the window, or every fragment of a drawing. "
           "Each answer lists the common name from FormChem's dictionary when there is one and the systematic IUPAC name from FormChem's rule-based namer, which is only given "
           "when it reads back to the same structure (same InChIKey); otherwise no name and the reason (for example salts, unlisted ring systems, stereo outside the parent chain). "
           "Every name carries its method, confidence, engine and version.",
           {"smiles": {"type": "string", "description": "SMILES to name instead of a drawing"}, "doc": _DOC,
            "object": {"type": "string", "description": "A fragment or group id; left out: every fragment"},
-           "selection": {"type": "boolean", "description": "True: the fragments the person has selected in the FormChem window"}}, read=True),
+           "selection": {"type": "boolean", "description": "True: the fragments the person has selected in the FormChem window"}},
+          title="Name a structure", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("get_structure", "The structures of a drawing in machine form: SMILES, CXSMILES, InChI, InChIKey, a molfile (V2000, or V3000 when the structure needs it), formula, average and monoisotopic mass, m/z of "
           "charged structures and elemental analysis, per fragment. For one object (a fragment or a group), the person's selection in the window (selection true) or every fragment. Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; left out: every fragment"},
-           "selection": {"type": "boolean", "description": "True: the fragments the person has selected in the FormChem window"}}, read=True),
+           "selection": {"type": "boolean", "description": "True: the fragments the person has selected in the FormChem window"}},
+          title="Read a drawing's structures", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("validate", "Checks the structures of a drawing (spec 9.1 name for check_structure, the same check): valence errors, unusual charges, undefined stereocentres and double bonds, wedge problems, "
           "overlapping or crossing atoms and bonds, uncommon isotopes, query features in a plain drawing and R-group gaps. Each issue has a code, a severity (error, warning, info) and the atom and bond ids; "
           "valid is true when no fragment has an error. Does not change the drawing.",
-          {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}}, read=True),
+          {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}},
+          title="Validate a drawing's structures", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("compute_properties", "The calculated properties of a drawing's structures per fragment, each with the RDKit method behind it (spec 9.1 name for properties, the same list): formula, MW, exact mass, "
           "cLogP and molar refractivity (Crippen), TPSA, H-bond donors and acceptors, rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis. "
           "Does not change the drawing.",
-          {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}}, read=True),
+          {"doc": _DOC, "object": {"type": "string", "description": "One fragment id; left out: every fragment"}},
+          title="Calculate structure properties", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("predict_nmr", "Predicted 1H or 13C NMR of a structure with FormChem's own increment rules (method FormChem increments, no shift database): per-atom shifts with a confidence "
           "(high, medium, low) and an uncertainty in ppm, signals grouped by symmetry with multiplicity, J values and proton counts, a journal-style line, and warnings "
           "(exchangeable, diastereotopic, second order, rotamers). For a fragment of a drawing (doc, object) or SMILES. Does not change the drawing. Predicted values, never measured data.",
           {"doc": _DOC, "object": {"type": "string", "description": "Fragment id; may be left out when the drawing has one fragment"},
            "smiles": {"type": "string", "description": "SMILES instead of a drawing object, such as CCOC(C)=O"},
            "nucleus": {"type": "string", "enum": ["1H", "13C", "both"], "description": "Default 1H"},
-           "frequency": {"type": "number", "description": "Spectrometer frequency in MHz for this nucleus (default 400 for 1H, 100 for 13C)"}}, read=True),
+           "frequency": {"type": "number", "description": "Spectrometer frequency in MHz for this nucleus (default 400 for 1H, 100 for 13C)"}},
+          title="Predict an NMR spectrum", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("predict_spectrum", "Adds a predicted 1H or 13C NMR spectrum of a structure to the drawing beside it, as one undo step: a spectrum object whose source names the fragment, "
           "method, version and frequency, with multiplets and integrals (1H) or peaks (13C) linked to the structure's atoms; the curve is recomputed from the structure, never stored. "
           "Returns the spectrum id, the journal line and the warnings.",
@@ -233,45 +247,51 @@ TOOLS = [
            "nucleus": {"type": "string", "enum": ["1H", "13C"], "description": "Default 1H"},
            "frequency": {"type": "number", "description": "MHz; default 400 for 1H, 100 for 13C"},
            "x": {"type": "number", "description": "Left edge in points; left out: right of the structure"}, "y": {"type": "number", "description": "Top edge in points"}},
-          ["object"]),
+          ["object"], title="Add a predicted NMR spectrum", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("open_spectrum", "Opens a JCAMP-DX spectrum (IR, Raman, UV-Vis, MS or 1D NMR, every compression form, LINK files with several blocks) as a new drawing with one spectrum object "
           "per data block, the file kept byte for byte, and shows it in the window. Give the file as text, as base64 or as the absolute path of a .jdx, .dx or .jcamp file. "
           "Returns the drawing id and each spectrum's id, technique, nucleus and title, plus the reader's report.",
           {"text": {"type": "string", "description": "The JCAMP-DX file as text, starting with ##TITLE="},
            "base64": {"type": "string", "description": "The file's bytes as base64, instead of text"},
            "path": {"type": "string", "description": "Absolute path of a .jdx, .dx or .jcamp file, instead of text"},
-           "name": {"type": "string", "description": "File name for the drawing's title, such as ir-ethyl-acetate.jdx"}}),
+           "name": {"type": "string", "description": "File name for the drawing's title, such as ir-ethyl-acetate.jdx"}},
+          title="Open a JCAMP-DX spectrum", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("spectrum_data", "The points of a spectrum object (measured or predicted) as the window draws them: x and y decimated to at most points values with min-max buckets so no peak is lost, "
           "the axis labels and units, the direction (decreasing: the largest x at the left, as for IR wavenumbers and NMR ppm), the view, the y mode (transmittance or absorbance), "
           "the observe frequency for NMR, the method (the JCAMP-DX reader, or the predictor and its version) and the reader's report. Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
            "from": {"type": "number", "description": "Range start in the x unit (cm-1, nm, m/z, ppm)"}, "to": {"type": "number", "description": "Range end in the x unit"},
            "points": {"type": "integer", "description": "Most points to return (16 to 2000, default 200)"},
-           "y_mode": {"type": "string", "enum": ["transmittance", "absorbance"], "description": "IR, Raman and UV-Vis only; default the spectrum's own"}}, read=True),
+           "y_mode": {"type": "string", "enum": ["transmittance", "absorbance"], "description": "IR, Raman and UV-Vis only; default the spectrum's own"}},
+          title="Read a spectrum's points", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("spectrum_peaks", "The peaks, integrals and multiplets stored on a spectrum object, each with its id, position, label and the structure atoms it is linked to; "
           "with detect true it also runs FormChem's peak picker over the range and lists what it finds without adding anything. Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
            "detect": {"type": "boolean", "description": "Also list the peaks the picker finds"},
-           "from": {"type": "number", "description": "Detection range start in the x unit"}, "to": {"type": "number", "description": "Detection range end in the x unit"}}, read=True),
+           "from": {"type": "number", "description": "Detection range start in the x unit"}, "to": {"type": "number", "description": "Detection range end in the x unit"}},
+          title="Read a spectrum's peaks", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("spectrum_pick_peaks", "Finds the peaks of a spectrum in a range (default all of it) and adds them to its peak list as one undo step, skipping peaks already there: "
           "minima for transmittance, maxima otherwise, sticks above 1 percent of the base peak for MS, NMR lines above six times the noise.",
           {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
            "from": {"type": "number", "description": "Range start in the x unit"}, "to": {"type": "number", "description": "Range end in the x unit"},
            "max": {"type": "integer", "description": "Most peaks to add (default 50)"}, "threshold": {"type": "number", "description": "NMR detection floor in y units"},
            "prominence": {"type": "number", "description": "Smallest prominence in y units of the displayed mode"},
-           "replace": {"type": "boolean", "description": "Replace the peak list instead of adding to it"}}),
+           "replace": {"type": "boolean", "description": "Replace the peak list instead of adding to it"}},
+          title="Pick a spectrum's peaks", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("spectrum_integrate", "Adds NMR integrals over ranges as one undo step (trapezoid area after a straight baseline between the range ends), scaled like the existing integrals; "
           "with value the first new region reads value and the rest are rescaled. With id and value it renormalises an existing integral, for example to a proton count.",
           {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
            "from": {"type": "number", "description": "Range start in ppm"}, "to": {"type": "number", "description": "Range end in ppm"},
            "ranges": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}, "description": "Several [from, to] pairs at once, instead of from and to"},
            "value": {"type": "number", "description": "What the (first new, or the id) integral should read"},
-           "id": {"type": "string", "description": "An existing integral id to renormalise to value"}}),
+           "id": {"type": "string", "description": "An existing integral id to renormalise to value"}},
+          title="Integrate NMR ranges", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("spectrum_export", "A spectrum as a fresh JCAMP-DX 5.01 file (with its peak table when it has peaks), as CSV of every point in display order, or with original true the "
           "imported file untouched. The file comes back as text. Does not change the drawing.",
           {"doc": _DOC, "object": {"type": "string", "description": "Spectrum object id; may be left out when the drawing has one spectrum"},
            "format": {"type": "string", "enum": ["jdx", "csv"], "description": "Default jdx"},
-           "original": {"type": "boolean", "description": "With jdx: the original imported file"}}, read=True),
+           "original": {"type": "boolean", "description": "With jdx: the original imported file"}},
+          title="Export a spectrum as text", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("convert", "Converts structures between file formats with the same code as ./formchem convert: input is structure text or the absolute path of a file; the result comes back as text, "
           "or is written to output (an absolute path; writing outside the temporary folder asks the person the first time, and an existing file is never written over). "
           "Reads SD, SMILES, CXSMILES, InChI, molfile, RXN, reaction SMILES, RD, CML, CDXML, CDX and .fchem; writes smiles, cxsmiles, sdf, molfile, inchi, inchikey, cml, rxn, rsmiles and fchem. "
@@ -280,92 +300,114 @@ TOOLS = [
            "to": {"type": "string", "description": "Output format: smiles, cxsmiles, sdf, molfile, inchi, inchikey, cml, rxn, rsmiles or fchem"},
            "output": {"type": "string", "description": "Absolute path to write; left out: the result comes back as text"},
            "v3000": {"type": "boolean", "description": "Write molfiles and SD records as V3000"},
-           "standardise": {"type": "string", "description": "default (strip salts, neutralise, canonical tautomer, largest fragment) or step names, comma separated; left out: none"}}, ["input", "to"]),
+           "standardise": {"type": "string", "description": "default (strip salts, neutralise, canonical tautomer, largest fragment) or step names, comma separated; left out: none"}}, ["input", "to"],
+          title="Convert structures between formats", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
     _tool("batch_convert", "Converts every structure file in a folder with the same code and output as ./formchem batch, into output_dir (default: a converted folder inside input_dir), "
           "with a CSV report of failed records there. Writing outside the temporary folder asks the person the first time; a folder that already holds files is never written into. Returns a summary per file.",
           {"input_dir": {"type": "string", "description": "Absolute path of the folder to convert"}, "to": {"type": "string", "description": "Output format, as for convert"},
            "output_dir": {"type": "string", "description": "Absolute path of a new or empty folder for the results"},
            "standardise": {"type": "string", "description": "default or step names, comma separated; left out: none"},
-           "recursive": {"type": "boolean", "description": "Also convert files in subfolders"}, "v3000": {"type": "boolean"}}, ["input_dir", "to"]),
+           "recursive": {"type": "boolean", "description": "Also convert files in subfolders"}, "v3000": {"type": "boolean"}}, ["input_dir", "to"],
+          title="Convert a folder of structure files", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
     _tool("list_open_documents", "The drawings open in FormChem: id, title, path, unsaved changes, revision, fragment count and formula, and which one the window shows. get_context gives the same list with the rest of the context.",
-          {}, read=True),
+          {}, title="List the open drawings", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("new_document", "Makes a new empty drawing and shows it in the FormChem window. Returns its id for the drawing tools.",
-          {"title": {"type": "string", "description": "Title of the drawing (default Untitled)"}}),
+          {"title": {"type": "string", "description": "Title of the drawing (default Untitled)"}},
+          title="Make a new drawing", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("open_document", "Opens a file as a drawing and shows it in the window: a FormChem drawing (.fchem), a structure file (molfile, SDF, RXN, RD, SMILES, CXSMILES, CML, CDXML, CDX, InChI) or a picture "
           "FormChem exported with its drawing inside. A file already open is not opened twice. Returns the drawing's structures and a picture.",
-          {"path": {"type": "string", "description": "Absolute path of the file"}}, ["path"]),
+          {"path": {"type": "string", "description": "Absolute path of the file"}}, ["path"],
+          title="Open a file as a drawing", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("save_document", "Saves a drawing as a .fchem file: to its own file, to path, or, when it has none yet and no path is given, to a new file in FormChem's Drawings folder. "
           "It never writes over another file that exists: choose a new path, or ask the person to save over it in the window (File > Save As).",
-          {"doc": _DOC, "path": {"type": "string", "description": "Absolute path to save to; .fchem is added when missing"}}),
+          {"doc": _DOC, "path": {"type": "string", "description": "Absolute path to save to; .fchem is added when missing"}},
+          title="Save a drawing to a file", readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
     _tool("close_document", "Closes a drawing that has no unsaved changes, in the engine and in the window. A drawing with unsaved changes is not closed: save_document first, or ask the person to close it in the window.",
-          {"doc": _DOC}),
+          {"doc": _DOC}, title="Close a drawing", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
     _tool("list_commands", "The window's command catalogue, the same commands as the menus, title bar and palette: id, label, group and what it does; commands of a later version are listed as off. "
           "text narrows by words (all must match), group by one group; id returns one command in full.",
-          {"text": _S, "group": _S, "id": _S, "limit": {"type": "integer", "description": "Most rows to return (default 60)"}}, read=True),
+          {"text": _S, "group": _S, "id": _S, "limit": {"type": "integer", "description": "Most rows to return (default 60)"}},
+          title="List the window's commands", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("run_command", "Runs one command in the open FormChem window, exactly as the person's click would. Use list_commands to find the id. A command marked risky cannot be undone; pass confirm true for it.",
           {"id": {"type": "string", "description": "Command id from list_commands, such as preferences or show-grid"}, "params": {"type": "object", "description": "Parameters the command lists, if any"},
-           "confirm": {"type": "boolean"}}, ["id"]),
+           "confirm": {"type": "boolean"}}, ["id"],
+          title="Run a window command", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
     _tool("fuse_ring", "Fuses a ring onto a drawn bond in the active drawing, on the side with fewer atoms nearby, as one undo step (the window's fuse-ring command). Answers with the new atom ids. Needs the window.",
           {"bond": {"type": "string", "description": "Bond id, or fragment id/bond id, from get_atoms"}, "size": {"type": "integer", "description": "Ring size 3 to 8 (default 6)"},
-           "benzene": {"type": "boolean", "description": "A benzene ring with alternating double bonds"}}, ["bond"]),
+           "benzene": {"type": "boolean", "description": "A benzene ring with alternating double bonds"}}, ["bond"],
+          title="Fuse a ring onto a bond", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("attach_template", "Puts a template (ids from GET /api/templates, such as benzene or pyridine) into the active drawing as one undo step (the window's attach-template command): on atom it merges the "
           "template's least connected atom into that atom, on bond it fuses the template's first ring bond onto that bond, otherwise it is centred at x, y in points. Answers with the new atom ids. Needs the window.",
           {"id": {"type": "string", "description": "Template id"}, "atom": {"type": "string", "description": "Atom id (or fragment/atom) to attach at"},
-           "bond": {"type": "string", "description": "Bond id (or fragment/bond) to fuse onto"}, "x": {"type": "number"}, "y": {"type": "number"}}, ["id"]),
+           "bond": {"type": "string", "description": "Bond id (or fragment/bond) to fuse onto"}, "x": {"type": "number"}, "y": {"type": "number"}}, ["id"],
+          title="Attach a template", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("extensions_list", "The Form extensions FormChem found (installed by FormPortal or run from a folder by form.ext): id, name, version, source, state (ready, needs-permission, refused with the reason) and the commands each contributes.",
-          {}, read=True),
+          {}, title="List the Form extensions", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("extension_command", "Runs a command an extension contributes, in the open FormChem window, as the person's click on it in the Extensions menu would; the person is asked to allow the extension the first time. "
           "id and command come from extensions_list.",
           {"id": {"type": "string", "description": "Extension id"}, "command": {"type": "string", "description": "Command id the extension contributes"}, "args": {"type": "object", "description": "Arguments passed to the extension with the command"}},
-          ["id", "command"]),
+          ["id", "command"], title="Run an extension command", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
     _tool("handoff", "Tells the person where your work stands: working (still on it), ready (done, for them to look at) or question (you need their input, say what in note); clear removes your handoff. "
           "It shows in the FormChem window. With no state, lists the current handoffs.",
-          {"state": {"type": "string", "enum": list(HANDOFF_STATES)}, "note": {"type": "string", "description": "One short line for the person"}}),
+          {"state": {"type": "string", "enum": list(HANDOFF_STATES)}, "note": {"type": "string", "description": "One short line for the person"}},
+          title="Hand the work to the person", readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("perceive_reactions", "Works out the reaction steps of a drawing from where its structures sit around the reaction arrows (before the tail: reactants, after the head: products, beside the arrow: agents and conditions text; "
           "plus signs join) and writes them to the drawing as one undo step. Steps someone set by hand are kept. Returns every reaction with its step ids.",
-          {"doc": {"type": "string", "description": "Drawing id from get_context; may be left out when one drawing is open"}, "page": {"type": "string", "description": "Page id; all pages when left out"}}),
+          {"doc": {"type": "string", "description": "Drawing id from get_context; may be left out when one drawing is open"}, "page": {"type": "string", "description": "Page id; all pages when left out"}},
+          title="Perceive reaction steps", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("space_reaction", "Lays a perceived reaction scheme out in one row as one undo step: arrows horizontal, even gaps, plus signs between species, arrows stretched to their conditions; "
           "with wrap (a row width in points) the scheme continues on a new row, joined by a dogleg line or by repeating the last structure.",
           {"doc": _DOC, "page": _S, "reaction": {"type": "string", "description": "Reaction id; every reaction of the page when left out"},
            "wrap": {"type": "number", "description": "Row width in points, 72 to 20000"}, "wrap_mode": {"type": "string", "enum": ["dogleg", "repeat"]},
-           "stretch": {"type": "boolean", "description": "Stretch arrows to fit their conditions (default true)"}}),
+           "stretch": {"type": "boolean", "description": "Stretch arrows to fit their conditions (default true)"}},
+          title="Space a reaction scheme", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("fit_arrows_to_conditions", "Lengthens reaction arrows so their agents and conditions fit above and below them, moving what follows along, as one undo step.",
-          {"doc": _DOC, "page": _S, "step": {"type": "string", "description": "Step id; every step of the page when left out"}}),
+          {"doc": _DOC, "page": _S, "step": {"type": "string", "description": "Step id; every step of the page when left out"}},
+          title="Fit arrows to their conditions", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("conditions_as_footnotes", "Letters each step of a reaction (a), (b) above its arrow and moves the condition texts into one footnote under the scheme, as one undo step.",
-          {"doc": _DOC, "page": _S, "reaction": {"type": "string", "description": "Reaction id; the first reaction of the page when left out"}}),
+          {"doc": _DOC, "page": _S, "reaction": {"type": "string", "description": "Reaction id; the first reaction of the page when left out"}},
+          title="Move conditions into footnotes", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("predict_ir_bands", "Predicted IR absorption bands (wavenumber ranges by functional group, textbook values, indicative) for smiles or a drawn structure.",
-          {"smiles": _S, "doc": _DOC, "object": _FRAG}, read=True),
+          {"smiles": _S, "doc": _DOC, "object": _FRAG},
+          title="Predict IR bands", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("predict_ms_fragments", "Predicted EI mass spectrum fragment ions (molecular ion, alpha cleavage, benzylic, McLafferty, common neutral losses; indicative) for smiles or a drawn structure.",
-          {"smiles": _S, "doc": _DOC, "object": _FRAG}, read=True),
+          {"smiles": _S, "doc": _DOC, "object": _FRAG},
+          title="Predict MS fragments", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("map_reaction", "Maps the atoms of one reaction step (reactant atom to product atom numbers) and marks the bonds broken, formed or changed in order, as one undo step. "
           "mode discard (default) maps from scratch, keep keeps the numbers already drawn, alter may change them, clear removes the mapping.",
           {"doc": {"type": "string"}, "reaction": {"type": "string", "description": "Reaction id from perceive_reactions; the first reaction when left out"},
-           "step": {"type": "string", "description": "Step id; the first step when left out"}, "mode": {"type": "string", "enum": ["discard", "keep", "alter", "clear"]}}),
+           "step": {"type": "string", "description": "Step id; the first step when left out"}, "mode": {"type": "string", "enum": ["discard", "keep", "alter", "clear"]}},
+          title="Map a reaction's atoms", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("export_reaction", "One reaction step as reaction SMILES (format smiles) or an RXN file (rxn for V2000, rxnv3000), with its map numbers. Does not change the drawing.",
-          {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}, "format": {"type": "string", "enum": ["smiles", "rxn", "rxnv3000"]}}, read=True),
+          {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}, "format": {"type": "string", "enum": ["smiles", "rxn", "rxnv3000"]}},
+          title="Export a reaction step as text", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("reaction_stoichiometry", "The stoichiometry of one reaction step worked out from the amounts the person typed in its grid and the molecular weights: moles, equivalents, masses, volumes, "
           "the limiting reagent, theoretical yields and the percent yield, plus the balance check. Does not change the drawing.",
-          {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}}, read=True),
+          {"doc": {"type": "string"}, "reaction": {"type": "string"}, "step": {"type": "string"}},
+          title="Work out a reaction's stoichiometry", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("properties", "Drug-like properties of the structures in an open drawing, per fragment: formula, MW, exact mass, cLogP and molar refractivity (Crippen), TPSA, H-bond donors and acceptors, "
           "rotatable bonds, rings, aromatic rings, fraction Csp3, charge, stereocentres, Lipinski and Veber verdicts and elemental analysis; every value names the RDKit method behind it.",
           {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"}},
-          read=True),
+          title="Read drug-like properties", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("check_structure", "Checks the structures of an open drawing: valence errors, unusual charges, wedge problems, overlapping or crossing atoms and bonds, uncommon isotopes, query features in a plain drawing "
           "and R-group gaps; each issue has a code, a severity (error, warning, info) and the atom and bond ids it concerns.",
           {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"},
-           "query": {"type": "boolean", "description": "True when the drawing is a search query, so query features are not reported"}}, read=True),
+           "query": {"type": "boolean", "description": "True when the drawing is a search query, so query features are not reported"}},
+          title="Check a drawing's structures", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("stereo", "Stereochemistry of an open drawing per fragment: each stereocentre, stereogenic double bond and axis with its CIP label (R, S, r, s, E, Z, M, P), whether it is defined, undefined or unknown, "
           "its enhanced stereo group (abs, and1, or1) and the CXSMILES that carries the groups.",
           {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "object": {"type": "string", "description": "One fragment id; absent: every fragment"}},
-          read=True),
+          title="Read the stereochemistry", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("substructure", "Searches the fragments of an open drawing for a substructure given as SMARTS or as a query fragment drawn in the same drawing; returns every hit with its fragment id and the matched atom and bond ids.",
           {"doc": {"type": "string", "description": "Document id from get_context (optional when one drawing is open)"}, "smarts": {"type": "string", "description": "SMARTS pattern, such as C(=O)[OH]"},
            "query_object": {"type": "string", "description": "A fragment of the drawing to use as the query instead of smarts"},
            "objects": {"type": "array", "items": {"type": "string"}, "description": "Fragment ids to search; absent: all"},
-           "chirality": {"type": "boolean"}, "max_hits": {"type": "integer", "description": "Most hits to return (default 1000)"}}, read=True),
+           "chirality": {"type": "boolean"}, "max_hits": {"type": "integer", "description": "Most hits to return (default 1000)"}},
+          title="Search for a substructure", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("get_atoms", "The atoms and bonds of a drawing's fragments by id, so edit tools can address them: per fragment its formula, SMILES and InChIKey; per atom the element, x and y in points "
           "(y down), charge, isotope, label, implicit hydrogens, CIP label and bond ids; per bond the two atom ids, order, wedge and E or Z. Does not change the drawing.",
-          {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; absent: every fragment of the drawing"}}, read=True),
+          {"doc": _DOC, "object": {"type": "string", "description": "A fragment or group id; absent: every fragment of the drawing"}},
+          title="List atoms and bonds by id", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("add_atom", "Adds one atom as one undo step. With bond_to it bonds to that atom and sits at the drawing's bond length in the freest direction (zigzag for chains, the widest gap at branches) "
           "unless x and y are given; without bond_to it starts a new fragment (or joins fragment, unbonded) in free space or at x, y. Returns the new atom and bond ids, the structure and a picture.",
           {"doc": _DOC, "element": {"type": "string", "description": "Element symbol such as C, N, O, Cl, or * for any atom"},
@@ -373,48 +415,57 @@ TOOLS = [
            "order": {"description": "Bond order for bond_to: 1, 2, 3, 1.5 (aromatic) or single, double, triple, aromatic; default 1"},
            "fragment": {"type": "string", "description": "Fragment id to add to; absent: bond_to's fragment, or a new fragment"},
            "x": {"type": "number", "description": "Page x in points (right); give with y"}, "y": {"type": "number", "description": "Page y in points (down); give with x"}},
-          ["element"]),
+          ["element"], title="Add an atom", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("add_bond", "Bonds two atoms by id as one undo step; when they are already bonded it sets that bond's order and wedge instead. Atoms of two fragments are joined into one fragment. "
           "A wedge or hash has its narrow end at atom1.",
           {"doc": _DOC, "atom1": {"type": "string", "description": "First atom id (the narrow end of a wedge)"}, "atom2": {"type": "string", "description": "Second atom id"},
            "order": {"description": "1, 2, 3, 4, 1.5 (aromatic), single, double, triple, aromatic, dative, zero, hydrogen or ionic; default 1"},
            "stereo": {"type": "string", "enum": ["none", "wedge", "hash", "hollow", "wavy", "either"], "description": "Wedge drawn on the bond; default none"}},
-          ["atom1", "atom2"]),
+          ["atom1", "atom2"], title="Add or change a bond", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("set_charge", "Sets the formal charge of one atom by id as one undo step; hydrogens follow from the valence.",
-          {"doc": _DOC, "atom": {"type": "string", "description": "Atom id"}, "charge": {"type": "integer", "description": "Formal charge from -15 to 15; 0 removes it"}}, ["atom", "charge"]),
+          {"doc": _DOC, "atom": {"type": "string", "description": "Atom id"}, "charge": {"type": "integer", "description": "Formal charge from -15 to 15; 0 removes it"}}, ["atom", "charge"],
+          title="Set an atom's charge", readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("set_atom", "Changes one atom by id as one undo step: its element (dropping a label, hydrogen count and isotope, as the window's element menu does), isotope, label text or radical.",
           {"doc": _DOC, "atom": {"type": "string", "description": "Atom id"}, "element": {"type": "string", "description": "New element symbol"},
            "isotope": {"type": "integer", "description": "Mass number; 0 for natural abundance"}, "label": {"type": "string", "description": "Text shown for the atom such as OH or D; empty shows the element"},
-           "radical": {"type": "string", "enum": ["none", "doublet", "singlet", "triplet"]}}, ["atom"]),
+           "radical": {"type": "string", "enum": ["none", "doublet", "singlet", "triplet"]}}, ["atom"],
+          title="Change an atom", readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("set_stereo", "Sets a CIP label as one undo step: atom with R or S rewrites that centre's wedges so it reads as asked; bond with E or Z mirrors the smaller side of a chain double bond "
           "across the bond's line. Fails with the reason when the atom is not a stereocentre or the bond cannot be E or Z.",
           {"doc": _DOC, "atom": {"type": "string", "description": "Stereocentre atom id (label R or S)"}, "bond": {"type": "string", "description": "Double bond id (label E or Z)"},
-           "label": {"type": "string", "enum": ["R", "S", "E", "Z"]}}, ["label"]),
+           "label": {"type": "string", "enum": ["R", "S", "E", "Z"]}}, ["label"],
+          title="Set a stereo label", readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("replace_substructure", "Replaces what a SMARTS pattern matches with a SMILES group as one undo step, the way RDKit ReplaceSubstructs does: the matched atoms go and the replacement's first atom "
           "(or the atom bonded to its *) takes their bonds to the rest. Untouched atoms keep their ids and places; only the new part is laid out.",
           {"doc": _DOC, "smarts": {"type": "string", "description": "What to find, such as Cl, [OH] or C(=O)[OH]"},
            "replacement": {"type": "string", "description": "SMILES of what to put in, such as O, OC or *N(C)C"},
            "object": {"type": "string", "description": "Fragment or group to change; absent: every structure"},
-           "all": {"type": "boolean", "description": "Replace every match (default: the first only)"}}, ["smarts", "replacement"]),
+           "all": {"type": "boolean", "description": "Replace every match (default: the first only)"}}, ["smarts", "replacement"],
+          title="Replace a substructure", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("delete", "Deletes atoms, bonds and objects by id as one undo step, as the window's Delete does: an atom takes its bonds, a fragment left without atoms goes, and a group whose members all go is removed.",
-          {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Atom, bond and object ids (get_atoms, get_structure)"}}, ["ids"], destructive=True),
+          {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Atom, bond and object ids (get_atoms, get_structure)"}}, ["ids"],
+          title="Delete atoms, bonds and objects", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("move", "Moves atoms and objects by dx, dy points as one undo step (x right, y down); captions anchored to a moved structure follow it.",
           {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Object ids (fragments, arrows, text) or atom ids"},
-           "dx": {"type": "number", "description": "Points to the right (negative: left)"}, "dy": {"type": "number", "description": "Points down (negative: up)"}}, ["ids"]),
+           "dx": {"type": "number", "description": "Points to the right (negative: left)"}, "dy": {"type": "number", "description": "Points down (negative: up)"}}, ["ids"],
+          title="Move atoms and objects", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("scale", "Makes structures larger or smaller on the sheet as one undo step, without a window: by percent or to a median bond length, each about its own centre; with ids the chosen objects "
           "scale together, without them every structure of the drawing. labels true scales line widths, labels and text too. Zoom only changes the view; this changes the drawing.",
           {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Object or atom ids; absent: every structure"},
            "percent": {"type": "number", "description": "New size in percent of the current size, 5 to 2000, such as 150"},
            "bond_length": {"type": "number", "description": "Wanted median bond length in points, such as 14.4 or 20"},
-           "labels": {"type": "boolean", "description": "Scale line widths, atom labels and text too (default false)"}}),
+           "labels": {"type": "boolean", "description": "Scale line widths, atom labels and text too (default false)"}},
+          title="Scale structures", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("align", "Lines up two or more objects (or groups of atoms of different fragments) as one undo step: left, centre or right edges, top, middle or bottom, "
           "or spaces three or more evenly with distribute_h or distribute_v.",
           {"doc": _DOC, "ids": {"type": "array", "items": {"type": "string"}, "description": "Object or atom ids"},
-           "mode": {"type": "string", "enum": ["left", "centre", "right", "top", "middle", "bottom", "distribute_h", "distribute_v"]}}, ["ids", "mode"]),
+           "mode": {"type": "string", "enum": ["left", "centre", "right", "top", "middle", "bottom", "distribute_h", "distribute_v"]}}, ["ids", "mode"],
+          title="Align objects", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("clean_layout", "Tidies structures as one undo step with the window's scored layout: mode clean (Clean Up: even bond lengths and angles, keeping place and shape; atom ids clean only those atoms) "
           "or layout (Lay Out: fresh 2D coordinates). Wedges the new geometry would invert are flipped; returns the layout score before and after (0 is best).",
           {"doc": _DOC, "objects": {"type": "array", "items": {"type": "string"}, "description": "Fragment, group or atom ids; absent: every structure"},
-           "mode": {"type": "string", "enum": ["clean", "layout"], "description": "Default clean"}}),
+           "mode": {"type": "string", "enum": ["clean", "layout"], "description": "Default clean"}},
+          title="Tidy the layout", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("add_arrow", "Adds an arrow as one undo step. from and to are [x, y] in points or ids: an object (the arrow starts and stops half a bond length outside it, on the line between the two), "
           "an atom or a bond (the end is anchored to it, for electron pushing). Without to, a straight arrow four bond lengths long points right. Reaction arrows become steps with perceive_reactions.",
           {"doc": _DOC, "kind": {"type": "string", "enum": ["forward", "equilibrium", "equilibrium_unbalanced", "reversible", "resonance", "retro", "nogo_cross", "nogo_slash", "dashed",
@@ -422,51 +473,60 @@ TOOLS = [
            "from": {"description": "Tail: [x, y] in points, or an object, atom or bond id"}, "to": {"description": "Head: [x, y] in points, or an object, atom or bond id"},
            "bend": {"type": "number", "description": "Arc sweep in degrees, positive bulges left of tail to head; curved and fishhook default 90"},
            "head": {"type": "string", "enum": ["full", "half_left", "half_right", "open", "hollow", "none"]}, "tail": {"type": "string", "enum": ["full", "half_left", "half_right", "open", "hollow", "none"]},
-           "page": {"type": "string", "description": "Page id for an arrow between points; default the first page"}}, ["from"]),
+           "page": {"type": "string", "description": "Page id for an arrow between points; default the first page"}}, ["from"],
+          title="Add an arrow", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("add_text", "Adds text as one undo step: at x, y (top-left, points), as a caption under a structure with below, or in free space. style formula writes chemical subscripts "
           "(H2SO4) automatically; \\n breaks a line. Text above or below a reaction arrow becomes its conditions with perceive_reactions.",
           {"doc": _DOC, "text": {"type": "string", "description": "The words to place"}, "x": {"type": "number", "description": "Left in points"}, "y": {"type": "number", "description": "Top in points"},
            "style": {"type": "string", "enum": ["plain", "formula", "bold", "italic"]}, "size": {"type": "number", "description": "Font size in points (default the caption font)"},
            "align": {"type": "string", "enum": ["left", "centre", "right"]}, "below": {"type": "string", "description": "Fragment or object id to caption; the caption moves with it"},
-           "page": {"type": "string", "description": "Page id; default the first page"}}, ["text"]),
+           "page": {"type": "string", "description": "Page id; default the first page"}}, ["text"],
+          title="Add text", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("add_reaction", "Draws a reaction scheme from reaction SMILES (reactants>agents>products) as one undo step: structures, plus signs, the arrow with agents above it, "
           "and the reaction step recorded with its roles. Placed in free space, or with its top-left at x, y. Makes a drawing when none is open.",
           {"doc": _DOC, "reaction_smiles": {"type": "string", "description": "Such as CCO.CC(=O)O>[H+]>CC(=O)OCC.O"},
            "x": {"type": "number", "description": "Left in points"}, "y": {"type": "number", "description": "Top in points"}, "page": {"type": "string", "description": "Page id; default the first page"}},
-          ["reaction_smiles"]),
+          ["reaction_smiles"], title="Draw a reaction scheme", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("build_3d", "Builds 3D coordinates for a structure from its 2D drawing as one undo step: ETKDGv3 embedding with a fixed seed (wedges, double-bond geometry and charges kept), then a force-field "
           "minimisation, stored as the fragment's one conformer. Answers with the energy, method and engine version, whether every drawn stereocentre was kept, clashes and warnings.",
-          {"doc": _DOC, "object": _FRAG, "minimise": {"type": "boolean", "description": "Minimise after embedding (default true)"}, "method": _FF}),
+          {"doc": _DOC, "object": _FRAG, "minimise": {"type": "boolean", "description": "Minimise after embedding (default true)"}, "method": _FF},
+          title="Build a structure in 3D", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("conformers_3d", "Searches conformers of a structure as one undo step: an ETKDGv3 ensemble of n, near duplicates pruned by heavy-atom RMSD, each minimised, then those within window kcal/mol "
           "of the lowest, at most keep, replace the fragment's conformers; the lowest becomes the shown one. Answers with relative energies and Boltzmann populations at 298.15 K.",
           {"doc": _DOC, "object": _FRAG, "n": {"type": "integer", "description": "Conformers to embed, 1 to 1000 (default 50)"},
-           "window": {"type": "number", "description": "Energy window in kcal/mol (default 10)"}, "keep": {"type": "integer", "description": "Most conformers kept, 1 to 200 (default 10)"}, "method": _FF}),
+           "window": {"type": "number", "description": "Energy window in kcal/mol (default 10)"}, "keep": {"type": "integer", "description": "Most conformers kept, 1 to 200 (default 10)"}, "method": _FF},
+          title="Search conformers", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("minimise_3d", "Minimises a stored conformer (the shown one by default) with a force field as one undo step and reports the energy before and after, the RMS gradient and whether it converged. "
           "A structure without 3D coordinates is built first.",
-          {"doc": _DOC, "object": _FRAG, "conformer": {"type": "string", "description": "Conformer id (c...); default the shown one"}, "method": _FF}),
+          {"doc": _DOC, "object": _FRAG, "conformer": {"type": "string", "description": "Conformer id (c...); default the shown one"}, "method": _FF},
+          title="Minimise a conformer", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("scan_dihedral", "Relaxed scan of one dihedral: at each angle from start to end the four atoms' dihedral is held and everything else minimised; answers with angle against relative energy, "
           "the minimum and the barrier. Read-only unless store is true, which keeps one conformer per angle as one undo step.",
           {"doc": _DOC, "object": _FRAG, "atoms": {"type": "array", "items": {"type": "string"}, "description": "Four bonded atom ids in a row; a hydrogen at either end as a1:h0"},
            "start": {"type": "number", "description": "First angle in degrees (default -180)"}, "end": {"type": "number", "description": "Last angle in degrees (default 180)"},
            "step": {"type": "number", "description": "Step in degrees (default 10)"}, "method": _FF, "store": {"type": "boolean", "description": "Keep each point as a conformer (default false)"}},
-          ["atoms"]),
+          ["atoms"], title="Scan a dihedral", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("measure_3d", "Measures a stored conformer: two atoms give a distance in ångström, three an angle and four a signed dihedral in degrees. Atoms are fragment atom ids, hydrogens as a1:h0.",
           {"doc": _DOC, "object": _FRAG, "atoms": {"type": "array", "items": {"type": "string"}, "description": "Two to four atom ids"},
-           "conformer": {"type": "string", "description": "Conformer id (c...); default the shown one"}}, ["atoms"], read=True),
+           "conformer": {"type": "string", "description": "Conformer id (c...); default the shown one"}}, ["atoms"],
+          title="Measure a conformer", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("open_3d_structure", "Opens a PDB, mmCIF, SDF or MOL file into a drawing as one undo step: PDB and mmCIF become a 3D object over the file kept byte for byte (cartoon for a protein, "
           "ligands as ball and stick, waters hidden, the main ligand focused); SDF and MOL records become structures whose file coordinates are kept as their conformer. Answers with the chains, ligands and waters found.",
           {"doc": _DOC, "path": {"type": "string", "description": "Absolute path of the .pdb, .ent, .cif, .mmcif, .sdf or .mol file"},
            "as": {"type": "string", "enum": ["model", "fragment"], "description": "model (default for PDB and mmCIF) or fragment (default for SDF and MOL)"},
-           "x": {"type": "number", "description": "Left in points; default free space"}, "y": {"type": "number", "description": "Top in points; default free space"}}, ["path"]),
+           "x": {"type": "number", "description": "Left in points; default free space"}, "y": {"type": "number", "description": "Top in points; default free space"}}, ["path"],
+          title="Open a 3D structure file", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("extract_ligand", "Turns a ligand of a 3D object opened from a PDB or mmCIF file into a 2D structure beside it as one undo step: bond orders from a built-in template for common ligands, "
           "otherwise inferred from the geometry and reported; the file coordinates become its conformer. Answers with the new fragment id and its SMILES.",
           {"doc": _DOC, "object": {"type": "string", "description": "The 3D object (o...); may be left out when the drawing has one"},
-           "ligand": {"type": "string", "description": "Ligand key chain:het:number such as A:ATP:301, or a het code; default the main ligand"}}),
+           "ligand": {"type": "string", "description": "Ligand key chain:het:number such as A:ATP:301, or a het code; default the main ligand"}},
+          title="Extract a ligand", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("export_3d", "Writes the 3D coordinates of a structure with every hydrogen as MOL (the shown conformer), SDF (every conformer, with energy and method data fields), PDB or XYZ; "
           "answers with the text, or writes it to output (never over an existing file).",
           {"doc": _DOC, "object": _FRAG, "format": {"type": "string", "enum": ["mol", "sdf", "pdb", "xyz"], "description": "Default sdf"},
            "conformer": {"type": "string", "description": "Conformer id, or all; default all for sdf, else the shown one"},
-           "output": {"type": "string", "description": "Absolute path of a new file to write; left out, the text comes back"}}),
+           "output": {"type": "string", "description": "Absolute path of a new file to write; left out, the text comes back"}},
+          title="Export 3D coordinates", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
 ]
 AGENT_MODULES = (agent_db, agent_notebook, agent_library, agent_helm, agent_xtb, agent_standardise, agent_balance, agent_isotopes, agent_helm_out,
                  agent_pages, agent_abbrev, agent_three_d)
@@ -550,30 +610,158 @@ def _agent(request: Request, params: dict) -> Agent:
     return a
 
 
-def _asked(name: str, args: dict) -> str:
-    if name == "run_command" and args.get("id"):
-        return f"run the command {_clip(str(args.get('id')), 80)}"
-    if name == "extension_command" and args.get("command"):
-        return f"run the extension command {_clip(str(args.get('command')), 80)} of {_clip(str(args.get('id') or ''), 60)}"
-    if name == "handoff" and args.get("state"):
-        return f"post a {_clip(str(args.get('state')), 20)} handoff in the window"
-    return f"use {name.replace('_', ' ')}" if name else "act in FormChem"
+ASK_ARGS_MAX = 20_000
+NAME_MAX = 60
+EVERY_TIME = frozenset({"run_command", "extension_command"})
+NO_ALWAYS = EVERY_TIME | {"xtb_optimise", "crest_conformers", "abbreviation_define", "abbreviation_remove"}
+HIDDEN = frozenset({"Cc", "Cf", "Zl", "Zp", "Co", "Cs", "Cn"})
+READ_PATHS = {"open_document": "path", "open_spectrum": "path", "open_3d_structure": "path", "db_import": "path", "db_open": "path"}
+WRITE_PATHS = {"save_document": "path", "convert": "output", "export_3d": "output", "db_create": "path", "db_export": "path"}
+FOLDER_PATHS = {"batch_convert": ("input_dir", "output_dir")}
+PLAN = "_plan"
 
 
-async def _gate(a: Agent, name: str, args: dict) -> str | None:
+def _shown(value) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    return "".join(f"\\u{{{ord(ch):04x}}}" if unicodedata.category(ch) in HIDDEN else ch for ch in text)
+
+
+def _shown_path(path) -> str:
+    return "".join(f"\\u{{{ord(ch):04x}}}" if unicodedata.category(ch).startswith("M") else ch for ch in _shown(str(path)))
+
+
+def _ask_name(a: Agent) -> str:
     if a.inapp:
+        return a.name
+    name = _shown(unicodedata.normalize("NFKC", str(a.name or "agent")))
+    return f"Outside agent: {name[:NAME_MAX]}"
+
+
+secret_name = mcp_contract.secret_name
+
+
+def carries_secret(args: object) -> bool:
+    if isinstance(args, dict):
+        return any(secret_name(k) or carries_secret(v) for k, v in args.items())
+    if isinstance(args, list):
+        return any(carries_secret(v) for v in args)
+    return False
+
+
+def _fingerprint(value) -> str:
+    return "<hidden, " + hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:8] + ">"
+
+
+def _masked(value):
+    if isinstance(value, dict):
+        return {k: _fingerprint(v) if secret_name(k) else _masked(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_masked(v) for v in value]
+    return value
+
+
+def _describe_args(args: dict) -> str:
+    parts = [f"{_shown(k)}={_fingerprint(v) if secret_name(k) else _shown(_masked(v))}" for k, v in args.items() if not str(k).startswith("_")]
+    return ", ".join(parts) if parts else "no arguments"
+
+
+def _asked(name: str, args: dict, paths: list[Path] | None = None, overwrite: bool = False) -> str:
+    if paths:
+        shown = ", ".join(_shown_path(p) for p in paths)
+        head = f"{'write over' if overwrite else 'use'} {shown} with {name.replace('_', ' ')}" + ("" if overwrite else " (outside the folders agents may use)")
+    elif name == "run_command" and args.get("id"):
+        head = f"run the window command {_shown(str(args.get('id')))}"
+    elif name == "extension_command" and args.get("command"):
+        head = f"run the extension command {_shown(str(args.get('command')))} of {_shown(str(args.get('id') or ''))}"
+    elif name == "handoff" and args.get("state"):
+        head = f"post a {_shown(str(args.get('state')))} handoff in the window"
+    else:
+        head = f"use {name.replace('_', ' ')}"
+    return f"{head} (tool {name}: {_describe_args(args)})"
+
+
+async def _gate(a: Agent, name: str, args: dict, paths: list[Path] | None = None, overwrite: bool = False) -> str | None:
+    from app.services import consent
+    every_time = name in EVERY_TIME
+    if a.inapp and not paths and not every_time:
         return None
+    what = _asked(name, args, paths, overwrite)
+    label = _ask_name(a)
+    if len(what) + len(label) > ASK_ARGS_MAX:
+        return (f"The arguments to {name} are too long to show the person in full in one question ({len(what):,} characters, at most {ASK_ARGS_MAX:,}). "
+                "Split the work into smaller calls, then retry.")
+    always_ok = name not in NO_ALWAYS and not carries_secret(args)
+    return await consent.refusal(label, name, what, always_ok=always_ok, asked_every_time=bool(paths) or every_time, inapp=a.inapp and not every_time)
+
+
+def _final_write(name: str, raw: Path, args: dict) -> Path:
+    from app.core import files
+    from app.services import package
+    from app.services.database import schema
+    if name == "save_document":
+        return files.with_suffix(raw, package.EXT)
+    if name == "db_create" and raw.suffix.lower() != schema.EXTENSION:
+        return raw.with_name(raw.name + schema.EXTENSION)
+    return raw
+
+
+def _own_file(args: dict) -> Path | None:
+    from app.services.store import STORE
+    wanted = args.get("doc")
+    sessions = list(STORE.sessions.values())
+    s = STORE.sessions.get(wanted) if isinstance(wanted, str) else (sessions[0] if len(sessions) == 1 else None)
+    return s.path if s is not None and s.path is not None else None
+
+
+def _convert_input_is_path(value) -> bool:
+    from app.services import agent_convert
     try:
-        from app.services.consent import ask
-    except ImportError:
-        return "FormChem cannot ask the person for permission in this build (the consent service is missing), so changes from outside agents are refused."
-    if await ask(a.name, _asked(name, args)):
-        return None
-    if config.read_settings().get("agentsBlocked"):
-        return "The person has blocked agents in FormChem. They can change it in Preferences."
-    if not bridge.window_connected():
-        return "No FormChem window is open to ask the person whether you may do this. Ask them to open FormChem (./formchem, or the app), then retry."
-    return "The person did not allow agents to do this in FormChem. Ask them to allow it (the question in the FormChem window, or Preferences), then retry."
+        return agent_convert.is_path(value) or (isinstance(value, str) and os.path.isabs(value) and "\n" not in value and os.path.lexists(value))
+    except agent_convert.ConvertError as exc:
+        raise ToolError(str(exc)) from None
+
+
+def _plan_paths(name: str, args: dict) -> dict:
+    plan: dict = {"reads": {}, "writes": {}, "folders": {}, "touched": [], "overwrite": False}
+    key = READ_PATHS.get(name)
+    if key and args.get(key) is not None:
+        p = agent_paths.real(agent_paths.exact(args[key], key))
+        plan["reads"][key] = p
+        plan["touched"].append(p)
+    if name == "convert" and _convert_input_is_path(args.get("input")):
+        p = agent_paths.real(agent_paths.exact(args["input"], "input"))
+        plan["reads"]["input"] = p
+        plan["touched"].append(p)
+    key = WRITE_PATHS.get(name)
+    if key and args.get(key) is not None:
+        final = _final_write(name, agent_paths.exact(args[key], key), args)
+        replace = name == "save_document" and _own_file(args) is not None and agent_paths.real(final) == _own_file(args)
+        folder, leaf = agent_paths.write_plan(final, replace)
+        target = Path(folder[0]) / leaf
+        plan["writes"][key] = (folder, leaf, replace)
+        plan["touched"].append(target)
+        plan["overwrite"] = plan["overwrite"] or replace
+    elif name == "save_document":
+        own = _own_file(args)
+        if own is not None:
+            folder, leaf = agent_paths.write_plan(own, True)
+            plan["writes"]["path"] = (folder, leaf, True)
+            plan["touched"].append(Path(folder[0]) / leaf)
+            plan["overwrite"] = True
+    for key in FOLDER_PATHS.get(name, ()):
+        if args.get(key) is not None:
+            p = agent_paths.real(agent_paths.exact(args[key], key))
+            plan["folders"][key] = p
+            plan["touched"].append(p)
+    if name == "batch_convert" and args.get("output_dir") is None and "input_dir" in plan["folders"]:
+        plan["touched"].append(plan["folders"]["input_dir"] / "converted")
+    if name in ("run_command", "extension_command"):
+        inner = args.get("params") if name == "run_command" else args.get("args")
+        found = sorted(mcp_contract.path_keys(inner)) if isinstance(inner, (dict, list)) else []
+        if found:
+            raise ToolError(f"{name} does not take file paths ({', '.join(found)}). Use the file tools (open_document, save_document, convert and the rest), "
+                            "which check the folders agents may use.")
+    return plan
 
 
 def _handoff_line(h: dict) -> str:
@@ -725,10 +913,12 @@ async def t_open_document(a: Agent, args: dict) -> dict:
     raw = str(args.get("path") or "").strip()
     if not raw:
         raise ToolError("Give path, the absolute path of the file to open.")
+    named = args.get(NAMED)
     try:
-        info = await STORE.open(raw)
+        info = await STORE.open(raw, named)
     except StoreError as exc:
         raise ToolError(f"{exc} Give the absolute path of a file that exists.") from None
+    raw = str(named or raw)
     doc_id = info["id"]
     shown = await _show(doc_id, True)
     s = STORE.get(doc_id)
@@ -757,8 +947,20 @@ async def t_save_document(a: Agent, args: dict) -> dict:
         if p.exists() and (s.path is None or p.resolve() != s.path):
             raise ToolError(f"{p} already exists. FormChem does not write over another file for an agent: choose a new path, or ask the person to save over it in the window (File > Save As).")
         target = str(p)
+    planned = (args.get(PLAN) or {}).get("path")
+    writer = None
+    if planned is not None:
+        folder, leaf, replace = planned
+        target = str(Path(folder[0]) / leaf)
+        writer = functools.partial(agent_paths.write_in, folder, leaf, replace=replace)
+    elif s.path is None and agent_paths.active():
+        folder, leaf = agent_paths.write_plan(STORE.default_target(s))
+        target = str(Path(folder[0]) / leaf)
+        writer = functools.partial(agent_paths.write_in, folder, leaf)
+    if writer is None and agent_paths.active():
+        raise ToolError("FormChem could not check where this drawing would be saved. Give doc and path, then retry.")
     try:
-        out = await STORE.save(doc_id, target)
+        out = await STORE.save(doc_id, target, writer=writer)
     except StoreError as exc:
         raise ToolError(f"{exc} Choose another path and retry.") from None
     return _ok(f"Saved {doc_id} to {out['saved']} (rev {out['rev']}, {out['bytes']:,} bytes).", {"doc": doc_id, **out})
@@ -1008,7 +1210,7 @@ async def t_open_spectrum(a: Agent, args: dict) -> dict:
         target = files.free_name(config.data_dir() / documents.IMPORTS, name)
         await asyncio.to_thread(files.write_atomic, target, data)
     try:
-        info = await STORE.open(str(target))
+        info = await STORE.open(str(target), args.get(NAMED))
     except StoreError as exc:
         if not raw:
             files.remove_quietly(target)
@@ -1126,9 +1328,11 @@ def _failures(rows: list[dict]) -> list[str]:
 
 async def t_convert(a: Agent, args: dict) -> dict:
     from app.services import agent_convert
+    planned = (args.get(PLAN) or {}).get("output")
+    place = (lambda _name, data: agent_paths.write_in(planned[0], planned[1], data)) if planned is not None else None
     try:
         out = await asyncio.to_thread(agent_convert.convert, str(args.get("input") or ""), str(args.get("from") or "") or None, str(args.get("to") or ""),
-                                      str(args.get("output") or "").strip() or None, args.get("v3000") is True, agent_convert.steps_of(args.get("standardise")))
+                                      str(args.get("output") or "").strip() or None, args.get("v3000") is True, agent_convert.steps_of(args.get("standardise")), place)
     except agent_convert.ConvertError as exc:
         raise ToolError(str(exc)) from None
     head = (f"Converted {out['written']:,} of {out['records']:,} record{'' if out['records'] == 1 else 's'} from {out['format_in']} to {out['format_out']}"
@@ -2023,7 +2227,11 @@ async def t_export_3d(a: Agent, args: dict) -> dict:
         raise ToolError("Give output as an absolute path.")
     if target.exists():
         raise ToolError(f"{target} already exists. FormChem does not write over another file for an agent: choose a new path.")
-    written = await asyncio.to_thread(files.write_atomic, target, out["text"].encode("utf-8"))
+    planned = (args.get(PLAN) or {}).get("output")
+    if planned is not None:
+        written = await asyncio.to_thread(agent_paths.write_in, planned[0], planned[1], out["text"].encode("utf-8"))
+    else:
+        written = await asyncio.to_thread(files.write_atomic, target, out["text"].encode("utf-8"))
     return _ok(f"Wrote {out.get('count')} conformer(s) of {fid} as {fmt.upper()} to {written}.", {**info, "written": str(written)})
 
 
@@ -2038,7 +2246,7 @@ HANDLERS = {name[2:]: fn for name, fn in globals().items() if name.startswith("t
 async def call_tool(a: Agent, name: str, args: dict) -> dict:
     from app.services import agent_log, consent
     entry = await agent_log.begin(a.name, a.inapp, name, args, _mutating(name, args) and name != "handoff")
-    stopped = consent.stopped(a.name)
+    stopped = consent.stopped(a.name, a.inapp)
     result = None
     try:
         result = _fail(f"The person stopped {a.name}'s access to FormChem from the window. Tell them what you were about to do and ask them to allow you again "
@@ -2049,43 +2257,89 @@ async def call_tool(a: Agent, name: str, args: dict) -> dict:
         await agent_log.end(entry, said, stopped or bool(said.pop("_refused", False)))
 
 
+TOOL_BY_NAME = {t["name"]: t for t in TOOLS}
+KEEP_SNAPSHOT = frozenset({"db_import"})
+NAMED = "_named"
+
+
+def _batch_inputs(folder: Path, recursive: bool) -> None:
+    from app.services import batch
+    try:
+        _, found = batch.batch_files(folder, None, recursive)
+    except Exception as exc:
+        raise ToolError(f"FormChem could not list the files in {folder}: {type(exc).__name__}. Check the folder, then retry.") from None
+    for f in found:
+        st = os.lstat(f)
+        if os.path.islink(f) or st.st_nlink > 1:
+            raise agent_paths.OutsideAgentFolders(f"{f} is a link; FormChem does not follow links for an agent. Copy the files into a plain folder.")
+        agent_paths.check(f)
+
+
+def _prepared(name: str, args: dict, plan: dict) -> tuple[dict, list[Path]]:
+    out = dict(args)
+    copies: list[Path] = []
+    for key, real in plan["reads"].items():
+        if name == "db_open":
+            out[key] = str(agent_paths.check(real))
+            continue
+        copy = agent_paths.snapshot(real)
+        copies.append(copy)
+        out[key] = str(copy)
+        out[NAMED] = real
+    for key, real in plan["folders"].items():
+        out[key] = str(agent_paths.check_folder(real) if key == "input_dir" else real)
+    if name == "batch_convert" and "input_dir" in plan["folders"]:
+        _batch_inputs(plan["folders"]["input_dir"], out.get("recursive") is True)
+    if plan["writes"]:
+        out[PLAN] = plan["writes"]
+    return out, ([] if name in KEEP_SNAPSHOT else copies)
+
+
 async def _dispatch(a: Agent, name: str, args: dict) -> dict:
-    if _mutating(name, args):
-        refused = await _gate(a, name, args)
+    bad = mcp_contract.bad_args(TOOL_BY_NAME[name], args)
+    if bad:
+        return _fail(bad)
+    if config.read_settings().get("agentsBlocked"):
+        return {**_fail("The person has blocked agents in FormChem. They can change it in Agents."), "_refused": True}
+    try:
+        if name == "save_document":
+            args = {**args, "doc": (await _doc_id(args))[0]}
+        plan = _plan_paths(name, args)
+    except (ToolError, agent_paths.OutsideAgentFolders) as exc:
+        return _fail(str(exc))
+    away = agent_paths.outside(plan["touched"])
+    approved = agent_paths.approve(away)
+    asked = list(dict.fromkeys([*away, *([plan["touched"][-1]] if plan["overwrite"] else [])]))
+    if asked or (_mutating(name, args) and (not a.inapp or name in EVERY_TIME)):
+        refused = await _gate(a, name, args, asked, plan["overwrite"])
         if refused:
             return {**_fail(refused), "_refused": True}
+    gated = agent_paths.gate(agent_paths.granted(), approved)
+    copies: list[Path] = []
     try:
+        args, copies = await asyncio.to_thread(_prepared, name, args, plan)
         module = _module_of(name)
         if module is not None:
             return await module.call(name, args, a.name)
         return await HANDLERS[name](a, args)
-    except ToolError as exc:
+    except (ToolError, agent_paths.OutsideAgentFolders) as exc:
         return _fail(str(exc))
     except (ValueError, TypeError, KeyError) as exc:
         return _fail(f"{name}: bad arguments ({type(exc).__name__}: {_clip(str(exc), 200)}).")
     except Exception as exc:
         return _fail(f"{name} failed: {type(exc).__name__}: {_clip(str(exc), 300)}")
-
-
-def _authorised(request: Request) -> bool:
-    from app.core import agent_token, window_key
-    if agent_token.valid(request.headers.get("authorization")) or window_key.valid(request.headers.get(window_key.HEADER)):
-        return True
-    return _inapp(request)[0]
-
-
-def _unauthorised() -> Response:
-    text = ("FormChem's MCP endpoint needs the agent token: send the header Authorization: Bearer <token>, the token being the one line in agent-token in FormChem's data folder. "
-            "Run ./formchem agents install in the FormChem folder to write it into your agent's config, or use the stdio transport (./formchem mcp), which sends it itself.")
-    return Response(status_code=401, content=json.dumps(_err(None, -32001, text)), media_type="application/json", headers={"WWW-Authenticate": 'Bearer realm="FormChem"'})
+    finally:
+        agent_paths.ungate(gated)
+        for copy in copies:
+            agent_paths.drop_snapshot(copy)
 
 
 @router.post("/mcp")
 async def mcp(request: Request) -> Response:
     if not local_origin(request.headers.get("origin")):
         return Response(status_code=403, content=json.dumps(_err(None, -32600, "Origin not allowed")), media_type="application/json")
-    if not _authorised(request):
-        return _unauthorised()
+    if request.scope.get("formchem_caller") not in ("window", "agent", "tab"):
+        return Response(status_code=403, content=json.dumps(_err(None, -32001, "FormChem's MCP server needs its agent key.")), media_type="application/json")
     try:
         msg = json.loads(await request.body())
     except ValueError:
@@ -2149,8 +2403,8 @@ def mcp_get() -> Response:
 
 @router.delete("/mcp")
 def mcp_delete(request: Request) -> Response:
-    if not _authorised(request):
-        return _unauthorised()
+    if request.scope.get("formchem_caller") not in ("window", "agent", "tab"):
+        return Response(status_code=403)
     SESSIONS.pop(request.headers.get("mcp-session-id") or "", None)
     return Response(status_code=204)
 

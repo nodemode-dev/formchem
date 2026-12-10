@@ -84,7 +84,7 @@ From 0.11.0 the engine's `services/database/` and `services/notebook/` (routes u
 - **Long work runs as jobs.** Imports and large exports run on worker threads in batches of 250 records, each its own transaction, with a report of failed records the window polls.
 - **Everyone hears about it, after the commit.** Each write broadcasts `{t: "database", db, change, uids?}` on the live channel once committed. The window's workspace refetches only the rows or lists the message names; rows are paged in blocks of 100, pooled and keyed by uid, so a 10,000 record table never rebuilds.
 - **The notebook reuses the chemistry.** An entry's scheme is a one-page FormChem document; its stoichiometry is computed on every read by the reaction services, and its content hash covers the scheme, text, products, tags and file hashes, so signing can tell when it changed.
-- **Pictures have their own key.** Database reads need the window key; thumbnails and attachments, loaded by image and link tags, take a second view key that opens only those two routes.
+- **Pictures take signed addresses.** Every `/api` read needs the window key; thumbnails, attachments, library pictures, drawing media and the chat stream, loaded by tags that cannot send a header, take an address the window signs with a key made at each start (`io/signed-url.ts`), which expires within about half an hour and opens only those routes.
 
 ## Family integration
 
@@ -92,7 +92,7 @@ From 0.12.0 FormChem shares structures with the other Form apps and runs outside
 
 - **The library is plain files.** `services/live_structures.py` writes `Library/library.json` and an SVG, PNG and molfile per item, each through a temporary file and a rename, the index last, so sibling apps read it without FormChem running.
 - **A live drawing is an ordinary drawing with a link.** Opening an item makes a normal session from the drawing inside its SVG and keeps `{id, rev, from}` beside it in memory; Save rewrites the item and raises its revision instead of writing a `.fchem`, and the engine broadcasts `live-structure`. Nothing is written into the drawing, so Save As copies are ordinary.
-- **Three ways in.** The window's commands, `./formchem edit-live` (which posts with the agent token, the one thing that token may write outside `/mcp`) and the `formai://formchem/edit` deep link, which the desktop shell receives through tauri-plugin-deep-link and the main window alone handles.
+- **Three ways in.** The window's commands, `./formchem edit-live` (from 0.15.0 the agent key may only read outside `/mcp`, so this route answers it with 403 until the owner chooses how it should reach the window) and the `formai://formchem/edit` deep link, which the desktop shell receives through tauri-plugin-deep-link and the main window alone handles.
 - **The file watch polls.** Once a second the engine compares the size and time of each open drawing's file and broadcasts `file-changed` when another program moved it; FormChem's own saves are recognised by the `modified` time inside the file.
 - **Accessibility sits in front of the canvas.** The keyboard route in `canvas/a11y/` is installed before the canvas's own key handler, moves the view's keyboard cursor, and speaks through one shared live region; `POST /api/describe` gives the summary with the method of each part.
 - **HELM becomes atoms.** `services/helm/` reads HELM against FormChem's own monomer data and joins monomers into one RDKit molecule, which enters the drawing as an ordinary fragment through the template placement path, one transaction.
@@ -109,7 +109,7 @@ From 0.13.0 the desktop shell hands files from the system to the window, and the
 
 ## Guarding the engine
 
-The engine binds to 127.0.0.1. A local guard refuses requests whose Host or Origin is not local, and a window key made at each start lets only the FormChem window change settings, use the terminal dock or answer an agent's question. Saved agent choices are sealed with a key in the system keychain. From 0.8.0 the MCP endpoint also needs the agent token (`core/agent_token.py`, the file `agent-token` in the data folder), which the stdio relay and the agent configs send.
+The engine binds to 127.0.0.1. A local guard refuses requests whose Host or Origin is not local, and a window key made at each start closes every `/api` route to anything but the FormChem window (the window claims it once with the code in its `#claim=` address). Saved agent choices are sealed with a key in the system keychain. The MCP endpoint needs the agent key (`core/agent_token.py`), made at each start and written to `agent-token` in the data folder, which the stdio relay and the agent configs read; agent file access goes through `services/agent_paths.py`, and every tool's annotations come from `services/mcp_contract.py`.
 
 ## The window
 

@@ -573,7 +573,7 @@ def edit_live(id_or_file: str, sibling: str | None = None) -> int:
         print("FormChem is not running. Start it with ./formchem, then run edit-live again.")
         return 1
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/structures/open", data=json.dumps(body).encode("utf-8"), method="POST",
-                                 headers={"content-type": "application/json", "authorization": f"Bearer {agent_token.value()}"})
+                                 headers={"content-type": "application/json", "authorization": f"Bearer {agent_token.read()}"})
     try:
         with urllib.request.urlopen(req, timeout=30) as res:
             found = json.loads(res.read().decode("utf-8"))

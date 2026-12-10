@@ -1,9 +1,10 @@
 export const WINDOW_KEY_HEADER = 'X-Formchem-Window-Key';
 const STORE = 'formchem-window-key';
+const CLAIM_STORE = 'formchem-window-claim';
 
 let key = '';
 let attached = false;
-let view: { param: string; key: string } | null = null;
+let signing: Uint8Array | null = null;
 
 function remembered(): string {
   try { return sessionStorage.getItem(STORE) ?? ''; } catch { return ''; }
@@ -41,34 +42,56 @@ async function keptKeyWorks(): Promise<boolean> {
   } catch { return false; }
 }
 
+function claimCode(): string {
+  const found = /(?:^#|&)claim=([A-Za-z0-9_-]{16,})/.exec(location.hash);
+  if (found) {
+    try { sessionStorage.setItem(CLAIM_STORE, found[1]); } catch { void 0; }
+    const rest = location.hash.replace(/(?:^#|&)claim=[A-Za-z0-9_-]+/, '').replace(/^&/, '');
+    history.replaceState(history.state, '', location.pathname + location.search + (rest ? `#${rest}` : ''));
+    return found[1];
+  }
+  try { return sessionStorage.getItem(CLAIM_STORE) ?? ''; } catch { return ''; }
+}
+
+async function claimKey(): Promise<void> {
+  const code = claimCode();
+  if (!code) return;
+  try {
+    const res = await fetch('/api/window/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const body = res.ok ? await res.json() as { key?: unknown } : {};
+    if (typeof body.key === 'string' && body.key) { key = body.key; remember(key); }
+  } catch { key = ''; } finally {
+    try { sessionStorage.removeItem(CLAIM_STORE); } catch { void 0; }
+  }
+}
+
 export async function loadWindowKey(): Promise<void> {
   const holder = window as unknown as { __FORMCHEM_WINDOW_KEY?: unknown };
   const given = holder.__FORMCHEM_WINDOW_KEY;
   delete holder.__FORMCHEM_WINDOW_KEY;
+  const fresh = claimCode();
   if (typeof given === 'string' && given) key = given;
-  else if (await keptKeyWorks()) key = remembered();
-  else {
-    try {
-      const res = await fetch('/api/window/key', { method: 'POST' });
-      const body = res.ok ? await res.json() as { key?: unknown } : {};
-      if (typeof body.key === 'string' && body.key) { key = body.key; remember(key); }
-    } catch { key = ''; }
-    if (!key) key = remembered();
-  }
-  if (key) { attach(); await loadViewKey(); }
+  else if (!fresh && await keptKeyWorks()) key = remembered();
+  else await claimKey();
+  if (!key && fresh && await keptKeyWorks()) key = remembered();
+  if (!key) return;
+  attach();
+  await loadSigningKey();
 }
 
-async function loadViewKey(): Promise<void> {
+async function loadSigningKey(): Promise<void> {
   try {
-    const res = await fetch('/api/window/view-key');
-    const body = res.ok ? await res.json() as { key?: unknown; param?: unknown } : {};
-    if (typeof body.key === 'string' && typeof body.param === 'string') view = { param: body.param, key: body.key };
-  } catch { view = null; }
+    const res = await fetch('/api/window/signing-key', { method: 'POST' });
+    const body = res.ok ? await res.json() as { key?: unknown } : {};
+    if (typeof body.key !== 'string' || !body.key) return;
+    const raw = atob(body.key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (body.key.length % 4)) % 4));
+    signing = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  } catch { signing = null; }
 }
+
+export const signingKey = (): Uint8Array | null => signing;
 
 export const windowKey = (): string => key;
-
-export const viewKey = (): { param: string; key: string } | null => view;
 
 export async function streamTicket(): Promise<string> {
   if (!key) return '';

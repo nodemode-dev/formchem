@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from app.services import mcp_contract
 from app.services.xtb import CREST_LIMIT, MAX_LIMIT, OPT_LEVELS, XTB_LIMIT, solvents
 
 _DOC = {"type": "string", "description": "Drawing id from list_open_documents; may be left out when one drawing is open or the window shows one"}
@@ -14,9 +15,7 @@ NOT_SHIPPED = ("xtb and CREST are LGPL programs FormChem does not include or dow
                "(on PATH or at the path set in Preferences > 3D); otherwise the tool says where to get them.")
 
 
-def _tool(name: str, description: str, props: dict) -> dict:
-    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": []},
-            "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}}
+_tool = mcp_contract.described
 
 
 TOOLS = [
@@ -28,14 +27,16 @@ TOOLS = [
            "single_point": {"type": "boolean", "description": "Energy only, no optimisation (default false)"},
            "scope": {"type": "string", "enum": ["shown", "all"], "description": "The shown conformer (default for optimisation) or every stored conformer (default for single_point)"},
            "level": {"type": "string", "enum": list(OPT_LEVELS), "description": "Optimisation convergence level (default normal)"},
-           "conformer": {"type": "string", "description": "Conformer id (c...) to start from; default the shown one"}, "threads": _THREADS, "limit": _LIMIT}),
+           "conformer": {"type": "string", "description": "Conformer id (c...) to start from; default the shown one"}, "threads": _THREADS, "limit": _LIMIT},
+          title="Optimise with xtb", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("crest_conformers", "Searches conformers of a structure with the CREST program (metadynamics with GFN2-xTB or GFN-FF, optional ALPB solvent) and "
           "replaces the structure's conformers with the ensemble within ewin kcal/mol, at most keep, as one undo step; the lowest becomes the shown one. "
           "Answers with relative energies and Boltzmann populations at 298.15 K, and the program, version, method and solvent. CREST can take minutes to hours; "
           "the tool waits until it finishes or the time limit stops it. " + NOT_SHIPPED,
           {"doc": _DOC, "object": _FRAG, "method": _METHOD, "charge": _CHARGE, "uhf": _UHF, "solvent": _SOLVENT,
            "ewin": {"type": "number", "description": "Energy window in kcal/mol (default 6)"}, "keep": {"type": "integer", "description": "Most conformers kept, 1 to 200 (default 20)"},
-           "threads": _THREADS, "limit": _LIMIT}),
+           "threads": _THREADS, "limit": _LIMIT},
+          title="Search conformers with CREST", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
 ]
 NAMES = frozenset(t["name"] for t in TOOLS)
 KEYS = ("method", "charge", "uhf", "solvent", "scope", "level", "conformer", "threads", "limit", "ewin", "keep", "single_point")

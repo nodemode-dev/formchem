@@ -2,6 +2,9 @@ import { t } from '../i18n';
 import { el, patchList, setClass, setHidden, setText } from './dom';
 import { icon } from './icons';
 import { toast } from './toast';
+import { signedUrl } from '../io/signed-url';
+
+const REOPEN_MS = 2000;
 
 type Role = 'user' | 'assistant' | 'tool' | 'note';
 type Mode = 'connected' | 'claudecode' | 'anthropic' | 'openai' | 'ollama';
@@ -61,6 +64,7 @@ export class ChatPanel {
   private nodes = new Map<string, HTMLElement>();
   private cid = '';
   private source: EventSource | null = null;
+  private dropped = false;
   private status: Status = { busy: false, listening: 0, lastPoll: 0 };
   private stick = true;
   private auto = false;
@@ -156,6 +160,7 @@ export class ChatPanel {
   private close(): void {
     this.source?.close();
     this.source = null;
+    this.dropped = false;
   }
 
   private connect(cid: string): void {
@@ -165,11 +170,15 @@ export class ChatPanel {
       this.msgs = [];
       this.reconcile();
     }
-    const src = new EventSource(`/api/chat/${encodeURIComponent(cid)}/events`);
+    const src = new EventSource(signedUrl(`/api/chat/${encodeURIComponent(cid)}/events`));
     this.source = src;
     src.onmessage = (e) => { try { this.onEvent(JSON.parse(e.data as string) as Record<string, unknown>); } catch { return; } };
     src.onerror = () => {
-      if (src.readyState === EventSource.CLOSED && this.source === src) this.source = null;
+      if (this.source !== src) return;
+      src.close();
+      this.source = null;
+      this.dropped = true;
+      window.setTimeout(() => { if (this.dropped && this.source === null && this.cid === cid) this.connect(cid); }, REOPEN_MS);
     };
   }
 

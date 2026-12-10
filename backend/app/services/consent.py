@@ -7,26 +7,20 @@ from app.routers import live
 from app.services import bridge
 from app.services.hub import Client
 
-CONSENT_WAIT = 120.0
+CONSENT_WAIT = 90.0
 CONSENT_RETURN = 15.0
 CONSENT_ANSWERS = ("deny", "once", "always")
 CONSENT_ALWAYS = "all"
 DECLINE_PAUSE = 120.0
 RETRY_STEP = 0.25
+MAX_WAITING = 4
 _lock: list[asyncio.Lock] = []
-_declined = [0.0]
+_declined: dict[str, float] = {}
+_waiting = [0]
 _tasks: set = set()
 _open: dict[str, asyncio.Future] = {}
 STOPPED: dict[str, float] = {}
-
-
-def asked(name: str, args: dict | None = None) -> str:
-    args = args or {}
-    if name == "run_command" and args.get("id"):
-        return f"run the command {str(args.get('id'))[:80]}"
-    if name == "extension_command" and args.get("command"):
-        return f"run the extension command {str(args.get('command'))[:80]}"
-    return f"use {name.replace('_', ' ')}" if name else "edit drawings"
+ALWAYS_TOOLS: set[str] = set()
 
 
 def _withdraw(request: str, reason: str) -> None:
@@ -53,71 +47,97 @@ async def _call(request: str, question: dict, wait: float) -> dict | None:
     return call.result()
 
 
-async def refusal(agent_name: str, summary: str, inapp: bool = False) -> str | None:
-    settings = config.read_settings()
-    if settings.get("agentsBlocked"):
+def _decline_key(tool: str, asked_every_time: bool) -> str:
+    return f"{tool} outside" if asked_every_time else tool
+
+
+def _free(tool: str, asked_every_time: bool, inapp: bool, always_ok: bool = True) -> bool:
+    if asked_every_time:
+        return False
+    if inapp:
+        return True
+    if not always_ok:
+        return False
+    return tool in ALWAYS_TOOLS
+
+
+async def _ask(label: str, tool: str, what: str, offers: list[str]) -> dict | None:
+    request = "q" + uuid.uuid4().hex[:10]
+    question = {"agent": label, "request": request, "tool": tool, "what": what, "answers": offers,
+                "alwaysScope": CONSENT_ALWAYS, "expires": int((time.time() + CONSENT_WAIT) * 1000)}
+    _open[request] = asyncio.get_running_loop().create_future()
+    started, reason = time.monotonic(), "dropped"
+    res = None
+    try:
+        res = await _call(request, question, CONSENT_WAIT)
+        back = time.monotonic() + CONSENT_RETURN
+        while res is not None and res.get("gone") and time.monotonic() < min(back, started + CONSENT_WAIT - 1):
+            await asyncio.sleep(RETRY_STEP)
+            if bridge.window_connected():
+                res = await _call(request, question, started + CONSENT_WAIT - time.monotonic())
+                back = time.monotonic() + CONSENT_RETURN
+        if res is not None and not res.get("isError"):
+            reason = "answered"
+        elif res is not None and time.monotonic() - started >= CONSENT_WAIT - 0.5:
+            reason = "expired"
+    finally:
+        _open.pop(request, None)
+        _withdraw(request, reason)
+    return res
+
+
+async def refusal(label: str, tool: str, what: str, *, always_ok: bool, asked_every_time: bool = False, inapp: bool = False) -> str | None:
+    if config.read_settings().get("agentsBlocked"):
         return "The person has blocked agents in FormChem. They can change it in Agents."
-    if inapp or settings.get("agentsAllowed") or any(c.agents for c in bridge.windows()):
+    if _free(tool, asked_every_time, inapp, always_ok):
         return None
     if not bridge.window_connected():
-        return "No FormChem window is open to ask the person whether you may edit drawings. Ask them to open FormChem and allow agents to edit (the question in the window, or Agents), then retry."
-    if time.monotonic() < _declined[0]:
-        return "The person did not allow agents to edit in FormChem just now. Ask them to allow it (the question in the FormChem window, or Agents), then retry."
+        if asked_every_time:
+            return (f"{tool} would use a file outside the folders agents may use, or write over a file, and no FormChem window is open to ask the person. "
+                    "Use FormChem's Agent folder, or ask the person to open FormChem, then retry.")
+        return "No FormChem window is open to ask the person whether you may do this. Ask them to open FormChem (./formchem, or the app), then retry."
+    key = _decline_key(tool, asked_every_time)
+    if time.monotonic() < _declined.get(key, 0.0):
+        return f"The person did not allow agents to use {tool} in FormChem just now. Do not retry unless they ask you to."
+    if _waiting[0] >= MAX_WAITING:
+        return "FormChem already has questions waiting for the person. Wait for them to answer, then retry."
     if not _lock:
         _lock.append(asyncio.Lock())
-    async with _lock[0]:
-        if config.read_settings().get("agentsAllowed"):
-            return None
-        request = "q" + uuid.uuid4().hex[:10]
-        question = {"agent": agent_name, "request": request, "tool": "", "what": summary or asked(""), "answers": list(CONSENT_ANSWERS),
-                    "alwaysScope": CONSENT_ALWAYS, "expires": int((time.time() + CONSENT_WAIT) * 1000)}
-        _open[request] = asyncio.get_running_loop().create_future()
-        started, reason = time.monotonic(), "dropped"
-        res = None
-        try:
-            res = await _call(request, question, CONSENT_WAIT)
-            back = time.monotonic() + CONSENT_RETURN
-            while res is not None and res.get("gone") and time.monotonic() < min(back, started + CONSENT_WAIT - 1):
-                await asyncio.sleep(RETRY_STEP)
-                if bridge.window_connected():
-                    res = await _call(request, question, started + CONSENT_WAIT - time.monotonic())
-                    back = time.monotonic() + CONSENT_RETURN
-            if res is not None and not res.get("isError"):
-                reason = "answered"
-            elif res is not None and time.monotonic() - started >= CONSENT_WAIT - 0.5:
-                reason = "expired"
-        finally:
-            _open.pop(request, None)
-            _withdraw(request, reason)
-        if res is None:
-            return "No FormChem window answered the question whether you may edit drawings. Ask the person to open FormChem, then retry."
-        if res.get("isError"):
-            return "FormChem is still asking the person in its window whether you may edit drawings; nobody has answered yet. Tell them to choose Allow in the FormChem window, then retry."
-        answer = res.get("structuredContent") or {}
-        if answer.get("allowed"):
-            if not answer.get("once"):
-                config.write_settings({"agentsAllowed": True})
-            return None
-        _declined[0] = time.monotonic() + DECLINE_PAUSE
-        return "The person did not allow agents to edit drawings in FormChem. Ask them to allow it in the FormChem window, then retry."
+    _waiting[0] += 1
+    try:
+        async with _lock[0]:
+            if _free(tool, asked_every_time, inapp, always_ok):
+                return None
+            offers = list(CONSENT_ANSWERS) if always_ok and not asked_every_time else ["deny", "once"]
+            res = await _ask(label, tool, what, offers)
+    finally:
+        _waiting[0] -= 1
+    if res is None:
+        return "No FormChem window answered the question whether you may do this. Ask the person to open FormChem, then retry."
+    if res.get("isError"):
+        return "FormChem asked the person in its window, and nobody answered in time. Tell them to answer the question in the FormChem window, then retry."
+    answer = res.get("structuredContent") or {}
+    if answer.get("allowed"):
+        if not answer.get("once") and always_ok and not asked_every_time:
+            ALWAYS_TOOLS.add(tool)
+        return None
+    _declined[key] = time.monotonic() + DECLINE_PAUSE
+    return f"The person did not allow agents to use {tool} in FormChem. Do not retry unless they ask you to."
 
 
 def stop(agent_name: str) -> None:
     STOPPED[agent_name] = time.time()
     if config.read_settings().get("agentsAllowed"):
         config.write_settings({"agentsAllowed": False})
+    ALWAYS_TOOLS.clear()
 
 
 def resume(agent_name: str) -> bool:
     return STOPPED.pop(agent_name, None) is not None
 
 
-def stopped(agent_name: str) -> bool:
-    return agent_name in STOPPED
-
-
-async def ask(agent_name: str, summary: str) -> bool:
-    return await refusal(agent_name, summary) is None
+def stopped(agent_name: str, inapp: bool = False) -> bool:
+    return agent_name in STOPPED or (not inapp and bool(STOPPED))
 
 
 async def _answered(client: Client, msg: dict) -> None:

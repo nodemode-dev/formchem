@@ -1,5 +1,5 @@
 import { ApiError, del, get, post, put, request, upload } from '../io/api';
-import { viewKey } from '../io/window-key';
+import { signedUrl } from '../io/signed-url';
 
 export const DATABASES = '/api/databases';
 
@@ -135,10 +135,6 @@ export class DuplicateError extends ApiError {
 }
 
 const base = (db: string): string => `${DATABASES}/${encodeURIComponent(db)}`;
-const viewParam = (): Record<string, string> => {
-  const v = viewKey();
-  return v ? { [v.param]: v.key } : {};
-};
 const qs = (params: Record<string, string | number | boolean | null | undefined>): string => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
@@ -180,8 +176,8 @@ export const databaseApi = {
     patch<Record_>(`${base(db)}/records/${encodeURIComponent(uid)}`, body),
   deleteRecords: (db: string, uids: string[]) => post<{ deleted: number }>(`${base(db)}/records/delete`, { uids }),
   thumbUrl: (db: string, uid: string, size = 128, modified = 0, theme?: 'dark' | 'light') =>
-    `${base(db)}/records/${encodeURIComponent(uid)}/thumb.svg${qs({ size, v: modified, theme, ...viewParam() })}`,
-  attachmentUrl: (db: string, id: number) => `${base(db)}/attachments/${id}${qs(viewParam())}`,
+    signedUrl(`${base(db)}/records/${encodeURIComponent(uid)}/thumb.svg${qs({ size, v: modified, theme })}`),
+  attachmentUrl: (db: string, id: number) => signedUrl(`${base(db)}/attachments/${id}`),
   addAttachment: (db: string, uid: string, file: File) => upload<Attachment>(`${base(db)}/records/${encodeURIComponent(uid)}/attachments`, [file], 'file'),
   linkAttachment: (db: string, uid: string, path: string) => post<Attachment>(`${base(db)}/records/${encodeURIComponent(uid)}/attachments`, { path, link: true }),
   importPreview: (db: string, path: string, format?: string) => post<ImportPreview>(`${base(db)}/import/preview`, { path, format }),

@@ -34,7 +34,8 @@ The engine's log is `[data folder]/Logs/formchem-engine.log` (`~/formchem` unles
 ## Agents
 
 - **"No FormChem window is open"**: tools that need the window (render pictures, run commands, extensions, questions to you) wait for one. Start FormChem, then retry.
-- **401 from `/mcp`**: the HTTP endpoint needs `Authorization: Bearer <token>`. `./formchem agents install` writes the token into the configs; `./formchem agents token` prints it. An agent set up before 0.8.0 needs the install once more.
+- **403 from `/mcp`**: the HTTP endpoint needs `Authorization: Bearer <key>`, the agent key FormChem writes to `agent-token` in its data folder at each start. Configs from `./formchem agents install` read it there each time they connect; `./formchem agents token` prints the current one. An agent set up before 0.15.0 with the key copied into its config needs the install once more.
+- **A file tool says the path is outside the folders agents may use**: put the file in FormChem's `Agent` folder in the data folder, or add its folder under Agent folders, or answer the question in the window (asked every time for such a file).
 - **Every change is refused**: the person chose Deny, or turned off Preferences > Plugins > Outside Agents. A saved permission changed outside the window turns itself off, and Preferences says so.
 - **The tools list is out of date**: `./formchem agents sync` regenerates the skills' tool reference; `sync --check` fails on drift.
 

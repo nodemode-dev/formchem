@@ -1,3 +1,4 @@
+import os
 import platform
 import re
 import sys
@@ -37,7 +38,7 @@ PREF_SHAPES: dict[str, tuple] = {
     "checkUpdates": ("bool",),
     "fetchTools": ("bool",),
 }
-SETTINGS_KEYS = {"agentsAllowed", "agentsBlocked", "author", "autosave", "recent", "chat", "claude", "codexBin", "cursorBin", "antigravityBin", "keys", "pinned", "recentHidden", "ui", *PREF_SHAPES}
+SETTINGS_KEYS = {"agentFolders", "agentsAllowed","agentsBlocked", "author", "autosave", "recent", "chat", "claude", "codexBin", "cursorBin", "antigravityBin", "keys", "pinned", "recentHidden", "ui", *PREF_SHAPES}
 
 
 def _shaped(key: str, value: object) -> object:
@@ -63,13 +64,22 @@ def _module_version(module: str) -> str | None:
 
 
 @router.post("/window/key")
-def claim_window_key() -> dict:
+async def claim_window_key(request: Request) -> dict:
     if window_key.stdout_mode():
         raise HTTPException(404, "Not Found")
-    key = window_key.claim()
-    if key is None:
+    if not window_key.claim_open():
+        raise HTTPException(404, window_key.CLAIM_CLOSED)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    code = body.get("code") if isinstance(body, dict) else None
+    key = window_key.claim(code)
+    if key is not None:
+        return {"key": key}
+    if window_key.code_matches(code):
         raise HTTPException(409, "Another window already holds this engine's window key; use that window, or restart FormChem")
-    return {"key": key}
+    raise HTTPException(403, window_key.CLAIM_CLOSED)
 
 
 @router.post("/window/ticket")
@@ -78,10 +88,10 @@ def window_ticket(request: Request) -> dict:
     return {"ticket": window_key.ticket()}
 
 
-@router.get("/window/view-key")
-def window_view_key(request: Request) -> dict:
+@router.post("/window/signing-key")
+def window_signing_key(request: Request) -> dict:
     window_key.require(request)
-    return {"key": window_key.VIEW, "param": window_key.VIEW_PARAM}
+    return {"key": window_key.signing_key(), "params": list(window_key.SIGNATURE_PARAMS)}
 
 
 @router.get("/health")
@@ -131,10 +141,44 @@ def get_settings(request: Request) -> dict:
     return config.read_settings()
 
 
+AGENT_FOLDERS_MAX = 50
+SHARED_ROOTS = ("/Users", "/home", "/Volumes", "/media", "/mnt", "/run/media", "/tmp", "/private", "/private/tmp", "/var", "/etc", "/usr", "/opt", "/System", "/Library", "/Applications")
+
+
+def _too_wide(folder: str) -> bool:
+    home = os.path.realpath(os.path.expanduser("~"))
+    data = os.path.realpath(config.data_dir())
+    wide = {os.path.realpath(p) for p in SHARED_ROOTS} | {home, data, os.path.dirname(data)}
+    if folder in wide or os.path.dirname(folder) == folder or data.startswith(folder.rstrip(os.sep) + os.sep) or folder.startswith(data + os.sep):
+        return True
+    drive, rest = os.path.splitdrive(folder)
+    return bool(drive) and rest in ("", "\\", "/")
+
+
+def _agent_folders(value: object) -> list[str]:
+    if not isinstance(value, list) or len(value) > AGENT_FOLDERS_MAX:
+        raise HTTPException(400, f"agentFolders is a list of at most {AGENT_FOLDERS_MAX} absolute folder paths")
+    out: list[str] = []
+    for raw in value:
+        if not isinstance(raw, str) or not raw or raw != raw.strip() or not os.path.isabs(raw) or "\x00" in raw:
+            raise HTTPException(400, "agentFolders is a list of absolute folder paths")
+        folder = os.path.realpath(raw)
+        if not os.path.isdir(folder):
+            raise HTTPException(400, f"{raw} is not a folder that exists")
+        if _too_wide(folder):
+            raise HTTPException(400, f"{raw} is too wide to give agents (a drive or system root, the home folder, or FormChem's own data folder); choose a folder inside it")
+        if folder not in out:
+            out.append(folder)
+    return out
+
+
 @router.post("/settings")
 def set_settings(patch: dict, request: Request) -> dict:
-    if ("agentsAllowed" in patch or "agentsBlocked" in patch) and not from_window(request.headers.get("origin"), request.headers.get("host", ""), config.cors_origins()):
+    window_key.require(request)
+    if ("agentsAllowed" in patch or "agentsBlocked" in patch or "agentFolders" in patch) and not from_window(request.headers.get("origin"), request.headers.get("host", ""), config.cors_origins()):
         raise HTTPException(403, "only FormChem's own window changes agent access")
+    if "agentFolders" in patch:
+        patch = {**patch, "agentFolders": _agent_folders(patch.get("agentFolders"))}
     allowed = {k: v for k, v in patch.items() if k in SETTINGS_KEYS and (k not in ("claude", "keys") or isinstance(v, dict))}
     for key in ("pinned", "recentHidden"):
         if key in allowed:

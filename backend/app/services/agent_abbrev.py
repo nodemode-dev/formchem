@@ -1,11 +1,10 @@
 import asyncio
 
+from app.services import mcp_contract
 from app.services.chem import abbrev
 
 
-def _tool(name: str, description: str, props: dict, required: list[str] | None = None, read: bool = False, destructive: bool = False) -> dict:
-    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": required or []},
-            "annotations": {"readOnlyHint": read, "destructiveHint": destructive, "openWorldHint": False}}
+_tool = mcp_contract.described
 
 
 _LABEL = {"type": "string", "description": "The abbreviation as typed on an atom, for example Bnz or Lnk (a letter, then up to 15 letters, digits, ( ) * + or -)"}
@@ -14,15 +13,16 @@ TOOLS = [
     _tool("abbreviation_list", "The abbreviation library the canvas uses: every built-in and user entry (label, reversed label, SMILES with * at the attachment "
           "point, category, source), the path of the user library file and any errors in it. With label it answers for that one label, also reading it as "
           "a condensed formula such as CH2CH2OH, with the group formula.",
-          {"label": _LABEL, "filter": {"type": "string", "description": "Only labels or categories containing this text"}}, read=True),
+          {"label": _LABEL, "filter": {"type": "string", "description": "Only labels or categories containing this text"}},
+          title="List the abbreviations", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("abbreviation_define", "Adds an abbreviation to the person's user library (abbreviations.json in FormChem's data folder). The canvas uses it at once. "
           "smiles has one * at the attachment atom, or [*:1], [*:2] for ordered attachment points. A label that is also an element symbol needs "
           "prefer true; an existing user label needs replace true.",
           {"label": _LABEL, "smiles": {"type": "string"}, "reversed": {"type": "string", "description": "Label shown when drawn on the left, for example TsO for OTs"},
            "category": {"type": "string", "enum": list(abbrev.USER_CATEGORIES)}, "prefer": {"type": "boolean"}, "replace": {"type": "boolean"}},
-          ["label", "smiles"]),
+          ["label", "smiles"], title="Define an abbreviation", readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
     _tool("abbreviation_remove", "Removes an abbreviation from the person's user library. Built-in entries cannot be removed.", {"label": _LABEL}, ["label"],
-          destructive=True),
+          title="Remove an abbreviation", readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
 ]
 NAMES = frozenset(t["name"] for t in TOOLS)
 

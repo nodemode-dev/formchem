@@ -10,6 +10,7 @@ from collections import deque
 from pathlib import Path
 
 from app.core import config, ids
+from app.services import mcp_contract
 from app.services.hub import HUB
 from app.services.store import AFTER_CHANGE, STORE
 
@@ -43,7 +44,7 @@ def _clip(text: str, n: int) -> str:
 
 
 def _value(key: str, v, top: bool) -> str:
-    if SECRET.search(str(key)):
+    if SECRET.search(str(key)) or mcp_contract.secret_name(key) or "key" in mcp_contract.words_of(key):
         return "(hidden)"
     if isinstance(v, str):
         if "\n" in v.strip():

@@ -1888,6 +1888,14 @@ A new drawing emits `selection` once from setClient while it is still empty, so 
 
 Linux pastes the primary selection on a middle click, and the paste event does not land inside the WebGL host, so a preventDefault there is not enough. The clipboard module notes a middle press inside `.fc-v3d` and ignores a paste within 3 s of it; the auxclick default is also prevented in the stage, as the canvas does.
 
+## 361. The window claims its key and signs its picture addresses · _v0.15.0 (io/window-key.ts claimCode, claimKey, loadSigningKey; io/signed-url.ts; engine/database-api.ts; app/live-structures.ts pictureUrl; canvas/render/image.ts; ui/view3d-panel.ts; ui/chat-panel.ts connect)
+
+The window takes the claim code from `#claim=`, removes it from the address at once, and swaps it for the key; a reload uses the key kept in session storage. It then fetches the per-start signing key and signs every address an element loads (thumbnails, attachments, library pictures, drawing media, the chat stream) with expiry rounded up to 15-minute steps two steps ahead, so an address is stable for a while and the browser cache still works. The media cache keys on the plain address and signs only the `href`, so a new signature never empties a picture. The chat stream reopens after an error with a fresh signature; a stream closed on purpose stays closed.
+
+## 362. Answers wait a moment, and Always is per tool · _v0.15.0 (dock-adapter.ts outsideAgents.answer, SETTLE_MS, consentAlwaysAll)
+
+A question that arrives under the pointer cannot be answered by the click meant for the last one: answers in the first second after a question appears or leaves are dropped. Always no longer writes the allow-all setting; the engine records it for the one tool, and the dock's label says so.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

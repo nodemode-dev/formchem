@@ -2,7 +2,7 @@ import asyncio
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 
-from app.core import agent_token, window_key
+from app.core import window_key
 from app.services import file_watch
 from app.services import live_structures as lib
 
@@ -10,8 +10,12 @@ router = APIRouter()
 
 
 def _guard(request: Request) -> None:
-    if not (window_key.valid(request.headers.get(window_key.HEADER)) or agent_token.valid(request.headers.get("authorization"))):
-        raise HTTPException(403, window_key.REFUSED)
+    who = request.scope.get(window_key.CALLER)
+    if who == "window" and window_key.valid(request.headers.get(window_key.HEADER)):
+        return
+    if who == "agent" and request.method in window_key.READS:
+        return
+    raise HTTPException(403, window_key.REFUSED)
 
 
 GUARD = [Depends(_guard)]

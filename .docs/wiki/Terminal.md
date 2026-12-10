@@ -18,4 +18,4 @@ The window has a terminal and agent dock: shell tabs, Claude Code tabs, Codex, C
 
 ## The question an outside agent raises
 
-When an outside agent asks to change something, one dialog in the middle of the window names the agent and what it asked to do, with Deny, Allow once and Always allow. An answer covers only the request shown; Always allow is kept for that one agent name. The saved choice is sealed by the engine, so a change made outside the window reads as asking again.
+When an outside agent asks to change something, one dialog in the middle of the window names the agent and what it asked to do, with every argument of the call, and Deny, Allow once and Always allow. An answer covers only the request shown; Always allow covers that one tool, for any outside agent, until FormChem restarts, and is not offered for window or extension commands or for files outside the folders agents may use. The buttons wait a moment after a new question appears, so a click meant for the last one cannot answer it.

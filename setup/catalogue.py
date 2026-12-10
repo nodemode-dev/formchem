@@ -31,7 +31,10 @@ DOWN = f"The FormChem engine is not answering at {URL}. Start it with ./formchem
 
 def call(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(URL + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    if agent_token():
+        headers["Authorization"] = "Bearer " + agent_token()
+    req = urllib.request.Request(URL + path, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=180) as r:
             return r.status, json.loads(r.read().decode() or "{}")

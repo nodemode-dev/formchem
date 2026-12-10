@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core import agent_token, config
 from app.core.local_guard import LocalGuard
+from app.core import window_key
 from app.core.window_key import WindowKeyGuard
 from app.routers import analysis, chat, chem, commands, documents, extensions, library, live, mcp, nmr, reactions, spectra, system, templates, terminal, three_d
 from app.services import claude_code, consent, history
@@ -58,7 +59,9 @@ def _clear_discovery() -> None:
 @asynccontextmanager
 async def lifespan(this: FastAPI):
     _write_discovery()
-    agent_token.value()
+    agent_token.issue(config.data_dir())
+    window_key.restore(config.data_dir())
+    window_key.announce(config.env("WINDOW_URL") or f"http://127.0.0.1:{config.port()}")
     claude_code.sweep()
     terminals.bind(asyncio.get_running_loop())
     database_store.bind(asyncio.get_running_loop())
@@ -71,11 +74,12 @@ async def lifespan(this: FastAPI):
     database_store.close_all()
     claude_code.revoke_all()
     await history.stop()
+    agent_token.withdraw()
     _clear_discovery()
 
 
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
-app.add_middleware(WindowKeyGuard)
+app.add_middleware(WindowKeyGuard, tab_token=claude_code.tab_token)
 app.add_middleware(CORSMiddleware, allow_origins=config.cors_origins(), allow_methods=["*"], allow_headers=["*"])
 app.add_middleware(LocalGuard, origins=config.cors_origins())
 app.include_router(system.router, prefix="/api")
