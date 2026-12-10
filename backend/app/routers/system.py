@@ -149,7 +149,7 @@ def _too_wide(folder: str) -> bool:
     home = os.path.realpath(os.path.expanduser("~"))
     data = os.path.realpath(config.data_dir())
     wide = {os.path.realpath(p) for p in SHARED_ROOTS} | {home, data, os.path.dirname(data)}
-    if folder in wide or os.path.dirname(folder) == folder or data.startswith(folder.rstrip(os.sep) + os.sep):
+    if folder in wide or os.path.dirname(folder) == folder or data.startswith(folder.rstrip(os.sep) + os.sep) or folder.startswith(data + os.sep):
         return True
     drive, rest = os.path.splitdrive(folder)
     return bool(drive) and rest in ("", "\\", "/")

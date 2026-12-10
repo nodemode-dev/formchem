@@ -98,7 +98,11 @@ def convert(text: str, source: str | None, to: str, output: str | None, v3000: b
         except batch.BadArguments as exc:
             raise ConvertError(str(exc).replace("--from", "from").replace("--to", "to")) from None
         if output and place is not None:
-            s.outputs = [str(place(Path(p).name, Path(p).read_bytes())) for p in s.outputs if Path(p).is_file()]
+            made = [Path(p) for p in s.outputs if Path(p).is_file()]
+            if len(made) != 1 or made[0].name != dst.name:
+                raise ConvertError(f"This conversion makes {len(made)} files, and an agent's convert writes exactly the one file it names. "
+                                   "Use batch_convert with output_dir for records that become one file each.")
+            s.outputs = [str(place(made[0].name, made[0].read_bytes()))]
             s.target = str(Path(output))
         out = summary_of(s)
         if output:

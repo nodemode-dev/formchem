@@ -52,7 +52,7 @@ def granted() -> list[Path]:
     extra = config.read_settings().get(SETTING)
     named = [Path(x) for x in extra if isinstance(x, str) and x.strip() and os.path.isabs(x)] if isinstance(extra, list) else []
     data = real(config.data_dir())
-    named = [p for p in named if not (data == real(p) or data.is_relative_to(real(p)))]
+    named = [p for p in named if not (data == real(p) or data.is_relative_to(real(p)) or real(p).is_relative_to(data))]
     return [agent_dir(), drawings_dir(), *named]
 
 

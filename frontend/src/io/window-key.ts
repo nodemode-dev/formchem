@@ -69,9 +69,11 @@ export async function loadWindowKey(): Promise<void> {
   const holder = window as unknown as { __FORMCHEM_WINDOW_KEY?: unknown };
   const given = holder.__FORMCHEM_WINDOW_KEY;
   delete holder.__FORMCHEM_WINDOW_KEY;
+  const fresh = claimCode();
   if (typeof given === 'string' && given) key = given;
-  else if (await keptKeyWorks()) key = remembered();
+  else if (!fresh && await keptKeyWorks()) key = remembered();
   else await claimKey();
+  if (!key && fresh && await keptKeyWorks()) key = remembered();
   if (!key) return;
   attach();
   await loadSigningKey();

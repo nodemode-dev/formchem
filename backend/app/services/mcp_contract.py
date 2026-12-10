@@ -1,6 +1,37 @@
+import os
+import re
+
 HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
 PATHLIKE = frozenset({"path", "paths", "file", "files", "folder", "dir", "directory", "out", "output", "dest", "target", "input_dir", "output_dir"})
 _JSON_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list, "object": dict, "null": type(None)}
+SECRET_WORDS = frozenset({"token", "secret", "password", "passwd", "credential", "credentials", "auth", "bearer", "cookie", "apikey"})
+SECRET_PAIRS = frozenset({"api", "access", "secret", "private", "signing"})
+PATH_WORDS = frozenset({"path", "paths", "file", "files", "filename", "folder", "dir", "directory", "out", "output", "dest", "target", "src", "save"})
+
+
+def words_of(name: object) -> list[str]:
+    return [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", re.sub(r"[_\-]", " ", str(name)))]
+
+
+def secret_name(name: object) -> bool:
+    words = words_of(name)
+    return any(w in SECRET_WORDS for w in words) or any(a in SECRET_PAIRS and b == "key" for a, b in zip(words, words[1:]))
+
+
+def path_keys(value: object, at: str = "") -> list[str]:
+    found: list[str] = []
+    if isinstance(value, dict):
+        for k, v in value.items():
+            where = f"{at}.{k}" if at else str(k)
+            if str(k).lower() in PATHLIKE or any(w in PATH_WORDS for w in words_of(k)):
+                found.append(where)
+            found.extend(path_keys(v, where))
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            found.extend(path_keys(v, f"{at}[{i}]"))
+    elif isinstance(value, str) and (os.path.isabs(value.strip()) or value.strip().startswith("~")) and "\n" not in value:
+        found.append(at or "value")
+    return found
 
 
 def tool(name: str, title: str, description: str, props: dict, required: list[str] | None = None, *,

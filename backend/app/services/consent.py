@@ -136,8 +136,8 @@ def resume(agent_name: str) -> bool:
     return STOPPED.pop(agent_name, None) is not None
 
 
-def stopped(agent_name: str) -> bool:
-    return agent_name in STOPPED
+def stopped(agent_name: str, inapp: bool = False) -> bool:
+    return agent_name in STOPPED or (not inapp and bool(STOPPED))
 
 
 async def _answered(client: Client, msg: dict) -> None:

@@ -612,7 +612,8 @@ def _agent(request: Request, params: dict) -> Agent:
 
 ASK_ARGS_MAX = 20_000
 NAME_MAX = 60
-NO_ALWAYS = frozenset({"run_command", "extension_command"})
+EVERY_TIME = frozenset({"run_command", "extension_command"})
+NO_ALWAYS = EVERY_TIME | {"xtb_optimise", "crest_conformers", "abbreviation_define", "abbreviation_remove"}
 HIDDEN = frozenset({"Cc", "Cf", "Zl", "Zp", "Co", "Cs", "Cn"})
 READ_PATHS = {"open_document": "path", "open_spectrum": "path", "open_3d_structure": "path", "db_import": "path", "db_open": "path"}
 WRITE_PATHS = {"save_document": "path", "convert": "output", "export_3d": "output", "db_create": "path", "db_export": "path"}
@@ -636,13 +637,7 @@ def _ask_name(a: Agent) -> str:
     return f"Outside agent: {name[:NAME_MAX]}"
 
 
-SECRET_WORDS = frozenset({"token", "secret", "password", "passwd", "credential", "credentials", "auth", "bearer", "cookie", "apikey"})
-SECRET_PAIRS = frozenset({"api", "access", "secret", "private", "signing"})
-
-
-def secret_name(name: object) -> bool:
-    words = [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", re.sub(r"[_\-]", " ", str(name)))]
-    return any(w in SECRET_WORDS for w in words) or any(a in SECRET_PAIRS and b == "key" for a, b in zip(words, words[1:]))
+secret_name = mcp_contract.secret_name
 
 
 def carries_secret(args: object) -> bool:
@@ -687,7 +682,8 @@ def _asked(name: str, args: dict, paths: list[Path] | None = None, overwrite: bo
 
 async def _gate(a: Agent, name: str, args: dict, paths: list[Path] | None = None, overwrite: bool = False) -> str | None:
     from app.services import consent
-    if a.inapp and not paths:
+    every_time = name in EVERY_TIME
+    if a.inapp and not paths and not every_time:
         return None
     what = _asked(name, args, paths, overwrite)
     label = _ask_name(a)
@@ -695,7 +691,7 @@ async def _gate(a: Agent, name: str, args: dict, paths: list[Path] | None = None
         return (f"The arguments to {name} are too long to show the person in full in one question ({len(what):,} characters, at most {ASK_ARGS_MAX:,}). "
                 "Split the work into smaller calls, then retry.")
     always_ok = name not in NO_ALWAYS and not carries_secret(args)
-    return await consent.refusal(label, name, what, always_ok=always_ok, asked_every_time=bool(paths), inapp=a.inapp)
+    return await consent.refusal(label, name, what, always_ok=always_ok, asked_every_time=bool(paths) or every_time, inapp=a.inapp and not every_time)
 
 
 def _final_write(name: str, raw: Path, args: dict) -> Path:
@@ -761,7 +757,7 @@ def _plan_paths(name: str, args: dict) -> dict:
         plan["touched"].append(plan["folders"]["input_dir"] / "converted")
     if name in ("run_command", "extension_command"):
         inner = args.get("params") if name == "run_command" else args.get("args")
-        found = sorted(str(k) for k in (inner or {}) if str(k).lower() in mcp_contract.PATHLIKE) if isinstance(inner, dict) else []
+        found = sorted(mcp_contract.path_keys(inner)) if isinstance(inner, (dict, list)) else []
         if found:
             raise ToolError(f"{name} does not take file paths ({', '.join(found)}). Use the file tools (open_document, save_document, convert and the rest), "
                             "which check the folders agents may use.")
@@ -961,6 +957,8 @@ async def t_save_document(a: Agent, args: dict) -> dict:
         folder, leaf = agent_paths.write_plan(STORE.default_target(s))
         target = str(Path(folder[0]) / leaf)
         writer = functools.partial(agent_paths.write_in, folder, leaf)
+    if writer is None and agent_paths.active():
+        raise ToolError("FormChem could not check where this drawing would be saved. Give doc and path, then retry.")
     try:
         out = await STORE.save(doc_id, target, writer=writer)
     except StoreError as exc:
@@ -1331,7 +1329,7 @@ def _failures(rows: list[dict]) -> list[str]:
 async def t_convert(a: Agent, args: dict) -> dict:
     from app.services import agent_convert
     planned = (args.get(PLAN) or {}).get("output")
-    place = functools.partial(agent_paths.write_in, planned[0]) if planned is not None else None
+    place = (lambda _name, data: agent_paths.write_in(planned[0], planned[1], data)) if planned is not None else None
     try:
         out = await asyncio.to_thread(agent_convert.convert, str(args.get("input") or ""), str(args.get("from") or "") or None, str(args.get("to") or ""),
                                       str(args.get("output") or "").strip() or None, args.get("v3000") is True, agent_convert.steps_of(args.get("standardise")), place)
@@ -2248,7 +2246,7 @@ HANDLERS = {name[2:]: fn for name, fn in globals().items() if name.startswith("t
 async def call_tool(a: Agent, name: str, args: dict) -> dict:
     from app.services import agent_log, consent
     entry = await agent_log.begin(a.name, a.inapp, name, args, _mutating(name, args) and name != "handoff")
-    stopped = consent.stopped(a.name)
+    stopped = consent.stopped(a.name, a.inapp)
     result = None
     try:
         result = _fail(f"The person stopped {a.name}'s access to FormChem from the window. Tell them what you were about to do and ask them to allow you again "
@@ -2268,8 +2266,8 @@ def _batch_inputs(folder: Path, recursive: bool) -> None:
     from app.services import batch
     try:
         _, found = batch.batch_files(folder, None, recursive)
-    except Exception:
-        return
+    except Exception as exc:
+        raise ToolError(f"FormChem could not list the files in {folder}: {type(exc).__name__}. Check the folder, then retry.") from None
     for f in found:
         st = os.lstat(f)
         if os.path.islink(f) or st.st_nlink > 1:
@@ -2301,17 +2299,22 @@ async def _dispatch(a: Agent, name: str, args: dict) -> dict:
     bad = mcp_contract.bad_args(TOOL_BY_NAME[name], args)
     if bad:
         return _fail(bad)
+    if config.read_settings().get("agentsBlocked"):
+        return {**_fail("The person has blocked agents in FormChem. They can change it in Agents."), "_refused": True}
     try:
+        if name == "save_document":
+            args = {**args, "doc": (await _doc_id(args))[0]}
         plan = _plan_paths(name, args)
     except (ToolError, agent_paths.OutsideAgentFolders) as exc:
         return _fail(str(exc))
     away = agent_paths.outside(plan["touched"])
+    approved = agent_paths.approve(away)
     asked = list(dict.fromkeys([*away, *([plan["touched"][-1]] if plan["overwrite"] else [])]))
-    if asked or (_mutating(name, args) and not a.inapp):
+    if asked or (_mutating(name, args) and (not a.inapp or name in EVERY_TIME)):
         refused = await _gate(a, name, args, asked, plan["overwrite"])
         if refused:
             return {**_fail(refused), "_refused": True}
-    gated = agent_paths.gate(agent_paths.granted(), agent_paths.approve(away))
+    gated = agent_paths.gate(agent_paths.granted(), approved)
     copies: list[Path] = []
     try:
         args, copies = await asyncio.to_thread(_prepared, name, args, plan)
