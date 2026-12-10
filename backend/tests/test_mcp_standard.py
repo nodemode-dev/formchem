@@ -42,6 +42,59 @@ def test_window_key_claim_needs_the_code(client, monkeypatch):
     assert client.post("/api/window/key", json={"code": code}).status_code == 409
 
 
+def _session(monkeypatch, tmp_path, code: str | None):
+    import hashlib
+    import hmac
+    import json
+    seal = hmac.new(code.encode(), window_key.SESSION_FILE.encode(), hashlib.sha256).digest() if code else None
+    monkeypatch.setattr(window_key, "_CLAIM", {"given": bool(code), "digest": window_key._digest(code) if code else None, "announced": False, "seal": seal})
+    monkeypatch.setattr(window_key, "STATE", {"claimed": False, "secondClaim": False})
+    monkeypatch.setattr(window_key, "_DIGESTS", {"key": window_key._digest("real-key")})
+    monkeypatch.setattr(window_key, "_SESSION", {"path": None})
+    target = tmp_path / window_key.SESSION_FILE
+
+    def plant(record: dict, mode: int = 0o600) -> None:
+        if target.exists():
+            target.unlink()
+        target.write_text(json.dumps(record))
+        os.chmod(target, mode)
+
+    return target, plant
+
+
+def test_session_record_cannot_be_planted(monkeypatch, tmp_path):
+    code = "k" * 24
+    _, plant = _session(monkeypatch, tmp_path, code)
+    planted = window_key._digest("attacker-key")
+    plant({"code": window_key._digest(code).hex(), "key": planted.hex()})
+    assert window_key.restore(tmp_path) is False and window_key._DIGESTS["key"] != planted
+    plant({"key": planted.hex(), "mac": "00" * 32})
+    assert window_key.restore(tmp_path) is False and window_key._DIGESTS["key"] != planted
+
+
+def test_session_record_round_trip_needs_a_private_file(monkeypatch, tmp_path):
+    code = "r" * 24
+    target, _ = _session(monkeypatch, tmp_path, code)
+    window_key._SESSION["path"] = target
+    window_key.STATE["claimed"] = True
+    window_key._save()
+    saved = target.read_text()
+    assert window_key._digest(code).hex() not in saved
+    if os.name != "nt":
+        os.chmod(target, 0o644)
+        window_key.STATE["claimed"] = False
+        assert window_key.restore(tmp_path) is False
+        os.chmod(target, 0o600)
+    window_key.STATE["claimed"] = False
+    assert window_key.restore(tmp_path) is True
+
+
+def test_no_restore_without_a_claim_code(monkeypatch, tmp_path):
+    _, plant = _session(monkeypatch, tmp_path, None)
+    plant({"key": "00" * 32, "mac": "00" * 32})
+    assert window_key.restore(tmp_path) is False
+
+
 def test_claim_line_only_on_a_terminal(monkeypatch, capsys):
     monkeypatch.setattr(window_key, "_CLAIM", {"given": False, "digest": None, "announced": False})
     monkeypatch.setattr(window_key, "_tty", lambda: False)

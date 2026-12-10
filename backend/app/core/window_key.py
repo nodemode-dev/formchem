@@ -7,6 +7,7 @@ import os
 import posixpath
 import re
 import secrets
+import stat
 import sys
 import time
 from collections.abc import Callable
@@ -53,7 +54,8 @@ def _digest(value: str) -> bytes:
 
 KEY = secrets.token_urlsafe(32)
 _GIVEN = os.environ.pop(CLAIM_ENV, "").strip()
-_CLAIM: dict = {"given": bool(_GIVEN), "digest": _digest(_GIVEN) if _GIVEN else None, "announced": False}
+_CLAIM: dict = {"given": bool(_GIVEN), "digest": _digest(_GIVEN) if _GIVEN else None, "announced": False,
+                "seal": hmac.new(_GIVEN.encode("utf-8"), SESSION_FILE.encode("utf-8"), hashlib.sha256).digest() if _GIVEN else None}
 del _GIVEN
 SIGNING_KEY = secrets.token_bytes(32)
 STATE = {"claimed": False, "secondClaim": False}
@@ -122,9 +124,9 @@ def _save() -> None:
     target = _SESSION["path"]
     if target is None or not STATE["claimed"]:
         return
-    if _CLAIM["digest"] is None:
+    if _CLAIM.get("seal") is None:
         return
-    record = {"code": _CLAIM["digest"].hex(), "key": _DIGESTS["key"].hex()}
+    record = {"key": _DIGESTS["key"].hex(), "mac": _sealed(_DIGESTS["key"]).hex()}
     temp = target.with_name(f".{SESSION_FILE}.{secrets.token_hex(6)}")
     try:
         fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -135,17 +137,36 @@ def _save() -> None:
         temp.unlink(missing_ok=True)
 
 
+def _sealed(key_digest: bytes) -> bytes:
+    return hmac.new(_CLAIM["seal"], key_digest, hashlib.sha256).digest()
+
+
+def _private_file(target: Path) -> bool:
+    try:
+        st = os.lstat(target)
+    except OSError:
+        return False
+    if not stat.S_ISREG(st.st_mode):
+        return False
+    if os.name == "nt":
+        return True
+    return st.st_uid == os.getuid() and stat.S_IMODE(st.st_mode) == 0o600
+
+
 def restore(data: Path) -> bool:
-    if not _CLAIM["given"] or stdout_mode():
+    if not _CLAIM["given"] or _CLAIM.get("seal") is None or stdout_mode():
         return False
     target = Path(data) / SESSION_FILE
     _SESSION["path"] = target
+    if not _private_file(target):
+        return False
     try:
         record = json.loads(target.read_text(encoding="utf-8"))
-        if not hmac.compare_digest(bytes.fromhex(record["code"]), _CLAIM["digest"]):
+        key = bytes.fromhex(record["key"])
+        if not hmac.compare_digest(bytes.fromhex(record["mac"]), _sealed(key)):
             target.unlink(missing_ok=True)
             return False
-        _DIGESTS.update(key=bytes.fromhex(record["key"]))
+        _DIGESTS.update(key=key)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return False
     STATE["claimed"] = True
