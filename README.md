@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.14.1" src="https://img.shields.io/badge/version-0.14.1-eef0f4?style=flat-square">
+  <img alt="version 0.15.0" src="https://img.shields.io/badge/version-0.15.0-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-009688?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
@@ -195,7 +195,7 @@ cd formchem
 | `setup/` | the scripts behind `./formchem` |
 | `demos/` | three offline browser demos built from the window's code |
 
-Its size, in non-blank lines: about 55,500 of TypeScript, 2,600 of CSS, 42,900 of Python, 804 of Rust (product code, tests excluded, counted by `./formchem counts`; `./formchem counts --check` fails when this line drifts from the code).
+Its size, in non-blank lines: about 55,600 of TypeScript, 2,600 of CSS, 43,700 of Python, 804 of Rust (product code, tests excluded, counted by `./formchem counts`; `./formchem counts --check` fails when this line drifts from the code).
 
 Docs: [`CHANGELOG.md`](CHANGELOG.md), [`docs/MANUAL.md`](docs/MANUAL.md), [`docs/PARITY.md`](docs/PARITY.md), [`docs/FORMATS.md`](docs/FORMATS.md), [`docs/3D.md`](docs/3D.md), [`docs/SPECTRA.md`](docs/SPECTRA.md), [`docs/NAMES.md`](docs/NAMES.md), [`docs/DATABASES.md`](docs/DATABASES.md), [`docs/LIVE-STRUCTURES.md`](docs/LIVE-STRUCTURES.md), [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md), [`docs/HELM.md`](docs/HELM.md), [`docs/CLI.md`](docs/CLI.md), [`.docs/wiki`](.docs/wiki) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md)
 
