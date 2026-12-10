@@ -2,13 +2,10 @@ import asyncio
 import copy
 
 from app.services import live_structures as lib
+from app.services import mcp_contract
 
 _KIND = {"type": "string", "enum": list(lib.KINDS)}
-
-
-def _tool(name: str, description: str, props: dict, required: list[str] | None = None, read: bool = False, destructive: bool = False) -> dict:
-    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": required or []},
-            "annotations": {"readOnlyHint": read, "destructiveHint": destructive, "openWorldHint": False}}
+_tool = mcp_contract.described
 
 
 def _ok(text: str, data: dict | None = None) -> dict:
@@ -25,7 +22,8 @@ def _fail(text: str) -> dict:
 TOOLS = [
     _tool("library_list", "The shared structure library that every Form app reads (FORMCHEM_DATA_DIR/Library): items with id, name, kinds "
           "(favourite, recent, template, live), SMILES, InChIKey, formula, average mass, rev and file paths. Filter by kind.",
-          {"kind": {**_KIND, "description": "Only items of this kind"}}, read=True),
+          {"kind": {**_KIND, "description": "Only items of this kind"}},
+          title="List the shared structure library", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("library_add", "Add a structure to the shared structure library as a favourite, template, recent or live item. Give a drawing "
           "(doc, optionally object ids) or a SMILES. Pictures are drawn by the engine with the FormChem drawing embedded. A structure already "
           "in the library gets the new kind instead of a copy (live items are always new).",
@@ -33,10 +31,12 @@ TOOLS = [
            "ids": {"type": "array", "items": {"type": "string"}, "description": "Object ids on the drawing's page to keep; default the whole first page"},
            "smiles": {"type": "string", "description": "A SMILES to add instead of a drawing"},
            "name": {"type": "string"},
-           "kinds": {"type": "array", "items": _KIND, "description": "Default [\"favourite\"]"}}),
+           "kinds": {"type": "array", "items": _KIND, "description": "Default [\"favourite\"]"}},
+          title="Add to the shared structure library", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
     _tool("live_structure_object", "The live structure object for a library item, the JSON a sibling Form app stores in its document "
           "(format formai-structure): id, rev, name, SMILES, InChIKey, the SVG picture with the FormChem drawing inside, the molfile and the size in points.",
-          {"id": {"type": "string", "description": "Library item id (s and 10 letters or digits)"}}, ["id"], read=True),
+          {"id": {"type": "string", "description": "Library item id (s and 10 letters or digits)"}}, ["id"],
+          title="Read a live structure object", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
 ]
 NAMES = frozenset(t["name"] for t in TOOLS)
 MUTATING = frozenset({"library_add"})

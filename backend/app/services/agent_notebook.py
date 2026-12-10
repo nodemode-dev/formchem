@@ -2,14 +2,14 @@ import asyncio
 import copy
 from datetime import datetime, timezone
 
+from app.services import mcp_contract
+
 SHOWN = 20
 _S = {"type": "string"}
 _DB = {"type": "string", "description": "Database handle (g plus 8 characters) from db_list, db_create or db_open"}
 
 
-def _tool(name: str, description: str, props: dict, required: list[str] | None = None, read: bool = False, destructive: bool = False) -> dict:
-    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": required or []},
-            "annotations": {"readOnlyHint": read, "destructiveHint": destructive, "openWorldHint": False}}
+_tool = mcp_contract.described
 
 
 _PRODUCT = {"type": "object", "properties": {
@@ -28,13 +28,13 @@ TOOLS = [
            "tags": {"type": "array", "items": _S}, "products": {"type": "array", "items": _PRODUCT},
            "reaction": {"type": "string", "description": "Reaction SMILES (A.B>>C) or RXN text for the scheme"},
            "doc": {"type": "string", "description": "Open drawing id whose first page becomes the scheme, instead of reaction"}},
-          ["db", "title"]),
+          ["db", "title"], title="Add a lab notebook entry", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
     _tool("nb_search", "Search the lab notebook entries of an open FormChem database by text (title, procedure, observations, tags, sample ids; every word must appear) "
           "and by substructure (SMILES or SMARTS matched by RDKit against every structure in each entry's scheme). Give either or both; with neither, lists the newest entries. "
           f"Answers the total and up to {SHOWN} rows (number, uid, title, date, status, tags), newest first.",
           {"db": _DB, "query": {"type": "string", "description": "Words to find"}, "substructure": {"type": "string", "description": "SMILES or SMARTS"},
            "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": f"Rows to return (default {SHOWN})"}},
-          ["db"], read=True),
+          ["db"], title="Search the lab notebook", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
 ]
 MUTATING = frozenset({"nb_add_entry"})
 NAMES = frozenset(t["name"] for t in TOOLS)

@@ -8,6 +8,7 @@ import type { Op } from '../engine/ops';
 import { methodLabel, threeApi, untilRev, type Constraint3d, type CrystalAnswer, type EnergyTerms, type ForceField, type ScanAnswer, type VariantAnswer } from '../engine/three-api';
 import { t } from '../i18n';
 import { ApiError } from '../io/api';
+import { signedUrl } from '../io/signed-url';
 import { el, escapeHtml, overlayRoot, patchList, q, qa, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setTitle, setValue } from './dom';
 import { icon } from './icons';
 import { toast } from './toast';
@@ -1351,7 +1352,7 @@ export class View3dPanel {
       const blob = await trimmedPng(v.png(true));
       const sent = await uploadMedia(client.id, new File([blob], `${oid}-snapshot.png`, { type: 'image/png' }));
       if (this.client !== client || this.object !== oid) return;
-      await preload(`/api/documents/${encodeURIComponent(client.id)}/media/${encodeURIComponent(sent.id)}`);
+      await preload(signedUrl(`/api/documents/${encodeURIComponent(client.id)}/media/${encodeURIComponent(sent.id)}`));
       const now = this.modelObject();
       if (!now) return;
       client.commit(t('Update 3D view'), model3dViewOps(client.doc, now, {

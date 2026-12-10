@@ -71,5 +71,5 @@ async def allow(body: dict = Body(...)) -> dict:
 
 @router.get("/token", dependencies=GUARD)
 def token() -> dict:
-    value = agent_token.value()
+    value = agent_token.read()
     return {"token": value, "header": "Authorization", "value": f"Bearer {value}", "file": str(agent_token.path())}

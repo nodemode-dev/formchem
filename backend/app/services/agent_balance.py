@@ -2,13 +2,15 @@ import asyncio
 
 from rdkit import Chem
 
+from app.services import mcp_contract
 from app.services.chem import ids, mass
 
 MAX_SMILES = 20_000
 PT = Chem.GetPeriodicTable()
 METHOD = "element and charge conservation solved exactly over the rationals (the null space of the element-by-species matrix), smallest whole numbers up to 50"
-TOOL = {
+TOOL = mcp_contract.checked({
     "name": "balance_reaction",
+    "title": "Balance a reaction",
     "description": "Balances a reaction with the same solver as the window's Balance Reaction: element and charge counts of each species, the one-dimensional null space of the "
                    "element matrix scaled to the smallest whole numbers (at most 50). Give smiles, a reaction SMILES such as CCC.O=O>>O=C=O.O, to balance text without a drawing; "
                    "or a drawing's reaction step (doc, reaction and step from perceive_reactions; left out when the drawing has one step) to check it, and apply true to write "
@@ -22,8 +24,8 @@ TOOL = {
         "coefficients": {"type": "object", "description": "Object id to whole number 1 to 999, written instead of the solver's answer (apply true)"},
         "apply": {"type": "boolean", "description": "Write the coefficients into the step as one undo step (default false: only check)"},
     }},
-    "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
-}
+    "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+})
 LABEL = "Balance reaction"
 TOOLS = [TOOL]
 NAMES = frozenset({TOOL["name"]})

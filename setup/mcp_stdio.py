@@ -14,6 +14,7 @@ DEFAULT_PORT = 8220
 INAPP_HEADER = "x-formchem-inapp"
 TOKEN_VAR = "FORMCHEM_INAPP_TOKEN"
 STATE = {"session": None, "version": None, "started": False}
+REFUSED = (401, 403)
 
 
 def say(text: str) -> None:
@@ -108,10 +109,10 @@ def post(line: str, msg: dict, again: bool = True) -> tuple[str, dict]:
         with urllib.request.urlopen(req, timeout=900) as r:
             return r.read().decode("utf-8"), dict(r.headers)
     except urllib.error.HTTPError as exc:
-        if exc.code == 401 and again and not token and agent_token() != sent:
+        if exc.code in REFUSED and again and not token and agent_token() != sent:
             return post(line, msg, False)
         body = exc.read().decode("utf-8", "replace")
-        if exc.code == 401:
+        if exc.code in REFUSED:
             try:
                 said = json.loads(body)["error"]["message"]
             except (ValueError, KeyError, TypeError):
@@ -149,7 +150,15 @@ def forward(line: str) -> str | None:
     return body.strip() or None
 
 
+def headers() -> int:
+    token = agent_token()
+    print(json.dumps({"Authorization": "Bearer " + token} if token else {}))
+    return 0
+
+
 def main() -> None:
+    if sys.argv[1:] == ["--headers"]:
+        sys.exit(headers())
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
         sys.stdout.reconfigure(encoding="utf-8")

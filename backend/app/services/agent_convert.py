@@ -1,7 +1,8 @@
+import os
 import tempfile
 from pathlib import Path
 
-from app.services import batch
+from app.services import agent_paths, batch
 from app.services.chem import io, records, standardise
 
 TEXT_LIMIT = 2_000_000
@@ -51,12 +52,15 @@ def _absolute(raw: str, what: str) -> Path:
 
 
 def is_path(text: str) -> bool:
-    one = text.strip()
-    if not one or "\n" in one or len(one) > PATH_LIMIT:
+    if not isinstance(text, str) or len(text) > PATH_LIMIT:
         return False
+    one = text.strip()
+    if not one or "\n" in one or not os.path.isabs(one):
+        return False
+    if one != text:
+        raise ConvertError("input looks like a file path with white space or a line break around it; give the path exactly as it is.")
     try:
-        p = Path(one).expanduser()
-        return p.is_absolute() and p.is_file()
+        return Path(text).is_file()
     except (OSError, ValueError):
         return False
 
@@ -66,20 +70,23 @@ def _fresh(dst: Path) -> None:
         raise ConvertError(f"{dst} already exists. FormChem does not write over another file for an agent: choose a new output path.")
 
 
-def convert(text: str, source: str | None, to: str, output: str | None, v3000: bool, steps: list[str]) -> dict:
+def convert(text: str, source: str | None, to: str, output: str | None, v3000: bool, steps: list[str], place=None) -> dict:
     fout = records.format_of("", to) if to else None
     if fout not in records.WRITE:
         raise ConvertError(f"to is one of {', '.join(records.WRITE)}.")
     with tempfile.TemporaryDirectory(prefix="formchem-convert-") as tmp:
         if is_path(text):
-            src = Path(text.strip()).expanduser()
+            src = agent_paths.private_copy(text, Path(tmp)) if agent_paths.active() else Path(text)
         else:
             if not text.strip():
                 raise ConvertError("Give input: structure text (SMILES, a molfile, SD records, InChI, CML and so on) or the absolute path of a file.")
             source = source or io.detect(text)
             src = Path(tmp) / "input.txt"
             src.write_text(text, encoding="utf-8")
-        if output:
+        if output and place is not None:
+            dst = Path(tmp) / "out" / Path(output).name
+            dst.parent.mkdir()
+        elif output:
             dst = _absolute(output, "output")
             _fresh(dst)
         else:
@@ -90,6 +97,9 @@ def convert(text: str, source: str | None, to: str, output: str | None, v3000: b
             s = batch.convert_file(src, str(dst), batch.Options(fout, source, steps, v3000))
         except batch.BadArguments as exc:
             raise ConvertError(str(exc).replace("--from", "from").replace("--to", "to")) from None
+        if output and place is not None:
+            s.outputs = [str(place(Path(p).name, Path(p).read_bytes())) for p in s.outputs if Path(p).is_file()]
+            s.target = str(Path(output))
         out = summary_of(s)
         if output:
             return {**out, "text": None, "written_to": s.outputs}

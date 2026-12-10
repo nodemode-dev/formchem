@@ -1,4 +1,5 @@
 import type { FormChemDocument, Id, ImageObject } from '../../engine/model';
+import { signedUrl } from '../../io/signed-url';
 import { fmt } from './geom';
 import type { MediaRef, ObjectCtx, ObjectKindDef, ObjectView } from './objects';
 import { label, rotatedBox, rotation } from './paint';
@@ -34,7 +35,7 @@ export class MediaCache {
       this.state.set(url, s);
       this.load(url);
     }
-    return { href: s === 'ok' ? url : null, failed: s === 'error' };
+    return { href: s === 'ok' ? signedUrl(url) : null, failed: s === 'error' };
   }
 
   subscribe(fn: () => void): () => void {
@@ -50,7 +51,7 @@ export class MediaCache {
     const img = new Image();
     img.onload = () => this.settle(url, 'ok');
     img.onerror = () => this.settle(url, 'error');
-    img.src = url;
+    img.src = signedUrl(url);
   }
 
   private settle(url: string, s: LoadState): void {

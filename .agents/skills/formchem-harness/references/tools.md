@@ -186,7 +186,7 @@ Read-only tools never ask the person. An approval-gated tool asks the person in 
 | `db_create` | approval-gated when it changes something |
 | `db_open` | approval-gated when it changes something |
 | `db_import` | approval-gated when it changes something |
-| `db_search` | read-only |
+| `db_search` | approval-gated when it changes something |
 | `db_get_record` | read-only |
 | `db_add_record` | approval-gated when it changes something |
 | `db_update_record` | approval-gated when it changes something |

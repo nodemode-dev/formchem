@@ -62,8 +62,10 @@ interface Waiting { request: ConsentRequest; settle(answer: ConsentAnswer | null
 const waiting = new Map<string, Waiting>();
 const adders: Array<(r: ConsentRequest) => void> = [];
 const withdrawers: Array<(id: string) => void> = [];
-let always: () => void = () => undefined;
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+const SETTLE_MS = 1000;
+let changedAt = 0;
+const changed = (): void => { changedAt = Date.now(); };
 
 export const outsideAgents = {
   ask(args: Record<string, unknown>): Promise<ConsentAnswer | null> {
@@ -77,6 +79,7 @@ export const outsideAgents = {
     };
     return new Promise((resolve) => {
       waiting.set(id, { request, settle: (answer) => { if (waiting.get(id)?.request === request) waiting.delete(id); resolve(answer); } });
+      changed();
       for (const add of adders) add(request);
     });
   },
@@ -84,6 +87,7 @@ export const outsideAgents = {
     const w = waiting.get(id);
     if (!w) return;
     w.settle(null);
+    changed();
     for (const withdraw of withdrawers) withdraw(id);
   },
   subscribe(add: (r: ConsentRequest) => void, withdraw: (id: string) => void): void {
@@ -93,8 +97,8 @@ export const outsideAgents = {
   },
   answer(id: string, choice: ConsentChoice): Promise<void> {
     const w = waiting.get(id);
-    if (!w) return Promise.resolve();
-    if (choice === 'always') always();
+    if (!w || Date.now() - changedAt < SETTLE_MS) return Promise.resolve();
+    changed();
     w.settle(choice === 'deny' ? { allowed: false } : choice === 'once' ? { allowed: true, once: true } : { allowed: true });
     live.send({ t: 'consentAnswer', request: id, choice });
     return Promise.resolve();
@@ -168,7 +172,6 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
   const allowed = (): boolean => host.allowed?.() ?? storedAllowed;
   const choose = (value: StoredChoice): void => { if (host.choose) host.choose(value); else void storeChoice(value); };
   const layerOpen = (): boolean => host.layerOpen?.() ?? anyLayer();
-  always = () => choose('allowed');
   watchConsent();
   const hooks: ChatPaneHooks = {
     openClaude: (resume) => { void dock()?.claude(undefined, resume); },
@@ -183,7 +186,7 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
   const words = { app: 'FormChem', noun: 'drawing', start: './formchem boot' };
   return {
     words: { ...words, example: 'draw aspirin and tidy its layout', lead: 'Chat with an assistant about this drawing' },
-    strings: { chatPlaceholder: 'Ask about your {noun} (Enter to send)', askLabel: 'Ask about your {noun}', send: 'Send', tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Your assistant does it in {app}.' },
+    strings: { chatPlaceholder: 'Ask about your {noun} (Enter to send)', askLabel: 'Ask about your {noun}', send: 'Send', tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Your assistant does it in {app}.', consentAlwaysAll: 'Always allow this tool, for any outside agent, until {app} restarts' },
     placement: {
       mode: 'own',
       storage: { key: DOCK_KEY },

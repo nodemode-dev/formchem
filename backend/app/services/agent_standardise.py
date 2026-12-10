@@ -2,12 +2,14 @@ import asyncio
 
 from rdkit import Chem
 
+from app.services import mcp_contract
 from app.services.chem import ENGINE, standardise
 
 MAX_SMILES = 50_000
 _STEP_NAMES = list(standardise.ORDER)
-TOOL = {
+TOOL = mcp_contract.checked({
     "name": "standardise",
+    "title": "Standardise structures",
     "description": "Standardises structures with the same steps as the window's Structure > Standardise: " + "; ".join(f"{k} ({label})" for k, label, _ in standardise.STEPS)
                    + f". Without steps the default set runs ({', '.join(standardise.DEFAULT)}); a step can be added or dropped with + or - (\"default -strip_h +tautomer\"). "
                    "Give smiles to standardise text without a drawing (nothing changes anywhere), or doc with optional objects to standardise structures of a drawing: "
@@ -21,8 +23,8 @@ TOOL = {
                   "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string", "enum": _STEP_NAMES}}]},
         "apply": {"type": "boolean", "description": "Write the standardised structures into the drawing as one undo step (default false)"},
     }},
-    "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
-}
+    "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+})
 LABEL = "Standardise"
 TOOLS = [TOOL]
 NAMES = frozenset({TOOL["name"]})

@@ -1,5 +1,7 @@
 import base64
 
+from app.services import mcp_contract
+
 _DOC = {"type": "string", "description": "Drawing id from list_open_documents; may be left out when one drawing is open or the window shows one"}
 _FRAG = {"type": "string", "description": "Fragment id (or a 3D object bound to one); may be left out when the drawing has one structure"}
 _CONF = {"type": "string", "description": "Conformer id (c...); default the shown one"}
@@ -8,9 +10,7 @@ _ATOMS = {"type": "array", "items": {"type": "string"}}
 WINDOW_WAIT = 60
 
 
-def _tool(name: str, description: str, props: dict, required: list[str] | None = None, read: bool = False) -> dict:
-    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": required or []},
-            "annotations": {"readOnlyHint": read, "destructiveHint": False, "openWorldHint": name == "fetch_pdb"}}
+_tool = mcp_contract.described
 
 
 TOOLS = [
@@ -19,25 +19,31 @@ TOOLS = [
           "(the SES area from grid faces), volumes from grid points, RDKit van der Waals radii. Read only.",
           {"doc": _DOC, "object": _FRAG, "conformer": _CONF, "probe": {"type": "number", "description": "Probe radius in Å, 0 to 5"},
            "solvent": {"type": "string", "enum": ["water", "methanol", "ethanol", "acetonitrile", "acetone", "thf", "dichloromethane", "dmso", "chloroform", "benzene", "toluene", "hexane"]},
-           "resolution": {"type": "string", "enum": ["low", "medium", "high"]}}, read=True),
+           "resolution": {"type": "string", "enum": ["low", "medium", "high"]}},
+          title="Compute surface areas and volumes", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("energy_terms_3d", "The force-field energy of a stored conformer split into terms (MMFF94: bond stretch, angle bend, stretch-bend, out-of-plane, torsion, van der Waals, "
-          "electrostatics) with the total in kcal/mol; UFF gives the total only. Read only.", {"doc": _DOC, "object": _FRAG, "conformer": _CONF, "method": _FF}, read=True),
+          "electrostatics) with the total in kcal/mol; UFF gives the total only. Read only.", {"doc": _DOC, "object": _FRAG, "conformer": _CONF, "method": _FF},
+          title="Split a conformer's energy into terms", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("rotate_bond_3d", "Turns a bond of a stored conformer as one undo step: four atoms and value set that dihedral, two atoms and angle turn by that many degrees. The smaller "
           "side moves unless side is other. Ring bonds are refused. Answers with the new dihedral and the single-point energy.",
           {"doc": _DOC, "object": _FRAG, "conformer": _CONF, "atoms": {**_ATOMS, "description": "Two bonded atom ids, or four for a dihedral (hydrogens as a1:h0)"},
            "value": {"type": "number", "description": "Dihedral to set, -180 to 180"}, "angle": {"type": "number", "description": "Degrees to turn by"},
-           "side": {"type": "string", "enum": ["smaller", "other"]}, "method": _FF}, ["atoms"]),
+           "side": {"type": "string", "enum": ["smaller", "other"]}, "method": _FF}, ["atoms"],
+          title="Turn a bond in 3D", readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("repair_hydrogens_3d", "Adds missing and removes extra hydrogens on a stored conformer from valence and charge without moving any heavy atom (only hydrogens are relaxed), "
-          "as one undo step. Answers with the hydrogen count before and after and the heavy-atom RMSD.", {"doc": _DOC, "object": _FRAG, "conformer": _CONF, "method": _FF}),
+          "as one undo step. Answers with the hydrogen count before and after and the heavy-atom RMSD.", {"doc": _DOC, "object": _FRAG, "conformer": _CONF, "method": _FF},
+          title="Repair hydrogens in 3D", readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("render_3d", "A PNG of a structure's 3D model, or of a 3D object opened from a PDB or mmCIF file, drawn by the FormChem window's 3D View at width x height "
           "(64 to 8192 pixels, one pass), with an optional display style, surface, atom labels and hydrogen bonds. Needs the window open and the structure built in 3D.",
           {"doc": _DOC, "object": {"type": "string", "description": "Fragment or 3D object id"}, "width": {"type": "integer"}, "height": {"type": "integer"},
            "transparent": {"type": "boolean"}, "display": {"type": "string", "enum": ["wire", "stick", "ballstick", "spacefill", "cartoon"]},
            "surface": {"type": "string", "enum": ["none", "vdw", "sas", "ses"]}, "labels": {"type": "string", "enum": ["none", "symbol", "index", "charge", "cip", "residue"]},
-           "hbonds": {"type": "boolean"}}, read=True),
+           "hbonds": {"type": "boolean"}},
+          title="Render a 3D model", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("fetch_pdb", "Downloads an entry from RCSB PDB (files.rcsb.org) by its four-character identifier and opens it into a drawing as a 3D object, one undo step. Only the "
           "identifier leaves the computer, and only when the person agrees in the FormChem window.",
-          {"doc": _DOC, "id": {"type": "string", "description": "PDB identifier such as 1CRN"}, "format": {"type": "string", "enum": ["cif", "pdb"]}}, ["id"]),
+          {"doc": _DOC, "id": {"type": "string", "description": "PDB identifier such as 1CRN"}, "format": {"type": "string", "enum": ["cif", "pdb"]}}, ["id"],
+          title="Download a PDB entry", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True),
 ]
 NAMES = frozenset(t["name"] for t in TOOLS)
 MUTATING = frozenset({"rotate_bond_3d", "repair_hydrogens_3d", "fetch_pdb"})

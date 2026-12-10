@@ -134,7 +134,21 @@ def sweep() -> None:
 def is_inapp(value) -> bool:
     if not isinstance(value, str) or not value:
         return False
-    return any(hmac.compare_digest(value.encode("utf-8"), t.encode("utf-8")) for t in list(TOKENS))
+    for token in list(TOKENS):
+        if hmac.compare_digest(value.encode("utf-8"), token.encode("utf-8")):
+            path = TOKENS.get(token)
+            if path is not None:
+                TOKENS[token] = None
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+            return True
+    return False
+
+
+def tab_token(headers: dict[str, str]) -> bool:
+    return is_inapp(headers.get(INAPP_HEADER))
 
 
 def inapp_name(value) -> str:

@@ -3,13 +3,15 @@ import re
 
 from rdkit import Chem
 
+from app.services import mcp_contract
 from app.services.chem import ENGINE, ids, isotopes
 
 MAX_TEXT = 20_000
 MAX_PEAKS_SAID = 12
 SPACED_CHARGE = re.compile(r"^(.*\S)\s+(\d*)([+-])$")
-TOOL = {
+TOOL = mcp_contract.checked({
     "name": "isotope_pattern",
+    "title": "Read an isotope pattern",
     "description": "The isotope pattern of a molecule, as the Analysis panel's mass spectrum shows it: every peak's neutral mass, m/z and abundance relative to the base peak "
                    "(peaks within 0.01 Da merged, peaks under threshold percent dropped), the monoisotopic and average mass and the common adduct ions. "
                    "Give a formula (C13H18O2, C6H5Br, SO4 2-), a SMILES, or a drawing's structures (doc with optional objects; isotopes drawn on atoms are kept). "
@@ -21,8 +23,8 @@ TOOL = {
         "objects": {"type": "array", "items": {"type": "string"}, "description": "Fragment ids; default every structure of the drawing"},
         "threshold": {"type": "number", "description": "Smallest peak kept, in percent of the base peak (0 to 100, default 0.1)"},
     }},
-    "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False},
-}
+    "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+})
 TOOLS = [TOOL]
 NAMES = frozenset({TOOL["name"]})
 

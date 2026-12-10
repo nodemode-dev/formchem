@@ -1,11 +1,12 @@
 import asyncio
 
-from app.services import helm
+from app.services import helm, mcp_contract
 from app.services.chem import DEFAULT_BOND_LENGTH
 
 MAX_HELM = 100_000
-TOOL = {
+TOOL = mcp_contract.checked({
     "name": "draw_from_helm",
+    "title": "Draw a biopolymer from HELM",
     "description": "Draws a peptide, nucleic acid or linker written in HELM version 2 notation in a drawing, as atoms, with FormChem's scored 2D layout, placed in free space as one undo step. "
                    "Reads simple polymers such as PEPTIDE1{A.G.C}, RNA1{R(A)P.R(U)} and CHEM1{[[*:1]CCO[*:2]]}, connections such as PEPTIDE1,PEPTIDE1,1:R3-6:R3 (disulfides, cyclisation) "
                    "and empty group and annotation sections, against FormChem's own monomer data: the 20 amino acids and their D forms ([dA] and so on), [Aib], [Nle], [Orn], [Sar], [Hyp], [pE], "
@@ -18,8 +19,8 @@ TOOL = {
         "y": {"type": "number", "description": "Top edge in points; left out: free space"},
         "name": {"type": "string", "description": "Name given to the new structure; left out, the HELM text (shortened) is used"},
     }, "required": ["helm"]},
-    "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
-}
+    "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+})
 LABEL = "Draw from HELM"
 TOOLS = [TOOL]
 NAMES = frozenset({TOOL["name"]})

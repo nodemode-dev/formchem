@@ -301,17 +301,18 @@ class Store:
         await self._announce("opened", s)
         return self.info(s)
 
-    async def open(self, path: str | Path) -> dict:
+    async def open(self, path: str | Path, named: Path | None = None) -> dict:
         p = Path(path).expanduser()
         if not p.is_absolute():
             raise StoreError("Give the absolute path of the file to open.")
         if not p.is_file():
             raise StoreError(f"{p} does not exist.")
         p = p.resolve()
-        found = self.find_path(p)
+        own = Path(named) if named is not None else p
+        found = self.find_path(own)
         if found is not None:
             return self.info(found)
-        recovered = history.is_autosave(p)
+        recovered = history.is_autosave(own) if named is None else None
         if recovered is not None:
             return await self.recover(recovered)
         if importers.can_import(p):
@@ -320,9 +321,9 @@ class Store:
             except importers.ImportFailed as exc:
                 raise StoreError(str(exc)) from exc
             s = self.add(doc, media, dirty=True)
-            _remember(p)
+            _remember(own)
             await self._announce("opened", s)
-            return {**self.info(s), "imported": str(p), "warnings": warnings, "report": doc["meta"]["imported"].get("report", [])}
+            return {**self.info(s), "imported": str(own), "warnings": warnings, "report": doc["meta"]["imported"].get("report", [])}
         if embedded_source.can_open(p):
             try:
                 doc, warnings = await asyncio.to_thread(embedded_source.open_picture, p)
@@ -330,7 +331,7 @@ class Store:
                 raise StoreError(str(exc)) from exc
             s = self.add(doc, dirty=True)
             await self._announce("opened", s)
-            return {**self.info(s), "imported": str(p), "warnings": warnings}
+            return {**self.info(s), "imported": str(own), "warnings": warnings}
         if p.suffix.lower() != package.EXT:
             raise StoreError(f"FormChem cannot open {p.suffix or 'this kind of'} files.")
         try:
@@ -338,12 +339,12 @@ class Store:
         except package.PackageError as exc:
             raise StoreError(str(exc)) from exc
         steps = _take_journal(doc)
-        s = self.add(doc, media, p)
+        s = self.add(doc, media, own)
         if steps:
             with s.lock:
                 s.undo = steps
                 _trim_history(s)
-        _remember(p)
+        _remember(own)
         await self._announce("opened", s)
         return self.info(s)
 
@@ -416,7 +417,7 @@ class Store:
         _remember(written.resolve())
         return {"saved": str(written.resolve()), "rev": rev, "bytes": len(data), "copy": True, "modified": doc["modified"]}
 
-    async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None) -> dict:
+    async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None, writer=None) -> dict:
         s = self.get(doc_id)
         target = Path(path).expanduser() if path else s.path if s.path is not None and not name else self.default_target(s, name)
         if not target.is_absolute():
@@ -436,7 +437,11 @@ class Store:
         if journal is not None:
             doc.setdefault("meta", {})[JOURNAL_KEY] = journal
         try:
-            written, data = await asyncio.to_thread(package.write, target, doc, media)
+            if writer is not None:
+                data = await asyncio.to_thread(package.pack, doc, media)
+                written = await asyncio.to_thread(writer, data)
+            else:
+                written, data = await asyncio.to_thread(package.write, target, doc, media)
         except OSError as exc:
             raise StoreError(f"Could not write {target}: {exc.strerror or exc}.") from exc
         with s.lock:

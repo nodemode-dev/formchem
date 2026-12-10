@@ -2,13 +2,14 @@ import asyncio
 
 from rdkit import Chem
 
-from app.services import helm
+from app.services import helm, mcp_contract
 from app.services.chem import ids, perceive
 
 MAX_TEXT = 200_000
 MAX_ATOMS = 5000
-TOOL = {
+TOOL = mcp_contract.checked({
     "name": "export_helm",
+    "title": "Write a biopolymer as HELM",
     "description": "Writes a peptide, nucleic acid or linker as HELM version 2 text, as Copy as HELM does: the structure is cut at amide and phosphodiester bonds, every piece is matched "
                    "to FormChem's own monomer data (the 20 amino acids and D forms, [Aib], [Nle], [Orn], [Sar], [Hyp], [pE], caps [ac] and [am], sugars R and [dR], phosphate P, "
                    "bases A, C, G, U and T), and the HELM written is read back and compared by InChIKey; only a HELM that reads back to the same structure is offered. "
@@ -19,8 +20,8 @@ TOOL = {
         "doc": {"type": "string", "description": "Drawing id from list_open_documents; may be left out when one drawing is open"},
         "object": {"type": "string", "description": "Fragment id; may be left out when the drawing has one structure"},
     }},
-    "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False},
-}
+    "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+})
 TOOLS = [TOOL]
 NAMES = frozenset({TOOL["name"]})
 

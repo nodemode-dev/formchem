@@ -2,11 +2,19 @@
 set -e
 source "$(dirname "$0")/lib.sh"
 cd "$FORMCHEM_ROOT"
+FORMCHEM_WINDOW_URL="${FORMCHEM_WINDOW_URL:-http://localhost:5220}"
+export FORMCHEM_WINDOW_URL
+window="${FORMCHEM_WINDOW_URL} (no terminal: open the FormChem app instead)"
+if [ -t 1 ] && [ -t 2 ]; then
+  FORMCHEM_WINDOW_CLAIM_CODE="${FORMCHEM_WINDOW_CLAIM_CODE:-$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')}"
+  export FORMCHEM_WINDOW_CLAIM_CODE
+  window="${FORMCHEM_WINDOW_URL}/#claim=${FORMCHEM_WINDOW_CLAIM_CODE}"
+fi
 pids=()
 ( cd backend && ./boot_backend ) &
 pids+=($!)
 ( cd frontend && ./boot_frontend ) &
 pids+=($!)
 trap 'kill "${pids[@]}" 2>/dev/null' EXIT INT TERM
-fc_say "frontend http://localhost:5220 · backend http://127.0.0.1:${FORMCHEM_PORT:-8220}"
+fc_say "window ${window} · backend http://127.0.0.1:${FORMCHEM_PORT:-8220}"
 wait
