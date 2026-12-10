@@ -39,19 +39,42 @@ something outside it could get in:
   engine seals that saved value with a key in the system keychain, so a change made
   outside the window puts the choice back to asking. Anything that lets another
   program change it without the window counts.
-- **The agent token** (from 0.8.0): the MCP endpoint over HTTP answers only
-  requests that carry `Authorization: Bearer <token>`, the token of one of
-  FormChem's own agent tabs, or the window key; everything else gets 401. The
-  token is one line in `agent-token` in the data folder (`~/formchem`, or
-  `FORMCHEM_DATA_DIR`), created with owner-only permissions, compared in
-  constant time, and written by `./formchem agents install` into the agent
-  configs. Treat it like a password: the `.mcp.json` files that install writes
-  hold it, so keep them out of version control, and delete the file and restart
-  the engine to change it. The engine still listens on loopback only, so the
-  token protects against other programs and other users on the same machine,
-  not against the network. Anything that lets a request without the token
-  reach a tool, or that leaks the token to a page, an extension or another
+- **The window key** (from 0.15.0): every `/api` route is closed unless the
+  request carries the window key, apart from health, version and the claim
+  route. The window gets the key once, with a claim code the launcher puts in
+  the window address after `#claim=` (printed only to a terminal, never put on
+  a command line); the engine keeps only a SHA-256 digest of the code, and a
+  second claim gets 409. The desktop app hands the key to its own window
+  directly. Anything that lets another program claim the key, or reach an
+  `/api` route without it, counts.
+- **The agent key** (from 0.8.0, per run from 0.15.0): the MCP endpoint
+  answers only requests that carry `Authorization: Bearer <key>`, the key of
+  one of FormChem's own agent tabs, or the window key; everything else gets
+  403. The engine makes a new key each time it starts, writes it to
+  `agent-token` in the data folder with owner-only permissions, keeps only its
+  digest in memory and deletes the file when it stops. Agent configs never
+  hold it: the stdio relay and Claude Code's header helper read the file when
+  they connect. The agent key reaches `/mcp` and a few read-only routes
+  (`GET /api/structures`, `/api/commands`, `/api/extensions/agent`); every
+  other route answers it with 403. The engine still listens on loopback only,
+  so the key protects against other programs and other users on the same
+  machine, not against the network. Anything that lets a request without the
+  key reach a tool, or that leaks the key to a page, an extension or another
   user, counts.
+- **Agent folders and the consent question** (from 0.15.0): agent tools read
+  and write files only inside FormChem's `Agent` and `Drawings` folders in the
+  data folder and the folders the person adds under Agent folders (only the
+  window can add one, and a drive root, the home folder or the data folder is
+  refused). A path must be absolute and given exactly; a file outside those
+  folders, or a write over an existing file, is asked about every time, with
+  the final file shown. Files are opened without following links, hard links
+  are refused, and writes go through the opened folder and never replace a
+  file silently. Every question names the tool and shows every argument
+  (secrets by name are hidden), times out after 90 seconds, and is refused
+  when no window is open. Always allow covers one tool until the engine
+  restarts and is never offered for window or extension commands. Anything
+  that lets an agent read or write outside those folders without the
+  person's answer counts.
 - **Agent edits, Stop and the call log** (from 0.8.0): agents change drawings
   only through the consent question above, one undo step per call. Agent
   tools never write over an existing file and never close a drawing with
@@ -66,34 +89,32 @@ something outside it could get in:
 - **Databases and notebook entries** (from 0.11.0): records, field values,
   files and notebook entries are private data, so every database route, reads
   included, needs the window key; agents reach databases only through the MCP
-  tools, behind the agent token. Thumbnails and
-  attachments, which the window loads through image and link tags that
-  cannot send a header, also take a separate view key in the query; it is
-  random per engine start, opens only those two picture routes, and the
-  window key itself never goes into a URL or a log. Agents' database writes
+  tools, behind the agent key. Thumbnails, attachments, library pictures,
+  drawing media and the chat stream, which the window loads through tags that
+  cannot send a header, take a signed address instead: the window signs the
+  path and query with a key made at each engine start, the signature expires
+  within about half an hour, opens only those routes, and is kept out of the
+  access log; the window key itself never goes into a URL or a log. Agents' database writes
   ask the person like drawing changes do and are recorded under the agent's
   name in the database's audit table. A browser window's uploads and one-time
   downloads stay in the Databases folder and are deleted after a day (a
   download as soon as it is sent), and only an `.fcdb` that was just uploaded
   can be adopted into that folder. Anything that lets a request without the
-  window key (or an MCP call without the agent token) read records or entries, lets the view key open
+  window key (or an MCP call without the agent key) read records or entries, lets a signed address open
   any other route, or lets an upload, download or adopted file reach a path
   outside the Databases folder, counts. A notebook signature is a SHA-256
   hash of the entry's content with a name and time, recorded by FormChem;
   it is not a cryptographic signature tied to a person's key.
-- **The structure library and the agent token's one write path** (from
-  0.12.0): the shared library is the folder `Library` in the data folder,
-  readable by any program running as the person, by design, so that sibling
-  Form apps can read it; it holds pictures, molfiles and SMILES, nothing
-  else. Its routes (`/api/structures` and the paths under it) take the window
-  key or the agent token, reads included, so that `./formchem edit-live` and
-  sibling apps can ask FormChem to open a structure. That is the only place
-  outside `/mcp` where the agent token may change anything; every other
-  changing route still needs the window key. The item picture route is the
-  exception that takes no key, because an image tag cannot send one, and like
-  every route it answers local origins only. Anything that lets the agent
-  token write outside `/api/structures`, or lets a library write leave the
-  `Library` folder, counts.
+- **The structure library** (from 0.12.0): the shared library is the folder
+  `Library` in the data folder, readable by any program running as the
+  person, by design, so that sibling Form apps can read it; it holds
+  pictures, molfiles and SMILES, nothing else. Its routes (`/api/structures`
+  and the paths under it) take the window key; the agent key may read them
+  (GET) and change nothing, and agents add to the library through the
+  `library_add` tool, which asks the person. The item picture route takes a
+  signed address, because an image tag cannot send a header. Anything that
+  lets the agent key change anything outside `/mcp`, or lets a library write
+  leave the `Library` folder, counts.
 - **The `formai://` link** (from 0.12.0): the desktop app registers the
   `formai` scheme. A `formai://formchem/edit?id=...&from=...` link can only
   ask the running FormChem to open a library item, which it already has,

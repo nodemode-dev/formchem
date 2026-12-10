@@ -134,7 +134,7 @@ The window, the command line and the MCP server call the same commands, so an ag
 
 ```sh
 ./formchem agents install    # register FormChem with Claude Code, Codex, Cursor and Antigravity, and install the skills
-./formchem agents token      # print the agent token for HTTP MCP (Authorization: Bearer <token>)
+./formchem agents token      # print this run's agent key for HTTP MCP (Authorization: Bearer <key>); a new one at each start
 ./formchem mcp               # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Claude Desktop
 ./formchem cli list          # the window's command catalogue
 ```

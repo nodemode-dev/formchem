@@ -45,13 +45,13 @@ Faster: copy `CC(=O)Oc1ccccc1C(=O)O` and press `Ctrl+V` on the canvas, or use In
 Claude Code, Codex, Cursor, Antigravity or any MCP client can draw in the window you have open:
 
 1. Start FormChem (`./formchem`, or the desktop app).
-2. In the FormChem folder run `./formchem agents install`. It writes the configs for Claude Code (`.mcp.json`), Codex, Cursor and Antigravity with the agent token, and installs the FormChem skill so the agent knows the tools. For another client, Window > Agents and MCP shows the setup lines with the token filled in, or use `./formchem mcp` as a stdio server, which needs no token.
+2. In the FormChem folder run `./formchem agents install`. It writes the configs for Claude Code (`.mcp.json`), Codex, Cursor and Antigravity, which read the agent key FormChem writes at each start, and installs the FormChem skill so the agent knows the tools. For another client, use `./formchem mcp` as a stdio server, which sends the key itself.
 3. Restart the agent and ask it, for example: "Draw aspirin in FormChem and check it."
-4. The first time it changes something, the window asks you: Deny, Allow once or Always allow.
+4. The first time it uses a changing tool, the window asks you: Deny, Allow once or Always allow (for that tool, until FormChem restarts). Window and extension commands, and files outside the folders agents may use, are asked every time.
 
 The agent calls `draw_from_smiles`: the structure appears in a new drawing, the title bar shows "[agent] just edited" with Stop, and what it drew is outlined for a moment. It then checks its work with `render` (a picture drawn by the window) and `get_structure` (SMILES, InChIKey, molfile). `Ctrl+Z` undoes the whole call in one step; Window > Agent Activity lists every call with undo for the latest one. [Agents](Agents) lists the tools and [Agent Activity](Agent-Activity) the panel.
 
-An agent you connected to 0.7.0 over HTTP needs the token from 0.8.0 on: run `./formchem agents install` again (`./formchem agents token` prints the token).
+An agent connected over HTTP before 0.15.0 had the key copied into its config; run `./formchem agents install` again so it reads the key FormChem writes at each start.
 
 ## Commands
 
