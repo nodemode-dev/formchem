@@ -197,7 +197,7 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && (e.code === 'Backquote' || e.code === 'KeyP'),
     tabs: () => ({ builtin: ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
-    classes: { iconButton: 'fc-tt-btn', button: 'fc-btn fc-btn-sm', primaryButton: 'fc-btn-primary', input: 'fc-input', select: 'fc-input', note: 'fc-note' },
+    classes: { iconButton: 'fc-tt-btn', button: 'fc-btn fc-btn-sm', primaryButton: 'fc-btn fc-btn-sm fc-btn-primary', input: 'fc-input', select: 'fc-input', note: 'fc-note' },
     t: (_key, english) => t(english.replace(/\{(app|noun|start)\}/g, (_m, name: 'app' | 'noun' | 'start') => words[name])),
     onTheme: (handler) => { document.addEventListener(SETTINGS_EVENT, handler); },
     keyHeaders: (): Record<string, string> => (windowKey() ? { [WINDOW_KEY_HEADER]: windowKey() } : {}),
