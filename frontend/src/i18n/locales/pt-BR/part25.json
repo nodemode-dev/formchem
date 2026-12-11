@@ -1,0 +1,9 @@
+{
+  "0": "Tamanho da interface",
+  "1": "Aumenta a janela inteira em 10%, até 200%; o zoom do desenho continua como está.",
+  "2": "Diminui a janela inteira em 10%, até 50%; o zoom do desenho continua como está.",
+  "3": "Volta a janela inteira para 100%.",
+  "4": "Tamanho",
+  "5": "Tamanho personalizado",
+  "6": "Aumenta ou diminui todas as partes da janela, de 50 a 200%. Exibir > Tamanho da interface tem os mesmos passos. O zoom do próprio desenho é separado."
+}

@@ -1,0 +1,9 @@
+{
+  "0": "Interfacegrootte",
+  "1": "Maakt het hele venster 10% groter, tot 200%; de zoom van de tekening blijft zoals hij is.",
+  "2": "Maakt het hele venster 10% kleiner, tot 50%; de zoom van de tekening blijft zoals hij is.",
+  "3": "Zet het hele venster terug op 100%.",
+  "4": "Grootte",
+  "5": "Aangepaste grootte",
+  "6": "Maakt alle delen van het venster groter of kleiner, van 50 tot 200%. Beeld > Interfacegrootte heeft dezelfde stappen. De zoom van de tekening zelf staat hier los van."
+}

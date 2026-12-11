@@ -1,0 +1,9 @@
+{
+  "0": "Gränssnittsstorlek",
+  "1": "Gör hela fönstret 10 % större, upp till 200 %; ritningens zoom förblir som den är.",
+  "2": "Gör hela fönstret 10 % mindre, ned till 50 %; ritningens zoom förblir som den är.",
+  "3": "Återställer hela fönstret till 100 %.",
+  "4": "Storlek",
+  "5": "Anpassad storlek",
+  "6": "Gör alla delar av fönstret större eller mindre, från 50 till 200 %. Visa > Gränssnittsstorlek har samma steg. Ritningens egen zoom är separat."
+}

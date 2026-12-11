@@ -1,0 +1,9 @@
+{
+  "0": "Kích thước giao diện",
+  "1": "Phóng to toàn bộ cửa sổ thêm 10%, tối đa 200%; mức thu phóng của bản vẽ giữ nguyên.",
+  "2": "Thu nhỏ toàn bộ cửa sổ bớt 10%, tối thiểu 50%; mức thu phóng của bản vẽ giữ nguyên.",
+  "3": "Đặt toàn bộ cửa sổ về lại 100%.",
+  "4": "Kích thước",
+  "5": "Kích thước tùy chỉnh",
+  "6": "Phóng to hoặc thu nhỏ mọi phần của cửa sổ, từ 50 đến 200%. Xem > Kích thước giao diện có cùng các bước. Mức thu phóng riêng của bản vẽ vẫn tách biệt."
+}

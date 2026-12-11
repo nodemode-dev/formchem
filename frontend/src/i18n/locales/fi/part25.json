@@ -1,0 +1,9 @@
+{
+  "0": "Käyttöliittymän koko",
+  "1": "Suurentaa koko ikkunaa 10 %, enintään 200 %:iin; piirroksen zoomaus pysyy ennallaan.",
+  "2": "Pienentää koko ikkunaa 10 %, vähintään 50 %:iin; piirroksen zoomaus pysyy ennallaan.",
+  "3": "Palauttaa koko ikkunan 100 %:iin.",
+  "4": "Koko",
+  "5": "Oma koko",
+  "6": "Suurentaa tai pienentää ikkunan kaikkia osia 50–200 %. Näytä > Käyttöliittymän koko käyttää samoja askelia. Piirroksen oma zoomaus pysyy erillään."
+}

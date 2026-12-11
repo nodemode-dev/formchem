@@ -1,0 +1,9 @@
+{
+  "0": "Dimensione dell’interfaccia",
+  "1": "Ingrandisce l’intera finestra del 10%, fino al 200%; lo zoom del disegno resta com’è.",
+  "2": "Rimpicciolisce l’intera finestra del 10%, fino al 50%; lo zoom del disegno resta com’è.",
+  "3": "Riporta l’intera finestra al 100%.",
+  "4": "Dimensione",
+  "5": "Dimensione personalizzata",
+  "6": "Ingrandisce o rimpicciolisce tutte le parti della finestra, dal 50 al 200%. Visualizza > Dimensione dell’interfaccia ha gli stessi passi. Lo zoom del disegno resta separato."
+}

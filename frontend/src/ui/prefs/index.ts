@@ -12,6 +12,7 @@ import { el, q, qa, setAttr, setChecked, setClass, setDisabled, setHidden, setTe
 import { icon } from '../icons';
 import { SETTINGS_EVENT, THEMES, applyDensity, readChoice, readDensity, setAccent, setTheme, type Density } from '../themes';
 import { toast } from '../toast';
+import { readScale, setScale, UI_SCALE_EVENT } from '../ui-scale';
 import { railIcon } from './icons';
 import { SECTIONS, sectionBodies } from './sections';
 import { mountXtbPrefs, type XtbPrefs } from './xtb';
@@ -30,6 +31,8 @@ class PreferencesDialog extends Dialog {
   private readonly color: HTMLInputElement;
   private readonly lang: HTMLSelectElement;
   private readonly density: HTMLElement;
+  private readonly scaleSeg: HTMLElement;
+  private readonly scaleCustom: HTMLInputElement;
   private readonly agents: HTMLInputElement;
   private readonly seal: HTMLElement;
   private readonly claude: HTMLElement;
@@ -108,6 +111,8 @@ class PreferencesDialog extends Dialog {
     this.color = q<HTMLInputElement>(box, '.fc-prefs-color input');
     this.lang = q<HTMLSelectElement>(box, '.fc-prefs-lang');
     this.density = q(box, '[data-seg="density"]');
+    this.scaleSeg = q(box, '[data-seg="uiScale"]');
+    this.scaleCustom = q<HTMLInputElement>(box, '[data-ui-scale]');
     this.agents = q<HTMLInputElement>(box, '[data-agents]');
     this.seal = q(box, '.fc-prefs-seal');
     this.claude = q(box, '.fc-prefs-claude');
@@ -155,6 +160,13 @@ class PreferencesDialog extends Dialog {
     this.color.addEventListener('input', () => { setAccent(this.color.value); this.syncLook(); });
     this.lang.addEventListener('change', () => setLanguage(this.lang.value));
     segOn(this.density, (v) => { const d: Density = v === 'compact' || v === 'comfortable' ? v : 'standard'; applyDensity(d); segSet(this.density, d); });
+    segOn(this.scaleSeg, (v) => { void setScale(Number(v)); });
+    this.scaleCustom.addEventListener('change', () => {
+      const pct = Number(this.scaleCustom.value);
+      if (Number.isFinite(pct) && this.scaleCustom.value.trim() !== '') void setScale(pct / 100);
+      else this.syncScale(readScale());
+    });
+    document.addEventListener(UI_SCALE_EVENT, () => this.syncScale(readScale()));
     this.menus.addEventListener('change', () => {
       setLocal(MENUS_IN_WINDOW_KEY, this.menus.checked ? '1' : '0');
       toast(t('Menus move the next time FormChem starts.'));
@@ -261,8 +273,15 @@ class PreferencesDialog extends Dialog {
     if (/^#[0-9a-f]{6}$/i.test(c.accentColor)) setValue(this.color, c.accentColor);
     setValue(this.lang, storedLanguage());
     segSet(this.density, readDensity());
+    this.syncScale(readScale());
     setChecked(this.menus, local(MENUS_IN_WINDOW_KEY) === '1');
     setChecked(this.darkPage, darkPageOn());
+  }
+
+  private syncScale(scale: number): void {
+    segSet(this.scaleSeg, String(scale));
+    const pct = String(Math.round(scale * 100));
+    if (this.scaleCustom.value !== pct && document.activeElement !== this.scaleCustom) setValue(this.scaleCustom, pct);
   }
 
   private syncPrefs(): void {

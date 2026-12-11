@@ -1,0 +1,9 @@
+{
+  "0": "Arayüz Boyutu",
+  "1": "Tüm pencereyi %10 büyütür, en fazla %200'e kadar; çizimin yakınlaştırması olduğu gibi kalır.",
+  "2": "Tüm pencereyi %10 küçültür, en az %50'ye kadar; çizimin yakınlaştırması olduğu gibi kalır.",
+  "3": "Tüm pencereyi %100'e geri döndürür.",
+  "4": "Boyut",
+  "5": "Özel boyut",
+  "6": "Pencerenin her bölümünü %50 ile %200 arasında büyütür veya küçültür. Görünüm > Arayüz Boyutu aynı adımları sunar. Çizimin kendi yakınlaştırması ayrı kalır."
+}

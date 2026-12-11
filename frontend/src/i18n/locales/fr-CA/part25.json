@@ -1,0 +1,9 @@
+{
+  "0": "Taille de l’interface",
+  "1": "Agrandit toute la fenêtre de 10 %, jusqu’à 200 %; le zoom du dessin ne change pas.",
+  "2": "Réduit toute la fenêtre de 10 %, jusqu’à 50 %; le zoom du dessin ne change pas.",
+  "3": "Ramène toute la fenêtre à 100 %.",
+  "4": "Taille",
+  "5": "Taille personnalisée",
+  "6": "Agrandit ou réduit toutes les parties de la fenêtre, de 50 à 200 %. Affichage > Taille de l’interface propose les mêmes pas. Le zoom du dessin reste distinct."
+}

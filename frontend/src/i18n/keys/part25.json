@@ -1,0 +1,9 @@
+[
+"Interface Size",
+"Makes the whole window 10% larger, up to 200%; the drawing zoom stays as it is.",
+"Makes the whole window 10% smaller, down to 50%; the drawing zoom stays as it is.",
+"Sets the whole window back to 100%.",
+"Size",
+"Custom size",
+"Makes every part of the window larger or smaller, from 50 to 200%. View > Interface Size has the same steps. The drawing's own zoom stays separate."
+]

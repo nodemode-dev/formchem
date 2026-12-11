@@ -1,0 +1,9 @@
+{
+  "0": "Tamaño de la interfaz",
+  "1": "Agranda toda la ventana un 10 %, hasta el 200 %; el zoom del dibujo no cambia.",
+  "2": "Reduce toda la ventana un 10 %, hasta el 50 %; el zoom del dibujo no cambia.",
+  "3": "Devuelve toda la ventana al 100 %.",
+  "4": "Tamaño",
+  "5": "Tamaño personalizado",
+  "6": "Agranda o reduce todas las partes de la ventana, del 50 al 200 %. Ver > Tamaño de la interfaz tiene los mismos pasos. El zoom del propio dibujo es aparte."
+}
