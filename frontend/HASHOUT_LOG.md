@@ -1912,6 +1912,10 @@ The adapter's `install(kind, {cols, rows})` posts to `/api/agents/install` and r
 
 The engine is a separate program (`binaries/formchem-engine`, `externalBin`). When FormChem was running, or an engine outlived its window, the installer could not replace `formchem-engine.exe` and showed a stray error. Both hooks now run `"$SYSDIR\taskkill.exe" /F /T /IM formchem-engine.exe` (by its full path, so no PATH lookup), pop its result and wait 800 ms before files are replaced or removed. The hook file was already named in `tauri.windows.conf.json`; the post-install icon hook (entry 307) is unchanged. Not built on Windows.
 
+## 373. The AppImage uses the system's Wayland libraries · _v0.16.0 (src-tauri/src/system_wayland.rs use_system_wayland; main.rs main)
+
+`system_wayland.rs` is the family's file from FormVis with only the names changed (`FORMCHEM_BUNDLED_WAYLAND`, the `formchem:` message). It runs first in `main()` on Linux, before the launch mark, so an AppImage that would otherwise stop with "Could not create default EGL display" starts itself once more with the system's libwayland copies in `LD_PRELOAD`. It does nothing outside an AppImage, so deb, rpm and Flatpak are not affected; `FORMCHEM_BUNDLED_WAYLAND=1` keeps the AppImage's own copies. Not run on a real Wayland desktop.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

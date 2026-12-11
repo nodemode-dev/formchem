@@ -3,6 +3,8 @@
 mod engine_start;
 mod packaged;
 mod reveal;
+#[cfg(target_os = "linux")]
+mod system_wayland;
 mod traffic_lights;
 #[cfg(windows)]
 mod win_job;
@@ -307,6 +309,8 @@ fn open_main(handle: &AppHandle, port: u16, key_script: String) {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    system_wayland::use_system_wayland();
     reveal::mark_launch();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
