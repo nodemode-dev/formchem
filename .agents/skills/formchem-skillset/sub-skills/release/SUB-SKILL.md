@@ -1,6 +1,6 @@
 ---
 name: release
-description: "Releasing FormChem: the nine version sites and the version bump commit, CHANGELOG.md, NOTICE.md and the generated THIRD-PARTY-NOTICES.txt, the README size line, CI, compile branches and formcompiler, the agent skills zip and manifest check, and the wiki. Use when cutting a version, when CI fails on notices, counts or agents, when adding a dependency that must be credited, or when preparing a compile branch."
+description: "Releasing FormChem: the ten version sites and the version bump commit, CHANGELOG.md, NOTICE.md and the generated THIRD-PARTY-NOTICES.txt, the README size line, CI, compile branches and formcompiler, the agent skills zip and manifest check, and the wiki. Use when cutting a version, when CI fails on notices, counts or agents, when adding a dependency that must be credited, or when preparing a compile branch."
 ---
 
 # Release
@@ -13,7 +13,7 @@ Ship a version that builds the same everywhere, credits every dependency and car
 
 | Path | Role |
 | --- | --- |
-| `.docs/BRANCHING.md` | Branches, commit shape, the nine version sites, compile branches, the release flow |
+| `.docs/BRANCHING.md` | Branches, commit shape, the ten version sites, compile branches, the release flow |
 | `CHANGELOG.md` | One section per release, written before the bump |
 | `NOTICE.md` | Every dependency, binary, model, font and data file with its licence; a row comes first, before use |
 | `setup/notices.py` (`--check`) | Generates `THIRD-PARTY-NOTICES.txt` from installed packages, `package-lock.json` and `Cargo.lock` |
@@ -23,9 +23,9 @@ Ship a version that builds the same everywhere, credits every dependency and car
 | `.github/workflows/wiki.yml`, `.docs/wiki/` | The wiki, published from the folder on main |
 | `src-tauri/tauri.conf.json` | The version formcompiler reads; updater endpoint and bundle settings |
 
-## The nine version sites
+## The ten version sites
 
-`frontend/package.json`, `frontend/package-lock.json` (both fields), `frontend/src/version.ts`, `backend/app/__init__.py`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, the release line in `src-tauri/flatpak/ai.nodemode.formchem.metainfo.xml`, and the version badge in `README.md`. All change in one commit, `chore(release): x.y.z (x.y.z)`, which is the last of the series. The last number runs 0 to 9, then the middle number rises.
+`frontend/package.json`, `frontend/package-lock.json` (both fields), `frontend/src/version.ts`, `backend/app/__init__.py`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, the release line in `src-tauri/flatpak/ai.nodemode.formchem.metainfo.xml`, and the version badge and the family's `Live - vX.Y.Z` status badge in `README.md`. All change in one commit, `chore(release): x.y.z (x.y.z)`, which is the last of the series. The last number runs 0 to 9, then the middle number rises.
 
 ## Procedure
 
@@ -44,5 +44,5 @@ Ship a version that builds the same everywhere, credits every dependency and car
 ## Gate
 
 - [ ] The three checks above pass.
-- [ ] The bump commit touches exactly the nine sites and nothing lands after it.
+- [ ] The bump commit touches exactly the ten sites and nothing lands after it.
 - [ ] CHANGELOG.md has the section for the version.

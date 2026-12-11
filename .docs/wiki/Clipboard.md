@@ -45,7 +45,6 @@ From 0.9.0 a pasted chemical name is read: pasting "aspirin" opens Structure fro
 - In Chromium (browsers and the Windows app), a PNG that another program put on the clipboard as image data pastes as a plain picture, because Chromium strips the drawing out of clipboard PNGs. Copy the PNG file itself in your file manager, or use FormChem's own Copy, and it pastes back editable.
 - Chromium also cleans SVG on the clipboard (the fonts and the drawing are dropped), which is why Copy as SVG adds the text form.
 - On macOS, Paste from the canvas right-click menu may show WebKit's small Paste button, which you click once; `Cmd+V` and Edit > Paste do not.
-- The macOS app was not tried for this version.
 - The desktop windows on Linux and Windows are allowed to read the clipboard from the page, which Edit > Paste and Paste Special need there.
 
 ## For agents

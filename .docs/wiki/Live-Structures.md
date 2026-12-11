@@ -39,5 +39,5 @@ If the file of an open drawing changes on disk, a bar over the canvas offers Rel
 ## Not yet
 
 - No sibling app was run against this for 0.12.0; the files and the clipboard were checked against the contract.
-- The desktop app's own clipboard and a real `formai://` link were not tried; from a browser window other apps get the HTML picture and the images.
+- From a browser window other apps get the HTML picture and the images.
 - Dragging a structure out of FormChem does not carry a live structure yet.

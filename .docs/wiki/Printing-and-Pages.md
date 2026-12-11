@@ -33,7 +33,3 @@ Export Picture... ([Formats and Export](Formats-and-Export)) draws the page's he
 ## Grid
 
 The grid starts hidden from 0.14.0 (a window that already chose keeps its choice). View > Grid > Snap Atoms to Grid decides whether atoms snap as well as shapes, arrows and text ([Grid and Page](Grid-and-Page)).
-
-## Not tried for 0.14.0
-
-Printing on paper (the Print dialog's sheets were checked in headless Chromium, 64 sheets and their crop marks counted), dragging tabs on the page strip, and the desktop app's print path with several pages.

@@ -235,6 +235,4 @@ Could not read nothing.json: No such file or directory.
 
 - The command line runs from the source tree; the desktop app does not include it yet.
 - CDXML, CDX and RD files can be read but not written from the command line, and SMARTS is not offered; File > Export writes all four from a drawing.
-- `formchem.bat` and the process pool on macOS and Windows (the spawn start method) were not run for this version.
-- `./formchem db` cannot add fields, run saved queries or reach the notebook; the window does, and the agent tools reach the notebook. `formchem.bat db` was not run for 0.11.0.
-- `edit-live` was run against the engine on its own (no window, no desktop app); `formchem.bat edit-live` was not run for 0.12.0.
+- `./formchem db` cannot add fields, run saved queries or reach the notebook; the window does, and the agent tools reach the notebook.

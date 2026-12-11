@@ -100,8 +100,7 @@ Every file in the folder is written to a temporary file and renamed into place, 
 ## Limits
 
 - No sibling app has been run against this yet: the folder, the object and the clipboard were checked against the contract only.
-- The desktop app's own clipboard was not tried; in the browser, other apps see the HTML picture and the images.
-- The `formai://` link was not opened on a real desktop.
+- In the browser, other apps see the HTML picture and the images.
 - Reaction items have a code path (RXN file, reaction SMILES) that has not been exercised.
 - The library holds pictures and molfiles only; there is no sync between computers other than the object inside the sibling's document.
 
