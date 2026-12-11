@@ -1900,6 +1900,10 @@ A question that arrives under the pointer cannot be answered by the click meant 
 
 `frontend/src/dock/` is the family's dock 2.3.0 copied whole, `MANIFEST.json` and `CONTRACT.md` included; `./formchem agents sync --check` hashes all 15 files against the manifest. 2.3.0 adds the Grok tab, an Install button for a program that is missing (when the adapter gives `install`), and opens Claude Code first when the dock opens with no tab. `DOCK.tabs` in `setup/agents.py`, and so `agents/manifest.json`, lists `grok`. The dock's new words stay in English like the rest of its sentences; FormChem overrides only the five in `dock-adapter.ts` `strings`.
 
+## 367. Grok in the adapter and in the lists of programs · _v0.16.0 (dock-adapter.ts OwnKind, KINDS, tabs, agentStatus; app.ts; ui/prefs/sections.ts; i18n keys part01, part07, part20)
+
+`OwnKind` is `'antigravity' | 'grok'`; the adapter lists `grok` in `tabs().builtin`, its kinds and `agentStatus()`, and opens it through `/api/agent/grok/open`. The eight window sentences that named four programs name five; their keys were changed in place (same index) and every language's entry was rewritten the same way, with the list's case endings kept (Finnish, Hungarian, Turkish and Korean put Grok in the case the sentence needs). "Grok" is in `i18n_tool.py` `NOT_TEXT` like Antigravity, because the path field shows the program's name untranslated.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

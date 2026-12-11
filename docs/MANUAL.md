@@ -79,7 +79,7 @@ Home opens at start and with File > Home (`Alt+Mod+H`). It is the place to begin
 - **Templates**: 260 whole molecules to start from, in ten categories (starter structures, heterocycles, polycyclic aromatics, amino acids, sugars, nucleobases and nucleosides, common drugs, natural products, reagents and catalysts, solvents), searchable by name, tag or InChIKey; click one to insert it into the open drawing, or into a new one when none is open. The library holds only starter structures and whole, real molecules; groups such as Boc live in the abbreviation library, and glassware is under Insert > Glassware....
 - **Databases**: your structure databases ([Databases](#databases)).
 - **Trash**: drawings you deleted from Home wait here until you restore them or delete them for good.
-- **Agents**: how to connect Claude Code, Codex, Cursor or Antigravity ([Agents](#agents)).
+- **Agents**: how to connect Claude Code, Codex, Cursor, Antigravity or Grok ([Agents](#agents)).
 - **Local only**: a reminder that your drawings stay on this computer. Preferences opens below it.
 
 The rail folds to icons with the handle on its edge.
@@ -287,7 +287,7 @@ Each run is one undo step. xtb and CREST were checked with stand-in programs onl
 
 ## Agents
 
-Claude Code, Codex, Cursor, Antigravity or any MCP client can work in the window you have open, through FormChem's MCP server: 104 tools that make and open drawings, set up pages, space reaction schemes, draw from SMILES, molfiles, reaction SMILES, names and HELM, edit atom by atom, read structures back, render what you see, predict NMR, work on spectra, build in 3D, run xtb and CREST, search and fill databases, add notebook entries, keep the structure library, convert files and run every menu command.
+Claude Code, Codex, Cursor, Antigravity, Grok or any MCP client can work in the window you have open, through FormChem's MCP server: 104 tools that make and open drawings, set up pages, space reaction schemes, draw from SMILES, molfiles, reaction SMILES, names and HELM, edit atom by atom, read structures back, render what you see, predict NMR, work on spectra, build in 3D, run xtb and CREST, search and fill databases, add notebook entries, keep the structure library, convert files and run every menu command.
 
 **Connecting.** From the source folder:
 
@@ -303,7 +303,7 @@ The HTTP endpoint is `http://127.0.0.1:8220/mcp` (the desktop app's own port whe
 
 **Asking you first.** Reading is always allowed. The first time an outside agent wants to change something, the window asks: Deny, Allow once, or Always allow all outside agents; Preferences > Plugins > Outside Agents turns the permission off again, and only the window can change it. While an agent edits, the title bar shows its name with a Stop button. Every call is one undo step labelled with the tool, and Window > Agent Activity lists every call with undo for the latest one.
 
-**In the window.** View > Terminal and Claude Code (`` Mod+` ``) opens the dock with terminals and a Claude Code tab (`` Shift+Mod+` ``); View > Chat with Claude (`Alt+Mod+J`) opens the chat panel; Preferences > Plugins finds the Claude Code, Codex, Cursor and Antigravity programs or takes their paths.
+**In the window.** View > Terminal and Claude Code (`` Mod+` ``) opens the dock with terminals and a Claude Code tab (`` Shift+Mod+` ``); View > Chat with Claude (`Alt+Mod+J`) opens the chat panel; Preferences > Plugins finds the Claude Code, Codex, Cursor, Antigravity and Grok programs or takes their paths.
 
 Every tool with its arguments and results is in [AGENTS.md](AGENTS.md); the wiki's [Agents](../.docs/wiki/Agents.md) and [Agent Activity](../.docs/wiki/Agent-Activity.md) pages cover the configs and the panel.
 
@@ -324,7 +324,7 @@ File > Preferences... (`Mod+,`, or the gear in the title bar) opens a dialog wit
 | 3D | the default display, force field (MMFF94 or UFF) and quality; the xtb and CREST programs and threads |
 | Files | the default export resolution, keeping the editable drawing in exported pictures, a transparent background |
 | Network | what may leave this computer, each off by default: looking up names online, checking for updates at start, fetching optional tools |
-| Plugins | outside agents' permission, Manage Extensions, the Claude Code program and folder, the Codex, Cursor and Antigravity programs, and the update check |
+| Plugins | outside agents' permission, Manage Extensions, the Claude Code program and folder, the Codex, Cursor, Antigravity and Grok programs, and the update check |
 
 ## The command line
 

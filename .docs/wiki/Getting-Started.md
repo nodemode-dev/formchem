@@ -42,7 +42,7 @@ Faster: copy `CC(=O)Oc1ccccc1C(=O)O` and press `Ctrl+V` on the canvas, or use In
 
 ## Connect an agent
 
-Claude Code, Codex, Cursor, Antigravity or any MCP client can draw in the window you have open:
+Claude Code, Codex, Cursor, Antigravity, Grok or any MCP client can draw in the window you have open:
 
 1. Start FormChem (`./formchem`, or the desktop app).
 2. In the FormChem folder run `./formchem agents install`. It writes the configs for Claude Code (`.mcp.json`), Codex, Cursor and Antigravity, which read the agent key FormChem writes at each start, and installs the FormChem skill so the agent knows the tools. For another client, use `./formchem mcp` as a stdio server, which sends the key itself.

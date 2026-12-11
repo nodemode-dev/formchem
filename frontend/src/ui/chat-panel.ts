@@ -330,7 +330,7 @@ export class ChatPanel {
   private buildEmpty(): void {
     this.empty.innerHTML = `<div class="fc-chat-empty-in"><div class="fc-chat-empty-title">${icon('agent', 16)}<span>${t('Chat with an assistant about this drawing')}</span></div>
 <p class="fc-chat-empty-lead"></p>
-<ol class="fc-chat-steps"><li>${t('Connect your agent once: paste the prompt below into Claude Code, Codex, Cursor or Antigravity, or add FormChem as an MCP server.')}</li><li>${t('Ask it to check the FormChem chat. It reads your messages and answers here, and its edits can be undone.')}</li></ol>
+<ol class="fc-chat-steps"><li>${t('Connect your agent once: paste the prompt below into Claude Code, Codex, Cursor, Antigravity or Grok, or add FormChem as an MCP server.')}</li><li>${t('Ask it to check the FormChem chat. It reads your messages and answers here, and its edits can be undone.')}</li></ol>
 <div class="fc-chat-empty-acts"><button class="fc-btn fc-btn-sm" type="button" data-a="copy-prompt">${icon('agent', 14)}${t('Copy a prompt for your agent')}</button><button class="fc-btn fc-btn-sm" type="button" data-a="copy-cmd">${icon('link', 14)}${t('Copy MCP command')}</button></div>
 <div class="fc-chat-hints"><button class="fc-chat-hint" type="button" data-a="hint" data-t="${t('Draw caffeine and tidy its layout.')}">${t('Draw caffeine')}</button><button class="fc-chat-hint" type="button" data-a="hint" data-t="${t('Explain what is on the canvas.')}">${t('Explain the drawing')}</button></div></div>`;
   }
@@ -344,7 +344,7 @@ export class ChatPanel {
     setHidden(this.empty.querySelector('.fc-chat-empty-acts') as HTMLElement, !connected);
     setHidden(this.empty.querySelector('.fc-chat-hints') as HTMLElement, connected);
     setText(this.empty.querySelector('.fc-chat-empty-lead'), connected
-      ? t('No key needed. Your own Claude Code, Codex, Cursor or Antigravity session answers here over MCP; FormChem sends nothing anywhere.')
+      ? t('No key needed. Your own Claude Code, Codex, Cursor, Antigravity or Grok session answers here over MCP; FormChem sends nothing anywhere.')
       : t(`Using ${PROVIDER_NAME[this.cfg.provider]}. Ask for edits in plain words; every edit can be undone and follows the Agents setting.`));
   }
 
@@ -407,7 +407,7 @@ export class ChatPanel {
 <label class="fc-chat-lab">${t('API key')}</label><div class="fc-chat-keyrow"><input class="fc-input" type="password" data-key="${p}" autocomplete="new-password" spellcheck="false" placeholder="${t('Paste a key')}"><button class="fc-btn fc-btn-sm" type="button" data-a="save-key" data-p="${p}">${t('Save')}</button><button class="fc-btn fc-btn-sm" type="button" data-a="remove-key" data-p="${p}">${t('Remove')}</button></div>
 <div class="fc-note fc-chat-keynote" data-keynote="${p}"></div></div>`;
     this.settings.innerHTML = `<div class="fc-chat-set-in"><label class="fc-chat-lab">${t('Assistant')}</label><select class="fc-input" data-f="provider" aria-label="${t('Assistant')}">${MODES.map((m) => `<option value="${m.id}">${t(m.label)}</option>`).join('')}</select>
-<div class="fc-chat-sec" data-p="connected"><div class="fc-note">${t('Your Claude Code, Codex, Cursor or Antigravity session connects over MCP and answers in this panel. No key, nothing sent by FormChem.')}</div>
+<div class="fc-chat-sec" data-p="connected"><div class="fc-note">${t('Your Claude Code, Codex, Cursor, Antigravity or Grok session connects over MCP and answers in this panel. No key, nothing sent by FormChem.')}</div>
 <div class="fc-chat-empty-acts"><button class="fc-btn fc-btn-sm" type="button" data-a="copy-prompt">${icon('agent', 14)}${t('Copy a prompt')}</button><button class="fc-btn fc-btn-sm" type="button" data-a="copy-cmd">${icon('link', 14)}${t('Copy MCP command')}</button></div></div>
 <div class="fc-chat-sec" data-p="claudecode" hidden><div class="fc-note">${t('FormChem runs your own Claude Code (claude -p) with FormChem\'s tools only. It uses your Claude sign-in; no key is stored here. Run claude once in a terminal to sign in.')}</div>
 <label class="fc-chat-lab">${t('Model')}</label><select class="fc-input" data-f="claudecode.model" aria-label="${t('Claude Code model')}"><option value="">${t('Claude Code default')}</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option><option value="haiku">Haiku</option></select>

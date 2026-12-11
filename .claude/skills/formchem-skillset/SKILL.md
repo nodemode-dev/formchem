@@ -90,7 +90,7 @@ The full module graph is `references/dependency-graph.md`: read it before import
 | New, Open, Save, Insert from SMILES, the Analysis panel, the status bar formula, the dirty mark | `window-shell`, with `chemistry-engine` for the values |
 | Home, the title bar, status bar, palette, Preferences, About, dialogs, themes, translations, styles | `window-shell` |
 | A menu item, submenu or shortcut label, native macOS menus, a menu that clips the title, More menus, keys with a menu open | `menus`, then `window-shell` for the command |
-| Terminal tabs, Claude Code, Codex, Cursor or Antigravity tabs, the consent dialog, chat | `dock` |
+| Terminal tabs, Claude Code, Codex, Cursor, Antigravity or Grok tabs, the consent dialog, chat | `dock` |
 | The extensions pane, an extension API call, FormPortal or form.ext integration | `extensions` |
 | An MCP tool, an edit builder, agent render or placement, the call log, Agent Activity, Stop, the token, `./formchem agents`, skills | `agents` |
 | Desktop build, `build_app`, a slow start, the engine folder, sidecar, updater, title bar overlay; a data file missing in the app; a file type, icon or double-click that does not open; a demo | `desktop` |

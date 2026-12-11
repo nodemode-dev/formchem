@@ -871,7 +871,7 @@
 "Periodic table data: PubChem (NCBI), public domain; physical constants: CODATA 2022",
 "Arrange > Scale and the corner handles make the drawing itself larger or smaller. On, line widths, atom labels and text grow with it; off, they keep the drawing style. Zoom only changes the view.",
 "Turn access off here or in Preferences > Plugins at any time. Only this window can turn it on.",
-"Window > Agents and MCP connects Claude Code, Codex, Cursor and Antigravity to FormChem on this computer.",
+"Window > Agents and MCP connects Claude Code, Codex, Cursor, Antigravity and Grok to FormChem on this computer.",
 "New drawings, and drawings that never chose a grid, show this grid. View > Grid > Grid Settings changes the grid of one drawing, which keeps it when saved. With snapping on, hold Alt (Option) to place freely.",
 "The same switch as in Network. Help > Check for Updates works either way.",
 "Help > Check for Updates offers it again.",

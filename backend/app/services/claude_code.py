@@ -10,8 +10,8 @@ from app.core import config
 from app.services import agent_lookup, terminal
 
 KEEP_ENV = agent_lookup.KEEP_ENV
-OVERRIDES = {"claude": ("FORMCHEM_CLAUDE_BIN",), "codex": ("FORMCHEM_CODEX_BIN",), "cursor": ("FORMCHEM_CURSOR_BIN",), "antigravity": ("FORMCHEM_ANTIGRAVITY_BIN",)}
-SETTINGS = {"codex": "codexBin", "cursor": "cursorBin", "antigravity": "antigravityBin"}
+OVERRIDES = {"claude": ("FORMCHEM_CLAUDE_BIN",), "codex": ("FORMCHEM_CODEX_BIN",), "cursor": ("FORMCHEM_CURSOR_BIN",), "antigravity": ("FORMCHEM_ANTIGRAVITY_BIN",), "grok": ("FORMCHEM_GROK_BIN",)}
+SETTINGS = {"codex": "codexBin", "cursor": "cursorBin", "antigravity": "antigravityBin", "grok": "grokBin"}
 OTHERWISE = "give its path in Preferences"
 SHELL_WAIT = 10.0
 CHECK_WAIT = 15.0

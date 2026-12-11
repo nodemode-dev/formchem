@@ -39,7 +39,7 @@ class AgentsDialog extends Dialog {
   constructor() {
     super(t('Agents and MCP'), 640);
     const card = el(`<div class="fc-dlg-card">
-<div class="fc-dlg-card-row"><label class="fc-check"><input type="checkbox" data-f="allow"><span>${h('Let Claude Code, Codex, Cursor and Antigravity read and edit drawings')}</span></label><span class="fc-badge"></span></div>
+<div class="fc-dlg-card-row"><label class="fc-check"><input type="checkbox" data-f="allow"><span>${h('Let Claude Code, Codex, Cursor, Antigravity and Grok read and edit drawings')}</span></label><span class="fc-badge"></span></div>
 <dl class="fc-kv"><dt>${h('MCP server')}</dt><dd class="fc-dlg-mcp-url" translate="no"></dd><dt>${h('Engine')}</dt><dd class="fc-dlg-engine" translate="no"></dd></dl>
 <p class="fc-note" data-seal hidden>${h('The saved agent permission was changed outside FormChem, so it is off again.')}</p>
 </div>`);

@@ -103,7 +103,7 @@ function network(): string {
 
 function plugins(): string {
   const auto = 'Found automatically; or the full path to the program';
-  return grp('Outside Agents', check('agents', 'Let Claude Code, Codex, Cursor and Antigravity read and edit drawings', 'data-agents')
+  return grp('Outside Agents', check('agents', 'Let Claude Code, Codex, Cursor, Antigravity and Grok read and edit drawings', 'data-agents')
     + note('Only this window can change this. Agents connect to the engine on this computer.')
     + `<p class="fc-note fc-prefs-seal" hidden>${h('The saved agent permission was changed outside FormChem, so it is off again.')}</p>`)
     + grp('Extensions', `<div class="fc-field fc-prefs-run" data-row="ext-manage"><span>${h('Manage Extensions')}</span><button class="fc-btn" type="button" data-run="ext-manage">${h('Open...')}</button></div>`
@@ -111,7 +111,7 @@ function plugins(): string {
     + grp('Claude Code', `<div class="fc-field"><span>${h('Found')}</span><span class="fc-note fc-prefs-claude" translate="no"></span></div>`
     + path('data-c', 'bin', 'Program', 'Found automatically; or the full path to claude')
     + path('data-c', 'folder', 'Folder', 'Where Claude Code starts; the FormChem Agent folder by default'))
-    + grp('Other Agent Programs', path('data-p', 'codexBin', 'Codex', auto, true) + path('data-p', 'cursorBin', 'Cursor', auto, true) + path('data-p', 'antigravityBin', 'Antigravity', auto, true))
+    + grp('Other Agent Programs', path('data-p', 'codexBin', 'Codex', auto, true) + path('data-p', 'cursorBin', 'Cursor', auto, true) + path('data-p', 'antigravityBin', 'Antigravity', auto, true) + path('data-p', 'grokBin', 'Grok', auto, true))
     + grp('Updates', check('checkUpdates', 'Check for a new version at start') + note('The same switch as in Network. Help > Check for Updates works either way.'));
 }
 

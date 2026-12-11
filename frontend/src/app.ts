@@ -28,7 +28,7 @@ import { registerNmrCommands } from './app/nmr-commands';
 import { answerWindowTools } from './app/window-tools';
 import { commands } from './commands/registry';
 import { Dock } from './dock/dock';
-import { formchemDock, reserveDock } from './dock-adapter';
+import { formchemDock, reserveDock, type OwnKind } from './dock-adapter';
 import { mountExtensions } from './extensions/host';
 import { t } from './i18n';
 import { live } from './io/live';
@@ -262,7 +262,7 @@ export function startApp(): ShellHosts {
   mountFileChangedBar(h.stage);
 
   reserveDock();
-  const dock: Dock<'antigravity'> = new Dock(formchemDock({
+  const dock: Dock<OwnKind> = new Dock(formchemDock({
     context: () => (session.active ? `FormChem window: drawing "${session.active.title}" open (document id ${session.active.id})` : 'FormChem window: no drawing open'),
     openSettings: () => commands.run('agents'),
     layerOpen: () => anyDialogOpen() || paletteOpen() || !!home?.isOpen(),

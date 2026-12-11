@@ -34,7 +34,7 @@ While your calls change the drawing the person is looking at, the title bar show
 
 ## Who is never asked
 
-Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs carry a per-tab token (`FORMCHEM_INAPP_TOKEN`, sent as a header) and are trusted for as long as the tab is open. `get_context` says "you run in FormChem's own tab" when that is you. Never copy or print that token.
+Agents started from FormChem's own Claude Code, Codex, Cursor, Antigravity or Grok tabs carry a per-tab token (`FORMCHEM_INAPP_TOKEN`, sent as a header) and are trusted for as long as the tab is open. `get_context` says "you run in FormChem's own tab" when that is you. Never copy or print that token.
 
 ## Errors
 
