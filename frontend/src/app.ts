@@ -324,6 +324,7 @@ export function startApp(): ShellHosts {
     terminalOpen: () => dock.isOpen(),
     newTerminal: () => { leaveHome(); void dock.newTerminal(); },
     claudeCode: () => { leaveHome(); void dock.show('claude'); },
+    installAgent: (kind: string) => { leaveHome(); void dock.install(kind); },
     chat: () => { leaveHome(); void dock.show('chat'); },
     agents: agentsDialog,
     about: aboutDialog,

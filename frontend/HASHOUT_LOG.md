@@ -1904,6 +1904,10 @@ A question that arrives under the pointer cannot be answered by the click meant 
 
 `OwnKind` is `'antigravity' | 'grok'`; the adapter lists `grok` in `tabs().builtin`, its kinds and `agentStatus()`, and opens it through `/api/agent/grok/open`. The eight window sentences that named four programs name five; their keys were changed in place (same index) and every language's entry was rewritten the same way, with the list's case endings kept (Finnish, Hungarian, Turkish and Korean put Grok in the case the sentence needs). "Grok" is in `i18n_tool.py` `NOT_TEXT` like Antigravity, because the path field shows the program's name untranslated.
 
+## 371. Install from the dock and the palette · _v0.16.0 (dock-adapter.ts install; app/commands-shell.ts INSTALLABLE; app.ts installAgent; i18n part23)
+
+The adapter's `install(kind, {cols, rows})` posts to `/api/agents/install` and returns the tab record, which is all dock 2.3.0 needs to show the Install buttons, open the tab and start the program once it is found. The palette has Install Claude Code, Codex, Cursor, Antigravity and Grok (`install-<kind>`), marked `risky` so an agent's `run_command` is asked every time; each calls `dock.install`. The label is the pattern `Install {0}` with the program name untranslated.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
