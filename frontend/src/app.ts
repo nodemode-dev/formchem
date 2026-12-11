@@ -57,6 +57,7 @@ import { fitMenuRow, mountTitleTools } from './ui/titlebar';
 import { registerSystemOpen } from './app/system-open';
 import { toast } from './ui/toast';
 import { checkForUpdates, checkUpdatesAtStart } from './ui/updates';
+import { announceEntry } from './ui/desktop-entry';
 import { VERSION } from './version';
 
 export interface ShellHosts {
@@ -426,5 +427,6 @@ export function startApp(): ShellHosts {
   registerSystemOpen((path) => docs.openPath(path), () => dbws.hide());
   revealApp();
   window.setTimeout(() => { void checkUpdatesAtStart(); }, 0);
+  announceEntry();
   return h;
 }

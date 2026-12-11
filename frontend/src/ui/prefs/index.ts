@@ -6,6 +6,7 @@ import {
 import type { Units } from '../../engine/model';
 import { commands } from '../../commands/registry';
 import { setLanguage, storedLanguage, t } from '../../i18n';
+import { entryStatus, setEntry } from '../desktop-entry';
 import { confirmAction, Dialog, segOn, segSet } from '../dialogs';
 import { el, q, qa, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setValue } from '../dom';
 import { icon } from '../icons';
@@ -36,6 +37,7 @@ class PreferencesDialog extends Dialog {
   private readonly claudeFields: HTMLInputElement[];
   private readonly programFields: HTMLInputElement[];
   private readonly menus: HTMLInputElement;
+  private readonly entry: HTMLInputElement;
   private readonly darkPage: HTMLInputElement;
   private readonly xtb: XtbPrefs;
   private readonly grid: { shown: HTMLInputElement; snap: HTMLInputElement; type: HTMLSelectElement; bond: HTMLInputElement; spacing: HTMLInputElement; unit: HTMLSelectElement; major: HTMLInputElement; strength: HTMLSelectElement };
@@ -110,6 +112,7 @@ class PreferencesDialog extends Dialog {
     this.seal = q(box, '.fc-prefs-seal');
     this.claude = q(box, '.fc-prefs-claude');
     this.menus = q<HTMLInputElement>(box, '[data-local="menus"]');
+    this.entry = q<HTMLInputElement>(box, '[data-local="desktopEntry"]');
     this.darkPage = q<HTMLInputElement>(box, '[data-local="darkPage"]');
     const gf = <T extends HTMLElement>(k: string): T => q<T>(box, `[data-grid="${k}"]`);
     this.grid = {
@@ -122,6 +125,7 @@ class PreferencesDialog extends Dialog {
     this.programFields = qa<HTMLInputElement>(box, '[data-p]');
     for (const b of qa<HTMLElement>(this.themes, '[data-theme-id]')) setAttr(b, 'aria-label', b.title);
     setHidden(q(box, '[data-mac-only]'), !macDesktop());
+    void entryStatus().then((s) => { setChecked(this.entry, s?.enabled === true); setHidden(q(box, '[data-appimage-only]'), s?.appimage !== true); });
 
     this.button(t('Done'), 'primary', () => this.close());
     this.wireLook();
@@ -154,6 +158,13 @@ class PreferencesDialog extends Dialog {
     this.menus.addEventListener('change', () => {
       setLocal(MENUS_IN_WINDOW_KEY, this.menus.checked ? '1' : '0');
       toast(t('Menus move the next time FormChem starts.'));
+    });
+    this.entry.addEventListener('change', () => {
+      const on = this.entry.checked;
+      void setEntry(on).then(async (ok) => {
+        if (!ok) toast(t('FormChem could not change your applications menu.'), 'error');
+        setChecked(this.entry, (await entryStatus())?.enabled === true);
+      });
     });
     this.darkPage.addEventListener('change', () => { setDarkPage(this.darkPage.checked); });
     onDarkPage((on) => setChecked(this.darkPage, on));

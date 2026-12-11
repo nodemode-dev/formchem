@@ -46,7 +46,8 @@ function iface(): string {
     + accessibility()
     + grp('Language and Density', `<label class="fc-field"><span>${h('Language')}</span><select class="fc-input fc-prefs-lang" aria-label="${h('Language')}" translate="no">${LANGUAGES.map(([code, name]) => `<option value="${code}">${escapeHtml(name)}</option>`).join('')}</select></label>
 <div class="fc-field"><span>${h('Density')}</span><div class="fc-seg" data-seg="density"><button type="button" data-v="compact">${h('Compact')}</button><button type="button" data-v="standard">${h('Standard')}</button><button type="button" data-v="comfortable">${h('Comfortable')}</button></div></div>`)
-    + `<section class="fc-prefs-group" data-mac-only><h3 class="fc-prefs-label">${h('Menus')}</h3>${check('menus', 'Menus in the window', 'data-local')}${note('On the macOS desktop app the menus sit in the system menu bar. On, they show in the window instead, from the next start.')}</section>`;
+    + `<section class="fc-prefs-group" data-mac-only><h3 class="fc-prefs-label">${h('Menus')}</h3>${check('menus', 'Menus in the window', 'data-local')}${note('On the macOS desktop app the menus sit in the system menu bar. On, they show in the window instead, from the next start.')}</section>`
+    + `<section class="fc-prefs-group" data-appimage-only hidden><h3 class="fc-prefs-label">${h('Applications Menu')}</h3>${check('desktopEntry', 'Add to the applications menu (AppImage)', 'data-local')}${note('The AppImage adds FormChem, with its icon, to your desktop\'s applications menu and keeps the entry pointing at the file when it moves.')}</section>`;
 }
 
 function accessibility(): string {
