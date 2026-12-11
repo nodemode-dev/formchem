@@ -8,6 +8,7 @@ mod reveal;
 #[cfg(target_os = "linux")]
 mod system_wayland;
 mod traffic_lights;
+mod ui_scale;
 #[cfg(windows)]
 mod win_job;
 
@@ -230,6 +231,7 @@ fn chrome(builder: Builder<'_>) -> Builder<'_> {
         .visible(reveal::BUILD_VISIBLE)
         .background_color(reveal::BACKGROUND)
         .on_page_load(|window, payload| {
+            ui_scale::apply(window.as_ref());
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                 traffic_lights::place(&window.as_ref().window());
             }
@@ -366,7 +368,9 @@ fn main() {
             traffic_lights::set_window_title,
             reveal::app_ready,
             desktop_entry_status,
-            desktop_entry_set
+            desktop_entry_set,
+            ui_scale::ui_scale_get,
+            ui_scale::ui_scale_set
         ])
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
