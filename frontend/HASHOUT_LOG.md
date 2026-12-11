@@ -13,7 +13,7 @@ src/app/                    menus.ts, commands-shell.ts, window-tools.ts, catalo
 src/ui/                     dom.ts, icons.ts, brand.ts, themes.ts, toast.ts, menu.ts, native-menu.ts, context-menu.ts,
                             titlebar.ts, command-palette.ts, analysis-panel.ts, status.ts, dialogs.ts, prefs/,
                             help-dialogs.ts, updates.ts, agents-dialog.ts, home.ts, home-cards.ts, chat-panel.ts
-src/dock/                   the family's shared dock module 2.2.1 (vendored), with src/dock-adapter.ts
+src/dock/                   the family's shared dock module 2.3.0 (vendored), with src/dock-adapter.ts
 src/extensions/             host.ts and the vendored host-bridge.ts
 src/i18n/                   index.ts, keys/part00.json, keys/part01.json, locales/<code>/ (26 languages)
 src/engine/                 model.ts and ops.ts (the format contract, docs/FORMAT.md), client.ts (one document mirror), session.ts
@@ -1895,6 +1895,10 @@ The window takes the claim code from `#claim=`, removes it from the address at o
 ## 362. Answers wait a moment, and Always is per tool · _v0.15.0 (dock-adapter.ts outsideAgents.answer, SETTLE_MS, consentAlwaysAll)
 
 A question that arrives under the pointer cannot be answered by the click meant for the last one: answers in the first second after a question appears or leaves are dropped. Always no longer writes the allow-all setting; the engine records it for the one tool, and the dock's label says so.
+
+## 365. The shared dock 2.3.0 · _v0.16.0 (src/dock/, setup/agents.py DOCK)
+
+`frontend/src/dock/` is the family's dock 2.3.0 copied whole, `MANIFEST.json` and `CONTRACT.md` included; `./formchem agents sync --check` hashes all 15 files against the manifest. 2.3.0 adds the Grok tab, an Install button for a program that is missing (when the adapter gives `install`), and opens Claude Code first when the dock opens with no tab. `DOCK.tabs` in `setup/agents.py`, and so `agents/manifest.json`, lists `grok`. The dock's new words stay in English like the rest of its sentences; FormChem overrides only the five in `dock-adapter.ts` `strings`.
 
 ## Not verified at 0.4.0
 
