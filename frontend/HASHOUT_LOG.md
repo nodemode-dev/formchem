@@ -1908,6 +1908,10 @@ A question that arrives under the pointer cannot be answered by the click meant 
 
 The adapter's `install(kind, {cols, rows})` posts to `/api/agents/install` and returns the tab record, which is all dock 2.3.0 needs to show the Install buttons, open the tab and start the program once it is found. The palette has Install Claude Code, Codex, Cursor, Antigravity and Grok (`install-<kind>`), marked `risky` so an agent's `run_command` is asked every time; each calls `dock.install`. The label is the pattern `Install {0}` with the program name untranslated.
 
+## 372. The Windows installer stops the engine first · _v0.16.0 (src-tauri/windows/hooks.nsh NSIS_HOOK_PREINSTALL, NSIS_HOOK_PREUNINSTALL)
+
+The engine is a separate program (`binaries/formchem-engine`, `externalBin`). When FormChem was running, or an engine outlived its window, the installer could not replace `formchem-engine.exe` and showed a stray error. Both hooks now run `"$SYSDIR\taskkill.exe" /F /T /IM formchem-engine.exe` (by its full path, so no PATH lookup), pop its result and wait 800 ms before files are replaced or removed. The hook file was already named in `tauri.windows.conf.json`; the post-install icon hook (entry 307) is unchanged. Not built on Windows.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
