@@ -13,7 +13,7 @@ This file is the human list, with the reason each work is there. The full licenc
 | formvis traffic-light placement and overlay title bar, same owner (NodeAgentc, Inc.) | Apache-2.0 | `src-tauri/src/traffic_lights.rs`, `frontend/index.html`, `frontend/src/app.ts` |
 | Form Extension Contract kit, Apache-2.0, nodemode: the host bridge and the extension resolver and file server, vendored unchanged | Apache-2.0 | `frontend/src/extensions/host-bridge.ts`, `backend/app/services/formext_host.py` |
 | Terminal and agent dock module 2.2.1 (from formvis through formdeck, same owner): the dock, its terminal tabs, Claude Code, Codex, Cursor and Antigravity tabs, chat tab, consent prompt and first-run guide, vendored unchanged with the hashes in its MANIFEST.json | Apache-2.0 | `frontend/src/dock/` |
-| Agent program finder 1.1.0 (from formdeck, same owner): finds Claude Code, Codex, Cursor and Antigravity on this computer, vendored unchanged | Apache-2.0 | `backend/app/services/agent_lookup.py` |
+| Agent program finder 1.2.0 (from formdeck, same owner): finds Claude Code, Codex, Cursor, Antigravity and Grok on this computer, vendored unchanged | Apache-2.0 | `backend/app/services/agent_lookup.py` |
 
 ## Distributed with the app
 
