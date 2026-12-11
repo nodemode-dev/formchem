@@ -2,6 +2,34 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.16.0 · 2026-12-10
+
+FormChem joins the Form family's suite release: Grok is the fifth agent program, a missing program installs from the dock with one click, every program starts on Windows without the command line getting in the way, and the window gains 26 themes and an interface size.
+
+### Added
+
+- Grok (xAI's Grok Build) is the fifth agent program beside Claude Code, Codex, Cursor and Antigravity: a dock tab already connected to FormChem, its path in Preferences, Plugins, and its name everywhere the programs are listed.
+- Install buttons: a program that is not on this computer has an Install button in the dock that runs its maker's official installer in a dock tab, with the command shown, and opens the program when it is done. The palette has Install Claude Code, Codex, Cursor, Antigravity and Grok.
+- The shared dock 2.3.0 opens on Claude Code when it is installed.
+- 26 themes, seven of them light: FORM-DARK, Paper, Mist, Sage, Blossom, Graphite, Dusk, Fjord and Aurora join FormChem's themes. New people start on FORM-DARK with FormChem's family colour, `#f57e95`, now the first accent swatch. If you already chose a theme or accent, it stays exactly as you saved it; the new ones are there to switch to.
+- Interface size: Preferences, Interface, Interface Size makes the whole window 75, 90, 100, 110, 125 or 150%, or any size from 50 to 200%, and View, Interface Size has Zoom In, Zoom Out and Actual Size. Ctrl or Cmd with `=`, `-` and `0` keep zooming the drawing. The desktop app applies the size before the window first draws.
+- Linux AppImage: on its first start FormChem adds itself, with its icon, to your applications menu and keeps the entry pointing at the file. A notice says so and offers Remove, and Preferences, Interface has Add to the applications menu (AppImage) to turn it off at any time.
+- The agent finder 1.2.0 (shared with the Form apps) knows Grok and Cursor's Windows installer.
+
+### Changed
+
+- Text on accent-coloured controls is black or white, whichever reads better on the accent.
+- AMOLED Black is black on every surface; FORM-DARK keeps the dark greys AMOLED Black had.
+- `./formchem claude` passes its MCP settings to Claude Code in a private file instead of on the command line.
+
+### Fixed
+
+- Windows: Claude Code tabs and Chat no longer fail to start when cmd.exe would refuse their words. The note goes in a file, paths with spaces use their short names, and a first message that cannot be passed is typed into the tab when it is ready. Chat messages still go to Claude Code on standard input.
+- Windows: a shell tab starts your shell (COMSPEC, else PowerShell) in its folder even when the path has spaces, with no words for cmd.exe to read.
+- Windows: the installer stops a running `formchem-engine.exe` before it replaces or removes files, so it no longer stops with an error when FormChem was open.
+- Linux AppImage no longer crashes at start on Wayland desktops; it uses the system's Wayland libraries when present; FORMCHEM_BUNDLED_WAYLAND=1 keeps the AppImage's own copies; deb, rpm and Flatpak are not affected.
+- The dock's Install buttons are drawn as FormChem buttons, and a long list of searched folders wraps inside the dock instead of running out of it.
+
 ## 0.15.0 · 2026-12-09
 
 Agents reach FormChem only with the person's say. The window claims its key with a one-time code, agents get their own key for each run, files stay in the folders the person grants, and every change an agent asks for is asked about in the window, tool by tool.

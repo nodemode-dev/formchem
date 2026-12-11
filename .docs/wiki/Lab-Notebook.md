@@ -37,6 +37,5 @@ Export Notebook Entry... writes a self-contained HTML page (scheme picture, stoi
 ## Not yet
 
 - Entries hold no spectra or grid of their own; attach spectra as files.
-- Printing the HTML export, Link File and the save dialog in the desktop app were not tried for 0.11.0.
 
 See also [Databases](Databases) and [Agents](Agents) (`nb_add_entry`, `nb_search`).

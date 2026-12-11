@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The windows load the engine's page from the loopback address, a remote origin to Tauri, so every app command has a generated allow permission (build.rs). Through Tauri the page asks for the installed fonts, opens more document windows (doc-N), prints a window, checks for and installs updates when Help or the start-up check asks, names its window (which places the macOS traffic lights again), tells the shell it has drawn (app_ready), drags the window from its title row on macOS, and on macOS sets its menus in the system menu bar (core:default includes the core menu and event permissions).",
+  "description": "The windows load the engine's page from the loopback address, a remote origin to Tauri, so every app command has a generated allow permission (build.rs). Through Tauri the page asks for the installed fonts, opens more document windows (doc-N), prints a window, checks for and installs updates when Help or the start-up check asks, names its window (which places the macOS traffic lights again), tells the shell it has drawn (app_ready), reads and changes the AppImage's applications menu entry on Linux (desktop_entry_status, desktop_entry_set), reads and sets the interface size kept by the shell (ui_scale_get, ui_scale_set, applied as page zoom), drags the window from its title row on macOS, and on macOS sets its menus in the system menu bar (core:default includes the core menu and event permissions).",
   "windows": ["splash", "main", "doc-*"],
   "remote": {
     "urls": ["http://127.0.0.1:*"]
@@ -21,6 +21,11 @@
     "allow-install-update",
     "allow-set-window-title",
     "allow-app-ready",
+    "allow-desktop-entry-status",
+    "allow-desktop-entry-set",
+    "allow-ui-scale-get",
+    "allow-ui-scale-set",
+    "core:webview:allow-set-webview-zoom",
     "dialog:default",
     "dialog:allow-save",
     "dialog:allow-open",

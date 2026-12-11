@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -10,10 +11,12 @@ from app.services import agent_lookup, claude_code, terminal
 TOKEN_VAR = "FORMCHEM_INAPP_TOKEN"
 CLAUDE_INSTALL = agent_lookup.install("claude")
 PROGRAMS = {
-    "codex": {"bin": "codex", "title": "Codex", "name": "Codex in FormChem", "install": "npm install -g @openai/codex", "config": (".codex", "config.toml")},
-    "cursor": {"bin": "cursor-agent", "title": "Cursor", "name": "Cursor in FormChem", "install": "curl https://cursor.com/install -fsS | bash", "config": (".cursor", "mcp.json")},
+    "codex": {"bin": "codex", "title": "Codex", "name": "Codex in FormChem", "install": agent_lookup.install("codex"), "config": (".codex", "config.toml")},
+    "cursor": {"bin": "cursor-agent", "title": "Cursor", "name": "Cursor in FormChem", "install": agent_lookup.install("cursor"), "config": (".cursor", "mcp.json")},
     "antigravity": {"bin": "agy", "title": "Antigravity", "name": "Antigravity in FormChem", "install": agent_lookup.install("antigravity"), "config": (".agents", "mcp_config.json")},
+    "grok": {"bin": "grok", "title": "Grok", "name": "Grok in FormChem", "install": agent_lookup.install("grok"), "config": ("", ".mcp.json")},
 }
+OWN_FOLDER = ("antigravity", "grok")
 TAB_ENTRY = "formchem_tab"
 OWN_ENTRIES = ("formchem", TAB_ENTRY)
 STATUS_LIFE = 60
@@ -54,8 +57,8 @@ def tab_folder(kind: str) -> Path:
     return folder
 
 
-def _mcp_file(folder: Path) -> Path:
-    sub, name = PROGRAMS["antigravity"]["config"]
+def _mcp_file(folder: Path, kind: str) -> Path:
+    sub, name = PROGRAMS[kind]["config"]
     return folder / sub / name
 
 
@@ -74,15 +77,17 @@ def _replace(path: Path, data: dict) -> None:
     os.replace(part, path)
 
 
-def write_tab_entry(folder: Path, token: str) -> None:
-    path = _mcp_file(folder)
+def write_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     data = _servers(path)
-    data.setdefault("mcpServers", {})[TAB_ENTRY] = {"serverUrl": terminal.engine_url() + "/mcp", "headers": {claude_code.INAPP_HEADER: token}}
+    url = terminal.engine_url() + "/mcp"
+    where = {"serverUrl": url} if kind == "antigravity" else {"type": "http", "url": url}
+    data.setdefault("mcpServers", {})[TAB_ENTRY] = where | {"headers": {claude_code.INAPP_HEADER: token}}
     _replace(path, data)
 
 
-def remove_tab_entry(folder: Path, token: str) -> None:
-    path = _mcp_file(folder)
+def remove_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     try:
         data = _servers(path)
         entry = data.get("mcpServers", {}).get(TAB_ENTRY)
@@ -138,20 +143,48 @@ def open_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
     found = claude_code.usable(kind)
     if found.state != "runs":
         raise LookupError(claude_code.said(found))
-    own = tab_folder(kind) if kind == "antigravity" else None
+    own = tab_folder(kind) if kind in OWN_FOLDER else None
     folder = own or claude_code.workdir()
     token = claude_code.issue_plain(program["name"])
     try:
         if own:
-            write_tab_entry(own, token)
+            write_tab_entry(own, token, kind)
         wrote = True if own else write_config(kind, folder)
         session = terminal.open_session(str(folder), cols, rows, program["title"], agent_lookup.start_argv([found.path]), claude_code.child_env(found.path, {TOKEN_VAR: token}), kind)
     except BaseException:
         claude_code.revoke(token)
         if own:
-            remove_tab_entry(own, token)
+            remove_tab_entry(own, token, kind)
         raise
     session.on_close.append(lambda: claude_code.revoke(token))
     if own:
-        session.on_close.append(lambda: remove_tab_entry(own, token))
+        session.on_close.append(lambda: remove_tab_entry(own, token, kind))
     return session.describe() | {"mcpConfig": wrote}
+
+
+TITLES = {"claude": "Claude Code", **{kind: p["title"] for kind, p in PROGRAMS.items()}}
+
+
+def _forget_when_done(session: terminal.Session) -> None:
+    def wait() -> None:
+        while session.alive:
+            time.sleep(1.0)
+        agent_lookup.forget()
+        _cache["value"] = None
+        claude_code._cache["value"] = None
+    threading.Thread(target=wait, name=f"install-{session.id}", daemon=True).start()
+
+
+def install_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
+    if kind not in TITLES:
+        raise KeyError(kind)
+    argv = agent_lookup.install_argv(kind)
+    if not argv:
+        raise LookupError(f"FormChem has no install command for {TITLES[kind]} on this computer.")
+    title = f"Install {TITLES[kind]}"
+    running = next((s for s in terminal.SESSIONS.values() if s.kind == "shell" and s.alive and s.title == title), None)
+    if running is not None:
+        return running.describe() | {"install": agent_lookup.install(kind)}
+    session = terminal.open_session(str(Path.home()), cols, rows, title, argv, terminal.base_env(), "shell", f"{agent_lookup.install(kind)}\r\n")
+    _forget_when_done(session)
+    return session.describe() | {"install": agent_lookup.install(kind)}

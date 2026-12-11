@@ -1,0 +1,9 @@
+{
+  "0": "Rozmiar interfejsu",
+  "1": "Powiększa całe okno o 10%, maksymalnie do 200%; powiększenie rysunku się nie zmienia.",
+  "2": "Zmniejsza całe okno o 10%, minimalnie do 50%; powiększenie rysunku się nie zmienia.",
+  "3": "Przywraca całe okno do 100%.",
+  "4": "Rozmiar",
+  "5": "Własny rozmiar",
+  "6": "Powiększa lub zmniejsza wszystkie części okna, od 50 do 200%. Widok > Rozmiar interfejsu ma te same kroki. Powiększenie samego rysunku jest osobne."
+}

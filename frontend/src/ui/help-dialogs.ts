@@ -75,7 +75,7 @@ class HelpDialog extends Dialog {
 <li><strong>${h('Home.')}</strong> ${h('The FormChem mark at the top left opens Home, where new drawings start and recent ones open.')}</li>
 <li><strong>${h('Commands.')}</strong> ${h('Every command is in the menus and in the command palette')} ${kbd('Shift+Mod+P')}.</li>
 <li><strong>${h('Terminal and Claude Code.')}</strong> ${h('Open a terminal with')} ${kbd('Mod+`')} ${h('or Claude Code with')} ${kbd('Shift+Mod+`')}.</li>
-<li><strong>${h('Agents.')}</strong> ${h('Window > Agents and MCP connects Claude Code, Codex, Cursor and Antigravity to FormChem on this computer.')}</li>
+<li><strong>${h('Agents.')}</strong> ${h('Window > Agents and MCP connects Claude Code, Codex, Cursor, Antigravity and Grok to FormChem on this computer.')}</li>
 <li><strong>${h('Preferences.')}</strong> ${h('Theme, language, drawing defaults and what may leave this computer are in Preferences')} ${kbd('Mod+,')}.</li>
 </ol></section>
 <section class="fc-dlg-section"><div class="fc-dlg-section-title">${h('Where things stand')}</div>
@@ -220,7 +220,7 @@ const NEWS_020: Array<[string, string]> = [
   ['Home.', 'Start a new drawing or open a recent one from the Home page.'],
   ['Preferences.', 'Eight sections, from theme and language to drawing, chemistry, 3D, files, network and plugins. Theme and accent follow the other Form apps.'],
   ['Terminal and Claude Code.', 'A terminal dock with Claude Code one key away.'],
-  ['Agents and MCP.', 'Claude Code, Codex, Cursor and Antigravity connect to FormChem on this computer, only when you allow them.'],
+  ['Agents and MCP.', 'Claude Code, Codex, Cursor, Antigravity and Grok connect to FormChem on this computer, only when you allow them.'],
   ['Extensions.', 'Extensions from FormPortal load into a side panel.'],
   ['Help.', 'Keyboard Shortcuts, System Info and Report an Issue.'],
 ];

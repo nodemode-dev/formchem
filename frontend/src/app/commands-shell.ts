@@ -1,6 +1,7 @@
 import { commands, IS_MAC, type CommandDef } from '../commands/registry';
 import { t } from '../i18n';
 import { inTauri } from '../ui/dom';
+import { zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 
 export interface ShellCommandDeps {
   home(): unknown;
@@ -17,6 +18,7 @@ export interface ShellCommandDeps {
   terminal(): unknown;
   newTerminal(): unknown;
   claudeCode(): unknown;
+  installAgent(kind: string): unknown;
   chat(): unknown;
   agents(): unknown;
   about(): unknown;
@@ -64,6 +66,7 @@ export const SHELL_LINKS = {
 } as const;
 
 export const COMMAND_STATE_EVENT = 'fc:command-state';
+const INSTALLABLE: Array<[string, string]> = [['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']];
 
 export function commandStateChanged(): void {
   document.dispatchEvent(new Event(COMMAND_STATE_EVENT));
@@ -167,7 +170,11 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'view-terminal', label: () => t('Terminal and Claude Code'), group: 'View', keys: ['Mod+`'], icon: 'terminal', checked: () => deps.terminalOpen?.() ?? false, run: () => deps.terminal() },
     { id: 'new-terminal', label: () => t('New Terminal'), group: 'View', icon: 'terminal', run: () => deps.newTerminal() },
     { id: 'claude-code', label: () => t('Claude Code'), group: 'View', keys: ['Shift+Mod+`'], icon: 'agent', run: () => deps.claudeCode() },
+    ...INSTALLABLE.map(([kind, name]): CommandDef => ({ id: `install-${kind}`, label: () => t(`Install ${name}`), group: 'View', icon: 'download', risky: true, description: `Runs the official installer of ${name} for this computer in a new terminal tab, with the command shown there.`, run: () => deps.installAgent(kind) })),
     { id: 'agent-chat', label: () => t('Chat with Claude'), group: 'View', keys: ['Alt+Mod+J'], icon: 'agentChat', run: () => deps.chat() },
+    { id: 'ui-zoom-in', label: () => t('Zoom In'), group: 'Interface Size', description: 'Makes the whole window 10% larger, up to 200%; the drawing zoom stays as it is.', run: () => zoomIn() },
+    { id: 'ui-zoom-out', label: () => t('Zoom Out'), group: 'Interface Size', description: 'Makes the whole window 10% smaller, down to 50%; the drawing zoom stays as it is.', run: () => zoomOut() },
+    { id: 'ui-actual-size', label: () => t('Actual Size'), group: 'Interface Size', description: 'Sets the whole window back to 100%.', run: () => zoomReset() },
     { id: 'command-palette', label: () => t('Find a Command...'), group: 'View', keys: ['Shift+Mod+P'], icon: 'commandPalette', run: () => deps.palette() },
     { id: 'menus-in-window', label: () => t('Menus in Window'), group: 'View', when: 'macOS desktop only', enabled: () => inTauri() && IS_MAC, checked: menusInWindowOn, run: () => deps.menusInWindow() },
 

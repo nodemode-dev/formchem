@@ -13,7 +13,7 @@ src/app/                    menus.ts, commands-shell.ts, window-tools.ts, catalo
 src/ui/                     dom.ts, icons.ts, brand.ts, themes.ts, toast.ts, menu.ts, native-menu.ts, context-menu.ts,
                             titlebar.ts, command-palette.ts, analysis-panel.ts, status.ts, dialogs.ts, prefs/,
                             help-dialogs.ts, updates.ts, agents-dialog.ts, home.ts, home-cards.ts, chat-panel.ts
-src/dock/                   the family's shared dock module 2.2.1 (vendored), with src/dock-adapter.ts
+src/dock/                   the family's shared dock module 2.3.0 (vendored), with src/dock-adapter.ts
 src/extensions/             host.ts and the vendored host-bridge.ts
 src/i18n/                   index.ts, keys/part00.json, keys/part01.json, locales/<code>/ (26 languages)
 src/engine/                 model.ts and ops.ts (the format contract, docs/FORMAT.md), client.ts (one document mirror), session.ts
@@ -1895,6 +1895,46 @@ The window takes the claim code from `#claim=`, removes it from the address at o
 ## 362. Answers wait a moment, and Always is per tool · _v0.15.0 (dock-adapter.ts outsideAgents.answer, SETTLE_MS, consentAlwaysAll)
 
 A question that arrives under the pointer cannot be answered by the click meant for the last one: answers in the first second after a question appears or leaves are dropped. Always no longer writes the allow-all setting; the engine records it for the one tool, and the dock's label says so.
+
+## 365. The shared dock 2.3.0 · _v0.16.0 (src/dock/, setup/agents.py DOCK)
+
+`frontend/src/dock/` is the family's dock 2.3.0 copied whole, `MANIFEST.json` and `CONTRACT.md` included; `./formchem agents sync --check` hashes all 15 files against the manifest. 2.3.0 adds the Grok tab, an Install button for a program that is missing (when the adapter gives `install`), and opens Claude Code first when the dock opens with no tab. `DOCK.tabs` in `setup/agents.py`, and so `agents/manifest.json`, lists `grok`. The dock's new words stay in English like the rest of its sentences; FormChem overrides only the five in `dock-adapter.ts` `strings`.
+
+## 367. Grok in the adapter and in the lists of programs · _v0.16.0 (dock-adapter.ts OwnKind, KINDS, tabs, agentStatus; app.ts; ui/prefs/sections.ts; i18n keys part01, part07, part20)
+
+`OwnKind` is `'antigravity' | 'grok'`; the adapter lists `grok` in `tabs().builtin`, its kinds and `agentStatus()`, and opens it through `/api/agent/grok/open`. The eight window sentences that named four programs name five; their keys were changed in place (same index) and every language's entry was rewritten the same way, with the list's case endings kept (Finnish, Hungarian, Turkish and Korean put Grok in the case the sentence needs). "Grok" is in `i18n_tool.py` `NOT_TEXT` like Antigravity, because the path field shows the program's name untranslated.
+
+## 371. Install from the dock and the palette · _v0.16.0 (dock-adapter.ts install; app/commands-shell.ts INSTALLABLE; app.ts installAgent; i18n part23)
+
+The adapter's `install(kind, {cols, rows})` posts to `/api/agents/install` and returns the tab record, which is all dock 2.3.0 needs to show the Install buttons, open the tab and start the program once it is found. The palette has Install Claude Code, Codex, Cursor, Antigravity and Grok (`install-<kind>`), marked `risky` so an agent's `run_command` is asked every time; each calls `dock.install`. The label is the pattern `Install {0}` with the program name untranslated.
+
+## 372. The Windows installer stops the engine first · _v0.16.0 (src-tauri/windows/hooks.nsh NSIS_HOOK_PREINSTALL, NSIS_HOOK_PREUNINSTALL)
+
+The engine is a separate program (`binaries/formchem-engine`, `externalBin`). When FormChem was running, or an engine outlived its window, the installer could not replace `formchem-engine.exe` and showed a stray error. Both hooks now run `"$SYSDIR\taskkill.exe" /F /T /IM formchem-engine.exe` (by its full path, so no PATH lookup), pop its result and wait 800 ms before files are replaced or removed. The hook file was already named in `tauri.windows.conf.json`; the post-install icon hook (entry 307) is unchanged. Not built on Windows.
+
+## 373. The AppImage uses the system's Wayland libraries · _v0.16.0 (src-tauri/src/system_wayland.rs use_system_wayland; main.rs main)
+
+`system_wayland.rs` is the family's file from FormVis with only the names changed (`FORMCHEM_BUNDLED_WAYLAND`, the `formchem:` message). It runs first in `main()` on Linux, before the launch mark, so an AppImage that would otherwise stop with "Could not create default EGL display" starts itself once more with the system's libwayland copies in `LD_PRELOAD`. It does nothing outside an AppImage, so deb, rpm and Flatpak are not affected; `FORMCHEM_BUNDLED_WAYLAND=1` keeps the AppImage's own copies. Not run on a real Wayland desktop.
+
+## 374. The AppImage adds itself to the applications menu · _v0.16.0 (src-tauri/src/desktop_entry.rs; main.rs DESKTOP, desktop_entry_status, desktop_entry_set, setup; build.rs; capabilities/default.json; ui/desktop-entry.ts; ui/prefs/sections.ts, index.ts; app.ts; i18n part24)
+
+`desktop_entry.rs` is the family's file unchanged. `DESKTOP` uses the bundle identifier `ai.nodemode.formchem`, the one-line summary and `Science;Chemistry;Education;`. `sync` runs in `setup` on Linux, after the Wayland restart in `main()` has already happened, and does nothing outside an AppImage (deb and rpm ship their own entry). The two commands are registered everywhere; off Linux they answer `{outcome: none, appimage: false, enabled: false, path: ""}`. Because the window is the engine's loopback page (a remote origin to Tauri), both are listed in `build.rs` `APP_COMMANDS` and allowed in the capability. In the window, `announceEntry` asks `desktop_entry_status` once in the main window (not in `doc-N` windows, and once per session so a reload does not repeat it) and, when the outcome is `added`, shows one toast with a Remove button through the app's own `toast` action; Remove calls `desktop_entry_set(false)`. Preferences, Interface has the group Applications Menu with "Add to the applications menu (AppImage)", hidden unless `appimage` is true. The notice names Preferences, which is what the dialog is called on Linux.
+
+## 375. Interface size is the window's page zoom · _v0.16.0 (src-tauri/src/ui_scale.rs; main.rs chrome on_page_load, invoke_handler; build.rs; capabilities/default.json; ui/ui-scale.ts; ui/boot-scale.ts; main.ts)
+
+`ui_scale.rs` and `ui-scale.ts` are the family's files unchanged. The desktop shell keeps the scale in `ui-scale.json` in the app's config folder and sets it as the web view's page zoom from `on_page_load` of every document window (`chrome`, so `main` and `doc-N` alike, before the page paints), which keeps text sharp and leaves each monitor's own scaling on top. The page is the engine's loopback origin, whose port changes between runs, so the shell's file and not `localStorage` is the source of truth there (`syncScale`). In a browser tab `bootScale` sets CSS `zoom` on the root from `localStorage` before anything else runs: `boot-scale.ts` is the first import of `main.ts`. FormChem had no interface scale before, so nothing is carried over. The commands are allowed in the capability with `core:webview:allow-set-webview-zoom`.
+
+## 376. Interface Size in Preferences and the View menu, with no keys · _v0.16.0 (ui/prefs/sections.ts, index.ts syncScale; app/commands-shell.ts ui-zoom-in, ui-zoom-out, ui-actual-size; app/menus.ts INTERFACE_SIZE; app.ts; i18n part25)
+
+Preferences, Interface has Interface Size: the presets 75, 90, 100, 110, 125 and 150% as a segmented control and a custom value from 50 to 200% in steps of 5; both follow `UI_SCALE_EVENT`, so a change from the menu shows at once. View > Interface Size has Zoom In, Zoom Out and Actual Size (commands in their own group, Interface Size, so the palette tells them from the drawing's Zoom In, Zoom Out and Actual Size). **Ctrl/Cmd `=`, `-`, `0` (and `1`) already zoom the drawing** (`zoom-in`, `zoom-out`, `zoom-fit`, `zoom-100`), so `scaleChord` is not bound and the interface size items carry no keys. In the desktop app the window reads the shell's scale once at start (`syncScale`), because `localStorage` belongs to an engine port that changes between runs. "View > Interface Size" in the note has a `>`, which `i18n_tool.py` does not scan, so it was keyed by hand in part25.
+
+## 377. 26 themes, FORM-DARK and FormChem's accent for new people · _v0.16.0 (ui/themes.ts THEMES, DEFAULT_THEME, DEFAULT_ACCENT, EARLIER_THEME, EARLIER_ACCENT, ACCENTS, accentInk, readChoice, applyTheme; index.html boot; styles/tokens.css --text-on-accent; setup/i18n_tool.py NOT_TEXT; i18n part26)
+
+FormChem offers 26 themes (19 dark, 7 light): its own extra 90s kept, and the family set filling the rest with FORM-DARK first; the family's Cocoa is the one dark theme left out to stay at 26. FORM-DARK carries the greys FormChem's AMOLED Black had, and AMOLED Black is now black on every surface (`--bg-tertiary` too). New people start on FORM-DARK with `#f57e95`, FormChem's hue in the family catalogue, now the first accent swatch. Saved choices are read as before: an appearance-3 record keeps its theme and accent; an appearance-2 record without a theme or with the old `#aba0d3` gets the earlier defaults Studio Dark and `#f97316`, not the new ones; no storage version changed. The inline boot script in index.html knows every new profile, the new defaults and the same appearance-2 rule, so the first frame matches. Text on accent-filled controls uses `--text-on-accent`, now `var(--accent-contrast)`, black or white from `accentInk()` (WCAG contrast); `--accent-ink` was already FormChem's accent-tinted text colour and stays. FORM-DARK is a family name and stays untranslated (`NOT_TEXT`); the eight new labels are translated in part26.
+
+## 378. Dock buttons that stand alone, and long paths that wrap · _v0.16.0 (dock-adapter.ts classes.primaryButton; styles/terminal.css)
+
+Dock 2.3.0 gives its Install buttons only `classes.primaryButton`, without `classes.button`, so FormChem's `fc-btn-primary` alone drew them as bare white boxes; `primaryButton` now carries `fc-btn fc-btn-sm fc-btn-primary`, which changes nothing where the dock already adds `button`. The engine's "not found" sentence lists every folder it looked in as one long word, which ran out of the More agents menu and the dock note; FormChem's own CSS lets those wrap anywhere (the vendored dock CSS is not edited). The README size line had drifted with this release's code and is current again.
 
 ## Not verified at 0.4.0
 

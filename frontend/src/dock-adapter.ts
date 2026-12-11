@@ -9,8 +9,8 @@ import { SETTINGS_EVENT } from './ui/themes';
 export const DOCK_KEY = 'formchem.dock';
 export const DOCK_SIZES = { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 460, maxWidthShare: 0.6, defaultWidth: 460, keepWidth: 440 };
 const RIGHT_FROM = 900;
-export type OwnKind = 'antigravity';
-export const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity'];
+export type OwnKind = 'antigravity' | 'grok';
+export const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'];
 const NOTES = ['Agents edit live: you see every change as it happens on the canvas.', 'Every change an agent makes can be undone with Edit, Undo.', 'You can turn this off any time in Agents.'];
 
 export interface ConsentAnswer { allowed: boolean; once?: boolean }
@@ -196,8 +196,8 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && (e.code === 'Backquote' || e.code === 'KeyJ') && !(layerOpen() && !inDock(e)),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && (e.code === 'Backquote' || e.code === 'KeyP'),
-    tabs: () => ({ builtin: ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity'] }),
-    classes: { iconButton: 'fc-tt-btn', button: 'fc-btn fc-btn-sm', primaryButton: 'fc-btn-primary', input: 'fc-input', select: 'fc-input', note: 'fc-note' },
+    tabs: () => ({ builtin: ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
+    classes: { iconButton: 'fc-tt-btn', button: 'fc-btn fc-btn-sm', primaryButton: 'fc-btn fc-btn-sm fc-btn-primary', input: 'fc-input', select: 'fc-input', note: 'fc-note' },
     t: (_key, english) => t(english.replace(/\{(app|noun|start)\}/g, (_m, name: 'app' | 'noun' | 'start') => words[name])),
     onTheme: (handler) => { document.addEventListener(SETTINGS_EVENT, handler); },
     keyHeaders: (): Record<string, string> => (windowKey() ? { [WINDOW_KEY_HEADER]: windowKey() } : {}),
@@ -235,12 +235,13 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
       let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown }>>;
       try { said = await call('/api/agent/status'); } catch { return null; }
       const out: DockAgentStatus<OwnKind> = {};
-      for (const kind of ['claude', 'codex', 'cursor', 'antigravity'] as const) {
+      for (const kind of ['claude', 'codex', 'cursor', 'antigravity', 'grok'] as const) {
         const s = said[kind];
         if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
       }
       return out;
     },
+    install: async (kind, o) => record(await call<EngineTerminal>('/api/agents/install', 'POST', { kind, cols: o.cols, rows: o.rows })),
     chat: { pane: (node) => (host.chatPane ?? defaultChatPane)(node, hooks), ask: 'line' },
     consent: { subscribe: (add, withdraw) => outsideAgents.subscribe(add, withdraw), answer: (id, choice) => outsideAgents.answer(id, choice) },
     storedChoice: {

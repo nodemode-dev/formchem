@@ -10,6 +10,7 @@
 
 .ft-dock .fc-input { width: 100%; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-field); color: var(--text-primary); font: inherit; font-size: var(--fc-13); outline: 0; }
 .ft-dock .fc-input:focus { border-color: var(--accent-color); }
+.ft-dock .ft-dock-menu-how, .ft-dock .ft-dock-menu-cmd, .ft-dock .ft-dock-note-text { overflow-wrap: anywhere; }
 .ft-dock .fc-input:disabled { color: var(--text-muted); }
 .ft-dock .fc-note { color: var(--text-muted); font-size: var(--fc-12); line-height: 1.45; }
 

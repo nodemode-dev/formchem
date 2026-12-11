@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOOKUP = os.path.join(ROOT, "backend", "app", "services", "agent_lookup.py")
@@ -47,13 +48,22 @@ def main(argv: list[str]) -> int:
         print("[formchem] " + finder.sentence(found, finder.install("claude")), file=sys.stderr)
         return 1
     env = finder.child_env(found.path)
-    command = [found.path, "--mcp-config", config(), "--allowedTools", "mcp__formchem", *argv]
+    fd, settings = tempfile.mkstemp(prefix="formchem-mcp-", suffix=".json")
     try:
-        command = finder.start_argv(command, env) if finder.windows() else command
-    except finder.CommandLineRefused as exc:
-        print(f"[formchem] {exc}", file=sys.stderr)
-        return 1
-    return subprocess.call(command, env=env)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(config())
+        command = [found.path, "--mcp-config", finder.short_name(settings), "--allowedTools", "mcp__formchem", *argv]
+        try:
+            command = finder.start_argv(command, env) if finder.windows() else command
+        except finder.CommandLineRefused as exc:
+            print(f"[formchem] {exc}", file=sys.stderr)
+            return 1
+        return subprocess.call(command, env=env)
+    finally:
+        try:
+            os.unlink(settings)
+        except OSError:
+            pass
 
 
 if __name__ == "__main__":

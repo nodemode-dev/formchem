@@ -6,11 +6,13 @@ import {
 import type { Units } from '../../engine/model';
 import { commands } from '../../commands/registry';
 import { setLanguage, storedLanguage, t } from '../../i18n';
+import { entryStatus, setEntry } from '../desktop-entry';
 import { confirmAction, Dialog, segOn, segSet } from '../dialogs';
 import { el, q, qa, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setValue } from '../dom';
 import { icon } from '../icons';
 import { SETTINGS_EVENT, THEMES, applyDensity, readChoice, readDensity, setAccent, setTheme, type Density } from '../themes';
 import { toast } from '../toast';
+import { readScale, setScale, UI_SCALE_EVENT } from '../ui-scale';
 import { railIcon } from './icons';
 import { SECTIONS, sectionBodies } from './sections';
 import { mountXtbPrefs, type XtbPrefs } from './xtb';
@@ -29,6 +31,8 @@ class PreferencesDialog extends Dialog {
   private readonly color: HTMLInputElement;
   private readonly lang: HTMLSelectElement;
   private readonly density: HTMLElement;
+  private readonly scaleSeg: HTMLElement;
+  private readonly scaleCustom: HTMLInputElement;
   private readonly agents: HTMLInputElement;
   private readonly seal: HTMLElement;
   private readonly claude: HTMLElement;
@@ -36,6 +40,7 @@ class PreferencesDialog extends Dialog {
   private readonly claudeFields: HTMLInputElement[];
   private readonly programFields: HTMLInputElement[];
   private readonly menus: HTMLInputElement;
+  private readonly entry: HTMLInputElement;
   private readonly darkPage: HTMLInputElement;
   private readonly xtb: XtbPrefs;
   private readonly grid: { shown: HTMLInputElement; snap: HTMLInputElement; type: HTMLSelectElement; bond: HTMLInputElement; spacing: HTMLInputElement; unit: HTMLSelectElement; major: HTMLInputElement; strength: HTMLSelectElement };
@@ -106,10 +111,13 @@ class PreferencesDialog extends Dialog {
     this.color = q<HTMLInputElement>(box, '.fc-prefs-color input');
     this.lang = q<HTMLSelectElement>(box, '.fc-prefs-lang');
     this.density = q(box, '[data-seg="density"]');
+    this.scaleSeg = q(box, '[data-seg="uiScale"]');
+    this.scaleCustom = q<HTMLInputElement>(box, '[data-ui-scale]');
     this.agents = q<HTMLInputElement>(box, '[data-agents]');
     this.seal = q(box, '.fc-prefs-seal');
     this.claude = q(box, '.fc-prefs-claude');
     this.menus = q<HTMLInputElement>(box, '[data-local="menus"]');
+    this.entry = q<HTMLInputElement>(box, '[data-local="desktopEntry"]');
     this.darkPage = q<HTMLInputElement>(box, '[data-local="darkPage"]');
     const gf = <T extends HTMLElement>(k: string): T => q<T>(box, `[data-grid="${k}"]`);
     this.grid = {
@@ -122,6 +130,7 @@ class PreferencesDialog extends Dialog {
     this.programFields = qa<HTMLInputElement>(box, '[data-p]');
     for (const b of qa<HTMLElement>(this.themes, '[data-theme-id]')) setAttr(b, 'aria-label', b.title);
     setHidden(q(box, '[data-mac-only]'), !macDesktop());
+    void entryStatus().then((s) => { setChecked(this.entry, s?.enabled === true); setHidden(q(box, '[data-appimage-only]'), s?.appimage !== true); });
 
     this.button(t('Done'), 'primary', () => this.close());
     this.wireLook();
@@ -151,9 +160,23 @@ class PreferencesDialog extends Dialog {
     this.color.addEventListener('input', () => { setAccent(this.color.value); this.syncLook(); });
     this.lang.addEventListener('change', () => setLanguage(this.lang.value));
     segOn(this.density, (v) => { const d: Density = v === 'compact' || v === 'comfortable' ? v : 'standard'; applyDensity(d); segSet(this.density, d); });
+    segOn(this.scaleSeg, (v) => { void setScale(Number(v)); });
+    this.scaleCustom.addEventListener('change', () => {
+      const pct = Number(this.scaleCustom.value);
+      if (Number.isFinite(pct) && this.scaleCustom.value.trim() !== '') void setScale(pct / 100);
+      else this.syncScale(readScale());
+    });
+    document.addEventListener(UI_SCALE_EVENT, () => this.syncScale(readScale()));
     this.menus.addEventListener('change', () => {
       setLocal(MENUS_IN_WINDOW_KEY, this.menus.checked ? '1' : '0');
       toast(t('Menus move the next time FormChem starts.'));
+    });
+    this.entry.addEventListener('change', () => {
+      const on = this.entry.checked;
+      void setEntry(on).then(async (ok) => {
+        if (!ok) toast(t('FormChem could not change your applications menu.'), 'error');
+        setChecked(this.entry, (await entryStatus())?.enabled === true);
+      });
     });
     this.darkPage.addEventListener('change', () => { setDarkPage(this.darkPage.checked); });
     onDarkPage((on) => setChecked(this.darkPage, on));
@@ -250,8 +273,15 @@ class PreferencesDialog extends Dialog {
     if (/^#[0-9a-f]{6}$/i.test(c.accentColor)) setValue(this.color, c.accentColor);
     setValue(this.lang, storedLanguage());
     segSet(this.density, readDensity());
+    this.syncScale(readScale());
     setChecked(this.menus, local(MENUS_IN_WINDOW_KEY) === '1');
     setChecked(this.darkPage, darkPageOn());
+  }
+
+  private syncScale(scale: number): void {
+    segSet(this.scaleSeg, String(scale));
+    const pct = String(Math.round(scale * 100));
+    if (this.scaleCustom.value !== pct && document.activeElement !== this.scaleCustom) setValue(this.scaleCustom, pct);
   }
 
   private syncPrefs(): void {

@@ -1,3 +1,4 @@
+import './ui/boot-scale';
 import { initLanguage } from './i18n';
 import { loadWindowKey } from './io/window-key';
 

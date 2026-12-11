@@ -38,7 +38,7 @@ PREF_SHAPES: dict[str, tuple] = {
     "checkUpdates": ("bool",),
     "fetchTools": ("bool",),
 }
-SETTINGS_KEYS = {"agentFolders", "agentsAllowed","agentsBlocked", "author", "autosave", "recent", "chat", "claude", "codexBin", "cursorBin", "antigravityBin", "keys", "pinned", "recentHidden", "ui", *PREF_SHAPES}
+SETTINGS_KEYS = {"agentFolders", "agentsAllowed","agentsBlocked", "author", "autosave", "recent", "chat", "claude", "codexBin", "cursorBin", "antigravityBin", "grokBin", "keys", "pinned", "recentHidden", "ui", *PREF_SHAPES}
 
 
 def _shaped(key: str, value: object) -> object:
@@ -198,7 +198,7 @@ def set_settings(patch: dict, request: Request) -> dict:
         allowed["keys"] = {str(cid)[:120]: [str(k)[:40] for k in combos][:4] for cid, combos in list(allowed["keys"].items())[:2000] if isinstance(combos, list)}
     if "claude" in allowed:
         allowed["claude"] = {f: str(allowed["claude"].get(f) or "").strip()[:4000] for f in ("bin", "folder", "firstMessage")}
-    for key in ("codexBin", "cursorBin", "antigravityBin"):
+    for key in ("codexBin", "cursorBin", "antigravityBin", "grokBin"):
         if key in allowed:
             allowed[key] = str(allowed[key] or "").strip()[:4000] if isinstance(allowed[key], str) else ""
     for key in PREF_SHAPES.keys() & allowed.keys():

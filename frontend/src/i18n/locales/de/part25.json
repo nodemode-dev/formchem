@@ -1,0 +1,9 @@
+{
+  "0": "Oberflächengröße",
+  "1": "Vergrößert das ganze Fenster um 10 %, bis 200 %; der Zoom der Zeichnung bleibt, wie er ist.",
+  "2": "Verkleinert das ganze Fenster um 10 %, bis 50 %; der Zoom der Zeichnung bleibt, wie er ist.",
+  "3": "Setzt das ganze Fenster auf 100 % zurück.",
+  "4": "Größe",
+  "5": "Eigene Größe",
+  "6": "Macht alle Teile des Fensters größer oder kleiner, von 50 bis 200 %. Ansicht > Oberflächengröße hat dieselben Schritte. Der Zoom der Zeichnung bleibt davon getrennt."
+}

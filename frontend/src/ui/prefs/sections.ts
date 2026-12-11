@@ -3,6 +3,7 @@ import { LANGUAGES, t } from '../../i18n';
 import { escapeHtml } from '../dom';
 import { icon } from '../icons';
 import { ACCENTS, readChoice, themeSwatchesHtml } from '../themes';
+import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS } from '../ui-scale';
 import { xtbPrefsHtml } from './xtb';
 
 export interface SectionDef { id: string; label: string; icon: string }
@@ -46,7 +47,11 @@ function iface(): string {
     + accessibility()
     + grp('Language and Density', `<label class="fc-field"><span>${h('Language')}</span><select class="fc-input fc-prefs-lang" aria-label="${h('Language')}" translate="no">${LANGUAGES.map(([code, name]) => `<option value="${code}">${escapeHtml(name)}</option>`).join('')}</select></label>
 <div class="fc-field"><span>${h('Density')}</span><div class="fc-seg" data-seg="density"><button type="button" data-v="compact">${h('Compact')}</button><button type="button" data-v="standard">${h('Standard')}</button><button type="button" data-v="comfortable">${h('Comfortable')}</button></div></div>`)
-    + `<section class="fc-prefs-group" data-mac-only><h3 class="fc-prefs-label">${h('Menus')}</h3>${check('menus', 'Menus in the window', 'data-local')}${note('On the macOS desktop app the menus sit in the system menu bar. On, they show in the window instead, from the next start.')}</section>`;
+    + grp('Interface Size', `<div class="fc-field"><span>${h('Size')}</span><div class="fc-seg" data-seg="uiScale">${UI_SCALE_PRESETS.map((p) => `<button type="button" data-v="${p}">${Math.round(p * 100)}%</button>`).join('')}</div></div>`
+      + `<label class="fc-field"><span>${h('Custom size')}</span><span class="fc-prefs-num"><input class="fc-input" type="number" inputmode="numeric" min="${UI_SCALE_MIN * 100}" max="${UI_SCALE_MAX * 100}" step="5" data-ui-scale><span class="fc-prefs-unit">%</span></span></label>`
+      + note('Makes every part of the window larger or smaller, from 50 to 200%. View > Interface Size has the same steps. The drawing\'s own zoom stays separate.'))
+    + `<section class="fc-prefs-group" data-mac-only><h3 class="fc-prefs-label">${h('Menus')}</h3>${check('menus', 'Menus in the window', 'data-local')}${note('On the macOS desktop app the menus sit in the system menu bar. On, they show in the window instead, from the next start.')}</section>`
+    + `<section class="fc-prefs-group" data-appimage-only hidden><h3 class="fc-prefs-label">${h('Applications Menu')}</h3>${check('desktopEntry', 'Add to the applications menu (AppImage)', 'data-local')}${note('The AppImage adds FormChem, with its icon, to your desktop\'s applications menu and keeps the entry pointing at the file when it moves.')}</section>`;
 }
 
 function accessibility(): string {
@@ -103,7 +108,7 @@ function network(): string {
 
 function plugins(): string {
   const auto = 'Found automatically; or the full path to the program';
-  return grp('Outside Agents', check('agents', 'Let Claude Code, Codex, Cursor and Antigravity read and edit drawings', 'data-agents')
+  return grp('Outside Agents', check('agents', 'Let Claude Code, Codex, Cursor, Antigravity and Grok read and edit drawings', 'data-agents')
     + note('Only this window can change this. Agents connect to the engine on this computer.')
     + `<p class="fc-note fc-prefs-seal" hidden>${h('The saved agent permission was changed outside FormChem, so it is off again.')}</p>`)
     + grp('Extensions', `<div class="fc-field fc-prefs-run" data-row="ext-manage"><span>${h('Manage Extensions')}</span><button class="fc-btn" type="button" data-run="ext-manage">${h('Open...')}</button></div>`
@@ -111,7 +116,7 @@ function plugins(): string {
     + grp('Claude Code', `<div class="fc-field"><span>${h('Found')}</span><span class="fc-note fc-prefs-claude" translate="no"></span></div>`
     + path('data-c', 'bin', 'Program', 'Found automatically; or the full path to claude')
     + path('data-c', 'folder', 'Folder', 'Where Claude Code starts; the FormChem Agent folder by default'))
-    + grp('Other Agent Programs', path('data-p', 'codexBin', 'Codex', auto, true) + path('data-p', 'cursorBin', 'Cursor', auto, true) + path('data-p', 'antigravityBin', 'Antigravity', auto, true))
+    + grp('Other Agent Programs', path('data-p', 'codexBin', 'Codex', auto, true) + path('data-p', 'cursorBin', 'Cursor', auto, true) + path('data-p', 'antigravityBin', 'Antigravity', auto, true) + path('data-p', 'grokBin', 'Grok', auto, true))
     + grp('Updates', check('checkUpdates', 'Check for a new version at start') + note('The same switch as in Network. Help > Check for Updates works either way.'));
 }
 

@@ -1,6 +1,6 @@
 ---
 name: dock
-description: "FormChem's terminal and agent dock: the vendored family dock module 2.2.1 and its CONTRACT.md, the FormChem adapter, the engine's terminal service and routes, the Claude Code, Codex, Cursor and Antigravity tabs with their per-tab in-app token, the vendored agent finder, the consent dialog and the chat pane. Use when a terminal or agent tab misbehaves, when adding engine support the dock contract asks for, when changing how an agent program is found or launched, or when the consent question or the in-app trust rule changes."
+description: "FormChem's terminal and agent dock: the vendored family dock module 2.3.0 and its CONTRACT.md, the FormChem adapter, the engine's terminal service and routes, the Claude Code, Codex, Cursor, Antigravity and Grok tabs with their per-tab in-app token, the vendored agent finder, the consent dialog and the chat pane. Use when a terminal or agent tab misbehaves, when adding engine support the dock contract asks for, when changing how an agent program is found or launched, or when the consent question or the in-app trust rule changes."
 ---
 
 # Dock
@@ -19,7 +19,7 @@ Give the person a terminal and their agent programs beside the work, with the fa
 | `backend/app/routers/terminal.py` | `/api/terminal` open, list, resize, restart, close, stream; `/api/agent/status`, `/api/agent/{kind}/open`; `require_local` |
 | `backend/app/services/terminal.py` | PTY sessions, login shell, base environment |
 | `backend/app/services/claude_code.py` | The Claude Code tab: per-tab token in a 0600 MCP config, `INAPP_HEADER` (`x-formchem-inapp`), `is_inapp`, `inapp_name` |
-| `backend/app/services/agent_programs.py` | Codex, Cursor and Antigravity tabs: `TOKEN_VAR` (`FORMCHEM_INAPP_TOKEN`), tab entries, status cache |
+| `backend/app/services/agent_programs.py` | Codex, Cursor, Antigravity and Grok tabs: `TOKEN_VAR` (`FORMCHEM_INAPP_TOKEN`), tab entries (Antigravity's `.agents/mcp_config.json` and Grok's `.mcp.json` in the tab's own folder), status cache |
 | `backend/app/services/agent_lookup.py` | Vendored shared finder for agent programs (version and hash checked by `setup/agents.py` `LOOKUP_HASHES`) |
 | `backend/app/services/chat/` | The chat pane's engine side |
 

@@ -31,7 +31,7 @@ This page is the reference for agent authors and for anyone wiring a client. The
 | --- | --- | --- |
 | HTTP (Streamable HTTP) | `http://127.0.0.1:8220/mcp` (`FORMCHEM_PORT`, else `engine.json` in the data folder, else 8220) | `Authorization: Bearer <agent token>` on every POST and DELETE |
 | stdio | `./formchem mcp` (`setup/mcp_stdio.py`), which relays to HTTP and starts the engine when it is not running | none to set: it reads the token file itself |
-| FormChem's own agent tabs | the Claude Code, Codex, Cursor and Antigravity tabs of the dock | a per-tab token the tab sends (`x-formchem-inapp`); never asked for consent |
+| FormChem's own agent tabs | the Claude Code, Codex, Cursor, Antigravity and Grok tabs of the dock | a per-tab token the tab sends (`x-formchem-inapp`); never asked for consent |
 
 Protocol versions 2026-07-28 and 2025-11-25 are spoken; 2025-06-18, 2025-03-26 and 2024-11-05 are accepted. The engine listens on loopback only and refuses requests whose Host or Origin is not local. `./formchem agents install` writes the configs for Claude Code (`.mcp.json`, with the token), Codex (`.codex/config.toml`), Cursor (`.cursor/mcp.json`) and Antigravity (`~/.gemini/config/mcp_config.json`), and installs the skills.
 

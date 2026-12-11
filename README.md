@@ -9,12 +9,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.15.0" src="https://img.shields.io/badge/version-0.15.0-eef0f4?style=flat-square">
+  <img alt="version 0.16.0" src="https://img.shields.io/badge/version-0.16.0-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-009688?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: live" src="https://img.shields.io/badge/status-live-d69e2e?style=flat-square">
+  <img alt="Status: Live - v0.16.0" src="https://img.shields.io/badge/status-Live%20--%20v0.16.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -135,9 +135,11 @@ The window, the command line and the MCP server call the same commands, so an ag
 ```sh
 ./formchem agents install    # register FormChem with Claude Code, Codex, Cursor and Antigravity, and install the skills
 ./formchem agents token      # print this run's agent key for HTTP MCP (Authorization: Bearer <key>); a new one at each start
-./formchem mcp               # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Claude Desktop
+./formchem mcp               # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity, Grok and Claude Desktop
 ./formchem cli list          # the window's command catalogue
 ```
+
+The window's dock (View > Terminal and Claude Code) opens Claude Code, Codex, Cursor, Antigravity and Grok in tabs already connected to FormChem; a program that is not on the computer has an Install button that runs its maker's installer in a dock tab, with the command shown.
 
 Every change is one undo step labelled with its tool. Reading is always open; the window asks before an outside agent changes anything, the title bar shows which agent is editing with a Stop button, and Window > Agent Activity lists every call. Every tool, its arguments and its result: [`docs/AGENTS.md`](docs/AGENTS.md). Instructions for coding agents in this repository: [`AGENTS.md`](AGENTS.md).
 
@@ -148,7 +150,7 @@ FormChem hosts Form extensions (Form Extension Contract, API 1): FormPortal inst
 ## Under the hood
 
 - **Engine:** a FastAPI service on 127.0.0.1:8220 holds every document; each change is a JSON op with an inverse, broadcast to every window and agent. RDKit and Indigo are the chemistry core.
-- **Window:** vanilla TypeScript and Vite, with inline SVG icons and no UI framework; the canvas patches only what changed.
+- **Window:** vanilla TypeScript and Vite, with inline SVG icons and no UI framework; the canvas patches only what changed. 26 themes (FORM-DARK first, a true black AMOLED and seven light ones) and an interface size from 50 to 200%.
 - **Desktop:** a Tauri 2 shell with the engine frozen by PyInstaller and its whole data folder inside, registering FormChem's file types, document icons and the `formai://` link.
 - **Names, spectra and 3D:** FormChem's own name engine, NMR increment predictor and JCAMP-DX reader behind registries; RDKit's ETKDGv3, MMFF94 and UFF in the engine and 3Dmol.js in the window, loaded only when a 3D view first opens.
 - **Databases:** one SQLite file per database with plain-English tables, specified in [`docs/DATABASE.md`](docs/DATABASE.md); searches screen fingerprints in memory before RDKit confirms a match.
@@ -162,7 +164,7 @@ FormChem hosts Form extensions (Form Extension Contract, API 1): FormPortal inst
 | Windows | [Download FormChem for Windows](https://formai.tools/get/formchem/windows) | [FormChem releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formchem-v&expanded=true) |
 | Linux | [Download FormChem for Linux](https://formai.tools/get/formchem/linux) | [FormChem releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formchem-v&expanded=true) |
 
-All FormChem builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
+FormChem is built and released for macOS, Windows and Linux. All FormChem builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
 
 ## Demo
 
@@ -195,7 +197,7 @@ cd formchem
 | `setup/` | the scripts behind `./formchem` |
 | `demos/` | three offline browser demos built from the window's code |
 
-Its size, in non-blank lines: about 55,600 of TypeScript, 2,600 of CSS, 43,700 of Python, 804 of Rust (product code, tests excluded, counted by `./formchem counts`; `./formchem counts --check` fails when this line drifts from the code).
+Its size, in non-blank lines: about 55,800 of TypeScript, 2,600 of CSS, 43,900 of Python, 1,100 of Rust (product code, tests excluded, counted by `./formchem counts`; `./formchem counts --check` fails when this line drifts from the code).
 
 Docs: [`CHANGELOG.md`](CHANGELOG.md), [`docs/MANUAL.md`](docs/MANUAL.md), [`docs/PARITY.md`](docs/PARITY.md), [`docs/FORMATS.md`](docs/FORMATS.md), [`docs/3D.md`](docs/3D.md), [`docs/SPECTRA.md`](docs/SPECTRA.md), [`docs/NAMES.md`](docs/NAMES.md), [`docs/DATABASES.md`](docs/DATABASES.md), [`docs/LIVE-STRUCTURES.md`](docs/LIVE-STRUCTURES.md), [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md), [`docs/HELM.md`](docs/HELM.md), [`docs/CLI.md`](docs/CLI.md), [`.docs/wiki`](.docs/wiki) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md)
 

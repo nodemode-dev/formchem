@@ -52,7 +52,7 @@
       "prompt": "Cut the 0.2.1 release.",
       "files": [],
       "expected_behavior": [
-        "Loads release and changes all nine version sites in one last commit chore(release): 0.2.1 (0.2.1)",
+        "Loads release and changes all ten version sites in one last commit chore(release): 0.2.1 (0.2.1)",
         "Updates CHANGELOG.md and checks NOTICE.md and the notices generator before the bump",
         "Adds no attribution lines to the commit"
       ]

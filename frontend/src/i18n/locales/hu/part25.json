@@ -1,0 +1,9 @@
+{
+  "0": "Felület mérete",
+  "1": "10%-kal nagyobbra veszi az egész ablakot, legfeljebb 200%-ig; a rajz nagyítása nem változik.",
+  "2": "10%-kal kisebbre veszi az egész ablakot, legalább 50%-ig; a rajz nagyítása nem változik.",
+  "3": "Visszaállítja az egész ablakot 100%-ra.",
+  "4": "Méret",
+  "5": "Egyéni méret",
+  "6": "Az ablak minden részét nagyobbra vagy kisebbre veszi, 50 és 200% között. A Nézet > Felület mérete ugyanezeket a lépéseket kínálja. A rajz saját nagyítása ettől független."
+}

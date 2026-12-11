@@ -1,9 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "linux")]
+mod desktop_entry;
 mod engine_start;
 mod packaged;
 mod reveal;
+#[cfg(target_os = "linux")]
+mod system_wayland;
 mod traffic_lights;
+mod ui_scale;
 #[cfg(windows)]
 mod win_job;
 
@@ -26,6 +31,13 @@ const FALLBACK_LOGICAL: (f64, f64) = (1323.0, 860.0);
 const MIN_LOGICAL: (f64, f64) = (980.0, 640.0);
 const SCREEN_FRACTION: f64 = 0.9;
 const CASCADE_LOGICAL: f64 = 28.0;
+#[cfg(target_os = "linux")]
+const DESKTOP: desktop_entry::Spec = desktop_entry::Spec {
+    id: "ai.nodemode.formchem",
+    name: "FormChem",
+    comment: "Chemical structure drawing: molecules, reactions, spectra and 3D, with agents in the same window.",
+    categories: "Science;Chemistry;Education;",
+};
 const OPENABLE: [&str; 30] = [
     "fchem", "fcdb", "mol", "mdl", "sdf", "sd", "rxn", "rdf", "rd", "smi", "smiles", "cxsmi", "cxsmiles", "sma", "smarts", "inchi", "cml",
     "cdxml", "cdx", "pdb", "ent", "cif", "mmcif", "jdx", "dx", "jcamp", "svg", "png", "pdf", "eps",
@@ -219,6 +231,7 @@ fn chrome(builder: Builder<'_>) -> Builder<'_> {
         .visible(reveal::BUILD_VISIBLE)
         .background_color(reveal::BACKGROUND)
         .on_page_load(|window, payload| {
+            ui_scale::apply(window.as_ref());
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                 traffic_lights::place(&window.as_ref().window());
             }
@@ -258,6 +271,31 @@ async fn open_window(app: AppHandle, window: tauri::WebviewWindow, url: String) 
     traffic_lights::place(&built.as_ref().window());
     reveal::conceal_extra(&built);
     Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn desktop_entry_status(app: AppHandle, state: tauri::State<'_, desktop_entry::DesktopEntry>) -> desktop_entry::Status {
+    desktop_entry::status(&app, &state, &DESKTOP)
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn desktop_entry_set(app: AppHandle, on: bool) -> Result<desktop_entry::Outcome, String> {
+    desktop_entry::set_enabled(&app, &DESKTOP, on)
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+fn desktop_entry_status() -> serde_json::Value {
+    serde_json::json!({ "outcome": "none", "appimage": false, "enabled": false, "path": "" })
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+fn desktop_entry_set(on: bool) -> serde_json::Value {
+    let _ = on;
+    serde_json::json!({ "outcome": "none", "appimage": false, "enabled": false, "path": "" })
 }
 
 #[tauri::command]
@@ -307,8 +345,13 @@ fn open_main(handle: &AppHandle, port: u16, key_script: String) {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    system_wayland::use_system_wayland();
     reveal::mark_launch();
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(desktop_entry::DesktopEntry::default());
+    let app = builder
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             hand_over(app, system_paths(argv.into_iter().skip(1), std::path::Path::new(&cwd)));
             if let Some(window) = doc_window(app).or_else(|| app.get_webview_window("splash")) {
@@ -323,7 +366,11 @@ fn main() {
             check_for_update,
             install_update,
             traffic_lights::set_window_title,
-            reveal::app_ready
+            reveal::app_ready,
+            desktop_entry_status,
+            desktop_entry_set,
+            ui_scale::ui_scale_get,
+            ui_scale::ui_scale_set
         ])
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
@@ -348,6 +395,7 @@ fn main() {
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 let _ = app.deep_link().register_all();
+                desktop_entry::sync(app.handle(), &DESKTOP);
             }
             let handle = app.handle().clone();
             reveal::round_splash(&handle);
