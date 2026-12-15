@@ -245,6 +245,7 @@
       "name": "formchem-skillset",
       "sub_skills": [
         "agents",
+        "android-providers-menus",
         "annotations",
         "canvas",
         "chemistry-engine",
@@ -280,9 +281,11 @@
       "terminal",
       "claude",
       "codex",
+      "opencode",
+      "grok",
       "cursor",
       "antigravity",
-      "grok"
+      "ollama"
     ]
   },
   "extensions": {
