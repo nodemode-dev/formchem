@@ -133,13 +133,21 @@ Every feature in detail: [`docs/MANUAL.md`](docs/MANUAL.md). How FormChem compar
 The window, the command line and the MCP server call the same commands, so an agent draws in the window you have open. `draw_from_smiles {"smiles": "CC(=O)Oc1ccccc1C(=O)O"}` lays aspirin out on the page and answers with its ids, SMILES, InChIKey, formula and a picture from the window's own renderer. The 104 tools also draw from names and HELM, edit atom by atom by id, read structures back, predict spectra, build in 3D, search and fill databases, keep the structure library, run xtb and convert files as the command line does.
 
 ```sh
-./formchem agents install    # register FormChem with Claude Code, Codex, Cursor and Antigravity, and install the skills
+./formchem agents install    # register FormChem with Claude Code, Codex, OpenCode, Cursor and Antigravity, and install the skills
 ./formchem agents token      # print this run's agent key for HTTP MCP (Authorization: Bearer <key>); a new one at each start
-./formchem mcp               # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity, Grok and Claude Desktop
+./formchem mcp               # MCP server on stdio for Claude Code, Codex, OpenCode, Cursor, Antigravity, Grok Build and Claude Desktop
 ./formchem cli list          # the window's command catalogue
 ```
 
-The window's dock (View > Terminal and Claude Code) opens Claude Code, Codex, Cursor, Antigravity and Grok in tabs already connected to FormChem; a program that is not on the computer has an Install button that runs its maker's installer in a dock tab, with the command shown.
+The window's dock (View > Terminal and Claude Code) opens Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity in tabs already connected to FormChem, and Ollama with the model chosen for it; a program that is not on the computer has an Install button that runs its maker's installer in a dock tab, with the command shown, and an Ollama server that answers at its address is named in the dock.
+
+### Providers and the Chat
+
+The dock's Chat answers through your own agent session (no key), your Claude Code sign-in, or a model provider: OpenCode (`https://opencode.ai/inference/openai/v1`, with Responses for `gpt-` models and Messages for Anthropic-compatible ones), OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio, or any OpenAI-compatible provider of your own with its name, address, key and model. Choose one in the Chat's settings; Test connection lists its models. Keys are kept in the system's password store; where none answers, in an AES-GCM encrypted file readable only by you whose key lives in your config folder (on Android, wrapped by the Android Keystore). A key goes only to its own provider's address, and never over plain http off this computer. Keys saved by FormChem 0.16 and earlier in `chat-keys.json` are sealed at the first start and the plain file removed.
+
+### Menus and the title bar
+
+On Windows and Linux FormChem draws its own title bar: its icon, the menus, the drawing's name in the centre, then minimise, maximise or restore and close, with resize edges on every side. On Linux, Preferences > Interface > Title Bar > Use the desktop's titlebar puts FormChem in your desktop's own window frame with the menus in a row under it, from the next start. On macOS the menus are only in the system menu bar.
 
 Every change is one undo step labelled with its tool. Reading is always open; the window asks before an outside agent changes anything, the title bar shows which agent is editing with a Stop button, and Window > Agent Activity lists every call. Every tool, its arguments and its result: [`docs/AGENTS.md`](docs/AGENTS.md). Instructions for coding agents in this repository: [`AGENTS.md`](AGENTS.md).
 
@@ -165,6 +173,12 @@ FormChem hosts Form extensions (Form Extension Contract, API 1): FormPortal inst
 | Linux | [Download FormChem for Linux](https://formai.tools/get/formchem/linux) | [FormChem releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formchem-v&expanded=true) |
 
 FormChem is built and released for macOS, Windows and Linux. All FormChem builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
+
+### Android
+
+FormChem for Android (Android 14 and newer, arm64) is the same window and engine inside one app: Chaquopy runs the engine on the device and an Android WebView shows the window, in the desktop layout on a wide window with a mouse (DeX, Chromebook-class screens), touch-sized on tablets and in one column on phones, with every menu in a row that scrolls sideways. It opens FormChem drawings and databases and MOL, SDF, RXN, SMILES, CML, CDX, CDXML, PDB, CIF, mmCIF and JCAMP-DX files shared from other apps, and saves and exports through Android's save sheet. 3D views use WebGL2.
+
+RDKit and Indigo have no Android build, so they are not in the app: drawing, pages, text, arrows and saving work, and every feature that needs them (structure perception and identifiers, names, conversions, predictions, 3D builds, database chemistry) says "Not available on Android". xtb and CREST are desktop only. Claude Code, Codex, OpenCode and Grok Build run in Termux on the device, started from the dock's Termux tab once Termux allows it (the tab shows the two steps); Ollama is reached by its address from the Ollama tab, and the Chat works with any model provider. Build it with `setup/build_android` (see [`android/README.md`](android/README.md)); formcompiler publishes it as `formchem-<version>-android-arm64.apk`.
 
 ## Demo
 

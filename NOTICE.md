@@ -13,7 +13,18 @@ This file is the human list, with the reason each work is there. The full licenc
 | formvis traffic-light placement and overlay title bar, same owner (NodeAgentc, Inc.) | Apache-2.0 | `src-tauri/src/traffic_lights.rs`, `frontend/index.html`, `frontend/src/app.ts` |
 | Form Extension Contract kit, Apache-2.0, nodemode: the host bridge and the extension resolver and file server, vendored unchanged | Apache-2.0 | `frontend/src/extensions/host-bridge.ts`, `backend/app/services/formext_host.py` |
 | Terminal and agent dock module 2.3.0 (from formvis through formdeck, same owner): the dock, its terminal tabs, Claude Code, Codex, Cursor, Antigravity and Grok tabs, install buttons, chat tab, consent prompt and first-run guide, vendored unchanged with the hashes in its MANIFEST.json | Apache-2.0 | `frontend/src/dock/` |
-| Agent program finder 1.2.0 (from formdeck, same owner): finds Claude Code, Codex, Cursor, Antigravity and Grok on this computer, vendored unchanged | Apache-2.0 | `backend/app/services/agent_lookup.py` |
+| Agent program finder 1.2.0 (from formdeck, same owner): finds Claude Code, Codex, Cursor, Antigravity and Grok Build on this computer, vendored unchanged; OpenCode and Ollama are added to its table at run time by `agent_extra.py` | Apache-2.0 | `backend/app/services/agent_lookup.py` |
+| Form family shared Android and key files, same owner (NodeAgentc, Inc.): the key store, the Android Keystore key wrapper, the Termux bridge and the engine provider, copied unchanged except the Kotlin package line | Apache-2.0 | `backend/app/services/form_secrets.py`, `android/app/src/main/java/ai/nodemode/formchem/SecretKey.kt`, `Termux.kt`, `EngineProvider.kt` |
+| FormPDF's and FormRig's Android shell (same owner): the Kotlin and Chaquopy app layout, `setup/build_android`, `setup/android_wheels.py` and `setup/notices_android.py` | Apache-2.0 | `android/`, `setup/` |
+
+## In the Android app (from 0.17.0)
+
+| Work | License | Notes |
+| --- | --- | --- |
+| Chaquopy 17.2.0 (the Python runtime and Gradle plugin) and CPython 3.13 with the libraries it links (OpenSSL 3, SQLite, bzip2, xz, libffi) | MIT; PSF-2.0; Apache-2.0, public domain, bzip2-1.0.6, 0BSD, MIT | runs the engine inside the app |
+| AndroidX AppCompat 1.7.1, Activity 1.10.1, WebKit 1.14.0; Kotlin standard library 2.2.21 | Apache-2.0 | the app shell |
+| numpy 1.26.2, pillow 11.0.0, cryptography 42.0.8, cffi 1.17.1 (Chaquopy's Android builds); pydantic-core 2.50.5 (built for Android by `setup/android_wheels.py`) | BSD-3-Clause; MIT-CMU; Apache-2.0 OR BSD-3-Clause; MIT; MIT | the engine's packages on Android; every package and its text is in the APK's own `THIRD-PARTY-NOTICES.txt`, written by `setup/notices_android.py` |
+| RDKit and Indigo | | not in the Android app: neither has an Android build |
 
 ## Distributed with the app
 
@@ -25,7 +36,8 @@ This file is the human list, with the reason each work is there. The full licenc
 | upng-js 2.1.0 | MIT | app, through 3dmol (PNG encoding) |
 | iobuffer 5.4.0, netcdfjs 3.0.0 | MIT | app, through 3dmol (binary trajectory and NetCDF readers) |
 | ptyprocess 0.7.0 (not Windows), pywinpty 3.0.5 (Windows; its wheel carries winpty and OpenConsole.exe and conpty.dll from Microsoft Terminal, both MIT, and MIT or Apache-2.0 Rust crates listed in its SBOM) | ISC, MIT | engine, the terminal dock's pseudo-terminal |
-| keyring 25.7.0, jaraco.classes, jaraco.context, jaraco.functools, more-itertools, jeepney (Linux) | MIT | engine, keeps the key that seals the agent access setting in the system keychain |
+| keyring 25.7.0, jaraco.classes, jaraco.context, jaraco.functools, more-itertools, jeepney (Linux) | MIT | engine, keeps the key that seals the agent access setting and, from 0.17.0, the model providers' keys in the system keychain |
+| cryptography 51.0.1 (and cffi, pycparser) | Apache-2.0 OR BSD-3-Clause; MIT; BSD-3-Clause | engine, from 0.17.0: AES-GCM sealing of the providers' keys where no system keychain answers (the family's shared key store, `backend/app/services/form_secrets.py`) |
 | SecretStorage (Linux), pywin32-ctypes (Windows) | BSD-3-Clause | engine, keychain access for keyring |
 | fastapi 0.141.1, uvicorn 0.53.0, python-multipart 0.0.32 | MIT, BSD-3-Clause, Apache-2.0 | engine |
 | httpx 0.28.1 | BSD-3-Clause | engine |
