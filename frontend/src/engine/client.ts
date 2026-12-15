@@ -1,4 +1,5 @@
 import { get, post, request } from '../io/api';
+import { onAndroid } from '../ui/android';
 import { live as sharedLive, type LiveClient, type LiveMessage, type LiveStatus } from '../io/live';
 import type { DocEvent, DocumentClient } from './client-api';
 import { newId, nowIso, type Derived, type FormChemDocument, type Id } from './model';
@@ -89,7 +90,8 @@ export class EngineDocumentClient implements DocumentClient {
     this.confirmed = snap.doc;
     this.current = snap.doc;
     this.confirmedRev = snap.rev;
-    this.latest = snap.derived && snap.derived.rev === snap.rev ? snap.derived : null;
+    this.latest = null;
+    if (snap.derived && snap.derived.rev === snap.rev) this.derivedIn(snap.derived, false);
     this.filePath = snap.path ?? null;
     this.isDirty = !!snap.dirty;
     this.engineUndo = !!snap.canUndo;
@@ -329,7 +331,7 @@ export class EngineDocumentClient implements DocumentClient {
     });
     const dropped = this.restack();
     this.setDirty(!!snap.dirty || this.pending.length > 0);
-    if (snap.derived && snap.derived.rev === snap.rev) this.latest = snap.derived;
+    if (snap.derived && snap.derived.rev === snap.rev) this.derivedIn(snap.derived, false);
     else if (this.latest && this.latest.rev < snap.rev) this.latest = null;
     this.refreshPreview();
     this.emit({ type: 'reset' });
@@ -385,8 +387,21 @@ export class EngineDocumentClient implements DocumentClient {
       for (const k of [...this.early.keys()].sort((a, b) => a - b).slice(0, Math.max(0, this.early.size - EARLY_DERIVED))) this.early.delete(k);
       return;
     }
-    this.latest = d;
-    this.emit({ type: 'derived', derived: d });
+    this.derivedIn(d, true);
+  }
+
+  private derivedIn(d: Derived, emit: boolean): void {
+    if (!onAndroid()) {
+      this.latest = d;
+      if (emit) this.emit({ type: 'derived', derived: d });
+      return;
+    }
+    const doc = this.confirmed;
+    void import('./rdkit-window').then((m) => m.fillDerived(doc, d)).catch(() => d).then((full) => {
+      if (this.closed || this.confirmedRev !== d.rev) return;
+      this.latest = full;
+      this.emit({ type: 'derived', derived: full });
+    });
   }
 
   private onSaved(m: LiveMessage): void {
@@ -438,10 +453,7 @@ export class EngineDocumentClient implements DocumentClient {
     }
     const d = this.early.get(this.confirmedRev);
     for (const k of [...this.early.keys()]) if (k <= this.confirmedRev) this.early.delete(k);
-    if (d) {
-      this.latest = d;
-      this.emit({ type: 'derived', derived: d });
-    }
+    if (d) this.derivedIn(d, true);
     this.watchGap();
     this.checkSettled();
   }
