@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from app.services.chat import keys
+from app.services import keys
 
 MAX_TOKENS = 8192
 
@@ -240,6 +240,52 @@ class OpenAICompat(Provider):
             if resp.status_code != 200:
                 raise await _fail(resp)
             return sorted(m["id"] for m in resp.json().get("data", []) if isinstance(m, dict) and m.get("id"))
+
+
+class Responses(OpenAICompat):
+    id = "responses"
+    label = "OpenAI Responses API"
+
+    @staticmethod
+    def wire_input(history: list) -> list:
+        out: list = []
+        for item in history:
+            if item["role"] == "user":
+                out.append({"role": "user", "content": item["text"] or "."})
+                continue
+            if item["text"]:
+                out.append({"role": "assistant", "content": item["text"]})
+            for c in item["calls"]:
+                out.append({"type": "function_call", "call_id": c["id"], "name": c["name"], "arguments": json.dumps(c["args"])})
+                out.append({"type": "function_call_output", "call_id": c["id"], "output": c["result"] or "."})
+        return out
+
+    async def complete(self, system, history, tools, on_text):
+        body = {"model": self.model, "instructions": system, "input": self.wire_input(history), "stream": True}
+        if tools:
+            body["tools"] = [{"type": "function", "name": t["name"], "description": t["description"], "parameters": t["schema"]} for t in tools]
+        turn = Turn()
+        async with self._client() as client:
+            async with client.stream("POST", f"{self.base}/responses", headers=self._headers(), json=body) as resp:
+                if resp.status_code != 200:
+                    raise await _fail(resp)
+                async for event, data in _sse(resp):
+                    try:
+                        msg = json.loads(data)
+                    except ValueError:
+                        continue
+                    kind = msg.get("type") or event
+                    if kind == "response.output_text.delta" and msg.get("delta"):
+                        turn.text += msg["delta"]
+                        await on_text(msg["delta"])
+                    elif kind == "response.output_item.done":
+                        item = msg.get("item") or {}
+                        if item.get("type") == "function_call" and item.get("name"):
+                            turn.calls.append({"id": item.get("call_id") or "call_" + uuid.uuid4().hex[:8], "name": item["name"], "args": _args(item.get("arguments"))})
+                    elif kind in ("error", "response.failed"):
+                        err = msg.get("error") or (msg.get("response") or {}).get("error") or {}
+                        raise ProviderError(keys.redact(str(err.get("message") if isinstance(err, dict) else err) or "The provider reported an error."))
+        return turn
 
 
 class Ollama(Provider):

@@ -6,9 +6,10 @@ from fastapi.responses import StreamingResponse
 
 from app.core import window_key
 from app.routers.live import local_origin
-from app.services import claude_code
+from app.services import claude_code, keys
+from app.services import providers as pv
 from app.services.chat import convo as cv
-from app.services.chat import engine, keys
+from app.services.chat import engine
 from app.services.chat.providers import ProviderError
 
 PING = 15
@@ -37,17 +38,28 @@ def get_config() -> dict:
     return engine.public()
 
 
+@router.put("/providers")
+def put_providers(body: dict, request: Request) -> dict:
+    window_key.require(request)
+    try:
+        pv.save(body.get("providers"))
+    except pv.ProviderError as err:
+        raise HTTPException(400, str(err)) from None
+    return engine.public()
+
+
 @router.put("/key")
 def put_key(body: dict, request: Request) -> dict:
     window_key.require(request)
-    provider = str(body.get("provider") or "")
+    pid = str(body.get("provider") or "")
     try:
-        keys.put(provider, str(body.get("key") or ""))
-    except KeyError:
-        raise HTTPException(400, "Keys are stored for anthropic and openai only.") from None
-    except keys.SecretsError as err:
-        raise HTTPException(409, f"The key was not saved: {err}") from None
-    return keys.status()
+        if str(body.get("key") or "").strip():
+            pv.key_set(pid, str(body.get("key")))
+        else:
+            pv.key_clear(pid)
+    except pv.ProviderError as err:
+        raise HTTPException(409, str(err)) from None
+    return {"keys": pv.key_views(pv.load()), "where": pv.where_kept()}
 
 
 @router.post("/test")
@@ -56,13 +68,16 @@ async def test(body: dict) -> dict:
     if name == "claudecode":
         found = claude_code.info(fresh=True)
         return {"ok": found["installed"], "message": f"Claude Code {found['version'] or ''} at {found['path']}".strip() if found["installed"] else found["said"], "models": ["sonnet", "opus", "haiku"]}
-    try:
-        prov = engine.make(name) if name in engine.PROVIDERS else None
-    except ProviderError as exc:
-        return {"ok": False, "message": str(exc), "models": []}
-    if prov is None:
+    if name != "providers":
         return {"ok": True, "message": "The connected agent needs no setup.", "models": []}
-    return await prov.test()
+    p = pv.find(pv.load(), str(body.get("id") or "") or None)
+    if p is None:
+        return {"ok": False, "message": "There is no such provider.", "models": []}
+    try:
+        found = [m["id"] for m in await pv.models(p)]
+    except pv.ProviderError as exc:
+        return {"ok": False, "message": keys.redact(str(exc)), "models": []}
+    return {"ok": True, "message": f"Connected. {len(found)} model{'s' if len(found) != 1 else ''} available." if found else "Connected.", "models": found}
 
 
 @router.get("/claude/sessions")

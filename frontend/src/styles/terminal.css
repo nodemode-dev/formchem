@@ -68,6 +68,9 @@
 .fc-chat-set-in { display: flex; flex-direction: column; gap: var(--space-2); }
 .fc-chat-sec { display: flex; flex-direction: column; gap: var(--space-2); }
 .fc-chat-sec[hidden], .fc-chat-testrow[hidden] { display: none; }
+.fc-chat-pv-name { display: flex; flex-direction: column; gap: var(--space-2); }
+.fc-chat-pv-name[hidden], .fc-chat-pv-own[hidden] { display: none; }
+.fc-chat-keynote.is-bad { color: var(--danger-ink); }
 .fc-chat-lab { color: var(--text-secondary); font-size: var(--fc-11); }
 .fc-chat-settings select.fc-input { padding-right: 6px; }
 .fc-chat-keyrow, .fc-chat-adopt { display: flex; gap: var(--space-2); }

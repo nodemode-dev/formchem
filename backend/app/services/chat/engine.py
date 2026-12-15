@@ -8,45 +8,36 @@ import httpx
 from app.core import config
 from app.services import agent_lookup, claude_code
 from app.services.chat import convo as cv
-from app.services.chat import keys, tools as ctools
-from app.services.chat.providers import Anthropic, OpenAICompat, Ollama, Provider, ProviderError, ToolsUnsupported
+from app.services import keys
+from app.services import providers as pv
+from app.services.chat import tools as ctools
+from app.services.chat.providers import Anthropic, OpenAICompat, Ollama, Provider, ProviderError, Responses, ToolsUnsupported
 from app.services.hub import HUB
 
 MAX_STEPS = 20
 HISTORY_MESSAGES = 60
 HISTORY_RESULT = 3000
 STORED_RESULT = 3000
-PROVIDERS = ("connected", "claudecode", "anthropic", "openai", "ollama")
-DEFAULTS = {
-    "provider": "connected",
-    "claudecode": {"model": ""},
-    "anthropic": {"model": "claude-sonnet-5-5", "baseUrl": "https://api.anthropic.com"},
-    "openai": {"model": "gpt-4.1", "baseUrl": "https://api.openai.com/v1"},
-    "ollama": {"model": "", "url": "http://127.0.0.1:11434"},
-}
-LABELS = {"anthropic": "Anthropic API", "openai": "OpenAI-compatible API", "ollama": "Local model (Ollama)"}
+PROVIDERS = ("connected", "claudecode", "providers")
+OLD_MODES = ("anthropic", "openai", "ollama")
+DEFAULTS = {"provider": "connected", "claudecode": {"model": ""}}
 NO_TOOLS: set[str] = set()
-
-
-def _text(v, default: str) -> str:
-    return v.strip() if isinstance(v, str) and v.strip() else default
 
 
 def settings() -> dict:
     raw = config.read_settings().get("chat")
     raw = raw if isinstance(raw, dict) else {}
-    out = {"provider": raw.get("provider") if raw.get("provider") in PROVIDERS else DEFAULTS["provider"]}
-    for name in ("claudecode", "anthropic", "openai", "ollama"):
-        sub = raw.get(name) if isinstance(raw.get(name), dict) else {}
-        if name == "claudecode":
-            out[name] = {k: sub.get(k).strip() if isinstance(sub.get(k), str) else d for k, d in DEFAULTS[name].items()}
-        else:
-            out[name] = {k: _text(sub.get(k), d) for k, d in DEFAULTS[name].items()}
+    mode = raw.get("provider")
+    out = {"provider": "providers" if mode in OLD_MODES else mode if mode in PROVIDERS else DEFAULTS["provider"]}
+    sub = raw.get("claudecode") if isinstance(raw.get("claudecode"), dict) else {}
+    out["claudecode"] = {k: sub.get(k).strip() if isinstance(sub.get(k), str) else d for k, d in DEFAULTS["claudecode"].items()}
     return out
 
 
 def public() -> dict:
-    return {**settings(), "hasKey": keys.status(), "defaults": DEFAULTS}
+    data = pv.load()
+    return {**settings(), "providers": data, "keys": pv.key_views(data), "where": pv.where_kept(),
+            "presets": [{"id": p.id, "name": p.name, "base_url": p.base_url, "local": p.local} for p in pv.PRESETS]}
 
 
 def _url(value: str) -> str:
@@ -56,19 +47,31 @@ def _url(value: str) -> str:
     return value
 
 
-def make(provider: str | None = None, cfg: dict | None = None) -> Provider | None:
+def _labelled(prov: Provider, p: dict) -> Provider:
+    prov.id = p["id"]
+    prov.label = p["name"]
+    return prov
+
+
+async def make(provider: str | None = None, cfg: dict | None = None) -> Provider | None:
     cfg = cfg or settings()
-    name = provider or cfg["provider"]
+    if (provider or cfg["provider"]) != "providers":
+        return None
+    p = pv.find(pv.load())
+    if p is None:
+        raise ProviderError("Choose a provider in the Chat settings first.")
     try:
-        if name == "anthropic":
-            return Anthropic(_url(cfg["anthropic"]["baseUrl"]), cfg["anthropic"]["model"], keys.get("anthropic"))
-        if name == "openai":
-            return OpenAICompat(_url(cfg["openai"]["baseUrl"]), cfg["openai"]["model"], keys.get("openai"))
-    except keys.SecretsError as err:
-        raise ProviderError(f"The saved key cannot be opened: {err}") from None
-    if name == "ollama":
-        return Ollama(_url(cfg["ollama"]["url"]), cfg["ollama"]["model"])
-    return None
+        base, key = pv.usable(p)
+    except pv.ProviderError as err:
+        raise ProviderError(str(err)) from None
+    if p["id"] == "ollama":
+        return _labelled(Ollama(_url(base[:-3] if base.endswith("/v1") else base), p["model"]), p)
+    way = await pv.wire(p, p["model"])
+    if way == "messages":
+        return _labelled(Anthropic(_url(pv.messages_base(p)), p["model"], key), p)
+    if way == "responses":
+        return _labelled(Responses(_url(base), p["model"], key), p)
+    return _labelled(OpenAICompat(_url(base), p["model"], key), p)
 
 
 def active_label(cfg: dict | None = None) -> str:
@@ -78,7 +81,8 @@ def active_label(cfg: dict | None = None) -> str:
         return "Connected agent"
     if name == "claudecode":
         return "Claude Code" + (f" · {cfg['claudecode']['model']}" if cfg["claudecode"]["model"] else "")
-    return LABELS[name] + (f" · {cfg[name]['model']}" if cfg[name]["model"] else "")
+    p = pv.find(pv.load())
+    return (p["name"] + (f" · {p['model']}" if p["model"] else "")) if p else "Provider"
 
 
 def build_history(c: cv.Convo) -> list:
@@ -247,11 +251,10 @@ async def _run(c: cv.Convo, cfg: dict, doc_id: str | None) -> None:
     streaming: dict | None = None
     running: dict | None = None
     try:
-        prov = make(cfg=cfg)
+        prov = await make(cfg=cfg)
         if prov is None:
             return
-        needs_key = cfg["provider"] == "anthropic" or (cfg["provider"] == "openai" and "api.openai.com" in cfg["openai"]["baseUrl"])
-        if needs_key and not keys.has(cfg["provider"]):
+        if prov.remote and not getattr(prov, "key", "") and not pv.is_local(pv.find(pv.load()) or {}):
             c.add("note", "Add your API key in the panel settings first.", level="error")
             return
         if not prov.model:
