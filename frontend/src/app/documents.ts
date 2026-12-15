@@ -15,6 +15,7 @@ import { t } from '../i18n';
 import { post, upload } from '../io/api';
 import { setAnalysisSource } from '../ui/analysis-panel';
 import { askSaveChanges, promptName } from '../ui/dialogs';
+import { onAndroid, saveToDevice } from '../ui/android';
 import { inTauri } from '../ui/dom';
 import { chooseStructureFiles } from '../ui/home';
 import { setStoichSource } from '../ui/stoich-panel';
@@ -290,6 +291,11 @@ export class DocumentActions {
       const name = await promptName(t('Save a Copy'), base, t('Save'), t('Name'));
       if (!name) return false;
       where = await this.attempt(() => c.saveCopy(undefined, name), t('Could not save a copy'));
+    }
+    if (where && onAndroid()) {
+      const label = await saveToDevice(where, `${stem(where)}.fchem`, 'application/x-formchem');
+      if (label) toast(`${t('Saved a copy on the device as')} ${label}`);
+      return !!label;
     }
     if (where) toast(`${t('Saved a copy as')} ${stem(where)}`);
     return !!where;

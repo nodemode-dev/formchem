@@ -1,5 +1,6 @@
 import { t } from '../i18n';
-import { post } from '../io/api';
+import { get, post } from '../io/api';
+import { onAndroid, saveToDevice } from '../ui/android';
 import { inTauri } from '../ui/dom';
 
 export interface SaveFileRequest {
@@ -86,7 +87,16 @@ function download(req: SaveFileRequest): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+async function saveOnAndroid(req: SaveFileRequest): Promise<SaveFileResult> {
+  const folder = (await get<{ dataDir?: string }>('/api/capabilities')).dataDir ?? '';
+  if (!folder) return { saved: false, name: req.name, via: 'download' };
+  const written = await writeAt(`${folder}/${safeFileName(req.name)}`, req.data);
+  const label = await saveToDevice(written, req.name, req.mime);
+  return { saved: label !== '', name: label || req.name, path: written, via: 'download' };
+}
+
 export async function saveFile(req: SaveFileRequest): Promise<SaveFileResult> {
+  if (onAndroid()) return saveOnAndroid(req);
   if (!inTauri()) {
     download(req);
     return { saved: true, name: req.name, via: 'download' };
@@ -100,6 +110,11 @@ export async function saveFile(req: SaveFileRequest): Promise<SaveFileResult> {
 
 export async function saveFiles(reqs: SaveFileRequest[]): Promise<SaveFileResult[]> {
   if (reqs.length === 1) return [await saveFile(reqs[0])];
+  if (onAndroid()) {
+    const out: SaveFileResult[] = [];
+    for (const req of reqs) out.push(await saveOnAndroid(req));
+    return out;
+  }
   if (!inTauri()) {
     const out: SaveFileResult[] = [];
     for (const req of reqs) {

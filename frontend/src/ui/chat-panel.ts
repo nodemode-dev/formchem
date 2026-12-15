@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { onAndroid } from './android';
 import { el, patchList, setClass, setHidden, setText } from './dom';
 import { icon } from './icons';
 import { toast } from './toast';
@@ -423,7 +424,7 @@ export class ChatPanel {
   }
 
   private buildSettings(): void {
-    this.settings.innerHTML = `<div class="fc-chat-set-in"><label class="fc-chat-lab">${t('Assistant')}</label><select class="fc-input" data-f="provider" aria-label="${t('Assistant')}">${MODES.map((m) => `<option value="${m.id}">${t(m.label)}</option>`).join('')}</select>
+    this.settings.innerHTML = `<div class="fc-chat-set-in"><label class="fc-chat-lab">${t('Assistant')}</label><select class="fc-input" data-f="provider" aria-label="${t('Assistant')}">${MODES.filter((m) => m.id !== 'claudecode' || !onAndroid()).map((m) => `<option value="${m.id}">${t(m.label)}</option>`).join('')}</select>
 <div class="fc-chat-sec" data-p="connected"><div class="fc-note">${t('Your Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity session connects over MCP and answers in this panel. No key, nothing sent by FormChem.')}</div>
 <div class="fc-chat-empty-acts"><button class="fc-btn fc-btn-sm" type="button" data-a="copy-prompt">${icon('agent', 14)}${t('Copy a prompt')}</button><button class="fc-btn fc-btn-sm" type="button" data-a="copy-cmd">${icon('link', 14)}${t('Copy MCP command')}</button></div></div>
 <div class="fc-chat-sec" data-p="claudecode" hidden><div class="fc-note">${t('FormChem runs your own Claude Code (claude -p) with FormChem\'s tools only. It uses your Claude sign-in; no key is stored here. Run claude once in a terminal to sign in.')}</div>
