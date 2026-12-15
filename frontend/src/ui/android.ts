@@ -4,6 +4,7 @@ interface Platform { os?: string; form?: string; keyboard?: boolean }
 
 interface Bridge {
   save(token: string, path: string, name: string, mime: string): void;
+  readText(token: string, path: string): void;
   termuxProbe(token: string): void;
   termuxAllow(token: string): void;
   termuxStart(token: string, id: string): void;
@@ -45,7 +46,13 @@ export function saveToDevice(path: string, name: string, mime: string): Promise<
   return ask((token) => b.save(token, path, name, mime || 'application/octet-stream'));
 }
 
-export function gpu(): 'webgpu' | 'webgl2' | 'cpu' {
+export function readOnDevice(path: string): Promise<string> {
+  const b = bridge();
+  if (!b) return Promise.resolve('');
+  return ask((token) => b.readText(token, path));
+}
+
+export function gpu():'webgpu' | 'webgl2' | 'cpu' {
   if ('gpu' in navigator) return 'webgpu';
   try { return document.createElement('canvas').getContext('webgl2') ? 'webgl2' : 'cpu'; } catch { return 'cpu'; }
 }

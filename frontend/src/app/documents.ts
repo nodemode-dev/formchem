@@ -16,7 +16,7 @@ import { t } from '../i18n';
 import { ApiError, post, upload } from '../io/api';
 import { setAnalysisSource } from '../ui/analysis-panel';
 import { askSaveChanges, promptName } from '../ui/dialogs';
-import { onAndroid, saveToDevice } from '../ui/android';
+import { onAndroid, readOnDevice, saveToDevice } from '../ui/android';
 import { inTauri } from '../ui/dom';
 import { chooseStructureFiles } from '../ui/home';
 import { setStoichSource } from '../ui/stoich-panel';
@@ -225,6 +225,9 @@ export class DocumentActions {
       showImportReportOf(path.split(/[\\/]/).pop() ?? path, client.doc.meta.imported as ImportedMeta | undefined);
       return client;
     } catch (e) {
+      const name = path.split(/[\\/]/).pop() ?? path;
+      const shown = onAndroid() && e instanceof ApiError ? await this.openInWindow(name, () => readOnDevice(path)) : null;
+      if (shown) return shown;
       toast(`${t('Could not open')} ${stem(path)}: ${errText(e)}`, 'error');
       return null;
     }
@@ -239,20 +242,20 @@ export class DocumentActions {
         session.activate(client.id);
         showImportReportOf(file.name, client.doc.meta.imported as ImportedMeta | undefined);
       } catch (e) {
-        if (onAndroid() && e instanceof ApiError && e.status === 501 && await this.openInWindow(file)) continue;
+        if (onAndroid() && e instanceof ApiError && await this.openInWindow(file.name, () => file.text())) continue;
         toast(`${t('Could not open')} ${file.name}: ${errText(e)}`, 'error');
       }
     }
   }
 
-  private async openInWindow(file: File): Promise<boolean> {
-    if (!WINDOW_READS.test(file.name)) return false;
-    const clip = await parseClipText(await file.text()).catch(() => null);
+  private async openInWindow(name: string, read: () => Promise<string>): Promise<EngineDocumentClient | null> {
+    if (!WINDOW_READS.test(name)) return null;
+    const clip = await read().then((text) => (text ? parseClipText(text) : null)).catch(() => null);
     const frags = clip && !clip.reaction ? Object.values(clip.doc.objects).filter(isFragment) : [];
-    if (!frags.length) return false;
-    const c = await session.create({ ...this.createOpts(), title: file.name.replace(/\.[^.]+$/, '') }).catch(() => null);
+    if (!frags.length) return null;
+    const c = await session.create({ ...this.createOpts(), title: name.replace(/\.[^.]+$/, '') }).catch(() => null);
     const ops = c ? this.placeOps(c, frags) : null;
-    return !!(c && ops && c.commit(t('Open'), ops));
+    return c && ops && c.commit(t('Open'), ops) ? c : null;
   }
 
   async choose(): Promise<void> {

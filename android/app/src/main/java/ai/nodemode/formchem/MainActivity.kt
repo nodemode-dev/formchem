@@ -337,6 +337,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun readText(token: String, path: String) = onOurs(token) {
+            io.execute {
+                val text = Files.readText(this@MainActivity, path).orEmpty()
+                runOnUiThread { done(token, text) }
+            }
+        }
+
+        @JavascriptInterface
         fun termuxProbe(token: String) = onOurs(token) {
             Termux.probe(this@MainActivity) { state -> done(token, state.json()) }
         }

@@ -13,6 +13,8 @@ import java.io.OutputStream
 object Files {
     private const val NAME_MAX = 120
     private const val SIZE_MAX = 1L shl 30
+    private const val TEXT_MAX = 64L shl 20
+    private val windowReads = listOf(".mol", ".mdl", ".sdf", ".sd", ".smi", ".smiles", ".cxsmi", ".cxsmiles")
     private val unsafe = Regex("[^A-Za-z0-9 ._()-]")
     private val known = listOf(
         ".fchem", ".fcdb", ".mol", ".mdl", ".sdf", ".sd", ".rxn", ".rdf", ".rd", ".smi", ".smiles", ".cxsmi", ".cxsmiles",
@@ -42,6 +44,12 @@ object Files {
         val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return null
         val root = data(context)
         return file.takeIf { it.isFile && it.path.startsWith(root.path + File.separator) }
+    }
+
+    fun readText(context: Context, path: String): String? {
+        val file = inside(context, path) ?: return null
+        if (windowReads.none { file.name.lowercase().endsWith(it) } || file.length() > TEXT_MAX) return null
+        return runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
     }
 
     fun displayName(context: Context, uri: Uri): String? = runCatching {
