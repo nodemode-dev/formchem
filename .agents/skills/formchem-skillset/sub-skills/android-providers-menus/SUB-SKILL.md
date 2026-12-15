@@ -16,7 +16,7 @@ Keep FormChem in step with the family contracts (CONTRACTS.md C1 to C5, C9, C10)
 | Android shell | `android/` (`MainActivity.kt`, `Engine.kt`, `Files.kt`, `FormchemApp.kt`, the shared `Termux.kt`, `EngineProvider.kt`, `SecretKey.kt`), `setup/build_android`, `setup/android_wheels.py`, `setup/notices_android.py`, `backend/requirements_android.txt` |
 | Android engine | `backend/formchem_android.py` (start, alive, stop, the stand-ins), `backend/app/core/native.py` (`available()`), `backend/app/core/android.py` (refusals) |
 | Android window | `frontend/src/ui/android.ts`, `ui/termux.ts`, `ui/ollama-tab.ts`, `styles/android.css`, `app/save-file.ts`, `app/system-open.ts` |
-| Android chemistry in the window | `frontend/src/engine/rdkit-window.ts` (RDKit.js, `@rdkit/rdkit`), `io/api.ts` `IN_WINDOW`, `engine/client.ts` `derivedIn`, `app/documents.ts` `openInWindow`, `app/import-files.ts` |
+| Android chemistry in the window | `frontend/src/engine/rdkit-window.ts` (RDKit.js, `@rdkit/rdkit`), `io/api.ts` `IN_WINDOW`, `engine/client.ts` `derivedIn`, `app/documents.ts` `openInWindow`, `app/import-files.ts`, `ui/android.ts` `readOnDevice` with `Files.readText` for files shared from other apps |
 | Keys | `backend/app/services/form_secrets.py` (shared, never edited), `services/keys.py` |
 | Providers | `backend/app/services/providers.py`, `services/chat/engine.py`, `services/chat/providers.py` (`Responses`), `routers/chat.py`, `frontend/src/ui/chat-panel.ts` |
 | Dock | `frontend/src/dock-adapter.ts`, `backend/app/services/agent_extra.py`, `agent_programs.py`, `claude_code.py`, `setup/agents.py` |

@@ -4,7 +4,7 @@ The Android app is the same window and the same engine as the desktop app. Chaqu
 
 RDKit and Indigo, the chemistry libraries behind structure perception, layout, names, conversion, search, NMR prediction and 3D building, have no Android build: neither PyPI nor Chaquopy's package index publishes one. They are not in the APK. The engine starts without them, and every feature that needs them answers "Not available on Android" in plain words; drawing on the canvas, pages, text, arrows, saving and opening `.fchem` drawings and the Chat with a model provider work. 3D viewing uses WebGL2 in the WebView.
 
-The core chemistry runs in the window instead, through RDKit.js (`@rdkit/rdkit` 2026.9.3, BSD-3-Clause), whose WebAssembly file the frontend build bundles; nothing is fetched at run time. `frontend/src/io/api.ts` sends `/api/chem/parse`, `derive`, `convert`, `export` and `layout` and `/api/analysis/properties` and `substructure` to `frontend/src/engine/rdkit-window.ts` when `window.__FORM_PLATFORM__.os` is `android`, and the document client fills the engine's empty identifiers, formula and masses from it. A request it does not cover (reactions, InChI, CML or CDX input, V3000 query features) goes on to the engine, which answers "Not available on Android". On a computer nothing changes and the module is never loaded.
+The core chemistry runs in the window instead, through RDKit.js (`@rdkit/rdkit` 2026.9.3, BSD-3-Clause), whose WebAssembly file the frontend build bundles; nothing is fetched at run time. `frontend/src/io/api.ts` sends `/api/chem/parse`, `derive`, `convert`, `export` and `layout` and `/api/analysis/properties` and `substructure` to `frontend/src/engine/rdkit-window.ts` when `window.__FORM_PLATFORM__.os` is `android`, and the document client fills the engine's empty identifiers, formula and masses from it. MOL, SDF and SMILES files shared from other apps are read the same way: the engine refuses them, so the window asks `Files.readText` for the text of the copy in `Inbox` and opens it as a new drawing. A request it does not cover (reactions, InChI, CML or CDX input, V3000 query features) goes on to the engine, which answers "Not available on Android". On a computer nothing changes and the module is never loaded.
 
 ## Build
 
@@ -24,7 +24,7 @@ The APK is signed with the family's release key when `FORMAI_ANDROID_KEYSTORE`, 
 | --- | --- |
 | `app/src/main/java/ai/nodemode/formchem/MainActivity.kt` | the WebView, the window key and `window.__FORM_PLATFORM__` before the page's scripts, files in and out, the Termux bridge for the page |
 | `Engine.kt` | unwraps the secrets key, starts `formchem_android.start` once, publishes the engine to `EngineProvider`, clears it when the engine stops |
-| `Files.kt` | `content:` files copied into the data folder's `Inbox` with a 1 GiB cap; saving a file out through Android's save sheet |
+| `Files.kt` | `content:` files copied into the data folder's `Inbox` with a 1 GiB cap; `readText` hands a MOL, SDF or SMILES file there (up to 64 MiB) to the window as text through the bridge's `readText`, so RDKit.js reads it when the engine cannot; saving a file out through Android's save sheet |
 | `Termux.kt`, `EngineProvider.kt`, `SecretKey.kt` | the family's shared files, unchanged except the package line |
 
 ## Form factors
