@@ -59,10 +59,11 @@ CRATE_NOTES = {
                 "licence files are not included; the SPDX licence and repository above are from crates.io."),
 }
 NPM_NOTES = {
-    "@rdkit/rdkit": ("The npm package carries no licence file. It is RDKit's MinimalLib compiled to WebAssembly (with the Boost, "
-                     "InChI and CoordGen code RDKit builds in), the same RDKit whose BSD-3-Clause text is printed above under "
-                     "python: rdkit (rdkit/license.txt, identical in the RDKit repository at tag Release_2026_09_3). The window "
-                     "loads it only in FormChem for Android."),
+    "@rdkit/rdkit": ("The npm package carries no licence file. It is RDKit's MinimalLib compiled to WebAssembly, the same RDKit "
+                     "whose BSD-3-Clause text is printed above under python: rdkit (rdkit/license.txt, identical in the RDKit "
+                     "repository at tag Release_2026_09_3), with the same InChI (MIT), Boost (BSL-1.0), CoordGen (BSD-3-Clause) "
+                     "and maeparser (MIT) code built in, whose texts are printed there too. The window loads it only in FormChem "
+                     "for Android."),
 }
 MIT = """MIT License
 
@@ -87,12 +88,20 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 """
 Root = Tuple[Optional[str], Tuple[str, ...]]
+RDKIT_CARRIED = os.path.join(notices_vendored.TEXTS, "carried", "rdkit")
 CARRIED = {
     "pywinpty": ([("winpty/LICENSE", MIT.format(copyright="Copyright (c) 2011-2016 Ryan Prichard")),
                   ("Microsoft Terminal/LICENSE", MIT.format(copyright="Copyright (c) Microsoft Corporation"))],
                  "The Windows wheel also carries winpty (winpty.dll, winpty-agent.exe) and OpenConsole.exe and conpty.dll from "
                  "Microsoft Terminal, whose MIT texts follow, and Rust crates under MIT, Apache-2.0, Unlicense or Unicode-3.0 "
                  "terms, listed with their SPDX ids in the wheel's dist-info/sboms/pywinpty.cyclonedx.json."),
+    "rdkit": ([(shown, open(os.path.join(RDKIT_CARRIED, kept), encoding="utf-8").read())
+               for shown, kept in (("InChI/LICENSE.txt", "InChI-LICENSE.txt"), ("Boost/LICENSE_1_0.txt", "Boost-LICENSE_1_0.txt"),
+                                   ("coordgenlibs/LICENSE.txt", "coordgenlibs-LICENSE.txt"),
+                                   ("maeparser/LICENSE.txt", "maeparser-LICENSE.txt"), ("carried/SOURCE.txt", "SOURCE.txt"))],
+              "RDKit builds InChI 1.07.3 (MIT, IUPAC and InChI Trust), parts of Boost (BSL-1.0), CoordGen 3.0.2 (BSD-3-Clause) "
+              "and maeparser 1.3.3 (MIT) into this wheel and into RDKit.js (npm: @rdkit/rdkit), whose texts follow the "
+              "RDKit licence, as setup/licence_texts/carried/rdkit/SOURCE.txt records."),
 }
 
 
