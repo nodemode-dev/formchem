@@ -4,6 +4,8 @@ The Android app is the same window and the same engine as the desktop app. Chaqu
 
 RDKit and Indigo, the chemistry libraries behind structure perception, layout, names, conversion, search, NMR prediction and 3D building, have no Android build: neither PyPI nor Chaquopy's package index publishes one. They are not in the APK. The engine starts without them, and every feature that needs them answers "Not available on Android" in plain words; drawing on the canvas, pages, text, arrows, saving and opening `.fchem` drawings and the Chat with a model provider work. 3D viewing uses WebGL2 in the WebView.
 
+The core chemistry runs in the window instead, through RDKit.js (`@rdkit/rdkit` 2026.9.3, BSD-3-Clause), whose WebAssembly file the frontend build bundles; nothing is fetched at run time. `frontend/src/io/api.ts` sends `/api/chem/parse`, `derive`, `convert`, `export` and `layout` and `/api/analysis/properties` and `substructure` to `frontend/src/engine/rdkit-window.ts` when `window.__FORM_PLATFORM__.os` is `android`, and the document client fills the engine's empty identifiers, formula and masses from it. A request it does not cover (reactions, InChI, CML or CDX input, V3000 query features) goes on to the engine, which answers "Not available on Android". On a computer nothing changes and the module is never loaded.
+
 ## Build
 
 From the repository root:
@@ -31,4 +33,4 @@ The window reads `window.__FORM_PLATFORM__ = {os: "android", form}`: `desktop` o
 
 ## Not on Android
 
-RDKit and Indigo features, xtb and CREST, the dock's terminal tabs, Claude Code as a chat engine and the agent programs' Install commands each say so in the app. Claude Code, Codex, OpenCode and Grok Build run in Termux, started from the dock's Termux tab; Ollama is reached by its address from the dock's Ollama tab.
+RDKit and Indigo features that RDKit.js in the window does not cover, xtb and CREST, the dock's terminal tabs, Claude Code as a chat engine and the agent programs' Install commands each say so in the app. Claude Code, Codex, OpenCode and Grok Build run in Termux, started from the dock's Termux tab; Ollama is reached by its address from the dock's Ollama tab.

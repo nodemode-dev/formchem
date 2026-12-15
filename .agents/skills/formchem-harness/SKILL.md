@@ -108,7 +108,7 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 
 ## On Android
 
-FormChem for Android (0.17.0) runs the same engine inside the app, without RDKit and Indigo, which have no Android build. A tool that needs them answers with an error starting "Not available on Android": SMILES, molfile, name and HELM drawing, identifiers, checks, names, NMR, IR and MS prediction, 3D builds, conversions and database chemistry are among them, and xtb and CREST are refused too. Say so plainly and offer FormChem on a computer; do not retry. Agents reach the Android engine from Termux on the same device, or from another Form app signed with the same key through its engine provider (address, window key and the `/mcp` path).
+FormChem for Android (0.17.0) runs the same engine inside the app, without RDKit and Indigo, which have no Android build. A tool that needs them answers with an error starting "Not available on Android": SMILES, molfile, name and HELM drawing, identifiers, checks, names, NMR, IR and MS prediction, 3D builds, conversions and database chemistry are among them, and xtb and CREST are refused too. Say so plainly and offer FormChem on a computer; do not retry. The person's window on Android reads SMILES and MOL files, shows identifiers and descriptors and runs substructure search with RDKit.js on its own, but the MCP tools go through the engine and are refused as above. Agents reach the Android engine from Termux on the same device, or from another Form app signed with the same key through its engine provider (address, window key and the `/mcp` path).
 
 ## When something fails
 
