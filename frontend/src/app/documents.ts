@@ -10,9 +10,10 @@ import {
 } from '../engine/model';
 import { applyOps, pagePath, type Op } from '../engine/ops';
 import { extractClip, pastePlan } from './clip-data';
+import { parseClipText } from './clip-formats';
 import { session } from '../engine/session';
 import { t } from '../i18n';
-import { post, upload } from '../io/api';
+import { ApiError, post, upload } from '../io/api';
 import { setAnalysisSource } from '../ui/analysis-panel';
 import { askSaveChanges, promptName } from '../ui/dialogs';
 import { onAndroid, saveToDevice } from '../ui/android';
@@ -44,6 +45,7 @@ interface ParseAnswer { fragments?: Fragment[]; warnings?: { text?: string }[] }
 const OPEN_EXTENSIONS = ['fchem', 'fcdb','mol', 'mdl', 'sdf', 'sd', 'rxn', 'rdf', 'rd', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'sma', 'smarts', 'inchi', 'cml', 'cdxml', 'cdx', 'pdb', 'ent', 'cif', 'mmcif', 'jdx', 'dx', 'jcamp', 'svg', 'png', 'pdf', 'eps'];
 const UPLOAD_URL = '/api/documents/upload';
 const PARSE_URL = '/api/chem/parse';
+export const WINDOW_READS = /\.(mol|mdl|sdf|sd|smi|smiles|cxsmi|cxsmiles)$/i;
 
 const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
 const stem = (path: string): string => (path.split(/[\\/]/).pop() ?? path).replace(/\.fchem$/i, '');
@@ -237,9 +239,20 @@ export class DocumentActions {
         session.activate(client.id);
         showImportReportOf(file.name, client.doc.meta.imported as ImportedMeta | undefined);
       } catch (e) {
+        if (onAndroid() && e instanceof ApiError && e.status === 501 && await this.openInWindow(file)) continue;
         toast(`${t('Could not open')} ${file.name}: ${errText(e)}`, 'error');
       }
     }
+  }
+
+  private async openInWindow(file: File): Promise<boolean> {
+    if (!WINDOW_READS.test(file.name)) return false;
+    const clip = await parseClipText(await file.text()).catch(() => null);
+    const frags = clip && !clip.reaction ? Object.values(clip.doc.objects).filter(isFragment) : [];
+    if (!frags.length) return false;
+    const c = await session.create({ ...this.createOpts(), title: file.name.replace(/\.[^.]+$/, '') }).catch(() => null);
+    const ops = c ? this.placeOps(c, frags) : null;
+    return !!(c && ops && c.commit(t('Open'), ops));
   }
 
   async choose(): Promise<void> {
