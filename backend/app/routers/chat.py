@@ -45,6 +45,8 @@ def put_key(body: dict, request: Request) -> dict:
         keys.put(provider, str(body.get("key") or ""))
     except KeyError:
         raise HTTPException(400, "Keys are stored for anthropic and openai only.") from None
+    except keys.SecretsError as err:
+        raise HTTPException(409, f"The key was not saved: {err}") from None
     return keys.status()
 
 

@@ -59,10 +59,13 @@ def _url(value: str) -> str:
 def make(provider: str | None = None, cfg: dict | None = None) -> Provider | None:
     cfg = cfg or settings()
     name = provider or cfg["provider"]
-    if name == "anthropic":
-        return Anthropic(_url(cfg["anthropic"]["baseUrl"]), cfg["anthropic"]["model"], keys.get("anthropic"))
-    if name == "openai":
-        return OpenAICompat(_url(cfg["openai"]["baseUrl"]), cfg["openai"]["model"], keys.get("openai"))
+    try:
+        if name == "anthropic":
+            return Anthropic(_url(cfg["anthropic"]["baseUrl"]), cfg["anthropic"]["model"], keys.get("anthropic"))
+        if name == "openai":
+            return OpenAICompat(_url(cfg["openai"]["baseUrl"]), cfg["openai"]["model"], keys.get("openai"))
+    except keys.SecretsError as err:
+        raise ProviderError(f"The saved key cannot be opened: {err}") from None
     if name == "ollama":
         return Ollama(_url(cfg["ollama"]["url"]), cfg["ollama"]["model"])
     return None
