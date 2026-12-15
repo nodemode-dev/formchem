@@ -66,7 +66,7 @@ export const SHELL_LINKS = {
 } as const;
 
 export const COMMAND_STATE_EVENT = 'fc:command-state';
-const INSTALLABLE: Array<[string, string]> = [['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']];
+const INSTALLABLE: Array<[string, string]> = [['claude', 'Claude Code'], ['codex', 'Codex'], ['opencode', 'OpenCode'], ['grok', 'Grok Build'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['ollama', 'Ollama']];
 
 export function commandStateChanged(): void {
   document.dispatchEvent(new Event(COMMAND_STATE_EVENT));

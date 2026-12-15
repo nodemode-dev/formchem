@@ -38,7 +38,7 @@ PREF_SHAPES: dict[str, tuple] = {
     "checkUpdates": ("bool",),
     "fetchTools": ("bool",),
 }
-SETTINGS_KEYS = {"agentFolders", "agentsAllowed","agentsBlocked", "author", "autosave", "recent", "chat", "claude", "codexBin", "cursorBin", "antigravityBin", "grokBin", "keys", "pinned", "recentHidden", "ui", *PREF_SHAPES}
+SETTINGS_KEYS = {"agentFolders", "agentsAllowed","agentsBlocked", "author", "autosave", "recent", "chat", "claude", "codexBin", "opencodeBin", "cursorBin", "antigravityBin", "grokBin", "ollamaBin", "keys", "pinned", "recentHidden", "ui", *PREF_SHAPES}
 
 
 def _shaped(key: str, value: object) -> object:

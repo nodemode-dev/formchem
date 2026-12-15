@@ -18,14 +18,14 @@ EXT_HOST = ROOT / "backend" / "app" / "services" / "formext_host.py"
 HOST_API = "1"
 MANIFEST = ROOT / "agents" / "manifest.json"
 TOOLS_MD = ROOT / ".claude" / "skills" / "formchem-harness" / "references" / "tools.md"
-DOCK = {"present": True, "positions": ["right", "bottom"], "tabs": ["chat", "terminal", "claude", "codex", "cursor", "antigravity", "grok"]}
+DOCK = {"present": True, "positions": ["right", "bottom"], "tabs": ["chat", "terminal", "claude", "codex", "opencode", "grok", "cursor", "antigravity", "ollama"]}
 DOCK_MODULE = ROOT / "frontend" / "src" / "dock"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
 LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "c7867152291d30708e58b98491bedd57e08e425d93d8426984141555949b68dd", "1.1.0": "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e", "1.2.0": "83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b"}
 PORT = int(os.environ.get("FORMCHEM_PORT") or 8220)
 TOKEN_FILE = "agent-token"
 PY = "python" if os.name == "nt" else "python3"
-USAGE = """usage: ./formchem agents install [--dry-run]   set up Claude Code, Codex, Cursor and Antigravity here and in the folder you ran it from
+USAGE = """usage: ./formchem agents install [--dry-run]   set up Claude Code, Codex, OpenCode, Cursor and Antigravity here and in the folder you ran it from
        ./formchem agents sync [--check]       regenerate the tools reference, mirror .claude/skills to .agents/skills and write agents/manifest.json
        ./formchem agents token                print the agent token that HTTP MCP requests send as Authorization: Bearer <token>"""
 
@@ -79,6 +79,24 @@ def antigravity(dry: bool, said: list) -> None:
     if (folder / "antigravity-cli" / "mcp_config.json").exists() and not (folder / "config" / "mcp_config.json").exists():
         said.append(f"  {folder / 'antigravity-cli' / 'mcp_config.json'} is an older Antigravity file; it was seen and left alone")
     merge_json(folder / "config" / "mcp_config.json", entries(False)["antigravity"], dry, said)
+
+
+def opencode(dry: bool, said: list) -> None:
+    path = home() / ".config" / "opencode" / "opencode.json"
+    said.append("OpenCode:")
+    data: dict = {}
+    if path.exists() and path.read_text(encoding="utf-8").strip():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            said.append(f"  {path} is not valid JSON; left as it is")
+            return
+    if not isinstance(data, dict) or not isinstance(data.get("mcp", {}), dict):
+        said.append(f"  {path} has no mcp section FormChem can read; left as it is")
+        return
+    data.setdefault("$schema", "https://opencode.ai/config.json")
+    data["mcp"] = {**data.get("mcp", {}), "formchem": {"type": "local", "command": [PY, str(ROOT / "setup" / "mcp_stdio.py")], "enabled": True}}
+    _write(path, json.dumps(data, indent=2) + "\n", dry, said)
 
 
 def _backup(path: Path, dry: bool) -> None:
@@ -338,6 +356,7 @@ def install(dry: bool) -> int:
     if caller() != ROOT:
         configure(caller(), False, dry, said)
     antigravity(dry, said)
+    opencode(dry, said)
     targets = [home() / ".claude" / "skills", home() / ".agents" / "skills", ROOT / ".agents" / "skills"]
     if caller() != ROOT:
         targets += [caller() / ".claude" / "skills", caller() / ".agents" / "skills"]
@@ -347,7 +366,7 @@ def install(dry: bool) -> int:
         print(f"""
 Next:
   1. Start FormChem: ./formchem (the window at http://localhost:5220; the engine at http://127.0.0.1:{PORT}).
-  2. Open Claude Code, Codex, Cursor or Antigravity in {caller()} and approve the formchem MCP server
+  2. Open Claude Code, Codex, OpenCode, Cursor or Antigravity in {caller()} and approve the formchem MCP server
      (Claude Code: /mcp; the formchem-stdio entry starts the engine itself when it is not running).
   3. Ask: "What can FormChem do right now?". A command or handoff asks you once, in the FormChem window, to allow agents.""")
     return 0

@@ -8,11 +8,12 @@ import time
 from pathlib import Path
 
 from app.core import config
-from app.services import agent_lookup, terminal
+from app.services import agent_extra, agent_lookup, terminal
 
+agent_extra.register(agent_lookup)
 KEEP_ENV = agent_lookup.KEEP_ENV
-OVERRIDES = {"claude": ("FORMCHEM_CLAUDE_BIN",), "codex": ("FORMCHEM_CODEX_BIN",), "cursor": ("FORMCHEM_CURSOR_BIN",), "antigravity": ("FORMCHEM_ANTIGRAVITY_BIN",), "grok": ("FORMCHEM_GROK_BIN",)}
-SETTINGS = {"codex": "codexBin", "cursor": "cursorBin", "antigravity": "antigravityBin", "grok": "grokBin"}
+OVERRIDES = {kind: (f"FORMCHEM_{kind.upper()}_BIN",) for kind in agent_extra.TITLES}
+SETTINGS = {"codex": "codexBin", "opencode": "opencodeBin", "cursor": "cursorBin", "antigravity": "antigravityBin", "grok": "grokBin", "ollama": "ollamaBin"}
 OTHERWISE = "give its path in Preferences"
 SHELL_WAIT = 10.0
 CHECK_WAIT = 15.0

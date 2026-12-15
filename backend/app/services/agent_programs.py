@@ -5,18 +5,24 @@ import threading
 import time
 from pathlib import Path
 
+import httpx
+
 from app.core import config
-from app.services import agent_lookup, claude_code, terminal
+from app.services import agent_lookup, claude_code, providers, terminal
 
 TOKEN_VAR = "FORMCHEM_INAPP_TOKEN"
 CLAUDE_INSTALL = agent_lookup.install("claude")
 PROGRAMS = {
     "codex": {"bin": "codex", "title": "Codex", "name": "Codex in FormChem", "install": agent_lookup.install("codex"), "config": (".codex", "config.toml")},
+    "opencode": {"bin": "opencode", "title": "OpenCode", "name": "OpenCode in FormChem", "install": agent_lookup.install("opencode"), "config": ("", "opencode.json")},
+    "grok": {"bin": "grok", "title": "Grok Build", "name": "Grok Build in FormChem", "install": agent_lookup.install("grok"), "config": ("", ".mcp.json")},
     "cursor": {"bin": "cursor-agent", "title": "Cursor", "name": "Cursor in FormChem", "install": agent_lookup.install("cursor"), "config": (".cursor", "mcp.json")},
     "antigravity": {"bin": "agy", "title": "Antigravity", "name": "Antigravity in FormChem", "install": agent_lookup.install("antigravity"), "config": (".agents", "mcp_config.json")},
-    "grok": {"bin": "grok", "title": "Grok", "name": "Grok in FormChem", "install": agent_lookup.install("grok"), "config": ("", ".mcp.json")},
+    "ollama": {"bin": "ollama", "title": "Ollama", "name": "Ollama in FormChem", "install": agent_lookup.install("ollama"), "config": None},
 }
-OWN_FOLDER = ("antigravity", "grok")
+OWN_FOLDER = ("antigravity", "grok", "opencode")
+OLLAMA_WAIT = 15.0
+OLLAMA_PROBE = 2.0
 TAB_ENTRY = "formchem_tab"
 OWN_ENTRIES = ("formchem", TAB_ENTRY)
 STATUS_LIFE = 60
@@ -47,8 +53,37 @@ def status(fresh: bool = False) -> dict:
     for kind, program in PROGRAMS.items():
         found = claude_code.located(kind, fresh)
         out[kind] = agent_lookup.answer(found, program["install"], claude_code.otherwise(kind)) | {"signedIn": None, "install": program["install"], "title": program["title"]}
+    address = ollama_entry().get("base_url") or ""
+    if address and ollama_answers(address):
+        out["ollama"]["server"] = address
+        if not out["ollama"]["installed"]:
+            out["ollama"]["said"] = f"An Ollama server answers at {address}. Choose Ollama under A model provider in the Chat settings to use its models."
     _cache["value"], _cache["at"] = out, time.time()
     return out
+
+
+def ollama_entry() -> dict:
+    return providers.find(providers.load(), "ollama") or {}
+
+
+def ollama_answers(address: str) -> bool:
+    try:
+        with httpx.Client(timeout=OLLAMA_PROBE, trust_env=not providers.loopback(address), follow_redirects=False) as client:
+            return client.get(address.rstrip("/") + "/models").status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+def ollama_model(path: str, env: dict) -> str | None:
+    chosen = ollama_entry().get("model")
+    if chosen:
+        return chosen
+    try:
+        out = agent_lookup.run([path, "list"], env, OLLAMA_WAIT)
+    except (OSError, subprocess.SubprocessError, agent_lookup.CommandLineRefused):
+        return None
+    rows = [line.split()[0] for line in (out.stdout or "").splitlines()[1:] if line.strip()]
+    return rows[0] if rows else None
 
 
 def tab_folder(kind: str) -> Path:
@@ -77,10 +112,18 @@ def _replace(path: Path, data: dict) -> None:
     os.replace(part, path)
 
 
+def _section(kind: str) -> str:
+    return "mcp" if kind == "opencode" else "mcpServers"
+
+
 def write_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
     path = _mcp_file(folder, kind)
-    data = _servers(path)
     url = terminal.engine_url() + "/mcp"
+    if kind == "opencode":
+        data = {"$schema": "https://opencode.ai/config.json", "mcp": {TAB_ENTRY: {"type": "remote", "url": url, "enabled": True, "headers": {claude_code.INAPP_HEADER: token}}}}
+        _replace(path, data)
+        return
+    data = _servers(path)
     where = {"serverUrl": url} if kind == "antigravity" else {"type": "http", "url": url}
     data.setdefault("mcpServers", {})[TAB_ENTRY] = where | {"headers": {claude_code.INAPP_HEADER: token}}
     _replace(path, data)
@@ -88,12 +131,13 @@ def write_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None
 
 def remove_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
     path = _mcp_file(folder, kind)
+    section = _section(kind)
     try:
-        data = _servers(path)
-        entry = data.get("mcpServers", {}).get(TAB_ENTRY)
+        data = json.loads(path.read_text(encoding="utf-8") or "{}") if kind == "opencode" else _servers(path)
+        entry = (data.get(section) or {}).get(TAB_ENTRY) if isinstance(data, dict) else None
         if not isinstance(entry, dict) or (entry.get("headers") or {}).get(claude_code.INAPP_HEADER) != token:
             return
-        del data["mcpServers"][TAB_ENTRY]
+        del data[section][TAB_ENTRY]
         _replace(path, data)
     except (OSError, ValueError):
         return
@@ -138,11 +182,21 @@ def write_config(kind: str, folder: Path) -> bool:
     return True
 
 
+def open_ollama(found: agent_lookup.Found, cols: int, rows: int) -> dict:
+    env = claude_code.child_env(found.path)
+    model = ollama_model(found.path, env)
+    words = [found.path, "run", model] if model else [found.path, "list"]
+    session = terminal.open_session(str(claude_code.workdir()), cols, rows, PROGRAMS["ollama"]["title"], agent_lookup.start_argv(words, env), env, "ollama")
+    return session.describe() | {"mcpConfig": False}
+
+
 def open_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
     program = PROGRAMS[kind]
     found = claude_code.usable(kind)
     if found.state != "runs":
         raise LookupError(claude_code.said(found))
+    if kind == "ollama":
+        return open_ollama(found, cols, rows)
     own = tab_folder(kind) if kind in OWN_FOLDER else None
     folder = own or claude_code.workdir()
     token = claude_code.issue_plain(program["name"])
