@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FormChem</string>
+    <string name="engine_failed">FormChem could not start its engine: %1$s</string>
+    <string name="webview_old">FormChem needs a newer Android System WebView. Update it from the Play Store, then open FormChem again.</string>
+    <string name="open_failed">FormChem could not read that file.</string>
+</resources>

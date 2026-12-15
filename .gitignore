@@ -15,6 +15,7 @@ src-tauri/binaries/*
 !src-tauri/binaries/.gitkeep
 src-tauri/engine/
 src-tauri/flatpak/formchem.deb
+release-dist/
 .flatpak-builder/
 *.flatpak
 *.fchem.tmp
