@@ -6688,6 +6688,12 @@ is licensed under a BSD-3-Clause license.
 [[ end file LICENSE ]]
 
 ==============================================================================
+npm: @rdkit/rdkit 2026.9.3
+Licence: BSD-3-Clause
+Source: https://registry.npmjs.org/@rdkit/rdkit/-/rdkit-2026.9.3.tgz
+Note: The npm package carries no licence file. It is RDKit's MinimalLib compiled to WebAssembly (with the Boost, InChI and CoordGen code RDKit builds in), the same RDKit whose BSD-3-Clause text is printed above under python: rdkit (rdkit/license.txt, identical in the RDKit repository at tag Release_2026_09_3). The window loads it only in FormChem for Android.
+
+==============================================================================
 npm: @tauri-apps/api 2.12.1
 Licence: Apache-2.0 OR MIT
 Source: https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.1.tgz

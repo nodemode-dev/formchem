@@ -58,6 +58,12 @@ CRATE_NOTES = {
     "missing": ("Its source was not available in the local cargo registry where this file was generated, so its "
                 "licence files are not included; the SPDX licence and repository above are from crates.io."),
 }
+NPM_NOTES = {
+    "@rdkit/rdkit": ("The npm package carries no licence file. It is RDKit's MinimalLib compiled to WebAssembly (with the Boost, "
+                     "InChI and CoordGen code RDKit builds in), the same RDKit whose BSD-3-Clause text is printed above under "
+                     "python: rdkit (rdkit/license.txt, identical in the RDKit repository at tag Release_2026_09_3). The window "
+                     "loads it only in FormChem for Android."),
+}
 MIT = """MIT License
 
 {copyright}
@@ -222,7 +228,7 @@ def npm_sections() -> List[Section]:
             for base in sorted(os.listdir(folder)):
                 if LICENCE_NAME.match(base) and os.path.isfile(os.path.join(folder, base)):
                     files.append((base, open(os.path.join(folder, base), encoding="utf-8", errors="replace").read()))
-        note = "" if files else "Its licence file was not available where this file was generated (run npm ci first)."
+        note = "" if files else NPM_NOTES.get(name, "Its licence file was not available where this file was generated (run npm ci first).")
         sections.append(Section("npm", name, meta["version"], meta.get("license", "unknown here"),
                                 meta.get("resolved", f"https://www.npmjs.com/package/{name}"), files, note))
     return sections

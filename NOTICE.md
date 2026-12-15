@@ -24,13 +24,15 @@ This file is the human list, with the reason each work is there. The full licenc
 | Chaquopy 17.2.0 (the Python runtime and Gradle plugin) and CPython 3.13 with the libraries it links (OpenSSL 3, SQLite, bzip2, xz, libffi) | MIT; PSF-2.0; Apache-2.0, public domain, bzip2-1.0.6, 0BSD, MIT | runs the engine inside the app |
 | AndroidX AppCompat 1.7.1, Activity 1.10.1, WebKit 1.14.0; Kotlin standard library 2.2.21 | Apache-2.0 | the app shell |
 | numpy 1.26.2, pillow 11.0.0, cryptography 42.0.8, cffi 1.17.1 (Chaquopy's Android builds); pydantic-core 2.50.5 (built for Android by `setup/android_wheels.py`) | BSD-3-Clause; MIT-CMU; Apache-2.0 OR BSD-3-Clause; MIT; MIT | the engine's packages on Android; every package and its text is in the APK's own `THIRD-PARTY-NOTICES.txt`, written by `setup/notices_android.py` |
-| RDKit and Indigo | | not in the Android app: neither has an Android build |
+| RDKit.js 2026.9.3 (`@rdkit/rdkit` on npm, RDKit's MinimalLib compiled to WebAssembly, with the InChI library and CoordGen it carries; its WebAssembly file is bundled into the window by the frontend build, never fetched at run time) | BSD-3-Clause | the window, from 0.17.0, only in the Android app: reading SMILES, CXSMILES, MOL and SDF in the window, canonical SMILES, InChI and InChIKey, formula and masses, descriptors, CIP labels, substructure search, 2D layout and copying as SMILES, MOL or InChI; loaded the first time one is needed |
+| The `rdkit` Python package and Indigo | | not in the Android app: neither has an Android build |
 
 ## Distributed with the app
 
 | Package | License | Notes |
 | --- | --- | --- |
 | @xterm/xterm 6.0.0, @xterm/addon-fit 0.11.0 | MIT | app, the terminal dock |
+| @rdkit/rdkit 2026.9.3 (RDKit.js, RDKit's MinimalLib as WebAssembly, Copyright (c) 2006-2015, Rational Discovery LLC, Greg Landrum, and Julie Penzotti and others) | BSD-3-Clause | app, from 0.17.0: in every build's window files, loaded only by FormChem for Android (see the Android table above) |
 | 3Dmol.js 3.0.0 (`3dmol`, Copyright (c) 2014, University of Pittsburgh and contributors), only its ES build `3Dmol.es6-min.js`, loaded the first time a 3D view opens | BSD-3-Clause | app, the 3D View panel and the 3D objects' snapshots; it incorporates GLmol, Three.js and jQuery code under the notices below |
 | pako 2.2.0, and pako 1.0.11 under upng-js | MIT AND Zlib | app, through 3dmol (compressed structure files) |
 | upng-js 2.1.0 | MIT | app, through 3dmol (PNG encoding) |
