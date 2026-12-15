@@ -1,9 +1,10 @@
 from rdkit import Chem
 
+from app.core.native import available
 from app.services.chem import ENGINE, abbrev, convert, markush, perceive, query, warning
 from app.services.ops import atom_path, bond_path
 
-PT = Chem.GetPeriodicTable()
+PT = Chem.GetPeriodicTable() if available("rdkit") else None
 ERROR, WARN, INFO = "error", "warning", "info"
 SEVERITY = {
     "valence": ERROR, "bad_bond": ERROR, "engine_error": ERROR, "bad_expansion": ERROR,

@@ -10,11 +10,12 @@ import rdkit
 from rdkit import Chem
 from rdkit.Chem import rdSubstructLibrary
 
+from app.core.native import ANDROID_NOTE, available
 from app.services.database import chem, query
 from app.services.database.query import QueryError
 from app.services.database.store import Database
 
-ENGINE = f"RDKit {rdkit.__version__}"
+ENGINE = f"RDKit {rdkit.__version__}" if available("rdkit") else f"RDKit ({ANDROID_NOTE})"
 FP_WORDS = chem.FP_BITS // 64
 BACKFILL_BATCH = 400
 BINARY_FROM = 5000

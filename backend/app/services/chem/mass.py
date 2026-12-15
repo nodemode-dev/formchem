@@ -6,9 +6,10 @@ from pathlib import Path
 from rdkit import Chem, rdBase
 
 from app.core import config
+from app.core.native import available
 from app.services.chem import convert, ids
 
-PT = Chem.GetPeriodicTable()
+PT = Chem.GetPeriodicTable() if available("rdkit") else None
 ELECTRON_MASS = 0.000548579909
 PRUNE = 1e-4
 WEIGHTS_FILE = "atomic_weights.json"
@@ -26,7 +27,7 @@ def weight_table() -> dict:
         raw = json.loads(_weights_path().read_text(encoding="utf-8"))
         weights = {PT.GetAtomicNumber(s): float(v) for s, v in raw["weights"].items()}
         return {"table": str(raw["table"]), "year": int(raw["year"]), "source": str(raw["source"]), "weights": weights}
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, AttributeError):
         return {"table": "RDKit periodic table", "year": None, "source": "the CIAAW table file was not found; RDKit values used", "weights": {}}
 
 

@@ -2,11 +2,12 @@ import asyncio
 
 from rdkit import Chem
 
+from app.core.native import available
 from app.services import mcp_contract
 from app.services.chem import ids, mass
 
 MAX_SMILES = 20_000
-PT = Chem.GetPeriodicTable()
+PT = Chem.GetPeriodicTable() if available("rdkit") else None
 METHOD = "element and charge conservation solved exactly over the rationals (the null space of the element-by-species matrix), smallest whole numbers up to 50"
 TOOL = mcp_contract.checked({
     "name": "balance_reaction",

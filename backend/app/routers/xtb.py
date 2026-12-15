@@ -2,7 +2,7 @@ import asyncio
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
-from app.core import window_key
+from app.core import android, window_key
 from app.routers import three_d
 from app.services.three_d import molecule, stale
 from app.services.xtb import CREST_LIMIT, MAX_LIMIT, METHODS, OPT_LEVELS, XTB_LIMIT, XtbError, discovery, inputs, jobs, solvents
@@ -13,6 +13,7 @@ LABELS = {"optimise": "xtb optimisation", "single": "xtb single point", "crest":
 
 def _guard(request: Request) -> None:
     window_key.require(request)
+    android.refuse(android.XTB)
 
 
 GUARD = [Depends(_guard)]

@@ -5,7 +5,7 @@ import urllib.parse
 
 import httpx
 
-from app.core import config
+from app.core import android, config
 from app.services import agent_lookup, claude_code
 from app.services.chat import convo as cv
 from app.services import keys
@@ -136,6 +136,8 @@ async def send(c: cv.Convo, text: str, doc_id: str | None) -> dict:
         return msg
     if c.busy:
         raise ProviderError("The assistant is still working. Stop it first, or wait for it to finish.")
+    if cfg["provider"] == "claudecode" and config.is_android():
+        raise ProviderError(android.CLAUDE_CODE)
     msg = c.add("user", text, provider=cfg["provider"], state="sent")
     c.busy = True
     c.emit(c.status())

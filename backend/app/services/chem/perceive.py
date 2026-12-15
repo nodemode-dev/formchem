@@ -4,9 +4,10 @@ from dataclasses import dataclass, field
 from rdkit import Chem
 from rdkit.Chem import rdCIPLabeler
 
+from app.core.native import available
 from app.services.chem import convert, warning
 
-PT = Chem.GetPeriodicTable()
+PT = Chem.GetPeriodicTable() if available("rdkit") else None
 SAN = Chem.SanitizeFlags
 CIP_MAX_ITERATIONS = 250_000
 

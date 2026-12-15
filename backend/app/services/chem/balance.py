@@ -4,12 +4,13 @@ from fractions import Fraction
 
 from rdkit import Chem
 
+from app.core.native import available
 from app.services import model
 from app.services.chem import geometry, ids, mass, perceive, warning
 from app.services.chem.reactions import ROW_BONDS, END_BONDS, _items, _walk, bond_length, coefficient, direction
 from app.services.chem.rxnio import fragments_in, plain_text
 
-PT = Chem.GetPeriodicTable()
+PT = Chem.GetPeriodicTable() if available("rdkit") else None
 MASS_TOLERANCE = 0.01
 MAX_COEFFICIENT = 50
 CO_PRODUCTS = (

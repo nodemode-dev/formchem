@@ -67,6 +67,9 @@ NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 
 
 def notices_path() -> Path:
+    given = env("NOTICES")
+    if given:
+        return Path(given)
     return Path(sys._MEIPASS) / NOTICES_NAME if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS") else REPO_DIR / NOTICES_NAME
 
 

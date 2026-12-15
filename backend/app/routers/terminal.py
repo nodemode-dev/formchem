@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from app.core import config, window_key
+from app.core import android, config, window_key
 from app.services import agent_lookup, agent_programs, claude_code, terminal
 
 router = APIRouter(prefix="/api", tags=["terminal"])
@@ -76,6 +76,7 @@ def list_terminals(request: Request) -> dict:
 @router.post("/terminal")
 async def open_terminal(body: OpenBody, request: Request) -> dict:
     require_local(request)
+    android.refuse(android.TERMINAL)
     terminal.bind(asyncio.get_running_loop())
     try:
         return terminal.open_session(body.cwd, body.cols, body.rows, body.title).describe()
@@ -116,6 +117,7 @@ def claude_status(request: Request) -> dict:
 @router.post("/agent/claude/open")
 async def claude_open(body: ClaudeBody, request: Request) -> dict:
     require_local(request)
+    android.refuse(android.TERMINAL)
     terminal.bind(asyncio.get_running_loop())
     try:
         return claude_code.open_tab(body.prompt, body.cols, body.rows, body.fresh, body.resume)
@@ -128,12 +130,13 @@ async def claude_open(body: ClaudeBody, request: Request) -> dict:
 @router.get("/agent/status")
 def agent_status(request: Request, fresh: bool = False) -> dict:
     require_local(request)
-    return agent_programs.status(fresh)
+    return {} if config.is_android() else agent_programs.status(fresh)
 
 
 @router.post("/agent/{kind}/open")
 async def agent_open(kind: str, body: AgentBody, request: Request) -> dict:
     require_local(request)
+    android.refuse(android.TERMINAL)
     if kind not in agent_programs.PROGRAMS:
         raise HTTPException(status_code=404, detail="There is no such agent program.")
     terminal.bind(asyncio.get_running_loop())
@@ -148,6 +151,7 @@ async def agent_open(kind: str, body: AgentBody, request: Request) -> dict:
 @router.post("/agents/install")
 async def agents_install(body: InstallBody, request: Request) -> dict:
     require_local(request)
+    android.refuse(android.TERMINAL)
     terminal.bind(asyncio.get_running_loop())
     try:
         return agent_programs.install_tab(body.kind, body.cols, body.rows)

@@ -2,9 +2,12 @@ from typing import Iterable
 
 from rdkit import RDLogger, rdBase
 
-RDLogger.DisableLog("rdApp.*")
+from app.core import native
 
-ENGINE = f"rdkit {rdBase.rdkitVersion}"
+if native.available("rdkit"):
+    RDLogger.DisableLog("rdApp.*")
+
+ENGINE = f"rdkit {rdBase.rdkitVersion}" if native.available("rdkit") else f"rdkit ({native.ANDROID_NOTE})"
 DEFAULT_BOND_LENGTH = 14.4
 
 
