@@ -50,7 +50,7 @@ let docTitleHost: HTMLElement | null = null;
 export function mountTitleTools(host: HTMLElement, registry: CommandRegistry): TitleTools {
   mountOnce(host, markup());
   docTitleHost = host.closest('.fc-titlebar');
-  if (document.documentElement.classList.contains('has-overlay-titlebar')) {
+  if (['has-overlay-titlebar', 'has-own-titlebar'].some((c) => document.documentElement.classList.contains(c))) {
     for (const n of qa(host, '.fc-sep')) n.setAttribute('data-tauri-drag-region', '');
   }
   const buttons = qa<HTMLButtonElement>(host, 'button[data-cmd]');

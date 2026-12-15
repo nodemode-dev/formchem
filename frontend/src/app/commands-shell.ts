@@ -1,6 +1,5 @@
 import { commands, IS_MAC, type CommandDef } from '../commands/registry';
 import { t } from '../i18n';
-import { inTauri } from '../ui/dom';
 import { zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 
 export interface ShellCommandDeps {
@@ -29,7 +28,6 @@ export interface ShellCommandDeps {
   systemInfo(): unknown;
   reportIssue(): unknown;
   checkUpdates(): unknown;
-  menusInWindow(): unknown;
   nextWindow(): unknown;
   newWindow(): unknown;
   closeWindow(): unknown;
@@ -72,7 +70,6 @@ export function commandStateChanged(): void {
   document.dispatchEvent(new Event(COMMAND_STATE_EVENT));
 }
 
-export const MENUS_IN_WINDOW_KEY = 'formchem.menusInWindow';
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
 const TEXT_INPUTS = new Set(['text', 'search', 'url', 'email', 'tel', 'password', 'number']);
@@ -140,7 +137,6 @@ const preferencesLabel = (): string => (IS_MAC ? t('Settings...') : t('Preferenc
 
 export function registerShellCommands(deps: ShellCommandDeps): () => void {
   const fieldOr = (kind: 'cut' | 'copy' | 'paste', fallback: () => unknown) => (): unknown => (fieldEdit(kind) ? undefined : fallback());
-  const menusInWindowOn = (): boolean => { try { return localStorage.getItem(MENUS_IN_WINDOW_KEY) === '1'; } catch { return false; } };
   const openRecent = (params?: Record<string, unknown>): unknown => (typeof params?.path === 'string' && params.path ? deps.openFile(params.path) : deps.home());
 
   const defs: CommandDef[] = [
@@ -176,7 +172,6 @@ export function registerShellCommands(deps: ShellCommandDeps): () => void {
     { id: 'ui-zoom-out', label: () => t('Zoom Out'), group: 'Interface Size', description: 'Makes the whole window 10% smaller, down to 50%; the drawing zoom stays as it is.', run: () => zoomOut() },
     { id: 'ui-actual-size', label: () => t('Actual Size'), group: 'Interface Size', description: 'Sets the whole window back to 100%.', run: () => zoomReset() },
     { id: 'command-palette', label: () => t('Find a Command...'), group: 'View', keys: ['Shift+Mod+P'], icon: 'commandPalette', run: () => deps.palette() },
-    { id: 'menus-in-window', label: () => t('Menus in Window'), group: 'View', when: 'macOS desktop only', enabled: () => inTauri() && IS_MAC, checked: menusInWindowOn, run: () => deps.menusInWindow() },
 
     { id: 'insert-smiles', label: () => t('Structure from SMILES...'), group: 'Insert', mutates: true, description: 'Adds the structure of a SMILES string to the active drawing (a new one when none is open) at the middle of the visible page, selected, as one undo step. With smiles it inserts that string; without it asks the person for one.', params: { smiles: { type: 'string', description: 'SMILES to insert, such as c1ccccc1O; leave it out to ask the person', example: 'c1ccccc1O' } }, run: (params) => deps.insertSmiles(typeof params?.smiles === 'string' ? params.smiles : undefined) },
     { id: 'insert-template', label: () => t('Template...'), group: 'Insert', icon: 'template', mutates: true, description: 'Opens the template library; with id it inserts that template (fresh ids, scaled to the drawing bond length) centred in the view of the active drawing, or a new one, as one undo step. GET /api/templates lists the ids.', params: { id: { type: 'string', description: 'Template id from GET /api/templates, such as benzene or l-alanine; leave it out to open the library', example: 'benzene' } }, run: (params) => deps.insertTemplate(typeof params?.id === 'string' ? params.id : undefined) },

@@ -7,6 +7,7 @@ import type { Units } from '../../engine/model';
 import { commands } from '../../commands/registry';
 import { setLanguage, storedLanguage, t } from '../../i18n';
 import { entryStatus, setEntry } from '../desktop-entry';
+import { readDesktopTitlebar, setDesktopTitlebar } from '../titlebar-mode';
 import { confirmAction, Dialog, segOn, segSet } from '../dialogs';
 import { el, q, qa, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setValue } from '../dom';
 import { icon } from '../icons';
@@ -17,7 +18,7 @@ import { railIcon } from './icons';
 import { SECTIONS, sectionBodies } from './sections';
 import { mountXtbPrefs, type XtbPrefs } from './xtb';
 import {
-  MENUS_IN_WINDOW_KEY, PREFS_EVENT, RAIL_KEY, agentsAllowed, claudeStatus, drawStyleNumbers, errText, isPrefKey, loadSettings, local, macDesktop,
+  PREFS_EVENT, RAIL_KEY, agentsAllowed, claudeStatus, drawStyleNumbers, errText, isPrefKey, loadSettings, local,
   pref, resetAll, saveSettings, sealBroken, setAgentsAllowed, setLocal, settingsLoaded, settingsNow, str,
 } from './store';
 
@@ -39,7 +40,7 @@ class PreferencesDialog extends Dialog {
   private readonly prefInputs: Array<HTMLInputElement | HTMLSelectElement>;
   private readonly claudeFields: HTMLInputElement[];
   private readonly programFields: HTMLInputElement[];
-  private readonly menus: HTMLInputElement;
+  private readonly titlebar: HTMLInputElement;
   private readonly entry: HTMLInputElement;
   private readonly darkPage: HTMLInputElement;
   private readonly xtb: XtbPrefs;
@@ -116,7 +117,7 @@ class PreferencesDialog extends Dialog {
     this.agents = q<HTMLInputElement>(box, '[data-agents]');
     this.seal = q(box, '.fc-prefs-seal');
     this.claude = q(box, '.fc-prefs-claude');
-    this.menus = q<HTMLInputElement>(box, '[data-local="menus"]');
+    this.titlebar = q<HTMLInputElement>(box, '[data-local="desktopTitlebar"]');
     this.entry = q<HTMLInputElement>(box, '[data-local="desktopEntry"]');
     this.darkPage = q<HTMLInputElement>(box, '[data-local="darkPage"]');
     const gf = <T extends HTMLElement>(k: string): T => q<T>(box, `[data-grid="${k}"]`);
@@ -129,7 +130,7 @@ class PreferencesDialog extends Dialog {
     this.claudeFields = qa<HTMLInputElement>(box, '[data-c]');
     this.programFields = qa<HTMLInputElement>(box, '[data-p]');
     for (const b of qa<HTMLElement>(this.themes, '[data-theme-id]')) setAttr(b, 'aria-label', b.title);
-    setHidden(q(box, '[data-mac-only]'), !macDesktop());
+    void readDesktopTitlebar().then((s) => { setChecked(this.titlebar, s?.desktop === true); setHidden(q(box, '[data-linux-only]'), s?.setting !== true); });
     void entryStatus().then((s) => { setChecked(this.entry, s?.enabled === true); setHidden(q(box, '[data-appimage-only]'), s?.appimage !== true); });
 
     this.button(t('Done'), 'primary', () => this.close());
@@ -167,9 +168,12 @@ class PreferencesDialog extends Dialog {
       else this.syncScale(readScale());
     });
     document.addEventListener(UI_SCALE_EVENT, () => this.syncScale(readScale()));
-    this.menus.addEventListener('change', () => {
-      setLocal(MENUS_IN_WINDOW_KEY, this.menus.checked ? '1' : '0');
-      toast(t('Menus move the next time FormChem starts.'));
+    this.titlebar.addEventListener('change', () => {
+      void setDesktopTitlebar(this.titlebar.checked).then((s) => {
+        if (!s) { toast(t('FormChem could not change its titlebar setting.'), 'error'); return; }
+        setChecked(this.titlebar, s.desktop);
+        toast(t('The titlebar changes the next time FormChem starts.'));
+      });
     });
     this.entry.addEventListener('change', () => {
       const on = this.entry.checked;
@@ -274,7 +278,6 @@ class PreferencesDialog extends Dialog {
     setValue(this.lang, storedLanguage());
     segSet(this.density, readDensity());
     this.syncScale(readScale());
-    setChecked(this.menus, local(MENUS_IN_WINDOW_KEY) === '1');
     setChecked(this.darkPage, darkPageOn());
   }
 

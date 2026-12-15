@@ -62,10 +62,14 @@
   var p = PROFILES[theme], root = document.documentElement, i;
   if (OLED[theme]) root.setAttribute('data-oled', '');
   if (density) root.classList.add('fc-density-' + density);
-  var tauriMac = false;
-  try { tauriMac = '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform); } catch (e) {}
-  if (tauriMac) root.classList.add('has-overlay-titlebar');
-  try { if (tauriMac && localStorage.getItem('formchem.menusInWindow') !== '1') root.classList.add('has-native-menus'); } catch (e) {}
+  var plat = window.__FORM_PLATFORM__, bar = window.__FORMCHEM_TITLEBAR;
+  if (plat && plat.os === 'android') {
+    root.setAttribute('data-platform', 'android');
+    root.setAttribute('data-form', plat.form === 'desktop' || plat.form === 'tablet' ? plat.form : 'phone');
+  } else if ('__TAURI_INTERNALS__' in window) {
+    if (bar === 'mac' || /Mac/.test(navigator.platform || '')) root.classList.add('has-overlay-titlebar', 'has-native-menus');
+    else root.classList.add(bar === 'desktop' ? 'has-desktop-titlebar' : 'has-own-titlebar');
+  }
   var darkPage = true;
   try { darkPage = localStorage.getItem('formchem.darkPage') !== '0'; } catch (e) {}
   if (darkPage) root.setAttribute('data-page-dark', '');

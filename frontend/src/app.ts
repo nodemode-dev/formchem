@@ -46,7 +46,8 @@ import { Home, type Library, type LibraryItem, type ListKind } from './ui/home';
 import { MenuBar } from './ui/menu';
 import { offerName } from './ui/name-dialog';
 import { registerNotebook } from './ui/notebook/commands';
-import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
+import { NativeMenus, wantsNativeMenus } from './ui/native-menu';
+import { mountCaptionButtons } from './ui/caption-buttons';
 import { preferencesDialog } from './ui/prefs';
 import { mountSpectrumPanel } from './ui/spectrum-panel';
 import { mountStatus } from './ui/status';
@@ -106,10 +107,9 @@ export function shell(): ShellHosts {
   return hosts;
 }
 
-export const wantsOverlayTitleBar = (): boolean => inTauri() && isMac;
+const dragsWindow = (): boolean => ['has-overlay-titlebar', 'has-own-titlebar'].some((c) => document.documentElement.classList.contains(c));
 
 function markDragRegions(h: ShellHosts): void {
-  document.documentElement.classList.add('has-overlay-titlebar');
   for (const n of [h.titlebar, h.menubar, h.docSlot, h.titleTools]) n.setAttribute('data-tauri-drag-region', '');
 }
 
@@ -213,7 +213,8 @@ export function startApp(): ShellHosts {
     homeHost: q(app, '.fc-home-host'),
   };
   const h = hosts;
-  if (wantsOverlayTitleBar()) markDragRegions(h);
+  if (dragsWindow()) markDragRegions(h);
+  mountCaptionButtons(h.titlebar);
 
   app.addEventListener('click', (e) => {
     const target = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-cmd]') : null;
@@ -337,10 +338,6 @@ export function startApp(): ShellHosts {
     systemInfo: systemInfoDialog,
     reportIssue: reportIssueDialog,
     checkUpdates: () => void checkForUpdates(),
-    menusInWindow: () => {
-      const next = !menusInWindow();
-      if (setMenusInWindow(next)) toast(t(next ? 'The menus stay in the window from the next start.' : 'The menus go to the menu bar from the next start.'));
-    },
     nextWindow: () => void nextWindow().catch(failed(t('Could not switch windows'))),
     newWindow: () => void openWindow().catch(failed(t('Could not open a new window'))),
     closeWindow: () => void closeWindow().catch(failed(t('Could not close the window'))),

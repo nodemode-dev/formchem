@@ -49,3 +49,23 @@ body.theme-light .fc-export-btn, .fc-export-btn.is-half-off { box-shadow: none; 
 
 .fc-doc-slot::after { content: ''; flex: none; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: transparent; transition: background-color var(--transition-fast); }
 .fc-doc-slot.is-dirty::after { background: var(--accent-color); }
+
+:root.has-own-titlebar .fc-titlebar { grid-template-columns: max-content auto minmax(var(--fc-title-min), 1fr) max-content max-content; padding-right: 0; }
+.fc-caption { display: flex; align-self: stretch; align-items: stretch; margin-left: var(--space-1); }
+.fc-caption-btn { display: inline-grid; place-items: center; width: 46px; padding: 0; border: 0; background: transparent; color: var(--text-secondary); cursor: default; transition: background-color var(--transition-fast), color var(--transition-fast); }
+.fc-caption-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.fc-caption-btn.is-close:hover { background: var(--danger); color: #ffffff; }
+.fc-caption-btn:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+.fc-cap-ic { display: inline-grid; place-items: center; }
+.fc-cap-ic[hidden] { display: none; }
+.fc-edges { position: fixed; inset: 0; z-index: var(--z-overlay); pointer-events: none; }
+:root.is-maximized .fc-edges { display: none; }
+.fc-edge { position: absolute; pointer-events: auto; }
+.fc-edge[data-edge="North"] { top: 0; left: 8px; right: 8px; height: 4px; cursor: n-resize; }
+.fc-edge[data-edge="South"] { bottom: 0; left: 8px; right: 8px; height: 4px; cursor: s-resize; }
+.fc-edge[data-edge="West"] { left: 0; top: 8px; bottom: 8px; width: 4px; cursor: w-resize; }
+.fc-edge[data-edge="East"] { right: 0; top: 8px; bottom: 8px; width: 4px; cursor: e-resize; }
+.fc-edge[data-edge="NorthWest"] { top: 0; left: 0; width: 8px; height: 8px; cursor: nw-resize; }
+.fc-edge[data-edge="NorthEast"] { top: 0; right: 0; width: 8px; height: 8px; cursor: ne-resize; }
+.fc-edge[data-edge="SouthWest"] { bottom: 0; left: 0; width: 8px; height: 8px; cursor: sw-resize; }
+.fc-edge[data-edge="SouthEast"] { bottom: 0; right: 0; width: 8px; height: 8px; cursor: se-resize; }
