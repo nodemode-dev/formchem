@@ -21,7 +21,8 @@ USAGE = """usage: ./formchem i18n check | scan [--write] | export LANG FILE.csv 
 NOT_TEXT = {
     "), s.getPropertyValue(", ": still ? '' :",
     "Separator", "Services", "Quit", "Minimize", "Maximize", "Fullscreen", "Plus",
-    "Antigravity", "Grok", "FORM-DARK", "Apache License 2.0", "Apache-2.0", "Copyright 2026 NodeAgentc, Inc. ·",
+    "Antigravity", "Grok", "Grok Build", "OpenCode", "Ollama", "Termux", "Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity",
+    "North", "South", "East", "West", "FORM-DARK", "Apache License 2.0", "Apache-2.0", "Copyright 2026 NodeAgentc, Inc. ·",
     "Copyright 2026 NodeAgentc, Inc. Apache-2.0", "by nodemode.ai", "FormChem",
     "{0} Copyright 2026 NodeAgentc, Inc. · {1}", "Cmd", "in",
     "web {0}", "no {0}", "image/svg+xml, {0}", "HTTP {0}", "claude mcp add --transport http formchem {0}",

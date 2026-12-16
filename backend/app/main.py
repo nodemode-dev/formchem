@@ -15,7 +15,7 @@ from app.core.local_guard import LocalGuard
 from app.core import window_key
 from app.core.window_key import WindowKeyGuard
 from app.routers import analysis, chat, chem, commands, documents, extensions, library, live, mcp, nmr, reactions, spectra, system, templates, terminal, three_d
-from app.services import claude_code, consent, history
+from app.services import claude_code, consent, history, keys
 from app.services import terminal as terminals
 from app.services.chat import engine as chat_engine
 from app.routers import files as file_writes
@@ -58,6 +58,11 @@ def _clear_discovery() -> None:
 
 @asynccontextmanager
 async def lifespan(this: FastAPI):
+    if not keys.started() and not config.is_android():
+        try:
+            keys.start()
+        except keys.SecretsError as err:
+            print(f"[formchem] keys: {err}", flush=True)
     _write_discovery()
     agent_token.issue(config.data_dir())
     window_key.restore(config.data_dir())

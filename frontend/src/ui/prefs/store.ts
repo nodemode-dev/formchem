@@ -62,7 +62,6 @@ export function drawStyleOverride(): StyleOverride {
 export const isPrefKey = (k: string): k is PrefKey => Object.prototype.hasOwnProperty.call(ENGINE_DEFAULTS, k);
 
 export const PREFS_EVENT = 'formchem:prefs-changed';
-export const MENUS_IN_WINDOW_KEY = 'formchem.menusInWindow';
 export const RAIL_KEY = 'formchem.prefsRailCollapsed';
 export const SKIPPED_UPDATE_KEY = 'formchem.skippedUpdate';
 

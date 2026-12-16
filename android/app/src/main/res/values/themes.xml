@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="formchem_background">#000000</color>
+
+    <style name="Theme.Formchem" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/formchem_background</item>
+        <item name="android:statusBarColor">@color/formchem_background</item>
+        <item name="android:navigationBarColor">@color/formchem_background</item>
+        <item name="colorPrimary">@color/formchem_background</item>
+        <item name="colorAccent">#F57E95</item>
+    </style>
+</resources>

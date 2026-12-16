@@ -4,6 +4,7 @@ import { resolveStyle, type FormChemDocument, type Page, type Point } from '../e
 import { session } from '../engine/session';
 import { t } from '../i18n';
 import { post, upload } from '../io/api';
+import { onAndroid } from '../ui/android';
 import { inTauri } from '../ui/dom';
 import { chooseStructureFiles } from '../ui/home';
 import { showImportReport } from '../ui/import-report';
@@ -11,7 +12,8 @@ import { flashHint } from '../ui/status';
 import { toast } from '../ui/toast';
 import { clipBounds, clipPage, readClip, CLIP_KIND, type Bounds, type PastePlan } from './clip-data';
 import { describeDrawing, type ClipboardApi } from './clipboard';
-import { dialogOpenPaths } from './documents';
+import { parseClipText } from './clip-formats';
+import { dialogOpenPaths, WINDOW_READS } from './documents';
 
 export const IMPORT_LIMIT = 50;
 const IMPORT_URL = '/api/documents/import';
@@ -81,9 +83,14 @@ export function mountImport(deps: ImportDeps): { run(path?: string): Promise<str
     return (await chooseStructureFiles(true)).map((file) => ({ name: file.name, file }));
   };
 
-  const read = (src: Source, bondLength: number | undefined): Promise<ImportAnswer> => {
+  const read = async (src: Source, bondLength: number | undefined): Promise<ImportAnswer> => {
     const opts = { limit: IMPORT_LIMIT, ...(bondLength ? { bond_length: bondLength } : {}) };
     if ('path' in src) return post<ImportAnswer>(IMPORT_URL, { path: src.path, ...opts });
+    if (onAndroid() && WINDOW_READS.test(src.name)) {
+      const clip = await parseClipText(await src.file.text(), bondLength ? { bondLength } : {});
+      if (!clip || clip.reaction) throw new Error(t('it holds nothing FormChem can draw'));
+      return { name: src.name, format: clip.format, document: clip.doc, warnings: clip.notes };
+    }
     const query = new URLSearchParams(Object.entries(opts).map(([k, v]) => [k, String(v)]));
     return upload<ImportAnswer>(`${IMPORT_URL}?${query}`, [src.file], 'file');
   };

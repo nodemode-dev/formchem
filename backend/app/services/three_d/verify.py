@@ -2,11 +2,12 @@ import numpy as np
 from rdkit import Chem
 from rdkit.Chem import rdCIPLabeler
 
+from app.core.native import available
 from app.services.chem import convert, perceive
 from app.services.three_d import warning
 from app.services.three_d.molecule import Model
 
-PT = Chem.GetPeriodicTable()
+PT = Chem.GetPeriodicTable() if available("rdkit") else None
 CLASH_SCALE = 0.65
 CT = Chem.ChiralType
 

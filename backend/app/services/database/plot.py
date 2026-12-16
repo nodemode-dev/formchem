@@ -1,8 +1,9 @@
 import rdkit
 
+from app.core.native import ANDROID_NOTE, available
 from app.services.database.store import Database, DatabaseError
 
-ENGINE = f"RDKit {rdkit.__version__}"
+ENGINE = f"RDKit {rdkit.__version__}" if available("rdkit") else f"RDKit ({ANDROID_NOTE})"
 BUILTINS = {
     "number": ("Number", None, None),
     "batch": ("Batch", None, None),

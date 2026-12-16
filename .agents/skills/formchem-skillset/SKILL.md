@@ -35,6 +35,7 @@ Route every change to FormChem's code through this file. It maps the subsystems 
 | Command line and batch: convert, batch, descriptors, render, the stream reader, Standardise | `backend/app/cli.py`, `services/batch.py`, `services/chem/` (`stream`, `records`, `standardise`, `depict`), `setup/convert`, `ui/standardise-dialog.ts`, `docs/CLI.md` | `command-line` |
 | Window shell: app root, command registry, palette, Home, title bar, status bar, Preferences, dialogs, themes, i18n, styles | `frontend/src/app.ts`, `app/commands-shell.ts`, `commands/registry.ts`, `io/`, `ui/`, `i18n/`, `styles/` | `window-shell` |
 | Menus: in-window menu bar, native macOS menus, context menus | `frontend/src/ui/menu.ts`, `ui/native-menu.ts`, `ui/context-menu.ts`, `app/menus.ts`, `styles/menu.css` | `menus` |
+| Android, keys, providers, titlebar (0.17.0) | `android/`, `backend/formchem_android.py`, `core/native.py`, `services/form_secrets.py`, `services/keys.py`, `services/providers.py`, `src-tauri/src/titlebar.rs`, `ui/caption-buttons.ts`, `ui/android.ts` | `android-providers-menus` |
 | Terminal and agent dock | `frontend/src/dock/` (vendored), `frontend/src/dock-adapter.ts`, `backend/app/routers/terminal.py`, `services/terminal.py`, `services/claude_code.py`, `services/agent_programs.py`, `services/agent_lookup.py` (vendored) | `dock` |
 | Form extensions (host API 1) | `frontend/src/extensions/`, `backend/app/routers/extensions.py`, `services/formext_host.py` (vendored), `docs/EXTENSIONS.md` | `extensions` |
 | MCP server, agent tools, the call log, Agent Activity, the token, the catalogue, skills | `backend/app/routers/mcp.py`, `services/agent_*.py`, `core/agent_token.py`, `routers/agent_activity.py`, `routers/commands.py`, `frontend/src/app/agent-*.ts`, `ui/agent-*.ts`, `canvas/agent-marks.ts`, `setup/mcp_stdio.py`, `setup/agents.py`, `docs/AGENTS.md`, `.claude/skills` | `agents` |
@@ -90,7 +91,8 @@ The full module graph is `references/dependency-graph.md`: read it before import
 | New, Open, Save, Insert from SMILES, the Analysis panel, the status bar formula, the dirty mark | `window-shell`, with `chemistry-engine` for the values |
 | Home, the title bar, status bar, palette, Preferences, About, dialogs, themes, translations, styles | `window-shell` |
 | A menu item, submenu or shortcut label, native macOS menus, a menu that clips the title, More menus, keys with a menu open | `menus`, then `window-shell` for the command |
-| Terminal tabs, Claude Code, Codex, Cursor, Antigravity or Grok tabs, the consent dialog, chat | `dock` |
+| Terminal tabs, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity or Ollama tabs, the consent dialog, chat | `dock`, with `android-providers-menus` for OpenCode, Ollama and Grok Build |
+| The Android app, the RDKit and Indigo stand-ins, Termux, the engine provider; the key store; the Chat's model providers and keys; the titlebar on Linux and Windows, macOS menus, the Android menu row | `android-providers-menus` |
 | The extensions pane, an extension API call, FormPortal or form.ext integration | `extensions` |
 | An MCP tool, an edit builder, agent render or placement, the call log, Agent Activity, Stop, the token, `./formchem agents`, skills | `agents` |
 | Desktop build, `build_app`, a slow start, the engine folder, sidecar, updater, title bar overlay; a data file missing in the app; a file type, icon or double-click that does not open; a demo | `desktop` |
@@ -109,7 +111,7 @@ formchem-skillset/
   EVALS.json               evaluation prompts and the trigger tests (should and should not load)
   sub-skills/              engine, document-format, chemistry-engine, reactions, stereo-and-queries, formats-and-export,
                            clipboard, command-line, names-and-spectra, three-d, databases, family-integration, canvas, annotations,
-                           window-shell, menus, dock,
+                           window-shell, menus, dock, android-providers-menus,
                            extensions, agents, desktop, release, clean-room
     chemistry-engine/references/warning-codes.md   every ChemWarning code and where it comes from
     stereo-and-queries/references/routes-and-codes.md   the /api/analysis routes, check codes and service warning codes

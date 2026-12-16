@@ -7,6 +7,7 @@ mod packaged;
 mod reveal;
 #[cfg(target_os = "linux")]
 mod system_wayland;
+mod titlebar;
 mod traffic_lights;
 mod ui_scale;
 #[cfg(windows)]
@@ -220,10 +221,12 @@ fn loopback_url(raw: &str) -> Result<tauri::Url, String> {
     }
 }
 
-fn chrome(builder: Builder<'_>) -> Builder<'_> {
+fn chrome<'a>(handle: &AppHandle, builder: Builder<'a>) -> Builder<'a> {
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     builder
+        .decorations(titlebar::decorated(handle))
+        .initialization_script(titlebar::script(handle))
         .title(TITLE)
         .min_inner_size(MIN_LOGICAL.0, MIN_LOGICAL.1)
         .accept_first_mouse(true)
@@ -261,7 +264,7 @@ async fn open_window(app: AppHandle, window: tauri::WebviewWindow, url: String) 
         .inner_size()
         .map(|size| (size.width as f64 / scale, size.height as f64 / scale))
         .unwrap_or(FALLBACK_LOGICAL);
-    let mut builder = chrome(WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(target)))
+    let mut builder = chrome(&app, WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(target)))
         .initialization_script(app.state::<KeyScript>().0.lock().unwrap().clone())
         .inner_size(width, height);
     if let Ok(at) = window.outer_position() {
@@ -325,7 +328,7 @@ fn open_main(handle: &AppHandle, port: u16, key_script: String) {
             ((size.width as f64 / scale) * SCREEN_FRACTION, (size.height as f64 / scale) * SCREEN_FRACTION)
         })
         .unwrap_or(FALLBACK_LOGICAL);
-    let built = chrome(WebviewWindowBuilder::new(handle, "main", WebviewUrl::External(url)))
+    let built = chrome(handle, WebviewWindowBuilder::new(handle, "main", WebviewUrl::External(url)))
         .initialization_script(key_script)
         .inner_size(width, height)
         .center()
@@ -370,7 +373,9 @@ fn main() {
             desktop_entry_status,
             desktop_entry_set,
             ui_scale::ui_scale_get,
-            ui_scale::ui_scale_set
+            ui_scale::ui_scale_set,
+            titlebar::titlebar_get,
+            titlebar::titlebar_set
         ])
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())

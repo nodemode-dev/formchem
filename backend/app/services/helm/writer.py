@@ -4,6 +4,7 @@ from functools import lru_cache
 from rdkit import Chem
 from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
+from app.core.native import available
 from app.services.helm import monomers as mono
 
 ORIG = "helm_orig"
@@ -18,7 +19,7 @@ CUTS = (
     ("phosphate", "[CX4][OX2]-[PX4](=[OX1])", 1, 2, "H", "OH"),
     ("glycosidic", "[OX2;r5][CX4;r5]-[#7;a]", 1, 2, "OH", "H"),
 )
-PATTERNS = {name: Chem.MolFromSmarts(s) for name, s, *_ in CUTS}
+PATTERNS = {name: Chem.MolFromSmarts(s) for name, s, *_ in CUTS} if available("rdkit") else {}
 PARTNER = {"R2": "R1", "R1": "R2", "R3": "R1"}
 
 

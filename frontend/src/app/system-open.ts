@@ -18,7 +18,7 @@ function takeLaunchPaths(): string[] {
 }
 
 export function registerSystemOpen(open: (path: string) => Promise<unknown> | void, shown?: () => void): () => void {
-  if (!inTauri()) return () => undefined;
+  if (!inTauri() && document.documentElement.getAttribute('data-platform') !== 'android') return () => undefined;
   let queue: Promise<void> = Promise.resolve();
   const take = (raw: unknown): void => {
     for (const path of pathsOf(raw)) {

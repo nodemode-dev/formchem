@@ -1,5 +1,6 @@
 from rdkit import Chem
 
+from app.core.native import available
 from app.services.chem import perceive
 
 METHOD = "FormChem IR band table"
@@ -38,7 +39,7 @@ GROUPS: list[tuple[str, str, list[tuple[str, int, int, str, bool]], set[str]]] =
     ("C-Br", "[#6]Br", [("C-Br stretch", 500, 600, S, False)], {"acid chloride"}),
 ]
 
-_PATTERNS = [(name, Chem.MolFromSmarts(smarts), bands, unless) for name, smarts, bands, unless in GROUPS]
+_PATTERNS = [(name, Chem.MolFromSmarts(smarts), bands, unless) for name, smarts, bands, unless in GROUPS] if available("rdkit") else []
 
 
 def predict(frag: dict, expansions: dict | None = None) -> dict:

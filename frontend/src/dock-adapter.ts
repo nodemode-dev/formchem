@@ -1,7 +1,8 @@
-import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockChannel, DockOwnChat, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
+import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockOwnChat, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
 import { t } from './i18n';
 import { live, type LiveMessage } from './io/live';
 import { streamTicket, windowKey, WINDOW_KEY_HEADER } from './io/window-key';
+import { onAndroid } from './ui/android';
 import { ChatPanel } from './ui/chat-panel';
 import { el, isMac } from './ui/dom';
 import { SETTINGS_EVENT } from './ui/themes';
@@ -9,8 +10,10 @@ import { SETTINGS_EVENT } from './ui/themes';
 export const DOCK_KEY = 'formchem.dock';
 export const DOCK_SIZES = { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 460, maxWidthShare: 0.6, defaultWidth: 460, keepWidth: 440 };
 const RIGHT_FROM = 900;
-export type OwnKind = 'antigravity' | 'grok';
-export const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'];
+export type OwnKind = 'antigravity' | 'grok' | 'opencode' | 'ollama';
+export const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'];
+const OFFERED: Array<Exclude<PtyKind, 'agent'> | OwnKind | 'chat'> = ['chat', 'shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'];
+const LABELS: Record<string, string> = { opencode: 'OpenCode', grok: 'Grok Build', ollama: 'Ollama' };
 const NOTES = ['Agents edit live: you see every change as it happens on the canvas.', 'Every change an agent makes can be undone with Edit, Undo.', 'You can turn this off any time in Agents.'];
 
 export interface ConsentAnswer { allowed: boolean; once?: boolean }
@@ -23,6 +26,7 @@ export interface DockHost {
   firstRun?(): boolean;
   allowed?(): boolean;
   choose?(value: StoredChoice): void;
+  ownTabs?(): DockAppTab[];
 }
 export interface FormchemDockHandle { claude(prompt?: string, resume?: string): unknown; root: HTMLElement }
 
@@ -186,7 +190,11 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
   const words = { app: 'FormChem', noun: 'drawing', start: './formchem boot' };
   return {
     words: { ...words, example: 'draw aspirin and tidy its layout', lead: 'Chat with an assistant about this drawing' },
-    strings: { chatPlaceholder: 'Ask about your {noun} (Enter to send)', askLabel: 'Ask about your {noun}', send: 'Send', tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Your assistant does it in {app}.', consentAlwaysAll: 'Always allow this tool, for any outside agent, until {app} restarts' },
+    strings: {
+      grok: 'Grok Build',
+      tourInstalledBody: 'Claude Code is installed. The robot button here opens it; the first time, it may ask you to sign in. Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama each get a button of their own here when they are on this computer, and More agents installs any that are missing.',
+      tourReadyBody: 'Claude Code is installed and signed in. The robot button here opens it when you want it to take on a bigger job. Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama each get a button of their own here when they are on this computer, and More agents installs any that are missing.',
+      chatPlaceholder: 'Ask about your {noun} (Enter to send)', askLabel: 'Ask about your {noun}', send: 'Send', tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Your assistant does it in {app}.', consentAlwaysAll: 'Always allow this tool, for any outside agent, until {app} restarts' },
     placement: {
       mode: 'own',
       storage: { key: DOCK_KEY },
@@ -196,7 +204,7 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && (e.code === 'Backquote' || e.code === 'KeyJ') && !(layerOpen() && !inDock(e)),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && (e.code === 'Backquote' || e.code === 'KeyP'),
-    tabs: () => ({ builtin: ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
+    tabs: () => ({ builtin: onAndroid() ? ['chat'] : [...OFFERED], own: host.ownTabs?.() ?? [] }),
     classes: { iconButton: 'fc-tt-btn', button: 'fc-btn fc-btn-sm', primaryButton: 'fc-btn fc-btn-sm fc-btn-primary', input: 'fc-input', select: 'fc-input', note: 'fc-note' },
     t: (_key, english) => t(english.replace(/\{(app|noun|start)\}/g, (_m, name: 'app' | 'noun' | 'start') => words[name])),
     onTheme: (handler) => { document.addEventListener(SETTINGS_EVENT, handler); },
@@ -235,9 +243,9 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
       let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown }>>;
       try { said = await call('/api/agent/status'); } catch { return null; }
       const out: DockAgentStatus<OwnKind> = {};
-      for (const kind of ['claude', 'codex', 'cursor', 'antigravity', 'grok'] as const) {
+      for (const kind of ['claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'] as const) {
         const s = said[kind];
-        if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
+        if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(LABELS[kind] ? { label: LABELS[kind] } : {}), ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
       }
       return out;
     },

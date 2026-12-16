@@ -3,6 +3,7 @@ import re
 from rdkit import Chem
 from rdkit.Chem import rdMolDescriptors
 
+from app.core.native import available
 from app.services.chem import perceive
 
 METHOD = "FormChem EI fragment rules"
@@ -23,8 +24,8 @@ LOSSES = [
     ("HCl", 35.9766777, "[Cl]"),
     ("CH3", 15.0234751950, "[CH3]"),
 ]
-_LOSS_PATTERNS = [(name, mass, Chem.MolFromSmarts(s)) for name, mass, s in LOSSES]
-_MCLAFFERTY = Chem.MolFromSmarts("[CX3](=[OX1])[CX4,c][CX4][CX4,CX3;!H0]")
+_LOSS_PATTERNS = [(name, mass, Chem.MolFromSmarts(s)) for name, mass, s in LOSSES] if available("rdkit") else []
+_MCLAFFERTY = Chem.MolFromSmarts("[CX3](=[OX1])[CX4,c][CX4][CX4,CX3;!H0]") if available("rdkit") else None
 
 
 def _formula(counts: dict[str, int]) -> str:

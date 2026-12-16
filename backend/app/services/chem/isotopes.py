@@ -2,9 +2,10 @@ import re
 
 from rdkit import Chem
 
+from app.core.native import available
 from app.services.chem import ids, mass, perceive, warning
 
-PT = Chem.GetPeriodicTable()
+PT = Chem.GetPeriodicTable() if available("rdkit") else None
 E = mass.ELECTRON_MASS
 PROTON = 1.007276466812
 FINE = 1e-3
@@ -31,7 +32,7 @@ ADDUCTS = (
     ("[M-H]-", -PROTON, -1),
     ("[M+Cl]-", _mono((17, 1)) + E, -1),
     ("[M+HCOO]-", _mono((6, 1), (1, 1), (8, 2)) + E, -1),
-)
+) if available("rdkit") else ()
 
 
 def resolution_of(value) -> str | float:

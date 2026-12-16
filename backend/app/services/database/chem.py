@@ -5,14 +5,16 @@ from rdkit import Chem, DataStructs, RDLogger
 from rdkit.Chem import rdMolDescriptors, rdFingerprintGenerator
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
+from app.core.native import available
 from app.services.chem import mass
 
-RDLogger.DisableLog("rdApp.*")
+if available("rdkit"):
+    RDLogger.DisableLog("rdApp.*")
 
 FP_BITS = 2048
 FP_METHOD = "Morgan radius 2, 2048 bits (RDKit)"
 SCREEN_METHOD = "RDKit pattern fingerprint, 2048 bits"
-_MORGAN = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=FP_BITS)
+_MORGAN = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=FP_BITS) if available("rdkit") else None
 _PARENT_STEPS = ("cleanup", "salts", "largest", "neutralise")
 
 

@@ -1,5 +1,4 @@
 import type { MenuDef, MenuItem } from '../ui/menu';
-import { isMacDesktop } from '../ui/native-menu';
 import { CHEM_MENU_ITEMS } from './chem-commands';
 
 export type MenuSource = () => MenuItem[] | null | undefined;
@@ -38,7 +37,7 @@ export function buildMenus(extensionItems?: MenuSource, recentItems?: MenuSource
   return [
     { label: 'File', items: () => ['home', 'new-document', 'open', recent(), '-', 'new-database', 'open-database', 'show-databases', '-', 'new-window', 'close-window', 'close-document', '-', 'save', 'save-as', 'save-copy', 'library-save-template', '-', 'import', EXPORT, 'page-setup', 'print', '-', 'preferences'] },
     { label: 'Edit', items: ['undo', 'redo', 'undo-agent-changes', 'save-undo-history', '-', 'cut', 'copy', COPY_AS, 'copy-name', 'paste', 'paste-special', 'duplicate', 'delete', '-', 'select-all', 'select-scheme', 'toggle-select-tool', '-', 'find', 'find-next', 'find-previous', 'replace', ...CHEM_MENU_ITEMS.edit] },
-    { label: 'View', items: () => ['zoom-in', 'zoom-out', 'zoom-fit', 'zoom-100', INTERFACE_SIZE, '-', 'a11y-focus-structure', 'a11y-describe', 'a11y-next-atom', 'a11y-previous-atom', ELEMENT_COLOURS, '-', PAGES, GRID, 'dark-page', 'show-rulers', 'smart-guides', 'clear-guides', '-', ...CHEM_MENU_ITEMS.view, '-', 'toggle-analysis', 'show-stoichiometry', '-', 'view-terminal', 'new-terminal', 'claude-code', 'agent-chat', 'command-palette', ...(isMacDesktop() ? ['-', 'menus-in-window'] : [])] },
+    { label: 'View', items: () => ['zoom-in', 'zoom-out', 'zoom-fit', 'zoom-100', INTERFACE_SIZE, '-', 'a11y-focus-structure', 'a11y-describe', 'a11y-next-atom', 'a11y-previous-atom', ELEMENT_COLOURS, '-', PAGES, GRID, 'dark-page', 'show-rulers', 'smart-guides', 'clear-guides', '-', ...CHEM_MENU_ITEMS.view, '-', 'toggle-analysis', 'show-stoichiometry', '-', 'view-terminal', 'new-terminal', 'claude-code', 'agent-chat', 'command-palette'] },
     { label: 'Insert', items: ['insert-smiles', 'insert-name', 'insert-helm', 'insert-template', 'insert-glassware', '-', 'insert-text', 'insert-arrow', 'insert-shape', 'insert-table', 'insert-image', SYMBOLS, '-', 'open-spectrum', 'insert-3d-view', 'open-3d-structure'] },
     { label: 'Format', items: ['document-style', STYLE, '-', 'object-style', 'set-colour', '-', TEXT, LABEL_POSITION, '-', TABLE, TLC] },
     { label: 'Structure', items: ['clean-structure', 'layout-structure', '-', ...CHEM_MENU_ITEMS.structure, 'define-abbreviation', ATOMS, '-', 'join-atoms', 'fixed-bond-length', '-', 'check-structure', 'standardise', 'compute-properties', '-', 'add-to-database', 'star-structure', '-', 'flip-horizontal', 'flip-vertical', 'flip-keeps-wedges'] },

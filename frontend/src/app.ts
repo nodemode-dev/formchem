@@ -46,7 +46,8 @@ import { Home, type Library, type LibraryItem, type ListKind } from './ui/home';
 import { MenuBar } from './ui/menu';
 import { offerName } from './ui/name-dialog';
 import { registerNotebook } from './ui/notebook/commands';
-import { menusInWindow, NativeMenus, setMenusInWindow, wantsNativeMenus } from './ui/native-menu';
+import { NativeMenus, wantsNativeMenus } from './ui/native-menu';
+import { mountCaptionButtons } from './ui/caption-buttons';
 import { preferencesDialog } from './ui/prefs';
 import { mountSpectrumPanel } from './ui/spectrum-panel';
 import { mountStatus } from './ui/status';
@@ -55,6 +56,11 @@ import { insertTemplate, templateDialog, type TemplateHooks } from './ui/templat
 import { applyTheme, readDensity, watchSharedTheme } from './ui/themes';
 import { fitMenuRow, mountTitleTools } from './ui/titlebar';
 import { registerSystemOpen } from './app/system-open';
+import type { DockAppTab } from './dock/adapter';
+import { icon } from './ui/icons';
+import { mountAndroid, onAndroid } from './ui/android';
+import { OLLAMA, mountOllama } from './ui/ollama-tab';
+import { TERMUX, mountTermux } from './ui/termux';
 import { toast } from './ui/toast';
 import { checkForUpdates, checkUpdatesAtStart } from './ui/updates';
 import { announceEntry } from './ui/desktop-entry';
@@ -106,10 +112,9 @@ export function shell(): ShellHosts {
   return hosts;
 }
 
-export const wantsOverlayTitleBar = (): boolean => inTauri() && isMac;
+const dragsWindow = (): boolean => ['has-overlay-titlebar', 'has-own-titlebar'].some((c) => document.documentElement.classList.contains(c));
 
 function markDragRegions(h: ShellHosts): void {
-  document.documentElement.classList.add('has-overlay-titlebar');
   for (const n of [h.titlebar, h.menubar, h.docSlot, h.titleTools]) n.setAttribute('data-tauri-drag-region', '');
 }
 
@@ -118,6 +123,10 @@ function isTyping(t: EventTarget | null): boolean {
 }
 
 const RECENT_IN_MENU = 10;
+const ANDROID_AGENTS = /^(new-terminal|claude-code|install-.+)$/;
+const ANDROID_AGENTS_WHY = 'Not available on Android: agents run in Termux, from the dock';
+const ANDROID_PROGRAMS = /^(xtb-optimise|crest-conformers)$/;
+const ANDROID_PROGRAMS_WHY = 'Not available on Android: xtb and CREST run only on a computer';
 const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', 'export-eps', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
 
 const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
@@ -183,6 +192,7 @@ function cardMenu(kind: ListKind, item: LibraryItem, at: { x: number; y: number 
 export function startApp(): ShellHosts {
   if (hosts) return hosts;
   watchErrors();
+  mountAndroid();
   applyTheme();
   const density = readDensity();
   setClass(document.documentElement, 'fc-density-compact', density === 'compact');
@@ -213,7 +223,8 @@ export function startApp(): ShellHosts {
     homeHost: q(app, '.fc-home-host'),
   };
   const h = hosts;
-  if (wantsOverlayTitleBar()) markDragRegions(h);
+  if (dragsWindow()) markDragRegions(h);
+  mountCaptionButtons(h.titlebar);
 
   app.addEventListener('click', (e) => {
     const target = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-cmd]') : null;
@@ -264,11 +275,17 @@ export function startApp(): ShellHosts {
   mountFileChangedBar(h.stage);
 
   reserveDock();
+  const androidTabs: DockAppTab[] = onAndroid()
+    ? [{ id: TERMUX.id, label: TERMUX.label, icon: icon('terminal', 16), mount: mountTermux }, { id: OLLAMA.id, label: OLLAMA.label, icon: icon('agent', 16), mount: (node: HTMLElement) => mountOllama(node, () => void dock.show('chat')) }]
+    : [];
   const dock: Dock<OwnKind> = new Dock(formchemDock({
     context: () => (session.active ? `FormChem window: drawing "${session.active.title}" open (document id ${session.active.id})` : 'FormChem window: no drawing open'),
     openSettings: () => commands.run('agents'),
     layerOpen: () => anyDialogOpen() || paletteOpen() || !!home?.isOpen(),
+    firstRun: () => !onAndroid() && !(anyDialogOpen() || paletteOpen() || !!home?.isOpen()),
+    ownTabs: () => androidTabs,
   }, () => dock));
+  if (onAndroid()) commands.blocked = (cmd) => (ANDROID_AGENTS.test(cmd.id) ? ANDROID_AGENTS_WHY : ANDROID_PROGRAMS.test(cmd.id) ? ANDROID_PROGRAMS_WHY : '');
   dock.onChange = () => commandStateChanged();
   dock.onTab = () => commandStateChanged();
   dock.mount(h.root, h.status);
@@ -337,10 +354,6 @@ export function startApp(): ShellHosts {
     systemInfo: systemInfoDialog,
     reportIssue: reportIssueDialog,
     checkUpdates: () => void checkForUpdates(),
-    menusInWindow: () => {
-      const next = !menusInWindow();
-      if (setMenusInWindow(next)) toast(t(next ? 'The menus stay in the window from the next start.' : 'The menus go to the menu bar from the next start.'));
-    },
     nextWindow: () => void nextWindow().catch(failed(t('Could not switch windows'))),
     newWindow: () => void openWindow().catch(failed(t('Could not open a new window'))),
     closeWindow: () => void closeWindow().catch(failed(t('Could not close the window'))),
@@ -372,7 +385,8 @@ export function startApp(): ShellHosts {
   mountPalette();
 
   const menus = buildMenus(() => ext.menuItems(), () => recentIds);
-  fitMenuRow(h.titlebar, new MenuBar(h.menubar, commands, menus));
+  const menuRow = new MenuBar(h.menubar, commands, menus);
+  if (!onAndroid()) fitMenuRow(h.titlebar, menuRow);
   if (wantsNativeMenus()) {
     native = new NativeMenus(commands, () => menus);
     rebuildNative();

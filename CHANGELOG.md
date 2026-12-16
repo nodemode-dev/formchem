@@ -2,6 +2,31 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.17.0 · 2026-12-15
+
+FormChem comes to Android, the Chat talks to the model provider you choose, OpenCode and Ollama join the agent dock beside Grok Build, and on Windows and Linux FormChem draws its own title bar with the menus in it.
+
+### Added
+
+- FormChem for Android, on Android 14 and newer: the same window and engine inside one app, in the desktop layout on a wide window with a mouse, touch-sized on tablets and in one column on phones. It opens FormChem drawings and databases and MOL, SDF, RXN, SMILES, CML, CDX, CDXML, PDB, CIF, mmCIF and JCAMP-DX files shared from other apps, and saves and exports through Android's save sheet. 3D views use WebGL2.
+- On Android, the window does the core chemistry itself with RDKit.js, bundled with the app and started the first time it is needed: inserting, pasting, opening and importing SMILES, CXSMILES, MOL and SDF, including files shared from other apps, with a 2D layout, canonical SMILES, InChI and InChIKey, formula, molecular weight, exact mass and elemental analysis, R/S and E/Z labels, the Analysis panel's descriptors with Lipinski, Veber and Ghose, substructure search in the drawing by SMARTS or a drawn query, Lay Out and Clean Up, and Copy As SMILES, CXSMILES, MOL, SDF, InChI and InChIKey. On a computer nothing changes.
+- On Android, Claude Code, Codex, OpenCode and Grok Build run in Termux on the device, from the dock's Termux tab, which shows the two setup steps until Termux allows it. The Ollama tab reaches an Ollama server by its address and can make it the Chat's provider.
+- Model providers for the Chat: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio, or any OpenAI-compatible provider of your own with a name, address, key and model. Test connection lists a provider's models. OpenCode sends `gpt-` models to its Responses endpoint and Anthropic-compatible models to its Messages endpoint.
+- OpenCode and Ollama in the agent dock, with Install buttons, Install commands in the palette and their paths in Preferences. An OpenCode tab is already connected to FormChem; an Ollama tab runs the model chosen for Ollama, and an Ollama server that answers at its address is named in the dock. `./formchem agents install` sets up OpenCode too.
+- Windows and Linux: FormChem's own title bar, with its icon, the menus, the drawing's name in the centre, minimise, maximise or restore and close, and resize edges on every side. Double-click the empty bar to maximise.
+- Linux: Preferences, Interface, Title Bar, Use the desktop's titlebar opens FormChem in your desktop's own window frame with the menus in a row under it, from the next start.
+
+### Changed
+
+- Grok shows as Grok Build everywhere FormChem names it.
+- Your earlier Anthropic, OpenAI-compatible and Ollama settings for the Chat move into the providers list on the first start, with their keys.
+- API keys are kept in your system's password store. Where none answers, they are kept in an encrypted file only you can read, with its key in your config folder; on Android, the key is held by the Android Keystore. Keys saved in plain text by earlier versions are sealed at the first start and the plain file removed. A key is sent only to its own provider, and never over plain http to another computer.
+- macOS: the menus are only in the system menu bar. Menus in Window is gone.
+
+### Known limitations
+
+- On Android, the engine's RDKit and Indigo are not available, as neither has an Android build. Features the window does not do itself with RDKit.js, such as reactions, names, standardising, predictions, 3D builds, HELM, database chemistry and similarity search, say "Not available on Android". xtb and CREST run only on a computer.
+
 ## 0.16.0 · 2026-12-10
 
 FormChem joins the Form family's suite release: Grok is the fifth agent program, a missing program installs from the dock with one click, every program starts on Windows without the command line getting in the way, and the window gains 26 themes and an interface size.

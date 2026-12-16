@@ -7,6 +7,7 @@ from rdkit import Chem
 from rdkit.Chem import rdChemReactions
 from rdkit.Geometry import Point3D
 
+from app.core.native import available
 from app.services.chem import DEFAULT_BOND_LENGTH, convert, ids, perceive, report, warning
 
 FORMATS = ("smiles", "cxsmiles", "rsmiles", "smarts", "molfile", "sdf", "rxn", "rdf", "cml", "cdxml", "cdx", "inchi", "fasta")
@@ -424,7 +425,7 @@ def _read_rsmiles(text: str, res: ParseResult, row: _Row) -> None:
         res.warnings.append(counted("coordinates_generated", "Reaction SMILES has no coordinates; a 2D layout was generated.", 1))
 
 
-IMINOL = Chem.MolFromSmarts("[OX2H1]-[CX3;!R]=[NX2;!R]")
+IMINOL = Chem.MolFromSmarts("[OX2H1]-[CX3;!R]=[NX2;!R]") if available("rdkit") else None
 
 
 def amide_form(mol: Chem.Mol) -> Chem.Mol:

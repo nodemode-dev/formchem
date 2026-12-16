@@ -2,15 +2,7 @@ import type { CommandRegistry } from '../commands/registry';
 import { modalOpen, type MenuDef, type MenuItem as MenuSpec } from './menu';
 import { t } from '../i18n';
 
-export const MENUS_IN_WINDOW_KEY = 'formchem.menusInWindow';
-export function menusInWindow(): boolean {
-  try { return localStorage.getItem(MENUS_IN_WINDOW_KEY) === '1'; } catch { return false; }
-}
-export function setMenusInWindow(on: boolean): boolean {
-  try { localStorage.setItem(MENUS_IN_WINDOW_KEY, on ? '1' : '0'); return true; } catch { return false; }
-}
-export const isMacDesktop = (): boolean => '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform);
-export const wantsNativeMenus = (): boolean => isMacDesktop() && !menusInWindow();
+export const wantsNativeMenus = (): boolean => document.documentElement.classList.contains('has-native-menus');
 
 const APP_NAME = 'FormChem';
 const APP_ONLY = new Set(['preferences']);
@@ -201,10 +193,6 @@ export class NativeMenus {
       this.textMode = textMode;
       this.shape = this.signature();
       this.builtAt = performance.now();
-      document.documentElement.classList.add('has-native-menus');
-    } catch (err) {
-      if (!this.items.length) document.documentElement.classList.remove('has-native-menus');
-      throw err;
     } finally {
       this.building = false;
       if (this.again) { this.again = false; void this.build().catch(() => undefined); }

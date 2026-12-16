@@ -106,6 +106,10 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 | Type amounts into the Stoichiometry panel, DFT energies, sign a notebook entry, add a database field | Not yet for agents: say so, or ask the person |
 | Change FormChem's own code, add an MCP tool, edit this pack | Not this pack: `formchem-skillset` |
 
+## On Android
+
+FormChem for Android (0.17.0) runs the same engine inside the app, without RDKit and Indigo, which have no Android build. A tool that needs them answers with an error starting "Not available on Android": SMILES, molfile, name and HELM drawing, identifiers, checks, names, NMR, IR and MS prediction, 3D builds, conversions and database chemistry are among them, and xtb and CREST are refused too. Say so plainly and offer FormChem on a computer; do not retry. The person's window on Android reads SMILES and MOL files, shows identifiers and descriptors and runs substructure search with RDKit.js on its own, but the MCP tools go through the engine and are refused as above. Agents reach the Android engine from Termux on the same device, or from another Form app signed with the same key through its engine provider (address, window key and the `/mcp` path).
+
 ## When something fails
 
 `references/failures.md` maps every error the tools give (connection and token, consent and Stop, ids, names, spectra, 3D builds, databases, xtb and CREST, HELM, the library, engine-drawn pictures) to what it means and the one thing to do. Read it when a call fails, do that once, then report. When nothing there explains the failure, call the same tool once with the simplest arguments (`get_context`, then `draw_from_smiles {smiles: "C"}`); if that fails too, the problem is the server or the connection: report it to the person with the error text.
@@ -123,4 +127,4 @@ Paths inside a SUB-SKILL.md resolve against that sub-skill's own folder. `refere
 
 ## Setup, for the person
 
-In the FormChem folder: `./formchem agents install` writes `.mcp.json` (its HTTP entry carries the agent token), `.codex/config.toml`, `.cursor/mcp.json` and Antigravity's `~/.gemini/config/mcp_config.json`, and copies this skill for Claude Code, Codex, Cursor and Antigravity. `./formchem agents token` prints the token; Window > Agents and MCP shows every setup line with it filled in. `./formchem` starts the engine (127.0.0.1:8220) and the window (http://localhost:5220). Claude Desktop and other stdio clients use `./formchem mcp`, which sends the token itself. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are trusted and never asked.
+In the FormChem folder: `./formchem agents install` writes `.mcp.json` (its HTTP entry carries the agent token), `.codex/config.toml`, `.cursor/mcp.json`, Antigravity's `~/.gemini/config/mcp_config.json` and OpenCode's `~/.config/opencode/opencode.json`, and copies this skill for Claude Code, Codex, OpenCode, Cursor and Antigravity. `./formchem agents token` prints the token; Window > Agents and MCP shows every setup line with it filled in. `./formchem` starts the engine (127.0.0.1:8220) and the window (http://localhost:5220). Claude Desktop and other stdio clients use `./formchem mcp`, which sends the token itself. Agents started from FormChem's own Claude Code, Codex, Cursor or Antigravity tabs are trusted and never asked.

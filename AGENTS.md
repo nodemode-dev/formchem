@@ -1,4 +1,4 @@
-# FormChem for Codex, Cursor, Antigravity and other agents
+# FormChem for Codex, OpenCode, Grok Build, Cursor, Antigravity and other agents
 
 FormChem exposes an MCP server at http://127.0.0.1:8220/mcp (stdio: `./formchem mcp`, which runs `setup/mcp_stdio.py`). Configs: .codex/config.toml, .cursor/mcp.json, .mcp.json, and for Antigravity ~/.gemini/config/mcp_config.json. Run `./formchem agents install` to install them and the skills for your home folder too.
 

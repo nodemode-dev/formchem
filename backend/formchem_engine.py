@@ -11,7 +11,7 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
-MODULES = ("fastapi", "uvicorn", "keyring", "rdkit", "indigo")
+MODULES = ("fastapi", "uvicorn", "keyring", "cryptography", "rdkit", "indigo")
 
 
 def resource_dir() -> str:
