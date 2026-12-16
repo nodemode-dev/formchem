@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.17.1 · 2026-12-16
+
+A small fix release.
+
+### Fixed
+
+- The Android app builds again: the download of the Python runtime it carries could be turned away by a busy server, which stopped the build. It now tries a second copy of the same file and checks that the file is exactly the expected one.
+
 ## 0.17.0 · 2026-12-15
 
 FormChem comes to Android, the Chat talks to the model provider you choose, OpenCode and Ollama join the agent dock beside Grok Build, and on Windows and Linux FormChem draws its own title bar with the menus in it.
