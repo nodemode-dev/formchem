@@ -14,3 +14,8 @@ Decisions and removed code for the Android shell, newest last.
 - No program is run from the APK and none is bundled (FormSlot is not bundled in FormChem), so `useLegacyPackaging` stays false and `setup/build_android` fetches nothing from formai-binaries.
 - `setup/build_android` has five steps: the window, pydantic-core's wheel, the staged engine with the window, the notices, Gradle. `setup/android_wheels.py` is FormRig's with pydantic-core only. `setup/notices_android.py` lists the runtime, the shell's libraries and every Python package installed for Android with their texts, then appends the desktop `THIRD-PARTY-NOTICES.txt` for the window's npm packages.
 - Removed code: none (new folder).
+
+## v0.17.1 · The Chaquopy runtime has a second source and a pinned hash
+
+- The first suite release built every Android app at once, and Maven Central answered the shared download of Chaquopy's arm64-v8a runtime with 429 Too Many Requests, so the pydantic-core build stopped. `setup/android_wheels.py` `target()` now tries Maven Central and then Google's mirror of it, which serves the same file, and accepts the zip only when its SHA-256 matches the pin for CHAQUOPY_PYTHON 3.13.16-0, so a second source cannot bring in a different runtime.
+- Removed code: `TARGET_URL`, replaced by `TARGET_URLS` and `TARGET_SHA256`.
