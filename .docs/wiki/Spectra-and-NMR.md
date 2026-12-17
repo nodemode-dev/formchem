@@ -54,4 +54,4 @@ Edit Spectrum, Pick Peaks, Integrate (NMR) or Transmittance or Absorbance (IR, R
 
 ## For agents
 
-`predict_nmr` and `predict_spectrum` predict, `open_spectrum` opens a JCAMP-DX file, and `spectrum_data`, `spectrum_peaks`, `spectrum_pick_peaks`, `spectrum_integrate` and `spectrum_export` work on spectrum objects. See [Agents](Agents).
+`predict_nmr` and `predict_spectrum` predict, `open_spectrum` opens a JCAMP-DX file, and `spectrum_data`, `spectrum_peaks`, `spectrum_pick_peaks`, `spectrum_integrate` and `spectrum_export` work on spectrum objects. See [Agents and MCP](Agents-and-MCP).

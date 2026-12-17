@@ -1,6 +1,6 @@
 # Keyboard Shortcuts
 
-Every key bound in the 0.14.0 window, read from its live command registry: 78 bound keys, and no key shared by two commands. `Mod` is `Cmd` on macOS and `Ctrl` on Windows and Linux; `Alt` is `Option` on macOS. Help > Keyboard Shortcuts (`Mod+/`) shows the same list in the window, with the hover key tables and a Key conflicts section. The keys are fixed; they cannot be changed in Preferences.
+Every key bound in the v0.14.0 window, read from its live command registry: 78 bound keys, and no key shared by two commands. v0.16.0 added View > Interface Size (Zoom In, Zoom Out, Actual Size) without keys of its own, so the list is unchanged in v0.17.1. `Mod` is `Cmd` on macOS and `Ctrl` on Windows and Linux; `Alt` is `Option` on macOS. Help > Keyboard Shortcuts (**Mod+/**) shows the same list in the window, with the hover key tables and a Key conflicts section. The keys are fixed; they cannot be changed in Preferences.
 
 ## Tools
 
@@ -34,7 +34,7 @@ Tool letters act when the pointer is not on an atom or bond. `Shift` with the le
 | `Mod+[` | Send Backward | `Shift+Mod+[` | Send to Back |
 | `Mod+B` | Bold (texts) | `Mod+I` | Italic (texts) |
 | `Mod+U` | Underline (texts) | `Mod+,` | Preferences... |
-| `Mod+/` | Keyboard Shortcuts | `Shift+Mod+P` | Find a Command... |
+| **Mod+/** | Keyboard Shortcuts | `Shift+Mod+P` | Find a Command... |
 | `Mod+0` | Zoom to Fit | `Mod+1` | Actual Size |
 | `Mod+=` | Zoom In | `Mod+-` | Zoom Out |
 | `Mod+3` | 3D View | `` Mod+` `` | Terminal and Claude Code |
@@ -68,7 +68,7 @@ In the text editor: `Mod+B`, `Mod+I`, `Mod+U`, `Mod+-` (subscript), `Shift+Mod+=
 
 ## Hover keys
 
-With the pointer on an atom or a bond, its hover keys win over the tool letters, and the status bar says so. The full tables are on [Drawing](Drawing#hover-keys); new in 0.14.0 are `'` (atom number), `/` (Atom Properties or Bond Properties), `=` (the abbreviation picker) and `Enter` with nothing under the pointer (reopen the last label).
+With the pointer on an atom or a bond, its hover keys win over the tool letters, and the status bar says so. The full tables are on [Drawing](Drawing#hover-keys); new in v0.14.0 are `'` (atom number), **/** (Atom Properties or Bond Properties), `=` (the abbreviation picker) and `Enter` with nothing under the pointer (reopen the last label).
 
 ## Keys the browser or system keeps
 

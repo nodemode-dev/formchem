@@ -1,6 +1,6 @@
 # Extensions
 
-FormChem is a host of the Form Extension Contract, API 1, the same contract every Form app follows. FormPortal installs extensions, form.ext makes them and runs them in development, formai.tools lists them. The product id is `formchem`, and FormPortal's deep link is `formai://extensions?product=formchem`.
+FormChem is a host of the Form Extension Contract, API 1, the same contract every Form app follows. FormPortal installs extensions, form.ext makes them and runs them in development, formai.tools lists them. The product id is `formchem`, and FormPortal's deep link is formai://extensions?product=formchem.
 
 ## How it fits
 
@@ -14,7 +14,7 @@ FormChem is a host of the Form Extension Contract, API 1, the same contract ever
 
 From 0.3.0 an extension with the `document` permission reads the active drawing (`document.read`), changes it in one undo step (`document.apply`), and runs any of the window's commands (`app.commands`, `app.run`): the 312 commands of 0.12.0, from Structure from Name to Search Database. FormChem sends `document.changed` and `document.opened`; `selection.changed` and the selection itself are not handed to extensions yet. The full FormChem side of the contract, with the commands that take arguments and the reasons an extension is refused, is [`docs/EXTENSIONS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/EXTENSIONS.md).
 
-FormPortal keeps the installed list in `enabled.json` and the extensions in development in `dev.json`, in its extensions folder for `formchem`; the engine reads both.
+FormPortal keeps the installed list in enabled.json and the extensions in development in dev.json, in its extensions folder for `formchem`; the engine reads both.
 
 ## Rules the host keeps
 

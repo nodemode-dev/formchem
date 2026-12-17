@@ -1,6 +1,6 @@
-# Agents
+# Agents and MCP
 
-FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at `http://127.0.0.1:8220/mcp` and over stdio with `./formchem mcp` (`setup/mcp_stdio.py`, which starts the engine when needed). An agent works in the same window you see. From 0.8.0 it draws there directly: it makes and opens drawings, draws structures and reaction schemes from SMILES or molfiles, edits them atom by atom by id, reads them back in machine form and checks its work with a picture drawn by the window's own renderer. From 0.9.0 it also draws from chemical names and names what is drawn, predicts 1H and 13C NMR spectra, and opens JCAMP-DX spectra, picks their peaks and integrates them. From 0.10.0 it builds structures in 3D, searches conformers, minimises, scans dihedrals and measures, opens PDB, mmCIF and 3D SD files, extracts ligands and writes 3D files. From 0.11.0 it creates and opens structure databases, imports into them, searches them, registers and updates records, exports them, and adds and finds lab notebook entries. From 0.12.0 it keeps structures in the shared structure library, hands out live structure objects for sibling Form apps, draws peptides and nucleic acids from HELM, and runs xtb and CREST when you have installed them. Every change is one undo step, every call is listed in [Agent Activity](Agent-Activity), and you can stop an agent from the title bar.
+FormChem's engine is an MCP server (`backend/app/routers/mcp.py`), over HTTP at `http://127.0.0.1:8220/mcp` and over stdio with `./formchem mcp` (`setup/mcp_stdio.py`, which starts the engine when needed). An agent works in the same window you see. From v0.8.0 it draws there directly: it makes and opens drawings, draws structures and reaction schemes from SMILES or molfiles, edits them atom by atom by id, reads them back in machine form and checks its work with a picture drawn by the window's own renderer. From 0.9.0 it also draws from chemical names and names what is drawn, predicts 1H and 13C NMR spectra, and opens JCAMP-DX spectra, picks their peaks and integrates them. From 0.10.0 it builds structures in 3D, searches conformers, minimises, scans dihedrals and measures, opens PDB, mmCIF and 3D SD files, extracts ligands and writes 3D files. From 0.11.0 it creates and opens structure databases, imports into them, searches them, registers and updates records, exports them, and adds and finds lab notebook entries. From 0.12.0 it keeps structures in the shared structure library, hands out live structure objects for sibling Form apps, draws peptides and nucleic acids from HELM, and runs xtb and CREST when you have installed them. Every change is one undo step, every call is listed in [Agent Activity](Agent-Activity), and you can stop an agent from the title bar.
 
 The full reference, with every tool's arguments and result shape and the recorded examples, is [`docs/AGENTS.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/AGENTS.md).
 
@@ -8,13 +8,33 @@ The full reference, with every tool's arguments and result shape and the recorde
 
 | Client | How |
 | --- | --- |
-| All at once | `./formchem agents install` writes `.mcp.json` (its HTTP entry carries the agent token), `.codex/config.toml` and `.cursor/mcp.json`, adds FormChem to Antigravity's `~/.gemini/config/mcp_config.json` and installs the skills |
-| Claude Code | `claude mcp add --transport http formchem http://127.0.0.1:8220/mcp --header "Authorization: Bearer <token>"` |
-| Codex | `[mcp_servers.formchem]` with `url = "http://127.0.0.1:8220/mcp"` and `http_headers = { "Authorization" = "Bearer <token>" }` in `~/.codex/config.toml` |
-| Cursor | `{"mcpServers": {"formchem": {"url": "http://127.0.0.1:8220/mcp", "headers": {"Authorization": "Bearer <token>"}}}}` in `~/.cursor/mcp.json` |
-| Claude Desktop and any stdio client | `./formchem mcp` (full path to your FormChem folder): no token to set, the transport reads it |
+| All at once | `./formchem agents install` (`setup/agents.py`) writes the entries below in the FormChem folder and, when you run it from another folder, there too; adds FormChem to Antigravity's and OpenCode's own config files in your home folder; and copies the `formchem-harness` and `formchem-skillset` skills into `~/.claude/skills`, `~/.agents/skills` and the folder's `.agents/skills` and `.claude/skills` |
+| Claude Code | `.mcp.json` gets two servers: `formchem` over HTTP, whose `headersHelper` runs `setup/mcp_stdio.py --headers` to read the current agent key, and `formchem-stdio`, which runs `setup/mcp_stdio.py` and starts the engine itself when it is not running. In Claude Code, `/mcp` approves them |
+| Codex | `[mcp_servers.formchem]` in `.codex/config.toml`, a stdio server running `setup/mcp_stdio.py`, with `startup_timeout_sec = 30` and `tool_timeout_sec = 300` |
+| Cursor | `.cursor/mcp.json`, a stdio server running `setup/mcp_stdio.py` |
+| Antigravity | the `formchem` stdio entry in `~/.gemini/config/mcp_config.json`; an older `~/.gemini/antigravity-cli/mcp_config.json` is reported and left alone |
+| OpenCode | the `formchem` local entry in `~/.config/opencode/opencode.json` (`mcp` section); a file that is not valid JSON is left as it is |
+| Grok Build | no config file: Grok Build runs in the dock's Grok Build tab, which is already connected to FormChem. Outside the dock, point it at `./formchem mcp` as a stdio server |
+| Claude Desktop and any stdio client | `./formchem mcp` (full path to your FormChem folder): no key to set, the transport reads it |
 
-`<token>` is the agent token (below); the Agents dialog (Window > Agents and MCP) shows these lines with the token filled in. An agent that connected to 0.7.0 over HTTP needs the token from 0.8.0 on: run `./formchem agents install` again, or add the header yourself.
+No config holds the key itself (since v0.15.0). Window > Agents and MCP... shows setup lines with the key filled in for any other HTTP client; such a client must be given the new key after every FormChem start. An agent connected over HTTP before v0.15.0 had the key copied into its config: run `./formchem agents install` again.
+
+## Transports
+
+| Transport | Where | Key |
+| --- | --- | --- |
+| Streamable HTTP | `POST /mcp` (and `DELETE /mcp`) on the engine: port 8220 from the source folder (`FORMCHEM_PORT`), the desktop app's own port (it prefers 8221) | the agent key as `Authorization: Bearer`, or the in-app tab header |
+| stdio | `./formchem mcp` (`setup/mcp_stdio.py`), which forwards each JSON-RPC line to the HTTP endpoint and starts the engine when none answers | read from the data folder by the transport |
+
+The window and the engine stay on `127.0.0.1`; nothing listens on another interface.
+
+## The dock
+
+View > Terminal and Claude Code (`` Mod+` ``) opens the agent dock, docked right or bottom. Its tabs (from `agents/manifest.json`) are Chat, Terminal, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama. Each program tab is already connected to FormChem through the in-app header and is trusted, so it is not asked for consent. A program that is not installed shows an Install button that runs its maker's official installer in a dock tab with the command shown (Find a Command also has Install Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama, from `INSTALLABLE` in `frontend/src/app/commands-shell.ts`). Preferences > Plugins takes each program's path. The Ollama tab runs the model chosen for Ollama and can make an Ollama server the Chat's provider. The dock is the family's shared module, vendored in `frontend/src/dock/` (its `CONTRACT.md` and `MANIFEST.json` are the rules); `./formchem agents sync --check` fails when the vendored copy drifts.
+
+The Chat tab (View > Chat with Claude, `Alt+Mod+J`) has three modes: Connected agent (no key), where an outside agent answers through the `chat_inbox` and `chat_reply` tools; Claude Code (your sign-in); and A model provider: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio, or your own OpenAI-compatible provider, with Test connection listing its models (`backend/app/services/chat/providers.py`). Keys are kept in the system's password store, or an encrypted file when none answers.
+
+On Android the terminal tabs do not run. Claude Code, Codex, OpenCode and Grok Build run in Termux on the device from the dock's Termux tab, which shows the two setup steps until Termux allows it; Ollama is reached by its address ([Android](Android)).
 
 `./formchem agents sync` regenerates the tools reference of the harness skill from the server, mirrors `.claude/skills` into `.agents/skills` and writes `agents/manifest.json`; `sync --check` fails on drift.
 
@@ -170,19 +190,19 @@ The window tells the engine within about 120 ms which commands are on after ever
 
 ## Consent and Stop
 
-Agents can always read. When an outside agent first asks to change something, the window asks: Deny, Allow once (that call), or Always allow. The app's own command line counts as an outside agent; FormChem's own Claude Code, Codex, Cursor, Antigravity and Grok tabs are trusted and never asked. Only the FormChem window can change the choice, and the engine seals the saved value with a key in the system keychain, so a change made outside the window reads as asking again. `convert` asks only when it writes outside the temporary folder and `batch_convert` unless its output folder is there; neither writes over an existing file. `save_document` never writes over another file and `close_document` never closes a drawing with unsaved changes: those choices stay yours, in the window.
+Agents can always read. Since v0.15.0 each changing tool is asked about in the window: Deny, Allow once (that call), or Always for that tool until FormChem restarts. Window and extension commands are asked every time, a call carrying a password or key never offers Always, and with no window open the change is refused. Agents read and write in FormChem's `Agent` and `Drawings` folders and the folders added under Agent folders; any other file, and any write over an existing file, is asked about every time with the file named. The app's own command line counts as an outside agent; FormChem's own Claude Code, Codex, OpenCode, Cursor, Antigravity and Grok Build tabs are trusted and never asked. Only the FormChem window can change the choice, and the engine seals the saved value with a key in the system keychain, so a change made outside the window reads as asking again. `convert` asks only when it writes outside the temporary folder and `batch_convert` unless its output folder is there; neither writes over an existing file. `save_document` never writes over another file and `close_document` never closes a drawing with unsaved changes: those choices stay yours, in the window.
 
 While an agent changes the drawing you are looking at, the title bar shows "[agent] is editing" and Stop. Stop refuses every further call of that agent, reads included, and withdraws Always allow, so every outside agent asks again on its next change. A call already running finishes. Allow again in [Agent Activity](Agent-Activity) lets the agent back in.
 
 ## The agent token
 
-From 0.8.0 the HTTP endpoint (`POST /mcp`, also `DELETE /mcp`) answers only a request that carries one of: `Authorization: Bearer <agent token>`, the token of one of FormChem's own agent tabs (`x-formchem-inapp`), or the window key. Anything else gets `401` with `WWW-Authenticate: Bearer realm="FormChem"` and a JSON-RPC error (code `-32001`) saying where the token is. The engine still listens on loopback only, and the origin check is unchanged.
+From v0.8.0 the HTTP endpoint (`POST /mcp`, also `DELETE /mcp`) answers only a request that carries one of: `Authorization: Bearer <agent token>`, the token of one of FormChem's own agent tabs (`x-formchem-inapp`), or the window key. Anything else gets `403` with a JSON-RPC error (code `-32001`, "FormChem's MCP server needs its agent key."); a request from an origin that is not local gets `403` with code `-32600` (`backend/app/routers/mcp.py`). The engine listens on loopback only.
 
-The token is one line in `agent-token` in the data folder (`~/formchem`, or `FORMCHEM_DATA_DIR`), created by the engine at start or by `./formchem agents install`, whichever runs first, readable by the owner only. `./formchem agents token` prints it. To change it, delete the file and restart the engine, then run `./formchem agents install` again. The stdio transport (`./formchem mcp`) and `./formchem cli` read the file themselves, so stdio clients need no change. The `.mcp.json` files that install writes hold the token: keep them out of version control (FormChem's own `.gitignore` does). The chat panel's copied prompt tells an outside agent how to send it, without putting the token itself on the clipboard.
+The token is one line in `agent-token` in the data folder (`~/formchem`, or `FORMCHEM_DATA_DIR`). Since v0.15.0 the engine makes a fresh one at every start (`backend/app/core/agent_token.py`), readable by the owner only, and it reaches `/mcp` and the few reads the command line needs, nothing else. `./formchem agents token` prints it. The stdio transport (`./formchem mcp`), `./formchem cli` and the `headersHelper` in `.mcp.json` read the file themselves, so no config holds the token and nothing needs changing after a restart. The chat panel's copied prompt tells an outside agent how to send it, without putting the token itself on the clipboard.
 
 ```
 $ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8220/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
-401
+403
 $ curl -s -X POST http://127.0.0.1:8220/mcp -H "Authorization: Bearer $(./formchem agents token)" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
 {"jsonrpc": "2.0", "id": 1, "result": {}}
 ```
@@ -193,4 +213,4 @@ Every tool call, from any transport or from the window's own chat, is logged by 
 
 ## Skills
 
-`formchem-harness` (using FormChem: drawing with the tools, checking with render and get_structure, names, NMR prediction and spectra, 3D and xtb, databases and the notebook, the structure library and HELM, commands, reactions, analysis, handoff) and `formchem-skillset` (developing FormChem), in `.claude/skills` and mirrored to `.agents/skills`. The harness's `references/tools.md` is generated from the server and lists every argument of all 104 tools.
+`formchem-harness` (using FormChem: drawing with the tools, checking with render and get_structure, names, NMR prediction and spectra, 3D and xtb, databases and the notebook, the structure library and HELM, commands, reactions, analysis, handoff) and `formchem-skillset` (developing FormChem), in `.claude/skills` and mirrored to `.agents/skills`. The harness's `.claude/skills/formchem-harness/references/tools.md` is generated from the server and lists every argument of all 104 tools.

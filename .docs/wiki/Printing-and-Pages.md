@@ -10,7 +10,7 @@ From 0.14.0 a drawing can have several pages, each with its own size, margins, h
 - **Header and footer**: one line each, drawn on the paper in 9 pt Arimo, centred, half the margin from the edge. Fields: `{page}` (this page's number), `{pages}` (the page count), `{file}` (the file name, or the title of an unsaved drawing) and `{date}` (today, in your locale). Example: "Scheme page {page} of {pages}" draws "Scheme page 2 of 3".
 - **Fit Page to Drawing** shrinks the page to its drawing plus the margin and moves the drawing to the top left margin, for a single-figure journal file.
 
-Agents have `list_pages`, `add_page`, `delete_page`, `set_page`, `fit_page_to_drawing` and `list_objects` ([Agents](Agents)).
+Agents have `list_pages`, `add_page`, `delete_page`, `set_page`, `fit_page_to_drawing` and `list_objects` ([Agents and MCP](Agents-and-MCP)).
 
 ## Printing
 

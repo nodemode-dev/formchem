@@ -24,4 +24,4 @@ Edit > Copy As > Copy as HELM writes a peptide or nucleic acid drawn as atoms ba
 
 ## Agents
 
-`draw_from_helm` draws a HELM string in a drawing as one undo step; see [Agents](Agents).
+`draw_from_helm` draws a HELM string in a drawing as one undo step; see [Agents and MCP](Agents-and-MCP).

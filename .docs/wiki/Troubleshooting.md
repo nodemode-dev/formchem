@@ -17,24 +17,28 @@ The engine's log is `[data folder]/Logs/formchem-engine.log` (`~/formchem` unles
 
 | What you see | Why, and what to do |
 | --- | --- |
-| "could not start: its engine program is missing from the install" | The frozen engine is not where the shell looks (`Contents/Resources/engine` on macOS, the `formchem-engine` sidecar elsewhere). Install the app again; for a local build, `./formchem freeze` then build again. |
-| "another copy of its engine holds its data folder" (engine exit code 2) | `engine.lock` in the data folder belongs to a running engine: the app, `./formchem` or `./formchem serve` on the same folder. Stop the other, or run one of them with its own `FORMCHEM_DATA_DIR`. An engine whose app has gone is stopped by the next start. |
+| "could not start: its engine program is missing from the install" | The frozen engine is not where the shell looks (Contents/Resources/engine inside the app on macOS, the `formchem-engine` sidecar elsewhere). Install the app again; for a local build, `./formchem freeze` then build again. |
+| "another copy of its engine holds its data folder" (engine exit code 2) | engine.lock in the data folder belongs to a running engine: the app, `./formchem` or `./formchem serve` on the same folder. Stop the other, or run one of them with its own `FORMCHEM_DATA_DIR`. An engine whose app has gone is stopped by the next start. |
 | "its engine stopped with code ... before the window could open" | Read the last lines in the dialog and the log. Exit 5 means the data folder could not be used (permissions, a full disk). |
-| "it waited 90 seconds for its engine to say which address it serves on" | The engine is still loading or hung. On a slow first start under macOS this was the one-file engine (fixed in 0.7.0 by the engine folder); check the log for the step it reached. |
+| "it waited 90 seconds for its engine to say which address it serves on" | The engine is still loading or hung. On a slow first start under macOS this was the one-file engine (fixed in v0.7.0 by the engine folder); check the log for the step it reached. |
 | "FormChem could not open its window" | The webview failed. On Linux, check that WebKitGTK 4.1 is installed; on Windows, that WebView2 is. |
 
 ## The window
 
 - **A second browser window gets no access.** The engine hands its window key to one window per run. Stop the engine and start it again, or use the window you have.
 - **Port 5220 or 8220 is in use.** `./formchem doctor` names it. The engine takes `FORMCHEM_PORT`; the Vite port 5220 is fixed (`strictPort`).
-- **The 3D View is empty.** 3Dmol.js needs WebGL: turn on hardware acceleration in the browser, or install Mesa drivers on Linux. The 0.10.0 to 0.12.0 checks ran on software WebGL.
-- **Menus are missing on macOS.** With Preferences > Interface > Menus in the window off, the menus are in the system menu bar.
-- **A database opens read-only.** Another engine holds `[file].lock` beside it. A lock whose process has gone on the same computer is taken over.
+- **The 3D View is empty.** 3Dmol.js needs WebGL: turn on hardware acceleration in the browser, or install Mesa drivers on Linux. The v0.10.0 to v0.12.0 checks ran on software WebGL. On Android 3D uses WebGL2 in the WebView.
+- **Menus are missing on macOS.** Since v0.17.0 the macOS menus are only in the system menu bar; Menus in Window is gone.
+- **No menus in the window on Windows or Linux.** Since v0.17.0 FormChem draws its own title bar with the menus in it. On Linux, Preferences > Interface > Title Bar > Use the desktop's titlebar puts them in a row under your desktop's frame from the next start.
+- **The Linux AppImage crashed at start on Wayland.** Fixed in v0.16.0: it uses the system's Wayland libraries when present. `FORMCHEM_BUNDLED_WAYLAND=1` keeps the AppImage's own copies.
+- **The Windows installer stopped because FormChem was open.** Since v0.16.0 it stops a running `formchem-engine.exe` first; on an older version, quit FormChem before installing.
+- **A database opens read-only.** Another engine holds a lock file (the database's name plus .lock) beside it. A lock whose process has gone on the same computer is taken over.
 
 ## Agents
 
 - **"No FormChem window is open"**: tools that need the window (render pictures, run commands, extensions, questions to you) wait for one. Start FormChem, then retry.
-- **403 from `/mcp`**: the HTTP endpoint needs `Authorization: Bearer <key>`, the agent key FormChem writes to `agent-token` in its data folder at each start. Configs from `./formchem agents install` read it there each time they connect; `./formchem agents token` prints the current one. An agent set up before 0.15.0 with the key copied into its config needs the install once more.
+- **403 from `/mcp`**: the HTTP endpoint needs `Authorization: Bearer <key>`, the agent key FormChem writes to `agent-token` in its data folder at each start. Configs from `./formchem agents install` read it there each time they connect; `./formchem agents token` prints the current one. An agent set up before v0.15.0 with the key copied into its config needs the install once more.
+- **A Claude Code tab or Chat would not start on Windows.** Fixed in v0.16.0: notes go in a file, paths with spaces use their short names, and a first message that cmd.exe would refuse is typed into the tab when it is ready.
 - **A file tool says the path is outside the folders agents may use**: put the file in FormChem's `Agent` folder in the data folder, or add its folder under Agent folders, or answer the question in the window (asked every time for such a file).
 - **Every change is refused**: the person chose Deny, or turned off Preferences > Plugins > Outside Agents. A saved permission changed outside the window turns itself off, and Preferences says so.
 - **The tools list is out of date**: `./formchem agents sync` regenerates the skills' tool reference; `sync --check` fails on drift.
@@ -53,7 +57,7 @@ The Extensions panel shows a refused extension with its reason: a manifest that 
 | WebKitGTK 4.1 is missing (Linux) | let the script install the packages with apt-get (`--yes` does it without asking), or install them yourself; the message lists them for Debian, Ubuntu and Fedora |
 | rustc and cargo come from different Rust installs, or rustc is from Homebrew | `brew uninstall rust`, then Rust from https://rustup.rs |
 | rustc builds for x86_64 on an Apple silicon Mac | `rustup default stable-aarch64-apple-darwin` |
-| the Tauri CLI and the `tauri` crate differ | pin `@tauri-apps/cli` in `frontend/package.json` to the crate's major.minor, then `./build_app --reinstall` |
+| the Tauri CLI and the `tauri` crate differ | pin the Tauri CLI package in `frontend/package.json` to the crate's major.minor, then `./build_app --reinstall` |
 | a `@tauri-apps/plugin-*` package and its crate differ | the same, for that plugin |
 | `THIRD-PARTY-NOTICES.txt` is missing | `python3 setup/notices.py` after `./formchem install` |
 | PyInstaller stopped | it clears its cache and tries once more; a second failure shows the error above it |
@@ -62,6 +66,18 @@ The Extensions panel shows a refused extension with its reason: a manifest that 
 | the `.dmg` step failed on macOS | the `.app` is usable as it is; drag it to Applications |
 
 `--clean` removes earlier build output first, `--reinstall` reinstalls both package sets, and `./formchem clean --all` also removes the venv and `node_modules`. See [Desktop](Desktop).
+
+## Android
+
+| What you see | Why, and what to do |
+| --- | --- |
+| "Not available on Android" | RDKit and Indigo have no Android build, so the engine on Android runs without them. Reactions, names, standardising, predictions, 3D builds, HELM, database chemistry and similarity search say so; xtb and CREST run only on a computer. Use the desktop app for those. |
+| A shared MOL, SDF or SMILES file opens, a CML or CDX file does not | The window reads MOL, SDF and SMILES itself with RDKit.js; other formats go to the engine, which cannot read them on Android. |
+| Saving shows Android's save sheet every time | That is how saving works there: every save and export goes through ACTION_CREATE_DOCUMENT, and you pick the place. Cancelling the sheet saves nothing. |
+| The Termux tab shows two setup steps | Termux is not installed, or has not allowed FormChem to run commands in it. Follow the steps in the tab; Chat with a model provider works without Termux. |
+| `setup/build_android` stopped while downloading the Python runtime | Fixed in v0.17.1: it tries a second copy of the same file and checks its hash. Update the checkout and build again. |
+
+The Android app is new in v0.17.0 and this repository has no device test for it; see [Android](Android).
 
 ## Reporting a problem
 

@@ -45,4 +45,4 @@ Each row shows its method. Edit > Copy Name copies the first name. Aspirin, for 
 
 ## For agents
 
-`draw_from_name {name}` draws a name as one undo step and says how it was read; `name_structure` names structures, a selection or SMILES without changing anything. See [Agents](Agents).
+`draw_from_name {name}` draws a name as one undo step and says how it was read; `name_structure` names structures, a selection or SMILES without changing anything. See [Agents and MCP](Agents-and-MCP).

@@ -77,7 +77,7 @@ Coefficients have no place in reaction SMILES or RXN and are left out.
 
 ## For agents
 
-Four MCP tools: `perceive_reactions`, `map_reaction` (with `mode: "clear"` to remove a mapping), `export_reaction` and `reaction_stoichiometry`, and from 0.14.0 `space_reaction`, `fit_arrows_to_conditions`, `conditions_as_footnotes` and `balance_reaction`. Those that change the drawing ask you first, like any agent change; `perceive_reactions` does not stretch arrows. See [Agents](Agents).
+Four MCP tools: `perceive_reactions`, `map_reaction` (with `mode: "clear"` to remove a mapping), `export_reaction` and `reaction_stoichiometry`, and from v0.14.0 `space_reaction`, `fit_arrows_to_conditions`, `conditions_as_footnotes` and `balance_reaction`. Those that change the drawing ask you first, like any agent change; `perceive_reactions` does not stretch arrows. See [Agents and MCP](Agents-and-MCP).
 
 ## Known limits
 

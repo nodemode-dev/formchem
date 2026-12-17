@@ -7,7 +7,7 @@ From 0.7.0 four commands work on whole files of structures without the window (a
 | Command | What it does |
 | --- | --- |
 | `./formchem convert IN OUT` | converts one file; the formats come from the extensions (or `--from`, `--to`); `OUT` may be `-` for the terminal |
-| `./formchem batch DIR --to FMT` | converts every readable file in a folder (`--recursive` for subfolders) into `DIR/converted` or `--out` |
+| `./formchem batch DIR --to FMT` | converts every readable file in a folder (`--recursive` for subfolders) into a `converted` folder inside DIR, or `--out` |
 | `./formchem descriptors IN --csv OUT` | one row per record with the Analysis panel's properties; `--props` picks the columns, `--list` shows them with their methods |
 | `./formchem render IN --out DIR` | one SVG or PNG picture per record (`--format`, `--size`, `--transparent`) |
 
@@ -62,7 +62,7 @@ From 0.12.0 `./formchem edit-live` asks the FormChem that is running to open a s
 
 | Command | What it does |
 | --- | --- |
-| `./formchem edit-live ID` | opens library item `ID` (or the path of its `Library/items/ID.svg`) as a live drawing |
+| `./formchem edit-live ID` | opens library item `ID` (or the path of its SVG, Library/items/ID.svg in the data folder) as a live drawing |
 | `./formchem edit-live --object FILE` | opens the live structure object saved in `FILE`, adding it to the library first when it is new or newer |
 | `--from APP` | names the app asking; the title bar shows "Live structure from APP" |
 

@@ -53,4 +53,4 @@ Each scale is one undo step, the chemistry (SMILES, stereo, wedges) never change
 
 ## For agents
 
-`dark-page {on?}`, `show-grid {on?}`, `snap-to-grid {on?}`, `grid-type {type, scope?}`, `grid-spacing {value, unit?, scope?}`, `grid-settings {...}`, the radio commands `grid-lines` to `grid-hex-dots`, `scale-selection {percent | bond_length, labels?}`, `scale-up`, `scale-down` and `scale-labels` run through `run_command`; `scope: "default"` changes the default grid instead of the drawing's. See [Agents](Agents).
+`dark-page {on?}`, `show-grid {on?}`, `snap-to-grid {on?}`, `grid-type {type, scope?}`, `grid-spacing {value, unit?, scope?}`, `grid-settings {...}`, the radio commands `grid-lines` to `grid-hex-dots`, `scale-selection {percent | bond_length, labels?}`, `scale-up`, `scale-down` and `scale-labels` run through `run_command`; `scope: "default"` changes the default grid instead of the drawing's. See [Agents and MCP](Agents-and-MCP).
