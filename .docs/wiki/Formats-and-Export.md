@@ -48,7 +48,7 @@ Exports are drawn from the drawing itself, never from the screen: the dark page,
 
 ## The drawing inside the picture
 
-With "Keep the editable drawing inside the file" on, the picture carries a copy of the drawing: in SVG as metadata, in PNG as a text chunk, in PDF as an attached file (`drawing.fchem.json`) and in EPS as comment lines. Open the picture with File > Open, or paste it, and you get the drawing back with the same structures, wedges, arrows and reaction steps, ready to edit. Pictures placed inside the drawing are drawn into the export but not carried in the copy.
+With "Keep the editable drawing inside the file" on, the picture carries a copy of the drawing: in SVG as metadata, in PNG as a text chunk, in PDF as an attached file (drawing.fchem.json) and in EPS as comment lines. Open the picture with File > Open, or paste it, and you get the drawing back with the same structures, wedges, arrows and reaction steps, ready to edit. Pictures placed inside the drawing are drawn into the export but not carried in the copy.
 
 ## Exporting chemistry files
 
@@ -68,4 +68,4 @@ File > Print... (`Ctrl+P`, `Cmd+P` on macOS) prints the page at real size on pap
 
 ## For agents
 
-`export-png`, `export-svg`, `export-pdf`, `export-eps`, `export-picture`, `export-cdxml`, `export-mol`, `export-smiles` and `print` run through `run_command` like any other command; see [Agents](Agents). Large conversions without the window are on [Command Line](Command-Line).
+`export-png`, `export-svg`, `export-pdf`, `export-eps`, `export-picture`, `export-cdxml`, `export-mol`, `export-smiles` and `print` run through `run_command` like any other command; see [Agents and MCP](Agents-and-MCP). Large conversions without the window are on [Command Line](Command-Line).

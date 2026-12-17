@@ -6,7 +6,7 @@ From 0.12.0 a structure you copy from FormChem into another Form app (FormDeck, 
 
 1. Select a structure and choose Edit > Copy As > Copy as Live Structure.
 2. Paste it into the other Form app. It shows the picture.
-3. To change it, the other app opens it in FormChem (a `formai://formchem/edit` link, `./formchem edit-live`, or opening its picture). Edit, then press `Mod+S`: the picture is rewritten with a higher revision and the other app shows the new one.
+3. To change it, the other app opens it in FormChem (a formai://formchem/edit link, `./formchem edit-live`, or opening its picture). Edit, then press `Mod+S`: the picture is rewritten with a higher revision and the other app shows the new one.
 
 ## The Structure Library
 
@@ -19,7 +19,7 @@ Window > Structure Library... shows every structure you starred, copied, saved a
 | Templates | File > Save as Template to Library... |
 | Live | Copy as Live Structure |
 
-Search by name, formula or SMILES; Insert, Open, Copy as Live Structure, Unstar and Delete work on the chosen tile. The library is plain files in `~/formchem/Library/` (a `library.json`, and an SVG, PNG and molfile per item), so other Form apps read it without FormChem running.
+Search by name, formula or SMILES; Insert, Open, Copy as Live Structure, Unstar and Delete work on the chosen tile. The library is plain files in `~/formchem/Library/` (a library.json, and an SVG, PNG and molfile per item), so other Form apps read it without FormChem running.
 
 ## A live drawing
 

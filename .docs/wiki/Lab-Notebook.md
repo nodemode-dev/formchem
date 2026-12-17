@@ -38,4 +38,4 @@ Export Notebook Entry... writes a self-contained HTML page (scheme picture, stoi
 
 - Entries hold no spectra or grid of their own; attach spectra as files.
 
-See also [Databases](Databases) and [Agents](Agents) (`nb_add_entry`, `nb_search`).
+See also [Databases](Databases) and [Agents and MCP](Agents-and-MCP) (`nb_add_entry`, `nb_search`).

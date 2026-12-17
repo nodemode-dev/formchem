@@ -55,4 +55,4 @@ A database another FormChem (or the command line) has open opens read-only and s
 - The workspace covers the in-window menu bar while it is open; its toolbar and gear menu carry the commands.
 - Record values, hit list names, saved query names and entry titles show as typed in every language; RDKit's own messages stay in English.
 
-See also [Lab Notebook](Lab-Notebook), [Command Line](Command-Line) for `./formchem db`, and [Agents](Agents) for the database tools.
+See also [Lab Notebook](Lab-Notebook), [Command Line](Command-Line) for `./formchem db`, and [Agents and MCP](Agents-and-MCP) for the database tools.

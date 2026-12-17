@@ -1,6 +1,6 @@
 # Terminal
 
-The window has a terminal and agent dock: shell tabs, Claude Code tabs, Codex, Cursor, Antigravity and Grok tabs when the engine finds those programs, and a chat pane. A program that is not on the computer gets an Install button that runs its maker's installer in a new tab. The engine owns every process; the window draws output and sends keys. The dock is the family's shared module, at 2.3.0 here.
+The window has a terminal and agent dock: shell tabs, Claude Code tabs, Codex, OpenCode, Grok Build, Cursor and Antigravity tabs when the engine finds those programs, an Ollama tab, and a chat pane. A program that is not on the computer gets an Install button that runs its maker's installer in a new tab. On Android the shell tabs do not run; a Termux tab starts the agent programs inside Termux instead ([Android](Android)). One string in the vendored dock (the first-run tour) still says "Grok" rather than "Grok Build"; it comes from the shared module and is not edited here. The engine owns every process; the window draws output and sends keys. The dock is the family's shared module, at 2.3.0 here.
 
 | Source path | What lives there |
 | --- | --- |

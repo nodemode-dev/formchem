@@ -49,4 +49,4 @@ From 0.9.0 a pasted chemical name is read: pasting "aspirin" opens Structure fro
 
 ## For agents
 
-`copy-smiles`, `copy-cxsmiles`, `copy-molfile`, `copy-inchi`, `copy-inchikey`, `copy-smarts`, `copy-svg`, `copy-png`, `copy-cdxml` and `paste-special` run through `run_command`; `cut`, `copy` and `paste` too. To read a structure as text without touching the clipboard, the export route in `docs/FORMATS.md` is simpler. See [Agents](Agents).
+`copy-smiles`, `copy-cxsmiles`, `copy-molfile`, `copy-inchi`, `copy-inchikey`, `copy-smarts`, `copy-svg`, `copy-png`, `copy-cdxml` and `paste-special` run through `run_command`; `cut`, `copy` and `paste` too. To read a structure as text without touching the clipboard, the export route in `docs/FORMATS.md` is simpler. See [Agents and MCP](Agents-and-MCP).

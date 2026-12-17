@@ -1,41 +1,62 @@
 **FormChem**
 
-- [Home](Home)
-- [Manual](Manual)
-- [Getting Started](Getting-Started)
-- [Drawing](Drawing)
-- [Grid and Page](Grid-and-Page)
-- [Annotations](Annotations)
-- [Reactions](Reactions)
-- [Templates](Templates)
-- [Printing and pages](Printing-and-Pages)
-- [Keyboard Shortcuts](Keyboard-Shortcuts)
-- [Stereo and Queries](Stereo-and-Queries)
-- [Analysis](Analysis)
-- [Names](Names)
-- [Spectra and NMR](Spectra-and-NMR)
-- [3D](3D)
-- [Databases](Databases)
-- [Lab Notebook](Lab-Notebook)
-- [Biopolymers](Biopolymers)
-- [Live Structures](Live-Structures)
-- [Accessibility](Accessibility)
-- [Formats and Export](Formats-and-Export)
-- [Clipboard](Clipboard)
-- [Command Line](Command-Line)
-- [Agents](Agents)
-- [Agent Activity](Agent-Activity)
-- [Terminal](Terminal)
-- [Extensions](Extensions)
-- [Project Format](Project-Format)
-- [Architecture](Architecture)
-- [Desktop](Desktop)
-- [Troubleshooting](Troubleshooting)
-- [Development](Development)
-- [Releasing](Releasing)
+- [[Home]]
+- [[Getting-Started]]
+- [[Architecture]]
 
-**Documents**
+**User Manual**
 
-- [README](https://github.com/nodemode-dev/formchem/blob/main/README.md)
-- [Manual](https://github.com/nodemode-dev/formchem/blob/main/docs/MANUAL.md)
-- [Notices](https://github.com/nodemode-dev/formchem/blob/main/NOTICE.md)
+- [[User-Manual]]
+- [[Manual-Getting-Around]]
+- [[Manual-Menus]]
+- [[Manual-Drawing]]
+- [[Manual-Reactions-and-Annotations]]
+- [[Manual-Chemistry]]
+- [[Manual-Databases-and-Notebook]]
+- [[Manual-Files-and-Export]]
+- [[Manual-Agents-and-Chat]]
+- [[Manual-Android]]
+- [[Manual-Keyboard]]
+- [[Manual-Tasks]]
+
+**Drawing and chemistry**
+
+- [[Drawing]]
+- [[Grid-and-Page]]
+- [[Annotations]]
+- [[Reactions]]
+- [[Templates]]
+- [[Printing-and-Pages]]
+- [[Keyboard-Shortcuts]]
+- [[Stereo-and-Queries]]
+- [[Analysis]]
+- [[Names]]
+- [[Spectra-and-NMR]]
+- [[3D]]
+- [[Biopolymers]]
+- [[Accessibility]]
+
+**Data and files**
+
+- [[Databases]]
+- [[Lab-Notebook]]
+- [[Live-Structures]]
+- [[Formats-and-Export]]
+- [[Clipboard]]
+- [[Command-Line]]
+- [[Project-Format]]
+
+**Agents and shells**
+
+- [[Agents-and-MCP]]
+- [[Agent-Activity]]
+- [[Terminal]]
+- [[Extensions]]
+- [[Desktop]]
+- [[Android]]
+
+**Operations**
+
+- [[Development-Workflow]]
+- [[Releasing]]
+- [[Troubleshooting]]

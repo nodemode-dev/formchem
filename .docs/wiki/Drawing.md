@@ -51,7 +51,7 @@ Point at an atom or a bond (no click) and press a key. It works with the selecti
 | atom | `:` | add a lone pair (cycles 0 to 4) |
 | atom | `Enter` | type a label |
 | atom | `'` | show or hide the atom number (0.14.0) |
-| atom | `/` | Atom Properties: element, charge and where it sits, isotope, radical, lone pairs, hydrogens, number, "Ignore valence warnings" (0.14.0) |
+| atom | **/** | Atom Properties: element, charge and where it sits, isotope, radical, lone pairs, hydrogens, number, "Ignore valence warnings" (0.14.0) |
 | atom | `=` | the abbreviation picker with a drawn preview; typed condensed labels such as CH2CH2OH work too (0.14.0) |
 | nothing | `Enter` | reopen the label box at the last atom a hover key touched, with the last label (0.14.0) |
 | atom | `Space` | revert to implicit carbon |
@@ -69,7 +69,7 @@ Point at an atom or a bond (no click) and press a key. It works with the selecti
 | bond | `Shift+3` to `Shift+8` | fuse a saturated ring of that size |
 | bond | `Shift+B` | fuse a benzene ring |
 | bond | `Delete` `Backspace` | delete the bond and any bare carbon left alone |
-| bond | `/` | Bond Properties: order (hydrogen, dative, ionic and zero among them) apart from the display, stereo, double bond position (0.14.0) |
+| bond | **/** | Bond Properties: order (hydrogen, dative, ionic and zero among them) apart from the display, stereo, double bond position (0.14.0) |
 
 While the pointer rests on an atom or a bond, its hover keys win over the tool keys of the same letter, and the status bar says so. While you type the first letter of a two-letter element a tip near the pointer shows what you have and what a second letter makes. Help > Keyboard Shortcuts lists both tables and a Key conflicts section: every key two commands share and every tool letter that is also a hover key. The full key list is on [Keyboard Shortcuts](Keyboard-Shortcuts).
 

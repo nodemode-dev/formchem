@@ -45,4 +45,4 @@ The engine logs every call in one place, whichever way the agent connected (HTTP
 
 The POST routes and the token route need the window key, so only the FormChem window can undo, stop or read the token. The live socket sends `agentCall` when a call starts, ends and gets its change, `agentUndoable` when the undoable call of a drawing changes, `agentAccess` when an agent is stopped or allowed and `agentCallsCleared`.
 
-Code: `backend/app/services/agent_log.py` and `backend/app/routers/agent_activity.py` in the engine; `frontend/src/app/agent-calls.ts`, `app/agent-activity.ts`, `ui/agent-activity.ts`, `ui/agent-chip.ts` and `canvas/agent-marks.ts` in the window. See also [Agents](Agents).
+Code: `backend/app/services/agent_log.py` and `backend/app/routers/agent_activity.py` in the engine; `frontend/src/app/agent-calls.ts`, `frontend/src/app/agent-activity.ts`, `frontend/src/ui/agent-activity.ts`, `frontend/src/ui/agent-chip.ts` and `frontend/src/canvas/agent-marks.ts` in the window. See also [Agents and MCP](Agents-and-MCP).

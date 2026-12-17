@@ -29,7 +29,7 @@ With a drawing open and "Place by clicking on the canvas" on (the default, remem
 - click a bond: the template's first ring bond is laid onto the clicked bond and the template goes to the emptier side, or the side you drag toward;
 - click empty paper: the template is placed there.
 
-Template atoms that land on an existing atom merge with it, and each placement is one undo step. Turn the option off, or use Home, to insert a template in the middle of the view as before. Agents use `attach_template` and `fuse_ring` ([Agents](Agents)).
+Template atoms that land on an existing atom merge with it, and each placement is one undo step. Turn the option off, or use Home, to insert a template in the middle of the view as before. Agents use `attach_template` and `fuse_ring` ([Agents and MCP](Agents-and-MCP)).
 
 ## Glassware
 
@@ -37,7 +37,7 @@ Insert > Glassware... places the eleven glassware drawings (round-bottom and Erl
 
 ## Your own templates
 
-Put JSON files in `~/formchem/templates` (or `FORMCHEM_DATA_DIR/templates`) in the format of [`docs/TEMPLATES.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/TEMPLATES.md); they show with the built-in ones, marked as yours. The whole-molecule rule is for the built-in library; your own files are yours to fill.
+Put JSON files in `~/formchem/templates` (or the templates folder under `FORMCHEM_DATA_DIR`) in the format of [`docs/TEMPLATES.md`](https://github.com/nodemode-dev/formchem/blob/main/docs/TEMPLATES.md); they show with the built-in ones, marked as yours. The whole-molecule rule is for the built-in library; your own files are yours to fill.
 
 ## Changed in 0.14.0
 
