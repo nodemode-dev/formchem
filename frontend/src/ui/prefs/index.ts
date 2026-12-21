@@ -11,6 +11,7 @@ import { readDesktopTitlebar, setDesktopTitlebar } from '../titlebar-mode';
 import { confirmAction, Dialog, segOn, segSet } from '../dialogs';
 import { el, q, qa, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setValue } from '../dom';
 import { icon } from '../icons';
+import { keepInside, movable, railKeys } from '../prefs-frame';
 import { SETTINGS_EVENT, THEMES, applyDensity, readChoice, readDensity, setAccent, setTheme, type Density } from '../themes';
 import { toast } from '../toast';
 import { readScale, setScale, UI_SCALE_EVENT } from '../ui-scale';
@@ -53,6 +54,7 @@ class PreferencesDialog extends Dialog {
   private spyMuted = 0;
   private wireD = '';
   private portY = -1;
+  private readonly place: () => void;
 
   constructor() {
     super(t('Preferences'), 560);
@@ -105,6 +107,10 @@ class PreferencesDialog extends Dialog {
     box.addEventListener('scroll', () => this.queueSpy(), { passive: true });
     new ResizeObserver(() => this.queueWire()).observe(this.frame);
     window.addEventListener('resize', () => this.queueWire());
+    railKeys(this.nav, (id) => this.showSection(id, 'smooth'));
+    keepInside(this.scrim, this.frame, () => this.close());
+    this.place = movable(this.frame, this.head, 'formchem.prefsSpot');
+    this.onClose = () => this.expandGears(false);
 
     this.themes = q(box, '.fc-prefs-themes');
     this.themeName = q(box, '.fc-prefs-theme-name');
@@ -147,6 +153,10 @@ class PreferencesDialog extends Dialog {
     document.addEventListener(SETTINGS_EVENT, () => { if (this.isOpen) this.syncLook(); });
     document.addEventListener(PREFS_EVENT, () => { if (this.isOpen) this.syncPrefs(); });
     commands.onChange(() => { if (this.isOpen) this.syncRuns(); });
+  }
+
+  private expandGears(on: boolean): void {
+    for (const b of qa<HTMLElement>(document.body, '[data-prefs-open]')) setAttr(b, 'aria-expanded', String(on));
   }
 
   private wireLook(): void {
@@ -337,6 +347,7 @@ class PreferencesDialog extends Dialog {
       const on = tab.dataset.section === id;
       setClass(tab, 'is-active', on);
       setAttr(tab, 'aria-selected', String(on));
+      setAttr(tab, 'tabindex', on ? '0' : '-1');
     }
     this.queueWire();
   }
@@ -413,7 +424,9 @@ class PreferencesDialog extends Dialog {
     this.syncRuns();
     this.showSection(want || this.current || SECTIONS[0].id);
     this.open(this.themes.querySelector<HTMLElement>('.is-active'));
-    if (want) this.scrollToSection(want, 'auto');
+    this.place();
+    this.expandGears(true);
+    this.scrollToSection(want || this.current, 'auto');
     this.queueWire();
     void loadSettings(true).then(() => this.syncPrefs());
     this.syncClaude();

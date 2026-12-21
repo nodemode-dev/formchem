@@ -27,7 +27,8 @@ TITLES['export-menu'] = 'Export options';
 
 function toolHtml(s: ToolSpec): string {
   const title = t(s.title);
-  return `<button class="${s.cls ?? 'fc-tt-btn'}" type="button" data-cmd="${s.id}" title="${title}" aria-label="${title}">${icon(s.icon, 16)}</button>`;
+  const opens = s.id === 'preferences' ? ' data-prefs-open aria-haspopup="dialog" aria-expanded="false"' : '';
+  return `<button class="${s.cls ?? 'fc-tt-btn'}" type="button" data-cmd="${s.id}"${opens} title="${title}" aria-label="${title}">${icon(s.icon, 16)}</button>`;
 }
 
 function markup(): string {

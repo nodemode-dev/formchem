@@ -12,6 +12,7 @@ mod traffic_lights;
 mod ui_scale;
 #[cfg(windows)]
 mod win_job;
+mod window_store;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -329,6 +330,7 @@ fn open_main(handle: &AppHandle, port: u16, key_script: String) {
         })
         .unwrap_or(FALLBACK_LOGICAL);
     let built = chrome(handle, WebviewWindowBuilder::new(handle, "main", WebviewUrl::External(url)))
+        .initialization_script(window_store::script(handle, &format!("http://127.0.0.1:{port}")))
         .initialization_script(key_script)
         .inner_size(width, height)
         .center()
@@ -375,7 +377,8 @@ fn main() {
             ui_scale::ui_scale_get,
             ui_scale::ui_scale_set,
             titlebar::titlebar_get,
-            titlebar::titlebar_set
+            titlebar::titlebar_set,
+            window_store::window_store_set
         ])
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())

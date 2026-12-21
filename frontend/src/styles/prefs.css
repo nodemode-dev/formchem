@@ -1,5 +1,5 @@
 .fc-dialog.fc-prefs-dlg { position: relative; width: min(760px, calc(100vw - 280px)); min-width: 0; height: min(86vh, 720px); max-height: none; margin-left: 240px; }
-.fc-prefs-dlg .fc-dialog-head { display: flex; align-items: center; gap: var(--space-2); }
+.fc-prefs-dlg .fc-dialog-head { display: flex; align-items: center; gap: var(--space-2); touch-action: none; }
 .fc-prefs-dlg .fc-dialog-title { flex: 1 1 auto; }
 .fc-prefs-headicon { display: inline-flex; flex: none; color: var(--text-secondary); }
 .fc-prefs-dlg .fc-dialog-body.fc-prefs { display: block; min-height: 0; padding: 0; overflow: hidden; }

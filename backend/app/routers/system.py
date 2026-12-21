@@ -37,6 +37,7 @@ PREF_SHAPES: dict[str, tuple] = {
     "lookupNames": ("bool",),
     "checkUpdates": ("bool",),
     "fetchTools": ("bool",),
+    "agentTourSeen": ("bool",),
 }
 SETTINGS_KEYS = {"agentFolders", "agentsAllowed","agentsBlocked", "author", "autosave", "recent", "chat", "claude", "codexBin", "opencodeBin", "cursorBin", "antigravityBin", "grokBin", "ollamaBin", "keys", "pinned", "recentHidden", "ui", *PREF_SHAPES}
 
