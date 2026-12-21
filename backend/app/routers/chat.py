@@ -34,7 +34,10 @@ def _head(c: cv.Convo) -> dict:
 
 
 @router.get("/config")
-def get_config() -> dict:
+def get_config(request: Request, look: bool = False) -> dict:
+    if look:
+        window_key.require(request)
+        keys.look()
     return engine.public()
 
 

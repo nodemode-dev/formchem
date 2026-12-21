@@ -103,6 +103,15 @@ def summary(name: str) -> tuple[bool, str]:
     return present, last4
 
 
+def look() -> None:
+    """The person opened the key settings: when the keychain refused the first look for older keys, asks once more."""
+    try:
+        _ready()
+        key_index.adopt()
+    except (SecretsError, OSError):
+        return
+
+
 def redact(text: str) -> str:
     out = str(text)
     for value in key_index.held():
