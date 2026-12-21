@@ -34,7 +34,7 @@ usage: ./formchem [command] [options]
   edit-live ID | --object FILE [--from APP]  open a live structure from the shared library for editing (FormChem must be running)
   cli list|describe|run|batch  the window's command catalogue from a terminal: list [text], run <id> (the window must be open)
   i18n check|scan|export|import  the translations: check for gaps, find new strings, or a language as CSV for a native reviewer and back
-  mcp                 FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients
+  run mcp [--check]   FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients (mcp alone works too; --check prints one line: the app, its version and how many tools it lists)
   agents install|sync|token  set up Claude Code, Codex, Cursor and Antigravity to draw with FormChem (install), refresh the skills (sync), or print the HTTP MCP token (token)
   clean [--all]       remove build output (--all also venv and node_modules)
   help                this text
@@ -42,6 +42,10 @@ EOF
 }
 cmd="${1:-boot}"
 [ $# -gt 0 ] && shift
+if [ "$cmd ${1:-}" = "run mcp" ]; then
+  cmd=mcp
+  shift
+fi
 case "$cmd" in
   boot|dev) exec setup/boot_all "$@" ;;
   install) exec setup/install_all "$@" ;;
@@ -66,7 +70,13 @@ case "$cmd" in
   convert|batch|descriptors|render|db|edit-live) exec setup/convert "$cmd" "$@" ;;
   cli) exec python3 setup/catalogue.py "$@" ;;
   i18n) exec python3 setup/i18n_tool.py "$@" ;;
-  mcp) exec python3 setup/mcp_stdio.py "$@" ;;
+  mcp)
+    if [ "${1:-}" = --check ]; then
+      py=backend/venv/bin/python
+      [ -x "$py" ] || py=python3
+      exec "$py" backend/formchem_engine.py run mcp --check
+    fi
+    exec python3 setup/mcp_stdio.py "$@" ;;
   agents) exec python3 setup/agents.py "$@" ;;
   clean) exec setup/clean "$@" ;;
   help|-h|--help) usage ;;

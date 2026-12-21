@@ -16,6 +16,10 @@ set "SEEN=1"
 goto :collect
 :dispatch
 if "%CMD%"=="" set "CMD=boot"
+if /i not "%CMD% %ARG%"=="run mcp" goto :command
+set "CMD=mcp"
+set REST=%REST2%
+:command
 if /i "%CMD%"=="boot" ( call setup\boot_all.bat %REST% & goto :eof )
 if /i "%CMD%"=="dev" ( call setup\boot_all.bat %REST% & goto :eof )
 if /i "%CMD%"=="install" ( call setup\install_all.bat %REST% & goto :eof )
@@ -44,6 +48,7 @@ if "%CMD%"=="db" ( call setup\convert.bat %* & goto :eof )
 if "%CMD%"=="edit-live" ( call setup\convert.bat %* & goto :eof )
 if /i "%CMD%"=="cli" ( python setup\catalogue.py %REST% & goto :eof )
 if /i "%CMD%"=="i18n" ( python setup\i18n_tool.py %REST% & goto :eof )
+if /i "%CMD%"=="mcp" if "%REST%"==" --check" ( backend\venv\Scripts\python.exe backend\formchem_engine.py run mcp --check & goto :eof )
 if /i "%CMD%"=="mcp" ( python setup\mcp_stdio.py %REST% & goto :eof )
 if /i "%CMD%"=="agents" ( python setup\agents.py %REST% & goto :eof )
 if /i "%CMD%"=="clean" ( call setup\clean.bat %REST% & goto :eof )
@@ -86,7 +91,7 @@ echo   db create^|info^|import^|search^|export  structure databases (.fcdb) with
 echo   edit-live ID ^| --object FILE [--from APP]  open a live structure from the shared library for editing (FormChem must be running)
 echo   cli list^|describe^|run^|batch  the window's command catalogue from a terminal (the window must be open)
 echo   i18n check^|scan^|export^|import  the translations: check for gaps, find new strings, or a language as CSV for a native reviewer and back
-echo   mcp                 FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients
+echo   run mcp [--check]   FormChem over MCP's stdio transport, for Claude Desktop and other MCP clients (mcp alone works too; --check prints one line: the app, its version and how many tools it lists)
 echo   agents install^|sync^|token  set up Claude Code, Codex, Cursor and Antigravity to draw with FormChem (install), refresh the skills (sync), or print the HTTP MCP token (token)
 echo   clean [--all]       remove build output (--all also venv and node_modules)
 echo   help                this text

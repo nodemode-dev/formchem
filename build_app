@@ -240,6 +240,7 @@ freeze() {
       --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
       --add-data "$ROOT/frontend/dist${SEP}frontend_dist" \
       --add-data "$ROOT/THIRD-PARTY-NOTICES.txt${SEP}." \
+      --add-data "$ROOT/setup/mcp_stdio.py${SEP}." \
       --add-data "$ROOT/backend/app/data/templates${SEP}templates" \
       --add-data "$ROOT/backend/app/data${SEP}app/data" \
       --collect-submodules app --collect-submodules uvicorn \

@@ -13,6 +13,10 @@ ext="$(fc_exe)"
 extra=()
 if [ -d "$FORMCHEM_ROOT/backend/app/fonts" ]; then extra+=(--add-data "$FORMCHEM_ROOT/backend/app/fonts${sep}fonts"); fi
 mode=--onefile
+if [ "$(fc_os)" = windows ]; then
+  mode=--onedir
+  extra+=(--contents-directory formchem-engine-files)
+fi
 if [ "$(fc_os)" = macos ]; then
   mode=--onedir
   [ -z "${APPLE_SIGNING_IDENTITY:-}" ] || extra+=(--codesign-identity "$APPLE_SIGNING_IDENTITY" --osx-entitlements-file "$FORMCHEM_ROOT/src-tauri/entitlements.plist")
@@ -23,18 +27,27 @@ pyinstaller --noconfirm --clean "$mode" --name formchem-engine \
   --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
   --add-data "$FORMCHEM_ROOT/frontend/dist${sep}frontend_dist" \
   --add-data "$FORMCHEM_ROOT/THIRD-PARTY-NOTICES.txt${sep}." \
+  --add-data "$FORMCHEM_ROOT/setup/mcp_stdio.py${sep}." \
   --add-data "$FORMCHEM_ROOT/backend/app/data/templates${sep}templates" \
   --add-data "$FORMCHEM_ROOT/backend/app/data${sep}app/data" \
   --collect-submodules app --collect-submodules uvicorn \
   --collect-all rdkit --collect-all indigo --collect-submodules fontTools \
   ${extra[@]+"${extra[@]}"} \
   "$FORMCHEM_ROOT/backend/formchem_engine.py"
-if [ "$mode" = --onedir ]; then
+if [ "$(fc_os)" = macos ]; then
   fc_engine_folder dist-engine/formchem-engine
   exit 0
 fi
 mkdir -p "$FORMCHEM_ROOT/src-tauri/binaries"
 out="$FORMCHEM_ROOT/src-tauri/binaries/formchem-engine-${triple}${ext}"
-cp "dist-engine/formchem-engine${ext}" "$out"
-"$out" --selfcheck
+if [ "$(fc_os)" = windows ]; then
+  built="dist-engine/formchem-engine"
+  "$built/formchem-engine${ext}" --selfcheck
+  rm -rf "$FORMCHEM_ROOT/src-tauri/binaries/formchem-engine-files"
+  cp -r "$built/formchem-engine-files" "$FORMCHEM_ROOT/src-tauri/binaries/formchem-engine-files"
+  cp "$built/formchem-engine${ext}" "$out"
+else
+  cp "dist-engine/formchem-engine${ext}" "$out"
+  "$out" --selfcheck
+fi
 fc_say "sidecar ready: $out"

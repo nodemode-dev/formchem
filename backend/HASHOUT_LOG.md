@@ -1820,6 +1820,18 @@ Chaquopy's index for Python 3.13 (checked 2026-12-15) has numpy 1.26.2, pillow 1
 
 Pure Python pins match the desktop where they can (fastapi 0.141.1, uvicorn 0.53.0 without its standard extras, httpx 0.28.1, fonttools 4.69.1); numpy, pillow, cryptography and cffi are Chaquopy's newest builds for 3.13; pydantic-core is built by `setup/android_wheels.py`. keyring is left out: Android has no keychain, and the shared store takes the Keystore-wrapped key instead.
 
+## 377. No WMI question at the start · _v0.18.0 (engine_start.py no_wmi, watch_start; formchem_engine.py main, serve)
+
+Python 3.12's `platform` module asks Windows' WMI service for the machine name and version, with no time limit. On a PC whose WMI never answers, an import that asks hangs and the window gives up. `engine_start.prepare()` is the first call in `main` and makes the WMI question fail at once, so `platform` falls back to what it knows without it. `watch_start` writes where the engine is, once, when it is still starting after 30 seconds, so the log names the step. `engine_start.py` is the family's copy.
+
+## 378. One folder instead of one file on Windows · _v0.18.0 (setup/freeze_backend, setup/freeze_backend.bat, src-tauri/tauri.windows.conf.json)
+
+A one-file engine unpacks itself into %TEMP% at every start, and a virus scanner reads every file of it before the engine may run; with RDKit and Indigo inside, that is a lot of files. On Windows PyInstaller now makes one folder, `formchem-engine-files`, which Tauri installs beside the engine as a resource, so nothing is unpacked. `--selfcheck` runs in `dist-engine`, where the folder is beside the program. Linux keeps one file and macOS keeps its engine folder.
+
+## 379. MCP from the engine itself: run mcp · _v0.18.0 (engine_mcp.py; engine_start.py mcp_rest, check; formchem_engine.py mcp; setup/mcp_stdio.py agent_headers; formchem, formchem.bat; setup/agents.py launch)
+
+An installed FormChem had no MCP command: the stdio bridge was a script in the source folder. The family's command is `formchem-engine run mcp` (`mcp` and `--mcp` mean the same). `engine_mcp.py` is the family's copy: it passes each message to the running app, and when there is none it answers initialize and the lists from the `/mcp` route inside its own process, without the lock and without writing to the data folder; a tool call opens the app beside it. The route refuses any caller that `window_key.py` did not mark, and there is no guard inside this process, so `mcp()` marks the request as an agent's itself. That request never leaves the process and only asks for lists; a running app still wants the agent key. `agent_headers` in the stdio bridge gives that key, or the dock tab's own token. `--check` prints one line of JSON. `agents sync` writes the command into `agents/manifest.json` as `mcp.launch`.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).
