@@ -48,7 +48,6 @@ def migrate() -> None:
             continue
         try:
             form_secrets.migrate_plain(name, value.strip())
-            key_index.adopt()
             key_index.get(name)
         except SecretsError as err:
             _failed[name] = str(err)
@@ -77,7 +76,6 @@ def _ready() -> None:
 
 def get(name: str) -> str | None:
     _ready()
-    key_index.adopt()
     value = key_index.get(name)
     if value is None and name in _failed:
         raise SecretsError(_failed[name])
@@ -86,14 +84,12 @@ def get(name: str) -> str | None:
 
 def put(name: str, value: str) -> None:
     _ready()
-    key_index.adopt()
     key_index.put(name, value)
     _failed.pop(name, None)
 
 
 def delete(name: str) -> None:
     _ready()
-    key_index.adopt()
     key_index.delete(name)
     _failed.pop(name, None)
 
@@ -101,7 +97,6 @@ def delete(name: str) -> None:
 def summary(name: str) -> tuple[bool, str]:
     """Whether a key is saved and its last four characters, from the list on disk; the keychain is not opened."""
     _ready()
-    key_index.adopt()
     present, last4 = key_index.summary(name)
     if not present and name in _failed:
         raise SecretsError(_failed[name])
