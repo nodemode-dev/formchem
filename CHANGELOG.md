@@ -2,6 +2,30 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.18.0 · 2026-12-21
+
+FormChem has a safer start on Windows, the agent dock's tour shows once, and agents can reach an installed FormChem with one command.
+
+### Added
+
+- `formchem-engine run mcp` starts FormChem's tools for Claude Desktop and other MCP programs from an installed copy, with no source folder. It lists the tools while FormChem is closed and opens FormChem when a tool needs it. `run mcp --check` prints one line: the version and how many tools there are. From the source folder it is `./formchem run mcp`.
+- Preferences, Plugins has Show agent dock tour again.
+- The Preferences window can be moved by its top bar and opens where you left it. Up, Down, Home and End move through its sections.
+- The Cocoa theme.
+
+### Changed
+
+- The agent dock's tour shows the first time you open the dock and then never again by itself, also when you close the dock in the middle, restart or update. Its button says Skip.
+- Opening the Chat settings no longer reads your saved keys from the system's password store. A key is read when its provider is about to be used.
+- Home's side panel: double-click its edge, or press Enter on it, to go back to the usual width.
+- On Windows the engine is installed as a folder, so it no longer unpacks itself at every start.
+
+### Fixed
+
+- Windows: two ways a start could hang are closed. The engine no longer asks a Windows service (WMI) that may never answer, and nothing it loads or starts can wait on the pipe to its window, which stopped FormWav on one PC. Neither was reported for FormChem.
+- The desktop window forgot some of its settings, such as panel sizes, when it started on a different port.
+- Preferences reopened at the top with another section marked.
+
 ## 0.17.1 · 2026-12-16
 
 A small fix release.
