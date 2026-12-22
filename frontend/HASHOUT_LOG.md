@@ -1966,6 +1966,26 @@ The engine still sends `derived` with empty identifiers on Android. `derivedIn` 
 
 GHSA-p4f5-76q4-ffq7 (critical): Vite 8.3.0 to 8.3.6 lets a dev server exposed to the network run code sent to it, and CI's `npm audit --audit-level=low` failed on 8.3.5. Vite moves to 8.3.8, still pinned exactly as entry 1 pins every dependency; 8.3.7 has the fix and 8.3.8 is the newest 8.3 release. Not 8.4.x, so the window stays on the minor it was built and checked with. The dev server was never exposed (`server.host` is false, entry 15) and Vite does not ship in the app, so no user was at risk; the move keeps the family rule of zero audit findings. The lockfile is npm's output (`npm install --save-exact vite@8.3.8`). Checked: `npm ci`, `npm audit --audit-level=low` (0 vulnerabilities), `npm run typecheck` and `npm run build` pass.
 
+## 386. Home's side panel resizes as FormDeck's · _v0.18.0 (ui/home.ts sidePanel, NAV_DEFAULT)
+
+Double-click or Enter on the edge goes back to 232 px, the arrows move it 8 px (32 with Shift), and hiding or showing the panel moves the focus to the button that undoes it. A drag that folds the panel away keeps the width it started with; it kept 180 px before.
+
+## 387. Preferences move, and work from the keyboard · _v0.18.0 (ui/prefs-frame.ts; ui/prefs/index.ts; ui/titlebar.ts, ui/home.ts data-prefs-open)
+
+`prefs-frame.ts` is the family's copy, shared with FormDeck: arrows, Home and End on the rail, focus kept inside, the window moved by its top bar and its place kept. `translate` moves the frame, so the rail, the wire and the port move with it and nothing is laid out again. It opens at the section it marks; it reopened at the top before. Every gear says whether Preferences is open.
+
+## 388. The dock tour shows once · _v0.18.0 (app.ts keepTour, firstRun, agent-tour-again; dock-adapter.ts setDockTourSeen; ui/prefs/sections.ts plugins; routers/system.py agentTourSeen)
+
+The dock marks the tour as seen in the window's storage, and only when it ends. The desktop window's storage belongs to its port, so a new port or an update lost it. The mark is now a setting in the engine, written when the tour starts. Until the settings are read no tour starts. `src/dock/` is the family's locked copy and did not change. Show agent dock tour again is in Preferences, Plugins and in the command list.
+
+## 389. The desktop window's own settings survive a new port · _v0.18.0 (src-tauri/src/window_store.rs; main.rs open_main; build.rs, capabilities/default.json)
+
+The family's `window_store.rs`: the shell keeps a copy of the main window's storage in its config folder and puts it back before the page runs, so nothing repaints. Drawing windows (doc-N) share the storage and get no script. No key is in that storage.
+
+## 390. The Cocoa theme · _v0.18.0 (ui/themes.ts, index.html PROFILES; i18n part28)
+
+The one family theme FormChem lacked, with the family's values in both tables, since `index.html` paints before the module loads. Part 28 also holds the tour's sentences, in every language.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

@@ -32,6 +32,7 @@ const NAV_KEY = 'formchem.homeNav';
 const NAV_HIDDEN_KEY = 'formchem.homeNavHidden';
 const NAV_MIN = 180;
 const NAV_MAX = 420;
+const NAV_DEFAULT = 232;
 const RECENT_ON_START = 8;
 const FORMATS = ['FCHEM', 'MOL', 'SDF', 'RXN', 'SMILES', 'CDXML', 'CDX', 'CML', 'CIF', 'PDB', 'JDX'];
 const KINDS: ListKind[] = ['recent', 'templates', 'databases', 'trash'];
@@ -91,14 +92,14 @@ ${navItem('trash', 'delete', 'Trash')}
 <button class="fc-home-nav-item" type="button" data-a="agents" title="${x('Connect Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity')}">${icon('agent', 16)}<span translate="no">Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity</span></button>
 <div class="fc-home-nav-foot">
 <button class="fc-home-nav-item" type="button" data-a="local" title="${x('Your drawings stay on this computer')}">${icon('cloudOff', 16)}<span>${x('Local only')}</span></button>
-<button class="fc-home-nav-item" type="button" data-a="prefs">${icon('settings', 16)}<span>${x('Preferences')}</span></button>
+<button class="fc-home-nav-item" type="button" data-a="prefs" data-prefs-open aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}<span>${x('Preferences')}</span></button>
 </div>
 </nav>
-<div class="fc-home-resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="${NAV_MIN}" aria-valuemax="${NAV_MAX}" aria-label="${x('Resize the side panel')}"></div>
+<div class="fc-home-resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="${NAV_MIN}" aria-valuemax="${NAV_MAX}" aria-valuenow="${NAV_DEFAULT}" aria-label="${x('Resize the side panel')}"></div>
 <button class="fc-home-nav-hide" type="button" title="${x('Hide the side panel')}" aria-label="${x('Hide the side panel')}">${icon('chevronLeft', 14)}</button>
 <button class="fc-home-nav-show" type="button" title="${x('Show the side panel')}" aria-label="${x('Show the side panel')}">${icon('chevronRight', 14)}</button>
 <div class="fc-home-main">
-<nav class="fc-home-narrow" aria-label="${x('Home')}">${navItem('start', 'home', 'Start', false)}${navItem('recent', 'molecule', 'Recent', false)}${navItem('templates', 'template', 'Templates', false)}${navItem('databases', 'database', 'Databases', false)}${navItem('trash', 'delete', 'Trash', false)}<button class="fc-home-nav-item" type="button" data-a="prefs" title="${x('Preferences')}" aria-label="${x('Preferences')}">${icon('settings', 16)}</button></nav>
+<nav class="fc-home-narrow" aria-label="${x('Home')}">${navItem('start', 'home', 'Start', false)}${navItem('recent', 'molecule', 'Recent', false)}${navItem('templates', 'template', 'Templates', false)}${navItem('databases', 'database', 'Databases', false)}${navItem('trash', 'delete', 'Trash', false)}<button class="fc-home-nav-item" type="button" data-a="prefs" data-prefs-open aria-haspopup="dialog" aria-expanded="false" title="${x('Preferences')}" aria-label="${x('Preferences')}">${icon('settings', 16)}</button></nav>
 <div class="fc-home-page" data-page="start">
 <header class="fc-home-head"><div><h1 class="fc-home-title fc-home-greeting"></h1><p class="fc-home-sub">${x('Draw structures and reactions, or open a file to start.')}</p></div><div class="fc-home-head-actions">${open}${fresh}</div></header>
 <section class="fc-home-hero" aria-label="${x('Start from a structure')}">
@@ -334,7 +335,7 @@ export class Home {
     const root = this.root;
     const bar = q(root, '.fc-home-resizer');
     const nav = q(root, '.fc-home-nav');
-    const width = (): number => Math.round(nav.getBoundingClientRect().width) || 232;
+    const width = (): number => Math.round(nav.getBoundingClientRect().width) || NAV_DEFAULT;
     const setWidth = (px: number): void => {
       const w = Math.round(Math.max(NAV_MIN, Math.min(NAV_MAX, px)));
       root.style.setProperty('--fc-home-nav-w', `${w}px`);
@@ -353,14 +354,17 @@ export class Home {
       if (Number.isFinite(w)) setWidth(w);
       if (localStorage.getItem(NAV_HIDDEN_KEY) === '1') root.classList.add('is-nav-hidden');
     } catch { void 0; }
-    q(root, '.fc-home-nav-hide').addEventListener('click', () => hide(true));
-    q(root, '.fc-home-nav-show').addEventListener('click', () => hide(false));
+    const hideTab = q(root, '.fc-home-nav-hide'), showTab = q(root, '.fc-home-nav-show');
+    hideTab.addEventListener('click', () => { hide(true); showTab.focus({ preventScroll: true }); });
+    showTab.addEventListener('click', () => { hide(false); hideTab.focus({ preventScroll: true }); });
+    bar.addEventListener('dblclick', () => { setWidth(NAV_DEFAULT); save(); });
     bar.addEventListener('keydown', (e) => {
-      const step = e.shiftKey ? 48 : 16;
+      const step = e.shiftKey ? 32 : 8;
       if (e.key === 'ArrowLeft') setWidth(width() - step);
       else if (e.key === 'ArrowRight') setWidth(width() + step);
       else if (e.key === 'Home') setWidth(NAV_MIN);
       else if (e.key === 'End') setWidth(NAV_MAX);
+      else if (e.key === 'Enter') setWidth(NAV_DEFAULT);
       else return;
       e.preventDefault();
       save();
@@ -375,7 +379,7 @@ export class Home {
         const raw = start + ev.clientX - x0;
         const collapse = raw < 120;
         if (root.classList.contains('is-nav-hidden') !== collapse) setClass(root, 'is-nav-hidden', collapse);
-        if (!collapse) setWidth(raw);
+        setWidth(collapse ? start : raw);
       };
       const up = (): void => {
         bar.classList.remove('is-dragging');

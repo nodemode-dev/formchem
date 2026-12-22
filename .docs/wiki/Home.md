@@ -2,7 +2,7 @@
 
 FormChem is the chemical structure drawing suite of the FormAI family: local-first, no account. You draw structures and reactions, FormChem works out what they are (properties, names, stereo, predicted spectra, 3D), and keeps them in drawings, structure databases and a lab notebook on your own computer. It runs in the browser or as a Tauri desktop app on macOS, Windows and Linux, and since v0.17.0 as an Android app, with a local engine that holds every document and an MCP server so Claude Code, Codex, OpenCode, Cursor, Antigravity or Grok Build can work in the same window you see.
 
-**Current version:** v0.17.1 · **Stack:** Python 3.12 and FastAPI engine with RDKit and Indigo, vanilla TypeScript and Vite window, Tauri 2 desktop shell, Kotlin and Chaquopy Android shell · **Platforms:** macOS, Windows, Linux, Android (experimental), web (from the source folder)
+**Current version:** v0.18.0 · **Stack:** Python 3.12 and FastAPI engine with RDKit and Indigo, vanilla TypeScript and Vite window, Tauri 2 desktop shell, Kotlin and Chaquopy Android shell · **Platforms:** macOS, Windows, Linux, Android (experimental), web (from the source folder)
 
 ## Status at a glance
 
@@ -40,6 +40,7 @@ FormChem is the chemical structure drawing suite of the FormAI family: local-fir
 | v0.16.0 | The suite release: Grok Build as the fifth agent program, Install buttons in the dock, 26 themes, Interface Size, the AppImage applications-menu entry, Windows start-up fixes |
 | v0.17.0 | Android, model providers for the Chat, OpenCode and Ollama in the dock, FormChem's own title bar on Windows and Linux, macOS menus only in the system menu bar |
 | v0.17.1 | The Android build downloads its Python runtime reliably again |
+| v0.18.0 | `formchem-engine run mcp` for installed copies, a Windows start that cannot hang on a system question, the dock tour once, the Chat settings without a password store prompt, the Cocoa theme |
 
 v0.14.0 in detail, as the parity pass and the last phase of the plan: Space Reaction with conditions that follow their arrow, stretched arrows, footnotes and wrapping, reacting-centre marks and an arrow badge; journal styles applied to a drawing you already have, per-character text formatting, butt caps and mitred joins; ring and template fusion by clicking, new bond and ring tools, selection drill-down and smart guides; condensed labels as chemistry, a 221-entry abbreviation library, atom and bond properties on hover keys and atom numbers; several pages with Page Setup, headers and footers, table and TLC editing, and undo that restores the selection and takes back agent changes; pictures up to 1200 dpi, TIFF, JPEG, WebP, SVG outlines and PDF/A with a Print dialog; predicted 1H, 13C, IR and MS tables, CIAAW weights, seven adducts, found elemental analysis and polymer formulas; 3D energy terms, constraints, surfaces, bond rotation, proteins by PDB id and crystal packing; a periodic table and a constants window; a template library of whole molecules only; and 27 more agent tools (104). `docs/PARITY.md` now has every v1 row Full (443) or a written decision (117). All fourteen phases of the plan are built.
 

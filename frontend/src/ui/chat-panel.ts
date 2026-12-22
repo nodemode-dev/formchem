@@ -447,7 +447,20 @@ export class ChatPanel {
     const open = this.settings.hidden;
     setHidden(this.settings, !open);
     this.root.querySelector('[data-a="settings"]')?.setAttribute('aria-expanded', String(open));
-    if (open) this.paintSettings();
+    if (!open) return;
+    this.paintSettings();
+    void this.lookForKeys();
+  }
+
+  private async lookForKeys(): Promise<void> {
+    try {
+      const got = await call<Cfg>('/api/chat/config?look=1');
+      if (!this.cfg) return;
+      this.cfg.keys = got.keys;
+      this.cfg.where = got.where;
+      this.paintSettings();
+      this.paintEmpty();
+    } catch { return; }
   }
 
   private async loadConfig(): Promise<void> {

@@ -62,6 +62,6 @@ File > Preferences... (`Mod+,`, or the gear in the title bar) opens a dialog wit
 | Network | What leaves this computer, each off by default: Look up names online, Check for updates at start, Fetch optional tools on first use |
 | Plugins | Outside Agents (whether agents may read and edit drawings), Manage Extensions, the Claude Code program and folder, the Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama programs, and Updates |
 
-**Themes.** 26 themes, seven of them light. New people start on FORM-DARK with FormChem's accent; a theme you chose earlier stays.
+**Themes.** 27 themes, seven of them light. New people start on FORM-DARK with FormChem's accent; a theme you chose earlier stays.
 
 **Interface Size.** Preferences > Interface > Interface Size makes the whole window 75, 90, 100, 110, 125 or 150 percent, or any size from 50 to 200 percent. View > Interface Size has Zoom In, Zoom Out and Actual Size. `Mod` with `=`, `-` and `0` still zoom the drawing, not the interface.

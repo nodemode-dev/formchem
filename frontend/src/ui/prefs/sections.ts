@@ -111,6 +111,7 @@ function plugins(): string {
   return grp('Outside Agents', check('agents', 'Let Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity read and edit drawings', 'data-agents')
     + note('Only this window can change this. Agents connect to the engine on this computer.')
     + `<p class="fc-note fc-prefs-seal" hidden>${h('The saved agent permission was changed outside FormChem, so it is off again.')}</p>`)
+    + grp('Agent dock tour', `<div class="fc-field fc-prefs-run"><span>${h('The tour shows the parts of the dock in a few short steps.')}</span><button class="fc-btn" type="button" data-run="agent-tour-again">${h('Show agent dock tour again')}</button></div>`)
     + grp('Extensions', `<div class="fc-field fc-prefs-run" data-row="ext-manage"><span>${h('Manage Extensions')}</span><button class="fc-btn" type="button" data-run="ext-manage">${h('Open...')}</button></div>`
     + note('Extensions are found, installed and updated through FormPortal, the FormAI family hub.'))
     + grp('Claude Code', `<div class="fc-field"><span>${h('Found')}</span><span class="fc-note fc-prefs-claude" translate="no"></span></div>`

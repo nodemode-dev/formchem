@@ -8,7 +8,7 @@ key that cannot be sealed stays in the plain file and is reported when read, nev
 import json
 
 from app.core import config
-from app.services import form_secrets
+from app.services import form_secrets, key_index
 
 APP_ID = "formchem"
 LEGACY_FILE = "chat-keys.json"
@@ -48,6 +48,7 @@ def migrate() -> None:
             continue
         try:
             form_secrets.migrate_plain(name, value.strip())
+            key_index.get(name)
         except SecretsError as err:
             _failed[name] = str(err)
             kept = False
@@ -75,7 +76,7 @@ def _ready() -> None:
 
 def get(name: str) -> str | None:
     _ready()
-    value = form_secrets.get(name)
+    value = key_index.get(name)
     if value is None and name in _failed:
         raise SecretsError(_failed[name])
     return value or None
@@ -83,31 +84,45 @@ def get(name: str) -> str | None:
 
 def put(name: str, value: str) -> None:
     _ready()
-    form_secrets.set(name, value)
+    key_index.put(name, value)
     _failed.pop(name, None)
 
 
 def delete(name: str) -> None:
     _ready()
-    form_secrets.delete(name)
+    key_index.delete(name)
     _failed.pop(name, None)
+
+
+def summary(name: str) -> tuple[bool, str]:
+    """Whether a key is saved and its last four characters, from the list on disk; the keychain is not opened."""
+    _ready()
+    present, last4 = key_index.summary(name)
+    if not present and name in _failed:
+        raise SecretsError(_failed[name])
+    return present, last4
+
+
+def look() -> None:
+    """The person opened the key settings: when the keychain refused the first look for older keys, asks once more."""
+    try:
+        _ready()
+        key_index.adopt()
+    except (SecretsError, OSError):
+        return
 
 
 def redact(text: str) -> str:
     out = str(text)
-    try:
-        found = [form_secrets.get(n) for n in form_secrets.names()] if _started["done"] else []
-    except SecretsError:
-        found = []
-    for value in found:
-        if value and len(value) >= 6:
+    for value in key_index.held():
+        if len(value) >= 6:
             out = out.replace(value, "***")
     return out
 
 
 def where() -> dict:
     _ready()
-    found = form_secrets.where()
+    found = {"store": key_index.store()}
     if found["store"] == "system":
         return {**found, "message": "Keys are kept in this computer's password store."}
     if config.is_android():

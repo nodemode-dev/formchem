@@ -43,6 +43,14 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
   return r.json() as Promise<T>;
 }
 
+export function setDockTourSeen(on: boolean): void {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(DOCK_KEY) ?? 'null');
+    const { seen: _old, ...rest } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    localStorage.setItem(DOCK_KEY, JSON.stringify(on ? { ...rest, seen: true } : rest));
+  } catch { return; }
+}
+
 export function reserveDock(none = false): void {
   const html = document.documentElement;
   let s: Partial<DockState> = {};
@@ -192,6 +200,7 @@ export function formchemDock(host: DockHost = {}, dock: () => FormchemDockHandle
     words: { ...words, example: 'draw aspirin and tidy its layout', lead: 'Chat with an assistant about this drawing' },
     strings: {
       grok: 'Grok Build',
+      tourClose: 'Skip',
       tourInstalledBody: 'Claude Code is installed. The robot button here opens it; the first time, it may ask you to sign in. Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama each get a button of their own here when they are on this computer, and More agents installs any that are missing.',
       tourReadyBody: 'Claude Code is installed and signed in. The robot button here opens it when you want it to take on a bigger job. Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama each get a button of their own here when they are on this computer, and More agents installs any that are missing.',
       chatPlaceholder: 'Ask about your {noun} (Enter to send)', askLabel: 'Ask about your {noun}', send: 'Send', tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Your assistant does it in {app}.', consentAlwaysAll: 'Always allow this tool, for any outside agent, until {app} restarts' },

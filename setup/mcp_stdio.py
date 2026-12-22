@@ -33,6 +33,14 @@ def agent_token() -> str:
         return ""
 
 
+def agent_headers() -> dict:
+    inside = os.environ.get(TOKEN_VAR)
+    if inside:
+        return {INAPP_HEADER: inside}
+    token = agent_token()
+    return {"Authorization": "Bearer " + token} if token else {}
+
+
 def port() -> int:
     raw = os.environ.get("FORMCHEM_PORT")
     if raw:

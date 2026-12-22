@@ -313,7 +313,7 @@ FormChem hosts Form extensions (Form Extension Contract, API 1). FormPortal inst
 
 ## Preferences
 
-File > Preferences... (`Mod+,`, or the gear in the title bar) opens a dialog with a rail of sections.
+File > Preferences... (`Mod+,`, or the gear in the title bar) opens a dialog with a rail of sections. Move it by its top bar; it opens where you left it.
 
 | Section | What it sets |
 | --- | --- |
@@ -324,7 +324,7 @@ File > Preferences... (`Mod+,`, or the gear in the title bar) opens a dialog wit
 | 3D | the default display, force field (MMFF94 or UFF) and quality; the xtb and CREST programs and threads |
 | Files | the default export resolution, keeping the editable drawing in exported pictures, a transparent background |
 | Network | what may leave this computer, each off by default: looking up names online, checking for updates at start, fetching optional tools |
-| Plugins | outside agents' permission, Manage Extensions, the Claude Code program and folder, the Codex, Cursor, Antigravity and Grok programs, and the update check |
+| Plugins | outside agents' permission, Show agent dock tour again, Manage Extensions, the Claude Code program and folder, the Codex, Cursor, Antigravity and Grok programs, and the update check |
 
 ## The command line
 

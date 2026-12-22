@@ -28,7 +28,7 @@ import { registerNmrCommands } from './app/nmr-commands';
 import { answerWindowTools } from './app/window-tools';
 import { commands } from './commands/registry';
 import { Dock } from './dock/dock';
-import { formchemDock, reserveDock, type OwnKind } from './dock-adapter';
+import { formchemDock, reserveDock, setDockTourSeen, type OwnKind } from './dock-adapter';
 import { mountExtensions } from './extensions/host';
 import { t } from './i18n';
 import { live } from './io/live';
@@ -49,6 +49,7 @@ import { registerNotebook } from './ui/notebook/commands';
 import { NativeMenus, wantsNativeMenus } from './ui/native-menu';
 import { mountCaptionButtons } from './ui/caption-buttons';
 import { preferencesDialog } from './ui/prefs';
+import { loadSettings, saveSettings } from './ui/prefs/store';
 import { mountSpectrumPanel } from './ui/spectrum-panel';
 import { mountStatus } from './ui/status';
 import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from './ui/stoich-panel';
@@ -278,17 +279,36 @@ export function startApp(): ShellHosts {
   const androidTabs: DockAppTab[] = onAndroid()
     ? [{ id: TERMUX.id, label: TERMUX.label, icon: icon('terminal', 16), mount: mountTermux }, { id: OLLAMA.id, label: OLLAMA.label, icon: icon('agent', 16), mount: (node: HTMLElement) => mountOllama(node, () => void dock.show('chat')) }]
     : [];
+  let tourSeen: boolean | null = null;
+  void loadSettings().then((s) => { tourSeen ??= s.agentTourSeen === true; });
+  const keepTour = (on: boolean): void => {
+    tourSeen = on;
+    setDockTourSeen(on);
+    void saveSettings({ agentTourSeen: on }).catch(() => undefined);
+  };
   const dock: Dock<OwnKind> = new Dock(formchemDock({
     context: () => (session.active ? `FormChem window: drawing "${session.active.title}" open (document id ${session.active.id})` : 'FormChem window: no drawing open'),
     openSettings: () => commands.run('agents'),
     layerOpen: () => anyDialogOpen() || paletteOpen() || !!home?.isOpen(),
-    firstRun: () => !onAndroid() && !(anyDialogOpen() || paletteOpen() || !!home?.isOpen()),
+    firstRun: () => {
+      if (onAndroid() || tourSeen !== false || anyDialogOpen() || paletteOpen() || !!home?.isOpen()) return false;
+      keepTour(true);
+      return true;
+    },
     ownTabs: () => androidTabs,
   }, () => dock));
   if (onAndroid()) commands.blocked = (cmd) => (ANDROID_AGENTS.test(cmd.id) ? ANDROID_AGENTS_WHY : ANDROID_PROGRAMS.test(cmd.id) ? ANDROID_PROGRAMS_WHY : '');
   dock.onChange = () => commandStateChanged();
   dock.onTab = () => commandStateChanged();
   dock.mount(h.root, h.status);
+  commands.register({
+    id: 'agent-tour-again', label: () => t('Show agent dock tour again'), group: 'View', run: () => {
+      const now = dock.isOpen() && !home?.isOpen();
+      keepTour(now);
+      if (now) requestAnimationFrame(() => void dock.guide());
+      else toast(t('The tour starts the next time you open the agent dock.'));
+    },
+  });
 
   const ext = mountExtensions({ host: h.workspace, commands, changed: rebuildNative, document: () => session.active });
   commands.register(...ext.baseCommands());
