@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod browser_menu;
 #[cfg(target_os = "linux")]
 mod desktop_entry;
 mod engine_start;
@@ -228,6 +229,7 @@ fn chrome<'a>(handle: &AppHandle, builder: Builder<'a>) -> Builder<'a> {
     builder
         .decorations(titlebar::decorated(handle))
         .initialization_script(titlebar::script(handle))
+        .initialization_script_for_all_frames(browser_menu::FRAMES)
         .title(TITLE)
         .min_inner_size(MIN_LOGICAL.0, MIN_LOGICAL.1)
         .accept_first_mouse(true)
