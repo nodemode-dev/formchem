@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.18.1 · 2026-12-23
+
+A small fix release.
+
+### Fixed
+
+- Right-clicking the window, or an extension's panel in it, no longer opens the browser's menu (Back, Refresh, Save as, Print). Text fields and the terminal keep Cut, Copy and Paste, and FormChem's own right-click menus work as before.
+
 ## 0.18.0 · 2026-12-21
 
 FormChem has a safer start on Windows, the agent dock's tour shows once, and agents can reach an installed FormChem with one command.
