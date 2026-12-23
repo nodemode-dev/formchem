@@ -106,6 +106,7 @@ src/ui/                     also glassware-dialog, atom-properties, bond-propert
                             constants-dialog, view3d-tools, view3d-render (0.14.0)
 src/app/                    also style-commands, page-commands, annotation-commands, picture-raster.ts, print.ts dialog (0.14.0)
 src/styles/                 also pages.css, analysis-spectra.css, reference.css, each imported by its modules (0.14.0)
+src/ui/                     also browser-menu.ts (the family's file: no browser menu on right-click) (0.18.1)
 src-tauri/                  tauri.conf.json, tauri.macos.conf.json (0.7.0), capabilities, Info.plist, entitlements.plist, flatpak/
 assets/                     formchem_mark.svg, icon_src/build.py, icon set
 ```
@@ -1985,6 +1986,10 @@ The family's `window_store.rs`: the shell keeps a copy of the main window's stor
 ## 390. The Cocoa theme · _v0.18.0 (ui/themes.ts, index.html PROFILES; i18n part28)
 
 The one family theme FormChem lacked, with the family's values in both tables, since `index.html` paints before the module loads. Part 28 also holds the tour's sentences, in every language.
+
+## 391. Right-click never opens the browser's menu · _v0.18.1 (ui/browser-menu.ts; main.ts; public/splash.html)
+
+FormChem's window is a web page, so a right-click on anything without a menu of its own opened the web view's (Back, Refresh, Save as, Print). `browser-menu.ts` is the family's file unchanged. It listens on `document` in the bubble phase, so the canvas, the tool rail, page tabs, Home's cards and the database header open their own menus first. The browser's menu stays only where text is typed: `closest('input')` alone would also keep it on sliders, checkboxes and colour swatches, so the input types that take no text are left out by name. The terminal keeps it because xterm moves its text box under the pointer, so the menu there is Cut, Copy, Paste. Android is skipped: there a long press selects text and no browser menu exists. The splash has no module, so it carries one line of its own. An extension's frame is sandboxed without `allow-same-origin`, so the window cannot reach it and a right-click inside it still opens the browser's menu; the sandbox stays as it is.
 
 ## Not verified at 0.4.0
 

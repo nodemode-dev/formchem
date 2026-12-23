@@ -1,7 +1,9 @@
 import './ui/boot-scale';
+import { hideBrowserMenu } from './ui/browser-menu';
 import { initLanguage } from './i18n';
 import { loadWindowKey } from './io/window-key';
 
+hideBrowserMenu();
 void loadWindowKey()
   .catch(() => undefined)
   .then(() => initLanguage())
