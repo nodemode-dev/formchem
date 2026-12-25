@@ -26,6 +26,7 @@ Wrap the same window and engine in a native app: a thin Rust shell that starts t
 | `src-tauri/linux/formchem.desktop`, `ai.nodemode.formchem.xml` | Desktop entry template (`Exec=... %U`) and the shared-mime-info package, both installed by the deb and rpm (0.13.0) |
 | `src-tauri/windows/hooks.nsh`, `tauri.windows.conf.json` | NSIS post-install hook pointing FormChem Document and FormChem Database at their `.ico`; the Windows resources (0.13.0) |
 | `src-tauri/icons/documents/`, `assets/icon_src/build.py` | `.fchem` and `.fcdb` document icons (PNG 16 to 512, `.ico`, `.icns`), written by `document_icon` from the owner's masters (0.13.0) |
+| `src-tauri/src/close_guard.rs` | Holds the last window's close and macOS's own Quit item (`app-quit`) until the page answered through the `close_guard` command (`ready`, `heard`, `front`, `quit`); 8 seconds without `heard` lets the next one through (0.19.1) |
 | `frontend/src/app/system-open.ts` | `registerSystemOpen(open, shown)`: reads `?open=` once, defines `window.__formchemOpen`, opens paths in order through `docs.openPath`; Tauri only (0.13.0) |
 | `backend/app/services/demos.py`, `routers/demos.py`, `data/demos/` | Home's demos: the manifest, five drawings, previews drawn as SVG, `GET /api/demos`, `POST /api/demos/{id}/open` as a fresh unsaved copy (0.13.0) |
 | `frontend/src/ui/home-demos.ts` | `mountHomeDemos` (reserved slots keyed by id), `openDemo`; Help > Demos calls `home.showDemos()` (0.13.0) |
