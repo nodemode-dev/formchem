@@ -103,6 +103,18 @@ def _raw(path: Path) -> IO[bytes]:
     return gzip.open(path, "rb") if path.suffix.lower() == ".gz" else open(path, "rb")
 
 
+def _mostly_utf8(path: Path) -> bool:
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    good = bad = 0
+    with _raw(path) as fh:
+        while part := fh.read(CHUNK_BYTES):
+            text = decoder.decode(part)
+            lost = text.count("\ufffd")
+            bad += lost
+            good += len(text) - len(text.encode("ascii", "ignore")) - lost
+    return good > bad
+
+
 def _find_encoding(path: Path) -> str:
     with _raw(path) as fh:
         part = fh.read(CHUNK_BYTES)
@@ -120,7 +132,7 @@ def _find_encoding(path: Path) -> str:
                 part = fh.read(CHUNK_BYTES)
             decoder.decode(b"", True)
         except UnicodeDecodeError:
-            return "cp1252"
+            return "utf-8-sig" if _mostly_utf8(path) else "cp1252"
     return "utf-8-sig"
 
 
