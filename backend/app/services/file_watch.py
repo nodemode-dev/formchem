@@ -96,7 +96,7 @@ def changed_since(s) -> bool:
     if now is None or now == s.disk_stamp:
         return False
     found = disk_modified(s.path)
-    return found is None or found != s.disk
+    return found is None or found not in (s.disk, s.doc.get("modified"))
 
 
 async def settled(s, choice: str) -> None:
