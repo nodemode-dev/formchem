@@ -8,7 +8,7 @@
 .fc-dialog-head [data-close] { border-radius: 50%; background: var(--surface-raised); color: var(--text-secondary); }
 .fc-dialog-head [data-close]:hover { color: var(--text-primary); }
 .fc-dialog-body { display: grid; align-content: start; gap: var(--space-3); min-height: 0; padding: var(--space-4); overflow-y: auto; overscroll-behavior: contain; }
-.fc-dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+.fc-dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .fc-dialog-foot:empty { display: none; }
 .fc-dialog-foot .fc-btn { height: 34px; padding: 0 16px; border-radius: 9px; font-size: var(--fc-14); }
 .fc-dialog-foot .fc-btn-ghost { border-color: var(--line-3); background: var(--surface-2); color: var(--text-primary); }

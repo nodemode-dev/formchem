@@ -2036,6 +2036,10 @@ In a browser tab `beforeunload` asks, but not when FormChem reloads itself (`io/
 
 A language change or Reset Preferences reloads the page, and the new page started with no drawings although the engine still had them. The ids of the open drawings and the active one are kept in `sessionStorage`, which belongs to one window and ends with it. They are used only when the page was reloaded: a tab opened with `window.open` starts with a copy of its opener's `sessionStorage` and must still start on Home. Home opens only when nothing came back, so it does not flash first.
 
+## 404. The sentences of 0.19.1's file and import fixes in every language · _v0.19.1 (i18n part40; setup/i18n_tool.py NOT_TEXT; styles/dialogs.css .fc-dialog-foot)
+
+Part 40 holds the strings of entries 401 and 402 and of the engine's entries 394 and 396, with the engine's own sentences that reach the window (what an import left out). The number leaves room for parts made at the same time. A dialog's buttons wrap when a language needs more room than the dialog has.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

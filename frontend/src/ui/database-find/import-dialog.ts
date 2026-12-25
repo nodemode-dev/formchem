@@ -258,7 +258,8 @@ class ImportDialog extends Dialog {
 
   private fillReport(job: Job): void {
     const failed = job.dry_run ? t(`${count(job.failed)} records would fail`) : t(`${count(job.failed)} records failed`);
-    setText(q(this.report, '.fc-dbf-imp-report-head span'), job.notes.length ? `${failed} · ${t(`Notes: ${count(job.notes.length)}`)}` : failed);
+    const notes = t(`Notes: ${count(job.notes.length)}`);
+    setText(q(this.report, '.fc-dbf-imp-report-head span'), job.notes.length ? `${failed} · ${notes}` : failed);
     const list = q(this.report, 'ol');
     list.replaceChildren(...[...job.report, ...job.notes].map((r) => {
       const li = el('<li><span class="fc-dbf-imp-rec"></span><span></span></li>');
