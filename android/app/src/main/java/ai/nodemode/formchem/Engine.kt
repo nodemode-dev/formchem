@@ -44,12 +44,19 @@ class Engine(private val context: Context) {
             result.onSuccess { EngineProvider.publish(it.origin, it.key, MCP_PATH) }.onFailure { EngineProvider.clear() }
             if (result.isSuccess) watch()
             main.post {
-                outcome = result
+                outcome = result.takeIf { it.isSuccess }
                 starting = false
                 val calls = waiting.toList()
                 waiting.clear()
                 calls.forEach { it(result) }
             }
+        }
+    }
+
+    fun windowScript(done: (String) -> Unit) {
+        worker.execute {
+            val script = runCatching { Python.getInstance().getModule("formchem_android").callAttr("window_script").toString() }.getOrDefault("")
+            main.post { done(script) }
         }
     }
 
@@ -67,6 +74,7 @@ class Engine(private val context: Context) {
         worker.execute {
             runCatching { Python.getInstance().getModule("formchem_android").callAttr("stop") }
             EngineProvider.clear()
+            main.post { outcome = null }
         }
     }
 }
