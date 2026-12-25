@@ -341,6 +341,9 @@ class Store:
         except package.PackageError as exc:
             raise StoreError(str(exc)) from exc
         steps = _take_journal(doc)
+        found = self.find_path(own)
+        if found is not None:
+            return self.info(found)
         s = self.add(doc, media, own)
         if steps:
             with s.lock:
@@ -354,8 +357,11 @@ class Store:
     def slots(self) -> set[str]:
         return {s.slot for s in list(self.sessions.values()) if s.slot is not None}
 
+    def _holder(self, slot: str) -> Session | None:
+        return next((s for s in self.sessions.values() if s.slot == slot), None)
+
     async def recover(self, slot: str) -> dict:
-        held = next((s for s in self.sessions.values() if s.slot == slot), None)
+        held = self._holder(slot)
         if held is not None:
             return self.info(held)
         try:
@@ -364,6 +370,9 @@ class Store:
             raise StoreError(f"There is nothing to recover for {slot}.") from exc
         except ValueError as exc:
             raise StoreError(str(exc)) from exc
+        held = self._holder(slot)
+        if held is not None:
+            return self.info(held)
         path = Path(original).expanduser() if original else None
         if path is not None and self.find_path(path) is not None:
             path = None

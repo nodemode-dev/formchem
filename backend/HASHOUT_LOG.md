@@ -1882,6 +1882,10 @@ Autosave files were named by document id alone, and a copy of a file (outside Fo
 
 `mark_saved` takes the revision that was saved. It cleared the autosave state up to the newest revision, so a change made while the version was being written had no recovery copy until the next change. `_WRITE` also covers the removal, so an autosave that is being written cannot come back after a save or close.
 
+## 392. One file is one open drawing · _v0.19.1 (services/store.py open, recover, _holder)
+
+`open()` looked for the path before it read the file in a thread and not after, so two callers at the same moment (a window and an agent) each got a drawing of the same file and their saves overwrote each other. Both now look again after the read; nothing awaits between that look and `add`.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).
