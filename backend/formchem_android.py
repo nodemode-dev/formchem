@@ -3,7 +3,6 @@ import importlib.machinery
 import importlib.util
 import logging
 import os
-import socket
 import sys
 import threading
 import time
@@ -100,18 +99,11 @@ def _stand_in() -> None:
         sys.meta_path.append(_Stand())
 
 
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-def _environment(home: str, here: Path, port: int) -> Path:
+def _environment(home: str, here: Path) -> Path:
     data = Path(home) / "FormChem"
     data.mkdir(parents=True, exist_ok=True)
     os.environ["HOME"] = home
     os.environ["FORMCHEM_DATA_DIR"] = str(data)
-    os.environ["FORMCHEM_PORT"] = str(port)
     os.environ["FORMCHEM_PLATFORM"] = "android"
     os.environ["FORMCHEM_DESKTOP"] = "1"
     os.environ["FORMCHEM_WINDOW_KEY_STDOUT"] = "1"
@@ -148,15 +140,17 @@ def start(home: str, secret_key=None) -> str:
     if secret_key is None:
         raise RuntimeError("the app gave the engine no data key from the Android Keystore, so saved keys cannot be opened")
     here = Path(__file__).resolve().parent
-    port = _free_port()
-    data = _environment(home, here, port)
+    data = _environment(home, here)
     _stand_in()
 
     import uvicorn
     from fastapi.responses import JSONResponse
 
+    from app.core import runtime
     from app.services import keys
 
+    port = runtime.steady_port(data)
+    os.environ["FORMCHEM_PORT"] = str(port)
     keys.start(android_key=bytes(secret_key))
     from app.core import window_key
     from app.main import app
@@ -193,8 +187,16 @@ def start(home: str, secret_key=None) -> str:
     finally:
         logging.getLogger("uvicorn.error").removeHandler(told)
     log.info("android engine serving on 127.0.0.1:%s with data in %s", port, data)
-    _HELD.update(server=server, thread=thread, address=f"http://127.0.0.1:{port}\n{window_key.KEY}")
+    _HELD.update(server=server, thread=thread, data=data, address=f"http://127.0.0.1:{port}\n{window_key.KEY}")
     return _HELD["address"]
+
+
+def window_script() -> str:
+    if not _HELD.get("address"):
+        return ""
+    from app.services import window_store
+
+    return window_store.script(_HELD["data"], _HELD["address"].split("\n", 1)[0])
 
 
 def alive() -> bool:

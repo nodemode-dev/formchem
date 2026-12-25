@@ -1,11 +1,14 @@
 import json
 import logging
 import os
+import socket
+import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from app.core import startup
 
+STEADY_NAME = "window-port.txt"
 LOG_NAME = "formchem-engine.log"
 LOG_FOLDER = "Logs"
 LOG_BYTES = 1_048_576
@@ -48,6 +51,30 @@ def stop_logging() -> None:
             if handler.get_name() == HANDLER:
                 logger.removeHandler(handler)
                 handler.close()
+
+
+def _free(port: int) -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if port and sys.platform != "win32":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", port))
+        return probe.getsockname()[1]
+
+
+def steady_port(data: Path) -> int:
+    kept = data / STEADY_NAME
+    try:
+        port = int(kept.read_text(encoding="utf-8"))
+        if 1024 <= port <= 65535:
+            return _free(port)
+    except (OSError, ValueError):
+        pass
+    port = _free(0)
+    try:
+        kept.write_text(str(port), encoding="utf-8")
+    except OSError:
+        pass
+    return port
 
 
 def claim(data: Path) -> Path:
