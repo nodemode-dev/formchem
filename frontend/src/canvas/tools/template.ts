@@ -9,6 +9,7 @@ import { commitDraft, draftFor, moved, previewDraft } from './common';
 import type { AtomRef, Draft } from './draft';
 import { hoverKey } from './hotkeys';
 import { mergeAtoms } from './select';
+import { invertWedges } from './transform';
 
 export interface ArmedTemplate { id: string; name: string; objects: DocObject[]; order: Id[] }
 
@@ -194,9 +195,9 @@ export function fuseOnBond(d: Draft, tpl: ArmedTemplate, fid: Id, bid: Id, style
       return [pa[0] + dx * cos - dy * sin, pa[1] + dx * sin + dy * cos];
     };
   };
-  let map = build(false);
-  if (Math.sign(dot(sub(map(c), mid(pa, pb)), normal)) !== want) map = build(true);
-  const made = copyFragment(d, f, map);
+  const mirrored = Math.sign(dot(sub(build(false)(c), mid(pa, pb)), normal)) !== want;
+  const made = copyFragment(d, f, build(mirrored));
+  if (mirrored) invertWedges(d, made.frag, null);
   const na = made.ids.get(ab.a)!;
   const nb = made.ids.get(ab.b)!;
   mergeAtoms(d, { frag: made.frag, atom: na }, { frag: fid, atom: host.a });

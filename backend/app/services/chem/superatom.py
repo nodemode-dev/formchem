@@ -7,6 +7,7 @@ from app.services.model import new_id
 from app.services.ops import atom_path, bond_path, object_path
 
 Point = tuple[float, float]
+MIRRORED = {"wedge": "hash", "hollow": "hash", "hash": "wedge"}
 
 
 def _fresh(prefix: str, used: set[str]) -> str:
@@ -210,8 +211,8 @@ def expand(frag: dict, atoms: list[str] | None = None, expansions: dict | None =
                 pts[aid] = (round(px + dx, 3), round(py + dy, 3))
             score = _clashes({k: p for k, p in pts.items() if k != attach[0]}, placed, 0.6 * length)
             if best is None or score < best[0] - 1e-9:
-                best = (score, pts)
-        pts = best[1]
+                best = (score, pts, mirror < 0)
+        pts, mirrored = best[1], best[2]
         idmap = {aid: (aid if aid not in used else _fresh("a", used)) for aid in rec["atoms"]}
         used.update(idmap.values())
         for aid, a in rec["atoms"].items():
@@ -220,6 +221,8 @@ def expand(frag: dict, atoms: list[str] | None = None, expansions: dict | None =
         for bid, b in rec.get("bonds", {}).items():
             if b.get("a") not in idmap or b.get("b") not in idmap:
                 continue
+            if mirrored and b.get("stereo") in MIRRORED:
+                b = {**b, "stereo": MIRRORED[b["stereo"]]}
             nb = bid if bid not in used else _fresh("b", used)
             used.add(nb)
             ops.append({"op": "set", "path": bond_path(fid, nb), "value": {**b, "id": nb, "a": idmap[b["a"]], "b": idmap[b["b"]]}})

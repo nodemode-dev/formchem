@@ -274,7 +274,7 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | `reacting` | absent | reaction centre mark: `"broken"`, `"formed"`, `"order"`, `"stereo"`, `"unchanged"`, `"centre"` (built from 0.5.0) |
 | `z` | 0 | stacking among the fragment's bonds at crossings; higher is in front. Bring to front sets it above the current maximum |
 | `color` | absent | colour override |
-| `data` | absent | free key-value pairs |
+| `data` | absent | free key-value pairs. `hollow` true on a hashed bond marks a hollow wedge that a flip turned round; the next flip gives the hollow wedge back |
 
 Order and display are orthogonal: a bold bond is still single; a dashed bond is single for display unless its order is `"hydrogen"`.
 

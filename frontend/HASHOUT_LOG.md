@@ -2004,6 +2004,16 @@ An extension's panel is a frame sandboxed without `allow-same-origin`, so the pa
 
 With more than one structure on the page or in the selection, the panel added up the window's own counts, which do not know what an abbreviation holds, beside masses that came from the engine. It now adds the engine's formulas. The charge at the end of a formula is ambiguous (`O2-`), so its size comes from the exact mass over m/z. A formula with an isotope or a generic label cannot be added this way and still falls back to the window's counts.
 
+## 403. Every mirror keeps the configuration · _v0.19.1 (canvas/tools/transform.ts invertWedges, MIRROR_TURN; canvas/tools/template.ts fuseOnBond; app/canvas-commands.ts stereoBondsIn; backend services/chem/superatom.py expand)
+
+A hollow wedge is a wedge towards the viewer, but the flip turned only solid and hashed ones, so a centre drawn hollow became its mirror image while the status line said nothing. It now becomes hashed, and `data.hollow` on the bond brings the hollow look back at the next flip; drawing a solid wedge there and flipping drops the mark. Two other places mirror atoms and forgot the wedges: a template fused on the far side of a bond, and Expand Abbreviation when the mirrored layout has fewer clashes.
+
+An orbital has a direction. A mirror sends the angle r to a fixed turn minus r, and the turn depends on the shape: p and sp 180 for left and right, pi 180 for up and down, d 90 for both, because its shaded lobes swap diagonals. s, dz2 and sigma look the same after minus r.
+
+## 404. Joining keeps what belonged to the smaller structure · _v0.19.1 (canvas/tools/merge.ts; canvas/tools/draft.ts mergeFragments, replaceAtom; canvas/tools/select.ts mergeAtoms, duplicateSelection)
+
+`mergeFragments` moved atoms and bonds and dropped the rest. Stereo groups now move with a free number where theirs is taken. A `racemic` or `relative` flag speaks for a whole structure, so on either side it is written out as a group of the centres it covered (the narrow ends of wedges); two racemates joined stay two independent groups. Name, data and R-group definitions fill what the larger structure does not have. Every reference to the structure is moved: captions, brackets, orbitals, arrow anchors, spectra, 3D objects, R-group members, and reaction steps with their coefficients and stoichiometry; in a step that already names the larger structure the smaller one is dropped. When two atoms become one, references to the lost atom go to the kept one. A copy made by dragging with Alt keeps its stereo groups and flag.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
