@@ -9,7 +9,7 @@ from app.core import config
 from app.core.native import available
 from app.services.chem import convert, ids
 
-PT = Chem.GetPeriodicTable() if available("rdkit") else None
+PT = Chem.GetPeriodicTable() if available("rdkit") else Chem.PeriodicTable
 ELECTRON_MASS = 0.000548579909
 PRUNE = 1e-4
 WEIGHTS_FILE = "atomic_weights.json"

@@ -8,7 +8,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from app.core import config
+from app.core import android, config
 from app.services.xtb import CREST_HOME, LICENCE, MAX_THREADS, SETTING_CREST, SETTING_THREADS, SETTING_XTB, XTB_HOME, XtbError
 
 PROGRAMS = {
@@ -182,6 +182,9 @@ def find(program: str, fresh: bool = False) -> Found:
 def _locate(program: str) -> Found:
     spec = PROGRAMS[program]
     found = Found(program, spec["title"], home=spec["home"])
+    if config.is_android():
+        found.message = android.XTB
+        return found
     chosen = _setting(spec["setting"])
     if chosen:
         p = Path(chosen).expanduser()
