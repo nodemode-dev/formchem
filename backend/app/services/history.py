@@ -121,7 +121,7 @@ async def autosave_due() -> int:
     now = time.monotonic()
     written = 0
     for s in list(STORE.sessions.values()):
-        if s.dirty and s.rev != s.autosaved_rev and now - s.autosaved_at >= seconds:
+        if s.dirty and s.rev != s.autosaved_rev and (s.slot is None or now - s.autosaved_at >= seconds):
             try:
                 written += int(await asyncio.to_thread(write_autosave, s))
             except Exception:
@@ -137,6 +137,14 @@ async def autosave_now(s) -> bool:
     except Exception:
         log.exception("autosave failed for %s", s.id)
         return False
+
+
+async def autosave_all() -> None:
+    from app.services.store import STORE
+
+    for s in list(STORE.sessions.values()):
+        if s.dirty:
+            await autosave_now(s)
 
 
 async def _run() -> None:

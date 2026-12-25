@@ -158,7 +158,7 @@ export class NativeMenus {
         await api.PredefinedMenuItem.new({ item: 'HideOthers' }),
         await api.PredefinedMenuItem.new({ item: 'ShowAll' }),
         await sep(),
-        await api.PredefinedMenuItem.new({ item: 'Quit' }),
+        await api.MenuItem.new({ id: 'app-quit', text: t('Quit FormChem'), accelerator: 'CmdOrCtrl+Q' }),
       ] as never[] }));
       const windowMenu = async (own: MenuSpec[]): Promise<unknown> => {
         const mine = await fill(own);

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod browser_menu;
+mod close_guard;
 #[cfg(target_os = "linux")]
 mod desktop_entry;
 mod engine_start;
@@ -238,8 +239,9 @@ fn chrome<'a>(handle: &AppHandle, builder: Builder<'a>) -> Builder<'a> {
         .background_color(reveal::BACKGROUND)
         .on_page_load(|window, payload| {
             ui_scale::apply(window.as_ref());
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                traffic_lights::place(&window.as_ref().window());
+            match payload.event() {
+                tauri::webview::PageLoadEvent::Started => close_guard::forget(window.app_handle(), window.label()),
+                tauri::webview::PageLoadEvent::Finished => traffic_lights::place(&window.as_ref().window()),
             }
         })
 }
@@ -380,13 +382,15 @@ fn main() {
             ui_scale::ui_scale_set,
             titlebar::titlebar_get,
             titlebar::titlebar_set,
-            window_store::window_store_set
+            window_store::window_store_set,
+            close_guard::close_guard
         ])
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
+            close_guard::on_event(window, event);
             if window.label() != "splash"
                 && matches!(event, WindowEvent::Resized(_) | WindowEvent::Focused(_) | WindowEvent::ThemeChanged(_) | WindowEvent::ScaleFactorChanged { .. })
             {
@@ -400,6 +404,7 @@ fn main() {
         .manage(Pending(Mutex::new(Vec::new())))
         .manage(FoundUpdate(Mutex::new(None)))
         .manage(KeyScript(Mutex::new(String::new())))
+        .manage(close_guard::CloseGuard::default())
         .setup(|app| {
             #[cfg(target_os = "linux")]
             {
@@ -517,6 +522,7 @@ fn main() {
 
     app.run(|handle, event| match event {
         RunEvent::Exit => kill_backend(handle),
+        RunEvent::MenuEvent(event) if event.id() == close_guard::QUIT => close_guard::quit(handle, doc_window(handle)),
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         RunEvent::Opened { urls } => {
             let paths = urls

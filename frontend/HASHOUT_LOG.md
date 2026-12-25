@@ -2024,6 +2024,18 @@ The engine had recovery copies and two routes for them, and nothing in the windo
 
 `openPath` sends `ask`, and the engine answers with the copy instead of opening the file when a newer one exists. Asking first, and not after the file is open, keeps the file's path free for the recovered drawing and Home from flashing between the two. Esc opens nothing and keeps both. `askChoice` is a dialog with any number of buttons; it fills its foot before it opens.
 
+## 402. The last window asks before it closes · _v0.19.1 (app/close-guard.ts; app/documents.ts settleAll; ui/native-menu.ts; ui/updates.ts setBeforeInstall; src-tauri/src/close_guard.rs, main.rs, build.rs, capabilities/default.json; services/history.py autosave_due, autosave_all)
+
+Only Close Drawing asked about unsaved changes; the close button, Alt+F4, Cmd+Q, Close Window and Restart and update ended the app at once. The shell now holds the close of the last document window and asks its page (`formchem://close-asked`); the page answers `heard`, goes through every drawing the engine lists as unsaved, also ones no window shows, and says `quit` when all are answered. A window that is not the last closes without a question, because its drawings stay open in the engine and Home lists them. Drawings answered with Don't Save are closed only when every question is answered, so Cancel on the second one keeps the first; before an update they stay as recovery copies, since a download can still fail.
+
+The page says `ready` when its listener stands and a page load takes that back, so a window that is still loading closes as before. A page that hangs never says `heard`: a close or quit more than 8 seconds after one without an answer goes through. macOS gets its own Quit item, because the system's sends `terminate:`, which reaches neither a close request nor `ExitRequested` (FormCAD's and FormCut's logs). Quit in the Dock's menu, logging out and a crash still ask nothing, so the engine writes the first recovery copy at the next tick after the first change (5 seconds) instead of after the whole interval, and writes one for every unsaved drawing when it is stopped cleanly.
+
+In a browser tab `beforeunload` asks, but not when FormChem reloads itself (`io/reload.ts`), and not on Android, where the page is not a tab.
+
+## 403. A reload brings the drawings back · _v0.19.1 (app/reopen.ts; app.ts startApp; io/reload.ts; i18n/index.ts setLanguage; ui/prefs/index.ts reset)
+
+A language change or Reset Preferences reloads the page, and the new page started with no drawings although the engine still had them. The ids of the open drawings and the active one are kept in `sessionStorage`, which belongs to one window and ends with it. They are used only when the page was reloaded: a tab opened with `window.open` starts with a copy of its opener's `sessionStorage` and must still start on Home. Home opens only when nothing came back, so it does not flash first.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

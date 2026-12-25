@@ -45,6 +45,7 @@ interface ParseAnswer { fragments?: Fragment[]; warnings?: { text?: string }[] }
 const OPEN_EXTENSIONS = ['fchem', 'fcdb','mol', 'mdl', 'sdf', 'sd', 'rxn', 'rdf', 'rd', 'smi', 'smiles', 'cxsmi', 'cxsmiles', 'sma', 'smarts', 'inchi', 'cml', 'cdxml', 'cdx', 'pdb', 'ent', 'cif', 'mmcif', 'jdx', 'dx', 'jcamp', 'svg', 'png', 'pdf', 'eps'];
 const UPLOAD_URL = '/api/documents/upload';
 const PARSE_URL = '/api/chem/parse';
+const ENGINE_ANSWER_MS = 3000;
 export const WINDOW_READS = /\.(mol|mdl|sdf|sd|smi|smiles|cxsmi|cxsmiles)$/i;
 
 const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
@@ -338,6 +339,24 @@ export class DocumentActions {
       toast(`${t('Could not close the drawing')}: ${errText(e)}`, 'error');
       return false;
     }
+  }
+
+  async settleAll(closing: boolean, front: () => void): Promise<boolean> {
+    const known = session.documents.filter((c) => c.dirty).map((c) => c.id);
+    const listed = await Promise.race([session.list().catch(() => []), new Promise<[]>((r) => { window.setTimeout(() => r([]), ENGINE_ANSWER_MS); })]);
+    const dropped: Id[] = [];
+    for (const id of new Set([...known, ...listed.filter((d) => d.dirty).map((d) => d.id)])) {
+      const c = await session.attach(id).catch(() => null);
+      if (!c?.dirty) continue;
+      front();
+      session.activate(id);
+      const answer = await askSaveChanges(c.title || t('Untitled'));
+      if (answer === 'cancel') return false;
+      if (answer === 'discard') dropped.push(id);
+      else if (!(await (this.hooks.save?.() ?? this.save()))) return false;
+    }
+    if (closing) for (const id of dropped) await session.close(id).catch(() => undefined);
+    return true;
   }
 
   async undo(): Promise<void> { await session.active?.undo(); }
