@@ -70,7 +70,7 @@ export function mountFileChangedBar(stage: HTMLElement): FileChangedBar {
     live.on('closed', (m) => { if (typeof m.doc === 'string' && pending.delete(m.doc)) sync(); }),
     live.onStatus((s) => {
       if (s !== 'open') return;
-      void get<{ pending?: Pending[] }>(WATCH_URL).then((r) => { for (const p of r.pending ?? []) note(p); }).catch(() => undefined);
+      void get<{ pending?: Pending[] }>(WATCH_URL).then((r) => { pending.clear(); for (const p of r.pending ?? []) note(p); sync(); }).catch(() => undefined);
     }),
     session.onActive((c) => {
       dirtyOff?.();

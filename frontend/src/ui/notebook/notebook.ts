@@ -93,7 +93,9 @@ export class NotebookPane implements DbPane {
     q(this.root, '.fc-nb-side').appendChild(this.list.root);
     q(this.root, '.fc-nb-main').appendChild(this.editor.root);
     host.appendChild(this.root);
-    this.offLive = live.on('database', (m) => this.onLive(m as unknown as DatabaseChange));
+    const offChange = live.on('database', (m) => this.onLive(m as unknown as DatabaseChange));
+    const offReopen = live.onReopen(() => { if (this.info) this.onLive({ t: 'database', db: this.info.db, change: 'entries' }); });
+    this.offLive = () => { offChange(); offReopen(); };
     this.setDb(ctx.info());
   }
 

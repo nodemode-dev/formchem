@@ -9,11 +9,16 @@ export const baseName = (path: string): string => path.split(/[\\/]/).pop() || p
 export type ChangeKind = DatabaseChange['change'];
 
 export function onDatabaseChange(db: () => string | null, kinds: ChangeKind[], fn: (m: DatabaseChange) => void): () => void {
-  return live.on('database', (msg) => {
+  const offChange = live.on('database', (msg) => {
     const m = msg as unknown as DatabaseChange;
     if (!m.db || m.db !== db() || !kinds.includes(m.change)) return;
     fn(m);
   });
+  const offReopen = live.onReopen(() => {
+    const now = db();
+    if (now) fn({ t: 'database', db: now, change: kinds[0] });
+  });
+  return () => { offChange(); offReopen(); };
 }
 
 export interface FieldChoice { name: string; label: string; type: FieldType | 'builtin-text' | 'builtin-number' | 'builtin-date' }

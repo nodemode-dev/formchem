@@ -124,6 +124,11 @@ class Workspace implements DbWorkspaceHandle {
     this.sel.onChange(() => this.patchPicked());
     commands.onChange(() => this.patchActions());
     live.on('database', (msg) => this.liveChange(msg as unknown as DatabaseChange));
+    live.onReopen(() => {
+      const db = this.info?.db;
+      if (db) for (const change of ['records', 'hitlists'] as const) this.liveChange({ t: 'database', db, change });
+      if (this.visible()) void this.refreshList();
+    });
     void api.version().then((v) => setEngineVersion(typeof v.rdkit === 'string' ? v.rdkit : null)).catch(() => undefined);
     this.registerView({ id: 'table', label: t('Table'), icon: 'table', order: 10, mount: (h) => new TableView(h, this.ctx) });
     this.registerView({ id: 'gallery', label: t('Gallery'), icon: 'sorter', order: 20, mount: (h) => new GalleryView(h, this.ctx) });
