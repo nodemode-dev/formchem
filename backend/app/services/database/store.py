@@ -98,6 +98,11 @@ def _lockfile(path: Path) -> Path:
     return path.with_name(path.name + ".lock")
 
 
+def _holds(pid: int, opened: object) -> bool:
+    since = startup.moment(opened)
+    return startup.alive(pid) and (not since or startup.created(pid) <= since + startup.SLACK)
+
+
 def _take_lock(path: Path) -> str | None:
     lf = _lockfile(path)
     mine = {"pid": os.getpid(), "host": socket.gethostname(), "app": "formchem", "opened": time.time()}
@@ -110,7 +115,7 @@ def _take_lock(path: Path) -> str | None:
             except (OSError, ValueError):
                 held = {}
             pid, host = held.get("pid"), held.get("host")
-            if host == mine["host"] and isinstance(pid, int) and pid != mine["pid"] and not startup.alive(pid):
+            if host == mine["host"] and isinstance(pid, int) and not _holds(pid, held.get("opened")):
                 lf.unlink(missing_ok=True)
                 continue
             if host == mine["host"] and pid == mine["pid"]:
