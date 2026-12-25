@@ -228,6 +228,16 @@ def query_mol(structure: dict) -> Chem.Mol:
     return Chem.RemoveHs(q)
 
 
+GEOMETRIES = (Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOZ, Chem.BondStereo.STEREOCIS, Chem.BondStereo.STEREOTRANS)
+
+
+def _same_geometry(smiles: str | None, q: Chem.Mol) -> bool:
+    if not smiles or "/" not in smiles and "\\" not in smiles:
+        return False
+    mol = Chem.MolFromSmiles(smiles)
+    return mol is not None and mol.HasSubstructMatch(q, recursionPossible=True, useChirality=True)
+
+
 def _substructure(s: Screen, t: dict, universe: np.ndarray, stats: dict) -> np.ndarray:
     q = query_mol(t["structure"])
     qwords = _words(chem.to_bytes(chem.screen_fp(q)))
@@ -238,11 +248,15 @@ def _substructure(s: Screen, t: dict, universe: np.ndarray, stats: dict) -> np.n
     found = np.zeros(len(s), dtype=bool)
     if idx.size == 0:
         return found
+    chirality = bool(t.get("chirality"))
+    geometry = chirality and any(b.GetStereo() in GEOMETRIES for b in q.GetBonds())
     with s.lock:
         lib = s.substructure_library()
         lib.SetSearchOrder([int(i) for i in idx])
-        hits = lib.GetMatches(q, recursionPossible=True, useChirality=bool(t.get("chirality")), useQueryQueryMatches=False,
+        hits = lib.GetMatches(q, recursionPossible=True, useChirality=chirality and not geometry, useQueryQueryMatches=False,
                               numThreads=THREADS, maxResults=int(idx.size))
+    if geometry:
+        hits = [i for i in hits if _same_geometry(s.smiles[i], q)]
     if len(hits):
         found[np.fromiter(hits, dtype=np.int64)] = True
     return found
