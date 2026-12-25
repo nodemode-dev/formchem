@@ -1,0 +1,7 @@
+{
+  "0": "Erikoisen kertaluvun sidokset (datiivinen, nollannen kertaluvun, vety-, ioni- tai nelinkertainen sidos), joita {0} ei voi tallentaa, kirjoitetaan lähimpänä sen tuntemana lajina ({1}).",
+  "1": "Radikaaleja ei tallenneta muotoon {0} ({1}); atomit palaavat vetyjen kanssa niiden sijaan. CDXML säilyttää ne.",
+  "2": "Singlettiradikaaleja ei tallenneta muotoon {0} ({1}); ne palaavat tripletteinä.",
+  "3": "Aaltosidoksia ja ristittyjä sidoksia ei tallenneta muotoon {0} ({1}); niiden tuntemattomaksi merkitsemä stereokemia häviää.",
+  "4": "Yleisiä nimiöitä ei tallenneta muotoon {0} ({1}); ne kirjoitetaan mielivaltaisina atomeina."
+}

@@ -8,7 +8,7 @@ from rdkit.Chem import rdChemReactions
 from rdkit.Geometry import Point3D
 
 from app.core.native import available
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, ids, perceive, report, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, ids, labels, perceive, report, spins, warning
 
 FORMATS = ("smiles", "cxsmiles", "rsmiles", "smarts", "molfile", "sdf", "rxn", "rdf", "cml", "cdxml", "cdx", "inchi", "fasta")
 EXTENSIONS = {
@@ -178,8 +178,11 @@ def mol_notes(mol: Chem.Mol, where: str, warnings: list[dict], coords_expected: 
     except Exception:
         groups = []
     kinds: dict[str, int] = {}
+    named = labels.grouped(mol)
     for g in groups:
         kind = g.GetProp("TYPE") if g.HasProp("TYPE") else "?"
+        if kind == "SUP" and len(g.GetAtoms()) == 1 and g.GetAtoms()[0] in named:
+            continue
         kinds[kind] = kinds.get(kind, 0) + 1
     if kinds:
         names = {"SUP": "abbreviation", "DAT": "data", "SRU": "polymer repeat", "MUL": "multiple group", "GEN": "bracket", "COP": "copolymer", "MON": "monomer", "MIX": "mixture", "FOR": "formulation", "COM": "component"}
@@ -205,6 +208,9 @@ def is_query_mol(mol: Chem.Mol) -> bool:
 def _molblock_mol(block: str, where: str, warnings: list[dict]) -> Chem.Mol | None:
     mol = Chem.MolFromMolBlock(block, sanitize=True, removeHs=False, strictParsing=False)
     raw = Chem.MolFromMolBlock(block, sanitize=False, removeHs=False, strictParsing=False)
+    for m in (mol, raw):
+        if m is not None:
+            spins.read(m, block)
     if mol is not None:
         fixed = _fixed(mol, raw, where, warnings)
         return _contract_superatoms(fixed, where, warnings)
@@ -255,13 +261,19 @@ def _query_frags(block: str, where: str, res: ParseResult, row: _Row) -> list[di
         return None
     if not rgroups and not is_query_mol(raw):
         return None
-    text = block if "V3000" in block[:2000] else Chem.MolToV3KMolBlock(raw)
+    if raw is not None:
+        spins.read(raw, block)
+    text = block if "V3000" in block[:2000] else spins.write(raw, Chem.MolToV3KMolBlock(raw))
     try:
         frags, notes = v3000.read(text, row.bond_length, (row.x, row.y))
     except ValueError as exc:
         res.warnings.append(warning("parse_failed", f"{where}: {exc}"))
         return []
     res.warnings.extend(notes)
+    if raw is not None and frags:
+        for a, rec in zip(raw.GetAtoms(), frags[0]["atoms"].values()):
+            if a.HasProp("molFileAlias") and a.GetProp("molFileAlias") and not rec.get("query"):
+                convert.take_alias(rec, a.GetProp("molFileAlias"))
     name = _name(raw) if raw is not None else None
     if name and frags:
         frags[0]["name"] = name
@@ -404,6 +416,7 @@ def _read_rxn(text: str, res: ParseResult, row: _Row) -> None:
     except Exception as exc:
         res.warnings.append(warning("parse_failed", f"RXN: {exc}"))
         return
+    spins.read_reaction(rxn, text)
     _reaction(rxn, res, row)
     lines = text.lstrip("\n").split("\n")
     comment = lines[3].strip() if len(lines) > 3 and lines[0].startswith("$RXN") else ""
@@ -645,7 +658,7 @@ def _cml_bonds(el: ET.Element) -> list[dict]:
 
 
 CML_ORDERS = {"1": Chem.BondType.SINGLE, "S": Chem.BondType.SINGLE, "2": Chem.BondType.DOUBLE, "D": Chem.BondType.DOUBLE,
-              "3": Chem.BondType.TRIPLE, "T": Chem.BondType.TRIPLE, "A": Chem.BondType.AROMATIC, "1.5": Chem.BondType.AROMATIC}
+              "3": Chem.BondType.TRIPLE, "T": Chem.BondType.TRIPLE, "4": Chem.BondType.QUADRUPLE, "A":Chem.BondType.AROMATIC, "1.5": Chem.BondType.AROMATIC}
 
 
 def _num(v: str | None, default: float = 0.0) -> float:
@@ -676,6 +689,8 @@ def _cml_mol(el: ET.Element, warnings: list[dict]) -> Chem.Mol | None:
         spin = int(_num(a.get("spinMultiplicity"), 1))
         if spin > 1:
             atom.SetNumRadicalElectrons(spin - 1)
+        elif a.get("spinMultiplicity"):
+            spins.mark(atom)
         if a.get("label"):
             found = re.fullmatch(r"R(\d+)", a["label"])
             if z == 0:
@@ -986,7 +1001,36 @@ def parse_file(path: str | Path) -> list[dict]:
     return read_file(path).fragments
 
 
-def _writable(fragment: dict, expansions: dict | None) -> tuple[Chem.Mol, list[dict]]:
+def _carry(mol: Chem.Mol, fragment: dict, conv: convert.Conversion, how: str, held: dict[str, str] | None) -> None:
+    asked = set()
+    for aid, a in (fragment.get("atoms") or {}).items():
+        i = conv.index.get(aid)
+        if i is None or not conv.drawn[i]:
+            continue
+        if mol.GetAtomWithIdx(i).GetAtomicNum() == 0:
+            if convert.query_label(a) and not a.get("label") and not a.get("generic"):
+                asked.add(i)
+        elif how == labels.ALIAS and convert.is_alias(a):
+            mol.GetAtomWithIdx(i).SetProp("molFileAlias", a["label"])
+    labels.carry(mol, how, asked, held)
+
+
+def _nearest_orders(mol: Chem.Mol, how: str, bridge: bool) -> None:
+    kind = Chem.BondType
+    weak = kind.HYDROGEN if bridge else kind.ZERO
+    swap = {kind.QUADRUPLE: kind.TRIPLE, kind.IONIC: weak, kind.ZERO: weak, kind.HYDROGEN: weak if how == labels.ALIAS else kind.HYDROGEN}
+    changed = [b for b in mol.GetBonds() if swap.get(b.GetBondType(), b.GetBondType()) != b.GetBondType()]
+    for b in changed:
+        for a in (b.GetBeginAtom(), b.GetEndAtom()):
+            a.SetNumExplicitHs(a.GetTotalNumHs())
+            a.SetNoImplicit(True)
+    for b in changed:
+        b.SetBondType(swap[b.GetBondType()])
+    if changed:
+        mol.UpdatePropertyCache(strict=False)
+
+
+def _writable(fragment: dict, expansions: dict | None, how: str | None = None, held: dict[str, str] | None = None) -> tuple[Chem.Mol, list[dict]]:
     conv = perceive.prepare(fragment, expansions)
     mol = Chem.RWMol(conv.mol)
     dirs = {"wedge": Chem.BondDir.BEGINWEDGE, "hollow": Chem.BondDir.BEGINWEDGE, "hash": Chem.BondDir.BEGINDASH, "wavy": Chem.BondDir.UNKNOWN}
@@ -998,6 +1042,9 @@ def _writable(fragment: dict, expansions: dict | None) -> tuple[Chem.Mol, list[d
             b.SetBondDir(dirs[stereo])
         elif b.GetBondType() == Chem.BondType.SINGLE:
             b.SetBondDir(Chem.BondDir.NONE)
+    if how:
+        _carry(mol, fragment, conv, how, held)
+        _nearest_orders(mol, how, held is not None)
     for a in mol.GetAtoms():
         for prop in ids.PRIVATE_PROPS:
             if a.HasProp(prop):
@@ -1109,9 +1156,10 @@ def to_molfile(fragment: dict, v3000: bool = False, expansions: dict | None = No
 
 
 def export_molfile(fragment: dict, v3000: bool = False, expansions: dict | None = None) -> tuple[str, list[dict]]:
-    mol, notes = _writable(fragment, expansions)
+    mol, notes = _writable(fragment, expansions, labels.TYPE if v3000 else labels.ALIAS)
     if not v3000 and (mol.GetNumAtoms() > 999 or mol.GetNumBonds() > 999):
         v3000 = True
+        mol, notes = _writable(fragment, expansions, labels.TYPE)
         notes.append(warning("v3000", "More than 999 atoms or bonds: written as V3000."))
     if any(b.GetBondType() in (Chem.BondType.DATIVE, Chem.BondType.HYDROGEN) for b in mol.GetBonds()) and not v3000:
         notes.append(warning("v2000_lossy", "Dative and hydrogen bonds need V3000; V2000 writes them as plain bonds."))
@@ -1120,7 +1168,7 @@ def export_molfile(fragment: dict, v3000: bool = False, expansions: dict | None 
     except Exception:
         block = Chem.MolToMolBlock(mol, includeStereo=True, kekulize=False, forceV3000=v3000)
         notes.append(warning("cannot_kekulise", "Aromatic bonds were written as type 4 because the system cannot be kekulised."))
-    return block, notes
+    return spins.write(mol, block), notes
 
 
 def to_smiles(fragment: dict, expansions: dict | None = None) -> str:

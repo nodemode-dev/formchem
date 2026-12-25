@@ -1,0 +1,7 @@
+{
+  "0": "A(z) {0} által nem tárolható különleges rendű kötések (datív, nulladrendű, hidrogén-, ionos vagy négyes) a hozzájuk legközelebbi elérhető fajtaként íródnak ki ({1}).",
+  "1": "A gyökök nem tárolhatók ebben: {0} ({1}); az atomok helyettük hidrogénekkel térnek vissza. A CDXML megőrzi őket.",
+  "2": "A szinglett gyökök nem tárolhatók ebben: {0} ({1}); triplettként térnek vissza.",
+  "3": "A hullámos és keresztezett kötések nem tárolhatók ebben: {0} ({1}); az általuk ismeretlennek jelölt sztereokémia elvész.",
+  "4": "Az általános feliratok nem tárolhatók ebben: {0} ({1}); bármely atomként íródnak ki."
+}

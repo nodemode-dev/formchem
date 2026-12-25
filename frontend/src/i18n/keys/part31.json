@@ -1,0 +1,7 @@
+[
+"Bonds of a special order (dative, zero-order, hydrogen, ionic or quadruple) that {0} cannot store are written as the nearest kind it has ({1}).",
+"Radicals are not stored in {0} ({1}); the atoms come back with hydrogens in their place. CDXML keeps them.",
+"Singlet radicals are not stored in {0} ({1}); they come back as triplets.",
+"Wavy and crossed bonds are not stored in {0} ({1}); the stereo they mark as unknown is lost.",
+"Generic labels are not stored in {0} ({1}); they are written as any-atoms."
+]

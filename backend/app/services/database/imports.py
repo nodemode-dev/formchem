@@ -10,8 +10,8 @@ from rdkit import Chem
 from rdkit.Chem import rdDepictor
 
 from app.services.chem import io as chemio
+from app.services.chem import labels, stream
 from app.services.chem import records as chemrecords
-from app.services.chem import stream
 from app.services.database import fields as fieldsmod
 from app.services.database import info, jobs, records, schema, store
 from app.services.database.store import DatabaseError
@@ -75,7 +75,7 @@ def _molblock_of(mol: Chem.Mol) -> str:
     drawn = Chem.Mol(mol)
     if drawn.GetNumConformers() == 0:
         rdDepictor.Compute2DCoords(drawn)
-    return Chem.MolToMolBlock(drawn)
+    return labels.molblock(drawn)
 
 
 PLAIN_REASONS = (

@@ -1,0 +1,7 @@
+{
+  "0": "Bindningar av särskild ordning (dativa, nollte ordningen, väte-, joniska eller fyrfaldiga) som {0} inte kan lagra skrivs som den närmaste sort det har ({1}).",
+  "1": "Radikaler lagras inte i {0} ({1}); atomerna kommer tillbaka med väten i stället. CDXML behåller dem.",
+  "2": "Singlettradikaler lagras inte i {0} ({1}); de kommer tillbaka som tripletter.",
+  "3": "Vågiga och korsade bindningar lagras inte i {0} ({1}); stereokemin som de markerar som okänd går förlorad.",
+  "4": "Generiska etiketter lagras inte i {0} ({1}); de skrivs som valfria atomer."
+}

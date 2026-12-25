@@ -54,17 +54,17 @@ What a format cannot hold is listed by feature in `GET /api/formats` (`loses`, p
 
 | Format | Loses |
 | --- | --- |
-| molfile, molfile3000 | text, drawing objects, positions on the page, data fields, reaction roles, styles; V2000 also loses enhanced stereo, queries and R-groups (from 0.14.0 abbreviations are kept as superatom Sgroups) |
-| sdf | text, drawing objects, positions, reaction roles, styles; V2000 records also lose enhanced stereo, queries and R-groups |
-| rxn | text, drawing objects, positions, data, every step after the first, styles; V2000 as above |
-| rdf | text, drawing objects, positions, styles; V2000 as above |
-| smiles, rsmiles | text, drawing objects, positions, coordinates, enhanced stereo, queries, R-groups, abbreviations, data, conditions, styles |
-| cxsmiles | text, drawing objects, positions, queries, R-groups, abbreviations, data, conditions, styles (it keeps enhanced stereo, labels and, with `coords`, coordinates) |
+| molfile, molfile3000 | text, drawing objects, positions on the page, data fields, reaction roles, styles, quadruple and ionic bonds; V2000 also loses enhanced stereo, queries, R-groups and hydrogen bonds (from 0.14.0 abbreviations are kept as superatom Sgroups) |
+| sdf | text, drawing objects, positions, reaction roles, styles, quadruple and ionic bonds; V2000 records also lose enhanced stereo, queries, R-groups and hydrogen bonds |
+| rxn | text, drawing objects, positions, data, every step after the first, styles, quadruple and ionic bonds; V2000 as above |
+| rdf | text, drawing objects, positions, styles, quadruple and ionic bonds; V2000 as above |
+| smiles, rsmiles | text, drawing objects, positions, coordinates, enhanced stereo, wavy bonds, queries, R-groups, generic labels, abbreviations, data, the singlet state of a radical, zero-order, hydrogen and ionic bonds, conditions, styles |
+| cxsmiles | text, drawing objects, positions, wavy bonds, queries, R-groups, abbreviations, data, the singlet state of a radical, ionic bonds, conditions, styles (it keeps enhanced stereo, labels and, with `coords`, coordinates) |
 | smarts | text, drawing objects, positions, coordinates, enhanced stereo, R-groups (written as any atom), abbreviations, data, reaction roles, styles |
 | inchi | everything but the structure: text, drawing objects, positions, coordinates, enhanced stereo, queries, R-groups, abbreviations, data, names, map numbers, reaction roles, styles, and the drawn tautomer and charge placement (InChI normalises them) |
 | inchikey | everything except a hashed identity |
-| cml | text, drawing objects, positions, enhanced stereo, queries, R-groups, abbreviations, map numbers, styles |
-| cdxml, cdx | R-groups, data, names, the bond length (Indigo writes 30); CDX also loses colours and fonts. From 0.14.0 CDXML keeps text fonts, sizes, faces and colours, atom and bond colours, and abbreviations |
+| cml | text, drawing objects, positions, enhanced stereo, wavy and crossed bonds, queries, R-groups, abbreviations, map numbers, dative, zero-order, hydrogen and ionic bonds, styles |
+| cdxml, cdx | R-groups, data, names, map numbers, quadruple, ionic and zero-order bonds, the bond length (Indigo writes 30); CDX also loses radicals, generic labels that are an element symbol or a query letter (Ar, X, R), colours and fonts. From 0.14.0 CDXML keeps text fonts, sizes, faces and colours, atom and bond colours, and abbreviations |
 
 More about the formats that need it:
 
@@ -183,6 +183,7 @@ Viewer with rank Alternate puts FormChem in Open With without taking the type fr
 - **Text encodings**: every text file is read with one decoder: a byte order mark (UTF-32, UTF-16), then UTF-16 without a mark (told by the zero bytes), then UTF-8, Windows-1252 and Latin-1, never with replacement marks. A molfile with an accented name read the same from nine encodings and line-ending variants. SD streaming, batch and database import still read UTF-8 with replacement marks.
 - **FASTA** (`.fasta`, `.fa`, and pasted `>` records): protein, DNA and RNA records become HELM and are drawn as atoms, one structure per record, up to 300 residues and 20 records; B, J, O, U, X and Z are refused by name. The report says the records were drawn as atoms (`fasta_as_atoms`, information).
 - **Abbreviations in molfiles**: labels are written as superatom (SUP) Sgroups in V2000, V3000, SD and RXN files and read back as labels when the Sgroup's atoms match the library entry of its label, so the chemistry cannot change; otherwise the atoms stay expanded (`abbreviations_kept`, `abbreviations_contracted`, information). OMe and Ph round-trip as labels through V2000, V3000 and CDXML. Polymer SRU Sgroups are still not read into brackets.
+- **Text labels in molfiles** (0.19.1): a label with no structure (MeOH, Linker, Ar, X) is an `R` atom with the label as its alias in V2000 and as a one-atom superatom Sgroup in V3000, so every reader can open the file and no label turns into an element. An alias on a real atom of a file is kept beside its element. A singlet radical is written and read with the MDL code 1, a triplet with 3.
 - **CDXML styling**: fonts and colours used by text runs go into the colour and font tables, label and caption fonts point at fonts that exist, free text runs keep font, size, face and colour, and atom and bond colours are written and read. A hand-written CDXML with bold Times, italic Arial, coloured text, a 7 pt subscript and coloured atoms and bonds kept every run and the SMILES through open, save, open. Binary CDX still goes through Indigo alone.
 - **Query structures**: plain SMILES and CXSMILES of a structure with query features are refused everywhere (derived data, the convert route with 422, Copy), with `query_smiles_refused` naming the atoms and bonds.
 - **Pictures**: Export Picture writes PNG from 72 to 1200 dpi, TIFF (LZW), JPEG (quality 90, white background), WebP and one-bit line art (PNG or TIFF), SVG with text as text or as outlines (no text elements, the drawing still inside), PDF/A-2b and EPS, with a transparent background by default. TIFF, JPEG and WebP cannot carry the drawing. PDF/A-2b leaves the editable drawing out, because PDF/A-2 allows only PDF/A attachments, and says so; it was checked with qpdf and pdfinfo, not veraPDF. WebKit cannot write WebP from a canvas, so WebP is refused in the macOS and Linux desktop apps with a message. Two SVG exports of the same drawing are byte for byte the same.
@@ -236,6 +237,10 @@ Export codes (File > Export, Copy As, `GET /api/documents/{id}/export`, `POST /a
 | `query_lost` | warn | query features not stored |
 | `rgroups_lost` | warn | R-group definitions not stored; R-group atoms written as any atoms |
 | `data_dropped`, `maps_dropped` | warn | data fields or atom map numbers not stored |
+| `labels_lost` | warn | generic labels (Ar, X, text on an atom) written as any atoms |
+| `radicals_lost`, `singlets_lost` | warn | radicals not stored (CDX), or a singlet that reads back as a triplet |
+| `special_bonds_lost` | warn | quadruple bonds written as triple, and dative, zero-order, hydrogen or ionic bonds written as the nearest kind the format has |
+| `unknown_stereo_lost` | warn | wavy or crossed bonds written without their mark |
 | `names_dropped`, `styles_dropped` | info | structure names or styles not stored |
 | `reactions_dropped` | warn | reaction steps written as separate structures |
 | `steps_dropped` | warn | RXN holds one step; the others are not written |

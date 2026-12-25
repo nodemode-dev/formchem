@@ -1,7 +1,7 @@
 from rdkit import Chem
 from rdkit.Chem import rdChemReactions
 
-from app.services.chem import convert, io, warning
+from app.services.chem import convert, io, labels, spins, warning
 from app.services.chem.reactions import ReactionError, coefficient, roles_of
 
 FORMATS = ("smiles", "rxn", "rxnv3000")
@@ -26,8 +26,8 @@ def plain_text(obj: dict | None) -> str:
     return " ".join("".join(str(r.get("t") or "") for r in obj.get("runs") or [] if isinstance(r, dict)).split())
 
 
-def molecule(doc: dict, frag: dict, kekulize: bool = False) -> tuple[Chem.Mol, list[dict]]:
-    mol, notes = io._writable(frag, doc.get("expansions"))
+def molecule(doc: dict, frag: dict, kekulize: bool = False, how: str | None = None) -> tuple[Chem.Mol, list[dict]]:
+    mol, notes = io._writable(frag, doc.get("expansions"), how)
     bonds = frag.get("bonds") or {}
     for b in mol.GetBonds():
         if not b.HasProp(convert.ID_PROP):
@@ -44,7 +44,7 @@ def molecule(doc: dict, frag: dict, kekulize: bool = False) -> tuple[Chem.Mol, l
     return mol.GetMol(), notes
 
 
-def build(doc: dict, step: dict, kekulize: bool = False) -> tuple[rdChemReactions.ChemicalReaction, list[dict]]:
+def build(doc: dict, step: dict, kekulize: bool = False, how: str | None = None) -> tuple[rdChemReactions.ChemicalReaction, list[dict]]:
     rxn = rdChemReactions.ChemicalReaction()
     notes: list[dict] = []
     add = {"reactant": rxn.AddReactantTemplate, "product": rxn.AddProductTemplate, "agent": rxn.AddAgentTemplate}
@@ -59,7 +59,7 @@ def build(doc: dict, step: dict, kekulize: bool = False) -> tuple[rdChemReaction
         if n != 1:
             notes.append(warning("coefficient_dropped", f"The coefficient {n:g} of {oid} has no place in the format and is not written."))
         for frag in frags:
-            mol, more = molecule(doc, frag, kekulize)
+            mol, more = molecule(doc, frag, kekulize, how)
             notes.extend(more)
             add[role](mol)
     if not rxn.GetNumReactantTemplates() and not rxn.GetNumProductTemplates():
@@ -78,7 +78,7 @@ def _header(block: str, title: str, comment: str) -> str:
 def export_step(doc: dict, step: dict, fmt: str, title: str | None = None) -> tuple[str, list[dict]]:
     if fmt not in FORMATS:
         raise ReactionError(f"format must be one of {', '.join(FORMATS)}")
-    rxn, notes = build(doc, step, fmt != "smiles")
+    rxn, notes = build(doc, step, fmt != "smiles", {"rxn": labels.ALIAS, "rxnv3000": labels.TYPE}.get(fmt))
     conditions = "; ".join(t for t in (plain_text((doc.get("objects") or {}).get(c)) for c in step.get("conditions") or []) if t)
     if fmt == "smiles":
         if conditions:
@@ -87,4 +87,4 @@ def export_step(doc: dict, step: dict, fmt: str, title: str | None = None) -> tu
     block = rdChemReactions.ReactionToRxnBlock(rxn, separateAgents=True, forceV3000=fmt == "rxnv3000")
     if conditions:
         notes.append(warning("conditions_comment", "The conditions text is written on the comment line, which most readers ignore."))
-    return _header(block, title or "", conditions), notes
+    return _header(spins.write_reaction(rxn, block), title or "", conditions), notes

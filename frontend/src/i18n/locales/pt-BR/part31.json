@@ -1,0 +1,7 @@
+{
+  "0": "Ligações de ordem especial (dativas, de ordem zero, de hidrogênio, iônicas ou quádruplas) que {0} não consegue armazenar são gravadas como o tipo mais próximo que ele tem ({1}).",
+  "1": "Radicais não são armazenados em {0} ({1}); os átomos voltam com hidrogênios no lugar deles. O CDXML os mantém.",
+  "2": "Radicais singleto não são armazenados em {0} ({1}); eles voltam como tripletos.",
+  "3": "Ligações onduladas e cruzadas não são armazenadas em {0} ({1}); a estereoquímica que elas marcam como desconhecida se perde.",
+  "4": "Rótulos genéricos não são armazenados em {0} ({1}); eles são gravados como qualquer átomo."
+}

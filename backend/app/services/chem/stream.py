@@ -8,7 +8,7 @@ from typing import IO, Callable, Iterator
 
 from rdkit import Chem, RDLogger, rdBase
 
-from app.services.chem import ids, io
+from app.services.chem import ids, io, labels, spins
 
 STREAMED = ("sdf", "smiles", "cxsmiles", "inchi", "rdf", "molfile")
 TARGETS = ("smiles", "cxsmiles", "inchi", "inchikey", "sdf", "molfile")
@@ -80,6 +80,7 @@ def _molblock(i: int, block: str) -> Record:
     if mol is None:
         why = explain(lambda: Chem.MolFromMolBlock(text, strictParsing=False))
         return Record(i, None, name, text, why or _why(text))
+    spins.read(mol, text)
     return Record(i, mol, name, text)
 
 
@@ -178,7 +179,7 @@ def write_record(rec: Record, to: str) -> str:
             raise ValueError(notes[0]["text"] if notes else "no InChI")
         return key if to == "inchikey" else inchi
     if to in ("sdf", "molfile"):
-        block = Chem.MolToMolBlock(mol)
+        block = labels.molblock(mol)
         if to == "sdf":
             fields = "".join(f">  <{k}>\n{v}\n\n" for k, v in rec.data.items())
             return block + fields + "$$$$"

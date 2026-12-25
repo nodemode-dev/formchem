@@ -1,0 +1,7 @@
+{
+  "0": "Bindungen besonderer Ordnung (dativ, nullter Ordnung, Wasserstoffbrücke, ionisch oder vierfach), die {0} nicht speichern kann, werden als nächstliegende vorhandene Art geschrieben ({1}).",
+  "1": "Radikale werden in {0} nicht gespeichert ({1}); die Atome kommen stattdessen mit Wasserstoffatomen zurück. CDXML behält sie.",
+  "2": "Singulett-Radikale werden in {0} nicht gespeichert ({1}); sie kommen als Tripletts zurück.",
+  "3": "Gewellte und gekreuzte Bindungen werden in {0} nicht gespeichert ({1}); die als unbekannt markierte Stereochemie geht verloren.",
+  "4": "Generische Beschriftungen werden in {0} nicht gespeichert ({1}); sie werden als beliebige Atome geschrieben."
+}

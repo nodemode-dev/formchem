@@ -1,0 +1,7 @@
+{
+  "0": "Les liaisons d’ordre particulier (datives, d’ordre zéro, hydrogène, ioniques ou quadruples) que {0} ne peut pas stocker sont écrites comme le type le plus proche dont il dispose ({1}).",
+  "1": "Les radicaux ne sont pas stockés dans {0} ({1}); les atomes reviennent avec des hydrogènes à leur place. CDXML les conserve.",
+  "2": "Les radicaux singulets ne sont pas stockés dans {0} ({1}); ils reviennent en triplets.",
+  "3": "Les liaisons ondulées et croisées ne sont pas stockées dans {0} ({1}); la stéréochimie qu’elles marquent comme inconnue est perdue.",
+  "4": "Les étiquettes génériques ne sont pas stockées dans {0} ({1}); elles sont écrites comme n’importe quel atome."
+}

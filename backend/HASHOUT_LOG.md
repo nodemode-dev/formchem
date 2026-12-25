@@ -1844,6 +1844,22 @@ The window stores a label's first symbol as the atom's `element`, so `HO` was H,
 
 A molfile alias on a real atom is a caption (`C-alpha`), and there the atom block holds the chemistry. `from_mol` records it as `data.alias`, and while the label is still that text the element counts. `data` is part of the derive cache key for this reason.
 
+## 392. Text labels in exchange files · _v0.19.1 (services/chem/labels.py carry, molblock, grouped, readable; io.py _carry, _writable how and held, _query_frags; v3000.py _ctab; cdxio.py _show_labels, _hold_labels, _ket_atoms; rxnio.py molecule; records.py, stream.py, database/chem.py, exports.py, imports.py)
+
+RDKit writes `dummyLabel` into the three-character symbol column of a V2000 atom line, so a label of four characters shifted every column after it and no reader could open the file, and Ar, X and Xa changed meaning. `carry` writes the label as an alias line in V2000 and as a one-atom SUP Sgroup in V3000. The atom type text used before in V3000 is refused by RDKit's strict parser (Add to Database reads strictly), so the Sgroup is used for every label; files written with the text still read. Query atoms keep their symbol, and `R` and `R1` stay as they are.
+
+Indigo turns the label Ar into argon and R into any atom on the way to CDXML. Those labels travel as `FCLABELnX` and are put back in the finished XML as nodes of type Unspecified; the reader does the same the other way round. CDX is binary, so there such a label becomes any atom with `labels_lost`. Every writer that starts from an RDKit molecule goes through `labels.molblock`.
+
+## 393. Wedges of a V3000 file, and of a file whose layout is replaced · _v0.19.1 (services/chem/convert.py _wedges_from_mol, _ensure_2d)
+
+V3000 keeps a bond's mark in `_MolFileBondCfg`, V2000 in `_MolFileBondStereo`; only the second was looked at, so wavy bonds were lost from V3000, CDXML and CDX and wedges moved to other bonds. The file's marks are now used only while the file's own 2D layout is kept. Before, a 3D V2000 file with wedge codes got the old wedges on a new layout, which turned L-alanine into D-alanine.
+
+## 394. Spin states, special orders and what an export says it lost · _v0.19.1 (services/chem/spins.py; io.py _nearest_orders; writers.py features, note_losses, LOSS_TEXTS; formats.py UNKEPT, labels_lost; cml.py)
+
+RDKit keeps only the number of unpaired electrons, so a singlet is marked on the atom (`fc_singlet`) and its MDL code is set in the finished block (1 singlet, 3 triplet), per CTAB in reaction files. CML writes multiplicity 1.
+
+RDKit writes bond type 0 for quadruple and ionic bonds, which other programs refuse. `_nearest_orders` writes quadruple as triple and ionic as zero-order (the ZBO lines), and pins the hydrogens, so the formula stays right. Indigo has no zero order either, so on the way to CDXML and CDX zero-order and ionic become hydrogen bonds, the only order there that adds no valence. `UNKEPT` lists per format the orders and stereo marks it cannot hold, and the counts are reported.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).
