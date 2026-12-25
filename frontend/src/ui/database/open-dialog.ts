@@ -1,5 +1,7 @@
 import { databaseApi, type Info, type KnownDatabase } from '../../engine/database-api';
 import { t } from '../../i18n';
+import { onAndroid, shownPath } from '../android';
+import { pickBrowserFile } from '../database-find/files';
 import { Dialog } from '../dialogs';
 import { el, escapeHtml, inTauri, patchList, q, setAttr, setClass, setDisabled, setHidden, setText, setTitle } from '../dom';
 import { icon } from '../icons';
@@ -18,7 +20,7 @@ const when = (s: number | null): string => (s ? new Date(s * 1000).toLocaleDateS
 
 class OpenDatabase extends Dialog {
   private readonly list = el('<div class="fc-db-known" role="listbox"></div>');
-  private readonly empty = el('<p class="fc-note">' + escapeHtml(t('No databases opened yet. Type a path or choose a file.')) + '</p>');
+  private readonly empty = el('<p class="fc-note">' + escapeHtml(onAndroid() ? t('No databases opened yet. Choose a file.') : t('No databases opened yet. Type a path or choose a file.')) + '</p>');
   private readonly path = el<HTMLInputElement>('<input class="fc-input" type="text" spellcheck="false">');
   private readonly browse = el<HTMLButtonElement>(`<button class="fc-btn fc-btn-sm" type="button">${icon('folderOpen', 14)}<span>${escapeHtml(t('Choose...'))}</span></button>`);
   private readonly error = el('<p class="fc-note fc-db-dlg-error" role="alert" hidden></p>');
@@ -35,8 +37,12 @@ class OpenDatabase extends Dialog {
     this.field(t('File'), where);
     this.body.appendChild(this.error);
     this.path.placeholder = t('Path of a .fcdb file');
-    setHidden(this.browse, !inTauri());
-    this.browse.addEventListener('click', () => void pickDatabaseFile(t('Open Database')).then((p) => { if (p) { this.path.value = p; void this.go(p); } }));
+    setHidden(this.browse, !inTauri() && !onAndroid());
+    setHidden(this.path, onAndroid());
+    this.browse.addEventListener('click', () => {
+      if (onAndroid()) void pickBrowserFile('.fcdb').then((f) => { if (f) void this.go(f); });
+      else void pickDatabaseFile(t('Open Database')).then((p) => { if (p) { this.path.value = p; void this.go(p); } });
+    });
     this.list.addEventListener('click', (e) => {
       const item = (e.target as HTMLElement).closest<HTMLElement>('[data-path]');
       if (item && !item.classList.contains('is-missing')) { this.path.value = item.dataset.path ?? ''; this.patch(); }
@@ -57,7 +63,7 @@ class OpenDatabase extends Dialog {
     this.path.value = '';
     setHidden(this.error, true);
     this.patch();
-    this.open(this.path);
+    this.open(onAndroid() ? this.browse : this.path);
     void databaseApi.list().then((all) => {
       const open = new Set(all.open.map((o) => o.path));
       this.known = all.known.filter((k) => !open.has(k.path));
@@ -69,12 +75,12 @@ class OpenDatabase extends Dialog {
   private patch(): void {
     const fill = (n: HTMLElement, k: KnownDatabase): void => {
       setText(q(n, '.fc-db-known-name'), k.name);
-      setText(q(n, '.fc-db-known-path'), k.path);
+      setText(q(n, '.fc-db-known-path'), shownPath(k.path));
       setText(q(n, '.fc-db-known-meta'), k.exists ? [k.count !== null ? t(`${k.count.toLocaleString()} records`) : '', when(k.opened)].filter(Boolean).join(' · ') : t('Missing'));
       setClass(n, 'is-missing', !k.exists);
       setClass(n, 'is-picked', k.path === this.path.value.trim());
       setAttr(n, 'aria-selected', String(k.path === this.path.value.trim()));
-      setTitle(n, k.exists ? k.path : t(`${k.path} is no longer there`));
+      setTitle(n, k.exists ? shownPath(k.path) : t(`${shownPath(k.path)} is no longer there`));
     };
     patchList(this.list, this.known, {
       key: (k) => k.path,
@@ -90,12 +96,12 @@ class OpenDatabase extends Dialog {
     setDisabled(this.ok, this.busy || !this.path.value.trim());
   }
 
-  private async go(path: string): Promise<void> {
-    if (!path || this.busy) return;
+  private async go(from: string | File): Promise<void> {
+    if (!from || this.busy) return;
     this.busy = true;
     this.patch();
     try {
-      this.finish(await databaseApi.open(path));
+      this.finish(await (typeof from === 'string' ? databaseApi.open(from) : databaseApi.openUpload(from)));
     } catch (e) {
       setText(this.error, t(`The database did not open: ${errText(e)}`));
       setHidden(this.error, false);

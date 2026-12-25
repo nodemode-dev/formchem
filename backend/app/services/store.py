@@ -12,7 +12,7 @@ from app import __version__
 from app.core import config, files
 from app.services import history, importers, library, model, package
 from app.services import ops as opsmod
-from app.services import embedded_source
+from app.services import embedded_source, outbox
 from app.services.hub import HUB
 from app.services.three_d import stale
 
@@ -414,7 +414,8 @@ class Store:
             written, data = await asyncio.to_thread(package.write, target, doc, media)
         except OSError as exc:
             raise StoreError(f"Could not write {target}: {exc.strerror or exc}.") from exc
-        _remember(written.resolve())
+        if not outbox.holds(written):
+            _remember(written.resolve())
         return {"saved": str(written.resolve()), "rev": rev, "bytes": len(data), "copy": True, "modified": doc["modified"]}
 
     async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None, writer=None) -> dict:

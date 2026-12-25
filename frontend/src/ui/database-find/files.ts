@@ -23,9 +23,10 @@ export async function pickExportPath(name: string, ext: string, kind: string): P
 
 let input: HTMLInputElement | null = null;
 
-export function pickBrowserFile(): Promise<File | null> {
-  input ??= Object.assign(document.createElement('input'), { type: 'file', accept: ACCEPT, className: 'fc-offscreen' });
+export function pickBrowserFile(accept = ACCEPT): Promise<File | null> {
+  input ??= Object.assign(document.createElement('input'), { type: 'file', className: 'fc-offscreen' });
   const box = input;
+  box.accept = accept;
   if (!box.isConnected) document.body.appendChild(box);
   box.value = '';
   return new Promise((resolve) => {

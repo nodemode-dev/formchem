@@ -4,6 +4,7 @@ import { databaseApi, type DatabaseChange, type FieldValue, type HitList, type I
 import { t } from '../../i18n';
 import { ApiError, api } from '../../io/api';
 import { live } from '../../io/live';
+import { shownPath } from '../android';
 import { confirmAction } from '../dialogs';
 import { el, escapeHtml, patchList, q, qa, setAttr, setClass, setDisabled, setHidden, setText, setTitle } from '../dom';
 import { icon } from '../icons';
@@ -288,7 +289,7 @@ class Workspace implements DbWorkspaceHandle {
     const info = this.info;
     if (!this.viewSpecs.has(this.active)) this.active = this.views()[0] ?? '';
     setText(q(this.root, '.fc-db-title'), info?.title ?? t('Databases'));
-    setTitle(q(this.root, '.fc-db-title'), info?.path ?? '');
+    setTitle(q(this.root, '.fc-db-title'), shownPath(info?.path ?? ''));
     setHidden(q(this.root, '.fc-db-count'), !info);
     setText(q(this.root, '.fc-db-count'), info ? t(`${info.count.toLocaleString()} records`) : '');
     const ro = q(this.root, '.fc-db-ro');
@@ -318,7 +319,7 @@ class Workspace implements DbWorkspaceHandle {
       setText(n.querySelector('.is-count'), o.count.toLocaleString());
       const b = q(n, '.fc-db-nav-item');
       setClass(b, 'is-active', o.db === info?.db);
-      setTitle(b, o.readonly ? t(`${o.path} (read-only)`) : o.path);
+      setTitle(b, o.readonly ? t(`${shownPath(o.path)} (read-only)`) : shownPath(o.path));
     };
     patchList(this.openList, this.opened, {
       key: (o) => o.db,

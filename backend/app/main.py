@@ -22,6 +22,7 @@ from app.routers import files as file_writes
 from app.routers import pictures
 from app.routers import agent_activity
 from app.routers import names
+from app.routers import outbox as outbox_routes
 from app.routers import databases as database_routes
 from app.routers import db_search
 from app.routers import notebook as notebook_routes
@@ -33,7 +34,7 @@ from app.routers import xtb as xtb_routes
 from app.routers import demos as demo_routes
 from app.routers import undo_history
 from app.routers import window_store as window_store_routes
-from app.services import file_watch
+from app.services import file_watch, outbox
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -69,6 +70,8 @@ async def lifespan(this: FastAPI):
     window_key.restore(config.data_dir())
     window_key.announce(config.env("WINDOW_URL") or f"http://127.0.0.1:{config.port()}")
     claude_code.sweep()
+    if config.is_android():
+        outbox.clear()
     terminals.bind(asyncio.get_running_loop())
     database_store.bind(asyncio.get_running_loop())
     history.start()
@@ -106,6 +109,7 @@ app.include_router(live.router)
 app.include_router(mcp.router)
 app.include_router(agent_activity.router)
 app.include_router(file_writes.router)
+app.include_router(outbox_routes.router)
 app.include_router(pictures.router)
 app.include_router(names.router)
 app.include_router(three_d.router)
