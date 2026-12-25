@@ -1,6 +1,6 @@
 import { commandStateChanged } from '../app/commands-shell';
 import { computeStoich, findStep, fixed, parseAmount, reactionSteps, sig, stepFor, typedText, type StepEntry, type StepRef, type StoichResult, type StoichRow } from '../chem/stoich';
-import { componentEdit, stepEdit, stoichTableOps, type ComponentField, type StepField } from '../chem/stoich-ops';
+import { componentEdit, stepEdit, stoichTableOps, windowTable, type ComponentField, type StepField } from '../chem/stoich-ops';
 import type { DocEvent } from '../engine/client-api';
 import type { Derived, FormChemDocument, Id } from '../engine/model';
 import { apply as applyOp, type Op } from '../engine/ops';
@@ -362,7 +362,7 @@ function commitCell(input: HTMLInputElement): void {
     ops.push(...componentEdit(after, view.entry.ref, comp, 'density_g_ml', found.density));
   }
   const scaleSet = view.entry.step.stoich?.scale_mmol !== undefined;
-  if (ops.length && row.limiting && scaleSet && value !== null && (key === 'mass_mg' || key === 'volume_ml')) ops.push(...stepEdit(source.doc, view.entry.ref, 'scale_mmol', null));
+  if (ops.length && row.id === view.result.basis && scaleSet && value !== null && (key === 'mass_mg' || key === 'volume_ml')) ops.push(...stepEdit(source.doc, view.entry.ref, 'scale_mmol', null));
   commit(ops, t('Edit Stoichiometry'));
 }
 
@@ -377,7 +377,7 @@ function commitStep(control: HTMLInputElement | HTMLSelectElement): void {
     if (parsed === undefined) { control.value = typedText((view.entry.step.stoich as Record<string, number> | undefined)?.[field]); return; }
     value = parsed === 0 && field === 'scale_mmol' ? null : parsed;
   }
-  commit(stepEdit(source.doc, view.entry.ref, field, value, { limiting: view.result.limiting }), t('Edit Stoichiometry'));
+  commit(stepEdit(source.doc, view.entry.ref, field, value, { limiting: view.result.basis }), t('Edit Stoichiometry'));
 }
 
 function wire(root: HTMLElement): void {
@@ -467,9 +467,10 @@ export function insertStoichTable(): Id | null {
   const entry = shown?.entry ?? resolveEntry(s.doc);
   if (!entry) return null;
   const bound = Object.values(s.doc.objects).find((o) => o.kind === 'table' && o.stoich?.reaction === entry.ref.reaction && o.stoich.step === entry.ref.step);
-  if (bound) {
+  const table = bound?.kind === 'table' ? bound : undefined;
+  if (table && !windowTable(table)) {
     void reactionsApi.stoichTable(s.id, entry.ref).catch((e: unknown) => toast(`${t('Could not refresh the stoichiometry table')}: ${t(e instanceof Error ? e.message : String(e))}`, 'error'));
-    return bound.id;
+    return table.id;
   }
   const derived = s.derived && s.derived.rev === s.rev ? s.derived : null;
   const result = shown?.entry === entry ? shown.result : computeStoich(s.doc, entry.step, derived, engineMw);
@@ -478,9 +479,10 @@ export function insertStoichTable(): Id | null {
     roles: { reactant: t(ROLE_LABEL.reactant), agent: t(ROLE_LABEL.agent), product: t(ROLE_LABEL.product) },
     theoretical: t('Theoretical yield'),
     isolated: t('Isolated'),
-  });
+  }, table);
   if (!built) return null;
-  return s.commit(t('Insert Stoichiometry Table'), built.ops) ? built.id : null;
+  if (!built.ops.length) return built.id;
+  return s.commit(table ? t('Edit Stoichiometry') : t('Insert Stoichiometry Table'), built.ops) ? built.id : null;
 }
 
 function engineUrl(docId: Id, ref: StepRef): string {

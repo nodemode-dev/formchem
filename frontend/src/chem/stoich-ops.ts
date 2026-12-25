@@ -88,7 +88,20 @@ function stepBox(doc: FormChemDocument, ids: Id[]): { x: number; y: number; bott
 
 const cell = (text: string): { runs: { t: string }[] } => ({ runs: text ? [{ t: text }] : [] });
 
-export function stoichTableOps(doc: FormChemDocument, ref: StepRef, result: StoichResult, text: TableText): { ops: Op[]; id: Id } | null {
+const sameRuns = (a: TableRow, b: TableRow): boolean => JSON.stringify(a.cells.map((c) => c.runs ?? [])) === JSON.stringify(b.cells.map((c) => c.runs ?? []));
+
+function refreshed(table: TableObject, fresh: TableRow[]): Op[] {
+  const rows = fresh.map((row, n) => {
+    const old = table.rows[n];
+    if (!old || old.cells.length !== row.cells.length) return row;
+    return sameRuns(old, row) ? old : { ...old, cells: row.cells.map((c, i) => ({ ...old.cells[i], ...c })) };
+  });
+  return rows.length === table.rows.length && rows.every((r, n) => r === table.rows[n]) ? [] : [{ op: 'set', path: ['objects', table.id, 'rows'], value: rows }];
+}
+
+export const windowTable = (table: TableObject): boolean => table.cols.length === TABLE_COLS.length;
+
+export function stoichTableOps(doc: FormChemDocument, ref: StepRef, result: StoichResult, text: TableText, bound?: TableObject): { ops: Op[]; id: Id } | null {
   const step = findStep(doc, ref);
   const page = doc.pages.find((p) => p.id === ref.page);
   if (!step || !page) return null;
@@ -98,6 +111,7 @@ export function stoichTableOps(doc: FormChemDocument, ref: StepRef, result: Stoi
   }
   if (result.product && result.theoMg !== null) rows.push({ id: newId('l'), h: ROW_H, cells: [text.theoretical, '', '', '', sig(result.theoMmol, 3), sig(result.theoMg, 3), ''].map(cell) });
   if (result.isolatedMg !== null) rows.push({ id: newId('l'), h: ROW_H, cells: [text.isolated, '', '', '', '', sig(result.isolatedMg, 3), result.yieldPct !== null ? `${fixed(result.yieldPct, 1)} %` : ''].map(cell) });
+  if (bound) return { id: bound.id, ops: refreshed(bound, rows) };
   const box = stepBox(doc, [step.arrow, ...step.reactants, ...step.agents, ...step.products, ...(step.conditions ?? [])]);
   const gap = 2 * resolveStyle(doc).bond_length;
   const margin = page.margins ?? 36;

@@ -66,17 +66,17 @@ The derived cache carries the check of every step (at most 64) under its top-lev
 Only what the person typed is stored in `step.stoich`; everything else is computed. The rules, shared by the engine (`services/chem/stoich.py`) and the window (`frontend/src/chem/stoich.ts`):
 
 1. A component's moles come from a typed mass (with purity and molecular weight), a volume with density, or a volume with concentration. A typed amount wins over typed equivalents, which then only warn (`equiv_mismatch`) when they differ by more than 1 percent.
-2. The reference amount is `scale_mmol` when present; otherwise the limiting reagent's typed amount divided by its `equiv` (default 1); otherwise the first reactant or agent with an amount.
-3. The limiting reagent is `limiting` when it names a reactant; otherwise the reactant with the fewest moles per coefficient.
+2. The reference amount, which stands for 1 equivalent, is `scale_mmol` when present, and the reactant it is read for (the one named by `limiting`, else the first without an amount) takes it. Otherwise it is an amount divided by its `equiv` (default 1): that of the reagent named by `limiting`; else of the reactant with the fewest moles per coefficient among those with an amount and no typed `equiv`; else of any reactant with an amount; else of the first agent with one.
+3. The limiting reagent is `limiting` when it names a reactant or agent; otherwise the reactant with the fewest moles per coefficient, amounts from `equiv` included.
 4. Amounts implied by `equiv` are the reference times `equiv`; masses and volumes follow from the molecular weight, density or concentration.
 5. The theoretical yield of `product` (default the first product) is the limiting moles divided by the limiting coefficient times the product coefficient; the percent yield uses `isolated_mg`, or a product's own typed `mass_mg`.
 6. The molecular weight is the component's typed `mw`, else the derived `mw` (summed over a group's fragments).
 
-The window keeps both readings of the reference equal by how it writes: typing an amount on the limiting reagent removes `scale_mmol`, typing `scale_mmol` removes the limiting reagent's typed amounts, and typing one of `mass_mg`, `volume_ml` or `equiv` removes the other two from that component.
+The window never leaves two references behind: typing an amount on the component the reference is read from removes `scale_mmol`, typing `scale_mmol` removes that component's typed amounts, and typing one of `mass_mg`, `volume_ml` or `equiv` removes the other two from that component.
 
 Checked values: 1.00 g benzoic acid with 1.2 equiv thionyl chloride at 1.64 g/mL gives 8.19 mmol, 9.83 mmol and 0.713 mL; 1000 mg isolated of 1151 mg theoretical is 86.9 %.
 
-A table with `stoich: {reaction, step}` is a stoichiometry grid. The engine's refresh (`POST .../stoich-table`) writes its `rows` with the columns Compound, Formula, Role, MW, Equiv, Amount, Mass, Volume, Isolated, Yield, at three significant figures, mass and amount switching unit at 1 (mg, g, kg; µmol, mmol, mol) and volume at 0.1 mL; it adds a table under the step the first time and rewrites the same table, keeping its row ids, afterwards.
+A table with `stoich: {reaction, step}` is a stoichiometry grid. The engine's refresh (`POST .../stoich-table`) writes its `rows` with the columns Compound, Formula, Role, MW, Equiv, Amount, Mass, Volume, Isolated, Yield, at three significant figures, mass and amount switching unit at 1 (mg, g, kg; µmol, mmol, mol) and volume at 0.1 mL; it adds a table under the step the first time and rewrites the same table, keeping its row ids, afterwards. The panel's Insert Stoichiometry Table writes seven columns of its own (Component, Role, MW, Equiv, mmol, Mass, Volume) in the window's language and refreshes such a table itself, so its columns stay; a table with the engine's ten columns is refreshed by the engine.
 
 ## Reaction SMILES and RXN
 
