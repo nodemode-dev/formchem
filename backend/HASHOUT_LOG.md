@@ -1866,6 +1866,10 @@ A layout has to put the groups of `CC=CC` somewhere, and the drawing was then re
 
 `assign_stereo` cleared the direction marks beside a crossed bond, also on a single bond shared with a defined double bond, so `C/C=C/C=CC` lost its E in the SMILES. The shared bond now keeps its mark. All 211 templates written as SMILES still match their stored InChIKey.
 
+## 396. A value may start with a greater-than sign · _v0.19.1 (services/chem/io.py sd_fields, SD_HEADER, SD_BARE_HEADER)
+
+Every line that starts with `>` counted as a field header, so `>98%` ended its own field and made a new one. A header now needs `<name>` or `DTn`, and starts only at the top or after an empty line, as the format says. Files without empty lines between fields still read: inside a value only a line that is nothing but a header (`> <B>`, `> <B> (3)`) starts a new field. A line with one space, which the writer puts in for an empty line inside a value, does not end it.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).

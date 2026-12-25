@@ -314,6 +314,10 @@ def sd_records(text: str):
         yield rest
 
 
+SD_HEADER = re.compile(r">[^<]*<([^>]*)>|>\s+(DT\d+.*?)\s*$")
+SD_BARE_HEADER = re.compile(r">\s*<([^<>]+)>\s*(?:\([^()]*\)\s*)*$")
+
+
 def sd_fields(block: str) -> tuple[str, dict]:
     end = block.find("M  END")
     if end < 0:
@@ -323,12 +327,14 @@ def sd_fields(block: str) -> tuple[str, dict]:
     data: dict = {}
     name = None
     value: list[str] = []
+    closed = True
     for line in tail.split("\n"):
-        if line.startswith(">"):
+        header = SD_HEADER.match(line) if closed else SD_BARE_HEADER.match(line)
+        closed = not header and (closed or not line.rstrip("\r"))
+        if header:
             if name is not None:
                 data[name] = "\n".join(value).strip("\n")
-            m = re.search(r"<([^>]*)>", line)
-            name = m.group(1) if m else line[1:].strip()
+            name = next(g for g in header.groups() if g is not None)
             value = []
         elif name is not None:
             if line.strip() == "" and value and value[-1].strip() == "":
