@@ -23,6 +23,8 @@
   & .fc-dbf-bar-btn { height: 36px; min-width: 36px; justify-content: center; }
   & .fc-tl-chips button { min-height: 36px; }
   & .fc-v3d .fc-seg button { min-width: 36px; }
+  & :is(.fc-tl-dialog, .fc-lib-dialog) .fc-dialog-body { grid-template-rows: auto auto; overflow-y: auto; }
+  & .fc-prefs-accents button { width: 32px; height: 32px; }
   & .fc-brand { justify-content: center; min-width: 40px; height: 40px; }
   & .fc-tt-label { min-width: 40px; }
   & .fc-export-btn > .fc-export-more { width: 36px; }
@@ -57,9 +59,14 @@
     & .fc-dialog-foot { flex-wrap: wrap; }
     & .fc-lib-bar { grid-template-columns: minmax(0, 1fr); }
     & .fc-lib-count { display: none; }
-    & .fc-db { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+    & .fc-db { grid-template: auto minmax(420px, 1fr) / minmax(0, 1fr); overflow-y: auto; overscroll-behavior: contain; }
     & .fc-db-resizer { display: none; }
     & .fc-db-nav { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--line-0); }
+  }
+}
+
+@media (max-width: 1199px) {
+  :root:is([data-form="tablet"], [data-form="phone"]) {
     & .fc-db-bar { flex-wrap: wrap; height: auto; padding: 8px 12px; }
     & .fc-db-id { flex: 1 1 auto; }
     & .fc-db-tools { flex: 1 1 100%; order: 1; }
