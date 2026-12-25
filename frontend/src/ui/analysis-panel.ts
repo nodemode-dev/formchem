@@ -1,5 +1,6 @@
 import { commandStateChanged } from '../app/commands-shell';
-import { documentCounts, hillFormula } from '../chem/formula';
+import { parseFormula } from '../canvas/find';
+import { documentCounts, hillFormula, type FormulaCounts } from '../chem/formula';
 import type { DocEvent } from '../engine/client-api';
 import { isFragment, type Derived, type DerivedFragment, type FormChemDocument, type Fragment, type Id } from '../engine/model';
 import { t } from '../i18n';
@@ -209,6 +210,26 @@ function pageFragments(doc: FormChemDocument): Fragment[] {
 
 const fixed = (n: number | undefined, digits: number): string => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(digits) : '');
 
+function engineCounts(f: DerivedFragment): FormulaCounts | null {
+  const text = f.formula ?? '';
+  const sign = /[+-]$/.exec(text)?.[0];
+  const size = sign && f.mz ? Math.round((f.exact_mass ?? 0) / f.mz) : 0;
+  if (sign && !size) return null;
+  const counts = parseFormula(sign ? text.slice(0, -1 - (size > 1 ? String(size).length : 0)) : text);
+  return counts && { counts, charge: sign === '-' ? -size : size };
+}
+
+function combinedCounts(frags: DerivedFragment[]): FormulaCounts | null {
+  const out: FormulaCounts = { counts: {}, charge: 0 };
+  for (const f of frags) {
+    const one = engineCounts(f);
+    if (!one) return null;
+    for (const [el, n] of Object.entries(one.counts)) out.counts[el] = (out.counts[el] ?? 0) + n;
+    out.charge += one.charge;
+  }
+  return out;
+}
+
 function combinedEa(frags: DerivedFragment[]): Record<string, number> {
   const mw = frags.reduce((s, f) => s + (f.mw ?? 0), 0);
   const ea: Record<string, number> = {};
@@ -248,7 +269,7 @@ export function refreshAnalysis(): void {
   const derived = s.derived && s.derived.rev === s.rev ? s.derived : null;
   const found = derived ? frags.map((f) => derived.fragments[f.id]) : [];
   const fresh = !!derived && found.every((d) => !!d);
-  const counts = documentCounts(s.doc, frags.map((f) => f.id), fresh ? derived : null);
+  const counts = (fresh && combinedCounts(found)) || documentCounts(s.doc, frags.map((f) => f.id), fresh ? derived : null);
   if (!fresh) {
     if (panel) setHidden(q(panel, '.fc-ap-empty'), true);
     setStatusFormula(hillFormula(counts), true);

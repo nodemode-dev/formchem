@@ -2000,6 +2000,10 @@ An extension's panel is a frame sandboxed without `allow-same-origin`, so the pa
 
 `isTextLabel` is the window's copy of the engine's rule without the library. The provisional formula leaves such atoms out, and on Android, where no library runs, they are `*` atoms with the `incomplete` note in place of their first element. The Android molfile and SD writer adds the label as an alias line, and its export report carries the notes.
 
+## 402. One formula for several structures · _v0.19.1 (ui/analysis-panel.ts engineCounts, combinedCounts)
+
+With more than one structure on the page or in the selection, the panel added up the window's own counts, which do not know what an abbreviation holds, beside masses that came from the engine. It now adds the engine's formulas. The charge at the end of a formula is ambiguous (`O2-`), so its size comes from the exact mass over m/z. A formula with an isotope or a generic label cannot be added this way and still falls back to the window's counts.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
