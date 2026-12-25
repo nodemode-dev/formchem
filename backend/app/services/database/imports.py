@@ -1,8 +1,9 @@
 import csv
-import gzip
 import io as stdio
+import re
 import time
 from dataclasses import dataclass, field
+from itertools import chain, islice
 from pathlib import Path
 from typing import Iterator
 
@@ -10,7 +11,7 @@ from rdkit import Chem
 from rdkit.Chem import rdDepictor
 
 from app.services.chem import io as chemio
-from app.services.chem import labels, stream
+from app.services.chem import labels, rdfio, stream
 from app.services.chem import records as chemrecords
 from app.services.database import fields as fieldsmod
 from app.services.database import info, jobs, records, schema, store
@@ -20,6 +21,8 @@ FORMATS = ("sdf", "rdf", "smiles", "csv", "tsv", "fchem", "molfile", "inchi")
 MODES = ("new", "append", "merge")
 BATCH = 250
 SAMPLE = 200
+DECIMAL_COMMA = re.compile(r"[+-]?(0,\d+|\d+,(\d{1,2}|\d{4,}))")
+_SCANNED: dict[tuple, tuple[list[dict], dict]] = {}
 NAME_COLUMN = "name"
 STRUCTURE_HEADERS = ("smiles", "canonical_smiles", "isomeric_smiles", "smiles_string", "structure", "inchi", "std_inchi", "standard_inchi")
 SKIP_BUILTINS = {"formula", "mw", "exact_mass", "smiles", "inchikey", "inchi", "uid", "number", "batch", "created", "modified", "structure"}
@@ -65,9 +68,7 @@ def _path(path: str) -> Path:
 
 
 def _text_lines(path: Path) -> Iterator[str]:
-    opener = gzip.open(path, "rt", encoding="utf-8-sig", errors="replace", newline="") if path.suffix.lower() == ".gz" else \
-        open(path, encoding="utf-8-sig", errors="replace", newline="")
-    with opener as fh:
+    with stream.open_text(path, newline="") as fh:
         yield from fh
 
 
@@ -209,30 +210,74 @@ def _count(path: Path, fmt: str) -> int:
     return sum(1 for _ in items(path, fmt))
 
 
+@dataclass
+class _Column:
+    samples: list[str] = field(default_factory=list)
+    code: bool = False
+    comma: bool = False
+
+    def take(self, value: str) -> None:
+        if len(self.samples) < SAMPLE:
+            self.samples.append(value)
+        v = value.strip()
+        if (v[:1] in ("0", "+", "-") or len(v) > 15) and fieldsmod.CODE.fullmatch(v):
+            self.code = True
+        elif "," in v and DECIMAL_COMMA.fullmatch(v):
+            self.comma = True
+
+    def as_dict(self, name: str) -> dict:
+        found = fieldsmod.detect(self.samples)
+        return {"name": name, "type": "text" if self.code and found in ("integer", "real") else found,
+                "sample": [s for s in self.samples if s.strip()][:3], **({"decimal_comma": True} if self.comma else {})}
+
+
+def _named_data(path: Path, fmt: str) -> Iterator[tuple[str, dict]]:
+    if fmt == "sdf":
+        for block in stream._sd_blocks(_text_lines(path)):
+            text = block.replace("\r\n", "\n")
+            yield text.split("\n", 1)[0].strip(), chemio.sd_fields(text)[1]
+    elif fmt == "rdf":
+        for rec in rdfio.parse("".join(_text_lines(path))):
+            yield "" if rec.kind == "rxn" else rec.block.split("\n", 1)[0].strip(), rec.data
+    else:
+        for it in items(path, fmt) if fmt == "fchem" else islice(items(path, fmt), SAMPLE):
+            yield it.name, it.data
+
+
 def _columns(path: Path, fmt: str) -> tuple[list[dict], dict]:
-    samples: dict[str, list[str]] = {}
-    names_seen = False
+    st = path.stat()
+    key = (str(path), st.st_mtime_ns, st.st_size, fmt)
+    if key not in _SCANNED:
+        if len(_SCANNED) >= 16:
+            _SCANNED.clear()
+        _SCANNED[key] = _scan_columns(path, fmt)
+    return _SCANNED[key]
+
+
+def _scan_columns(path: Path, fmt: str) -> tuple[list[dict], dict]:
+    found: dict[str, _Column] = {}
     extra: dict = {}
     if fmt in ("csv", "tsv"):
         header, reader = _table(path, fmt)
-        rows = [r for _, r in zip(range(SAMPLE), reader)]
+        rows = list(islice(reader, SAMPLE))
         column, kind = _structure_column(header, rows)
         extra = {"structure_column": column, "structure_kind": kind}
-        for i, h in enumerate(header):
-            if h != column:
-                samples[h] = [r[i] for r in rows if i < len(r)]
+        found = {h: _Column() for h in header if h != column}
+        cells = [(i, found[h]) for i, h in enumerate(header) if h != column]
+        for row in chain(rows, reader):
+            for i, col in cells:
+                if i < len(row):
+                    col.take(row[i])
     else:
-        for _, it in zip(range(SAMPLE), items(path, fmt)):
-            if it.name:
-                names_seen = True
-            for k, v in it.data.items():
-                samples.setdefault(k, []).append(v)
-        if names_seen and NAME_COLUMN not in samples:
-            samples = {NAME_COLUMN: [], **samples}
-            for _, it in zip(range(SAMPLE), items(path, fmt)):
-                samples[NAME_COLUMN].append(it.name)
-    cols = [{"name": k, "type": fieldsmod.detect(v), "sample": [s for s in v if s.strip()][:3]} for k, v in samples.items()]
-    return cols, extra
+        titles = _Column()
+        for name, data in _named_data(path, fmt):
+            if name:
+                titles.take(name)
+            for k, v in data.items():
+                found.setdefault(k, _Column()).take("" if v is None else str(v))
+        if titles.samples and NAME_COLUMN not in found:
+            found = {NAME_COLUMN: titles, **found}
+    return [col.as_dict(name) for name, col in found.items()], extra
 
 
 def default_mapping(conn, columns: list[dict]) -> dict[str, str]:
@@ -330,6 +375,7 @@ class _Plan:
     key: str | None
     on_dup: str
     rules: dict
+    comma: set = field(default_factory=set)
     seen: set = field(default_factory=set)
 
 
@@ -398,12 +444,14 @@ def _flush(job: jobs.Job, plan: _Plan, pending: list) -> None:
     store.notify(plan.db, "records")
 
 
-def _values_of(job: jobs.Job, it: Item, targets: dict[str, dict]) -> list:
+def _values_of(job: jobs.Job, it: Item, targets: dict[str, dict], comma: set[str]) -> list:
     out = []
     for col, f in targets.items():
         raw = it.data.get(col) if col in it.data else (it.name if col == NAME_COLUMN else None)
         if raw is None or not str(raw).strip():
             continue
+        if col in comma and f["type"] in ("integer", "real") and fieldsmod.COMMA_NUMBER.fullmatch(raw.strip()):
+            raw = raw.replace(",", ".")
         try:
             num, txt = fieldsmod.coerce(f, raw, text=True)
         except DatabaseError as exc:
@@ -431,6 +479,7 @@ def _work(job: jobs.Job, db: store.Database, p: Path, kind: str, mapping: dict, 
             store.notify(db, "forms")
     job.detail["created_fields"] = made
     job.total = _count(p, kind)
+    left_out: dict[str, int] = {}
     pending: list = []
     for it in items(p, kind):
         if job.cancelled:
@@ -444,12 +493,16 @@ def _work(job: jobs.Job, db: store.Database, p: Path, kind: str, mapping: dict, 
         except DatabaseError as exc:
             job.fail(it.number, str(exc))
             continue
-        pending.append((it.number, reg, _values_of(job, it, targets)))
+        for col in ([NAME_COLUMN] if it.name and NAME_COLUMN not in it.data else []) + [k for k, v in it.data.items() if str(v).strip()]:
+            if col not in mapping:
+                left_out[col] = left_out.get(col, 0) + 1
+        pending.append((it.number, reg, _values_of(job, it, targets, plan.comma)))
         if len(pending) >= BATCH:
             _flush(job, plan, pending)
             pending = []
     if not job.cancelled:
         _flush(job, plan, pending)
+    job.notes[:0] = [{"record": 0, "reason": f"The field {col} was not imported (records with it: {n})."} for col, n in left_out.items()]
     if not job.dry_run:
         with store.writing(db):
             store.audit(db, who, "import", None, {"file": str(p), "format": kind, "mode": plan.mode, "read": job.read, "added": job.added,
@@ -481,7 +534,7 @@ def start(db: store.Database, path: str, fmt: str | None = None, mode: str = "ne
             raise DatabaseError(f"Merge on {key} needs a column mapped to that field.", 422)
     rules = db.rules()
     on_dup = "new" if rules["on_duplicate"] == "ask" else rules["on_duplicate"]
-    plan = _Plan(db, mode, key if mode == "merge" else None, on_dup, rules)
+    plan = _Plan(db, mode, key if mode == "merge" else None, on_dup, rules, {c["name"] for c in cols if c.get("decimal_comma")})
     types = {c["name"]: c["type"] for c in cols}
     job = jobs.start("import", db.handle, lambda j: _work(j, db, p, kind, checked, types, plan, actor), dry_run,
                      {"format": kind, "mode": mode, "key": plan.key, "path": str(p)})

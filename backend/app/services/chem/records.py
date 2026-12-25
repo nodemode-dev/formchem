@@ -59,9 +59,7 @@ def read_text(path: str | Path) -> str:
 
 
 def _lines(path: str | Path) -> Iterator[str]:
-    p = Path(path)
-    opener = gzip.open(p, "rt", encoding="utf-8", errors="replace") if p.suffix.lower() == ".gz" else open(p, encoding="utf-8-sig", errors="replace")
-    with opener as fh:
+    with stream.open_text(path) as fh:
         yield from fh
 
 
