@@ -13,6 +13,7 @@ class Client:
         self.agents = False
         self.away = False
         self.pending: set[str] = set()
+        self.drop = lambda: None
 
 
 class Hub:

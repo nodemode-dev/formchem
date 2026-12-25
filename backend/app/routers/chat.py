@@ -123,7 +123,7 @@ async def events(cid: str, request: Request) -> StreamingResponse:
                 except asyncio.TimeoutError:
                     if await request.is_disconnected():
                         return
-                    yield ": ping\n\n"
+                    yield 'data: {"t":"ping"}\n\n'
                     continue
                 yield f"data: {event}\n\n"
         finally:
