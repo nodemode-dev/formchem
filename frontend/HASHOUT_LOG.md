@@ -2018,6 +2018,12 @@ An orbital has a direction. A mirror sends the angle r to a fixed turn minus r, 
 
 The native save dialog asks before it replaces a file, a folder picker does not, so Each structure wrote over files with the same names. The window now asks the engine which names are taken before it writes the first file, and asks once for all of them; Cancel leaves the folder as it was. Every file that was not on that list is written with `exists: "number"`, so one that appears in between is not replaced either.
 
+## 406. Home offers what was never saved · _v0.19.1 (ui/home-kept.ts; styles/home-kept.css; ui/home.ts refresh, open; engine/session.ts open, forget; app/documents.ts openPath; ui/dialogs.ts askChoice)
+
+The engine had recovery copies and two routes for them, and nothing in the window called them. Home's start page now has two lists that show only when they hold something: Recovered drawings (copies left by a session that ended) and Unsaved drawings (open in the engine with unsaved changes, but not in this window). They load with the library and are painted in the same step, so Home changes once, and `forget` drops a closed drawing from the engine's list so it never flashes there. Discard asks first, because it deletes the only copy.
+
+`openPath` sends `ask`, and the engine answers with the copy instead of opening the file when a newer one exists. Asking first, and not after the file is open, keeps the file's path free for the recovered drawing and Home from flashing between the two. Esc opens nothing and keeps both. `askChoice` is a dialog with any number of buttons; it fills its foot before it opens.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

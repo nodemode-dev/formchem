@@ -1,0 +1,11 @@
+.fc-home-kept { display: flex; flex-direction: column; gap: 26px; }
+.fc-kept-sub { margin: 0; color: var(--text-secondary); font-size: var(--fc-13); }
+.fc-kept-rows { max-height: 324px; overflow-y: auto; border: 1px solid var(--line-2); border-radius: var(--radius-xl); background: var(--surface-2); }
+.fc-kept-row { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 54px; padding: 8px 12px; }
+.fc-kept-row + .fc-kept-row { border-top: 1px solid var(--line-1); }
+.fc-kept-icon { display: inline-flex; flex: none; color: var(--text-muted); }
+.fc-kept-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.fc-kept-name, .fc-kept-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-kept-name { color: var(--text-primary); font-size: var(--fc-13); font-weight: 500; }
+.fc-kept-meta { color: var(--text-muted); font-size: var(--fc-12); }
+.fc-kept-actions { display: flex; flex: none; gap: 8px; }

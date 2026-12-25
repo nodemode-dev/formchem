@@ -303,7 +303,7 @@ class Store:
         await self._announce("opened", s)
         return self.info(s)
 
-    async def open(self, path: str | Path, named: Path | None = None) -> dict:
+    async def open(self, path: str | Path, named: Path | None = None, ask: bool = False) -> dict:
         p = Path(path).expanduser()
         if not p.is_absolute():
             raise StoreError("Give the absolute path of the file to open.")
@@ -336,6 +336,9 @@ class Store:
             return {**self.info(s), "imported": str(own), "warnings": warnings}
         if p.suffix.lower() != package.EXT:
             raise StoreError(f"FormChem cannot open {p.suffix or 'this kind of'} files.")
+        copy_kept = await asyncio.to_thread(history.newer_copy, own, p, self.slots())
+        if ask and copy_kept:
+            return {"recovery": copy_kept}
         try:
             doc, media = await asyncio.to_thread(package.read, p)
         except package.PackageError as exc:
@@ -351,7 +354,6 @@ class Store:
                 _trim_history(s)
         _remember(own)
         await self._announce("opened", s)
-        copy_kept = await asyncio.to_thread(history.newer_copy, own, p, self.slots())
         return {**self.info(s), **({"recovery": copy_kept} if copy_kept else {})}
 
     def slots(self) -> set[str]:

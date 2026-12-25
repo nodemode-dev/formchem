@@ -18,6 +18,7 @@ export interface RecentItem {
 export interface OpenResult extends DocumentInfo {
   imported?: string;
   warnings?: unknown[];
+  recovery?: { id: string };
 }
 
 type Fn<T> = (value: T) => void;
@@ -76,8 +77,13 @@ export class Session {
     return () => { this.recentFns.delete(fn); };
   }
 
-  async open(path: string): Promise<EngineDocumentClient> {
-    const info = await post<OpenResult>(`${DOCUMENTS}/open`, { path });
+  async open(path: string, choose: () => Promise<'copy' | 'saved' | null>): Promise<EngineDocumentClient | null> {
+    let info = await post<OpenResult>(`${DOCUMENTS}/open`, { path, ask: true });
+    if (info.recovery) {
+      const which = await choose();
+      if (!which) return null;
+      info = which === 'copy' ? await post<OpenResult>(`${DOCUMENTS}/recovery/${encodeURIComponent(info.recovery.id)}`) : await post<OpenResult>(`${DOCUMENTS}/open`, { path });
+    }
     const client = await this.attach(info.id);
     this.activate(client.id);
     this.refreshRecentSoon();
@@ -163,12 +169,14 @@ export class Session {
 
   private onClosed(m: LiveMessage): void {
     const id = typeof m.doc === 'string' ? m.doc : null;
+    if (id) this.engineDocs = this.engineDocs.filter((d) => d.id !== id);
     if (!id || !this.docs.has(id)) return;
     this.docs.get(id)?.dispose();
     this.forget(id);
   }
 
   private forget(id: Id): void {
+    this.engineDocs = this.engineDocs.filter((d) => d.id !== id);
     if (!this.docs.delete(id)) return;
     this.mru = this.mru.filter((x) => x !== id);
     notify(this.docsFns, this.documents);

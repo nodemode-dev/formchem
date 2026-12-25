@@ -15,7 +15,7 @@ import { session } from '../engine/session';
 import { t } from '../i18n';
 import { ApiError, post, upload } from '../io/api';
 import { setAnalysisSource } from '../ui/analysis-panel';
-import { askSaveChanges, promptName } from '../ui/dialogs';
+import { askChoice, askSaveChanges, promptName } from '../ui/dialogs';
 import { onAndroid, readOnDevice, saveToDevice } from '../ui/android';
 import { inTauri } from '../ui/dom';
 import { chooseStructureFiles } from '../ui/home';
@@ -220,8 +220,14 @@ export class DocumentActions {
 
   async openPath(path: string): Promise<EngineDocumentClient | null> {
     if (isDatabase(path) && this.hooks.openDatabase) { this.hooks.openDatabase(path); return null; }
+    const file = path.split(/[\\/]/).pop() ?? path;
     try {
-      const client = await session.open(path);
+      const client = await session.open(path, () => askChoice(
+        t('Unsaved work was recovered'),
+        t(`FormChem closed before the newest changes to ${file} were saved, and kept a copy of them. Which one do you want to open? The copy stays on Home until you open or discard it.`),
+        [{ id: 'saved', label: t('Open Saved File') }, { id: 'copy', label: t('Open Recovered Copy'), kind: 'primary' }],
+      ));
+      if (!client) return null;
       showImportReportOf(path.split(/[\\/]/).pop() ?? path, client.doc.meta.imported as ImportedMeta | undefined);
       return client;
     } catch (e) {

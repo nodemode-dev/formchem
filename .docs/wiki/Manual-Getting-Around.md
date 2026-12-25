@@ -24,6 +24,8 @@ FormChem never checks for updates by itself. Help > Check for Updates... asks on
 Home opens at start and with File > Home (`Alt+Mod+H`).
 
 - **Start**: New drawing, Open file, and Paste SMILES or name. Drop a chemistry file anywhere on the panel to open it.
+- **Recovered drawings**: shown only when FormChem ended before changes were saved ([Files, export and printing](Manual-Files-and-Export)).
+- **Unsaved drawings**: shown only when a drawing with unsaved changes is still open in FormChem, but not in this window. Open brings it here.
 - **Recent drawings**: the drawings you opened or saved, newest first. See all shows every one.
 - **Demos**: five prepared drawings (aspirin, a two-step aspirin synthesis with its mechanism, alanine and ibuprofen enantiomers, cholesterol in 3D, benzocaine with its predicted 1H NMR). Click one to open a copy. Help > Demos brings you here.
 - **Templates**: 260 whole molecules in ten categories, searchable by name, tag or InChIKey.

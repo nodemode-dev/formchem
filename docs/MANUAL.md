@@ -74,6 +74,8 @@ On Windows use `formchem.bat install` and `formchem.bat`. `./formchem install --
 Home opens at start and with File > Home (`Alt+Mod+H`). It is the place to begin a drawing or come back to one.
 
 - **Start**: New drawing, Open file, and Paste SMILES or name, which opens Structure from SMILES. Drop a chemistry file anywhere on the panel to open it; the chips list what opens (FCHEM, MOL, SDF, RXN, SMILES, CDXML, CDX, CML, CIF, PDB, JDX).
+- **Recovered drawings**: shown only when FormChem ended before changes were saved ([Saving](#saving)).
+- **Unsaved drawings**: shown only when a drawing with unsaved changes is still open in FormChem, but not in this window, for example after you closed its window. Open brings it here.
 - **Recent drawings**: the drawings you opened or saved, newest first. See all shows every one.
 - **Demos**: five prepared drawings with a preview each: aspirin, aspirin in two steps with its curved-arrow mechanism, the alanine and ibuprofen enantiomers with R and S labels, cholesterol in 3D with three conformers, and benzocaine with its predicted 1H NMR spectrum. Click one to open it as a new drawing; your changes stay in the copy until you save it somewhere. Help > Demos brings you here. Three more demos run in a browser with nothing installed: open `demos/drawing/index.html`, `demos/reactions/index.html` or `demos/3d/index.html` from the source folder.
 - **Templates**: 260 whole molecules to start from, in ten categories (starter structures, heterocycles, polycyclic aromatics, amino acids, sugars, nucleobases and nucleosides, common drugs, natural products, reagents and catalysts, solvents), searchable by name, tag or InChIKey; click one to insert it into the open drawing, or into a new one when none is open. The library holds only starter structures and whole, real molecules; groups such as Boc live in the abbreviation library, and glassware is under Insert > Glassware....
@@ -132,7 +134,7 @@ Format > Document Style... shows the drawing's nine style values in the unit you
 
 ### Saving
 
-File > Save (`Mod+S`) writes a `.fchem` drawing; a new drawing asks for a name. Save As (`Shift+Mod+S`) and Save a Copy work as usual. While a drawing has unsaved changes the engine keeps a recovery copy in the `Autosave` folder every 60 seconds (Preferences > General), and every save is also kept in `Versions` (the last 20 per drawing); File > Open on a recovery copy brings the drawing back. The format is specified in [FORMAT.md](FORMAT.md).
+File > Save (`Mod+S`) writes a `.fchem` drawing; a new drawing asks for a name. Save As (`Shift+Mod+S`) and Save a Copy work as usual. While a drawing has unsaved changes the engine keeps a recovery copy in the `Autosave` folder every 60 seconds (Preferences > General), and every save is also kept in `Versions` (the last 20 per file). When FormChem ends before you save, Home lists the copies under Recovered drawings the next time, each with Open and Discard; opening the file itself asks whether you want the saved file or the recovered copy. The format is specified in [FORMAT.md](FORMAT.md).
 
 ## Reactions
 

@@ -88,7 +88,7 @@ async def open_document(body: dict = Body(...)) -> dict:
     if not isinstance(path, str) or not path.strip():
         raise HTTPException(400, "Give the absolute path of the file to open.")
     try:
-        return await STORE.open(path.strip())
+        return await STORE.open(path.strip(), ask=body.get("ask") is True)
     except StoreError as exc:
         raise HTTPException(400, str(exc))
 

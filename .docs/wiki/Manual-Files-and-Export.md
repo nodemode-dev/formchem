@@ -6,7 +6,7 @@ Saving, opening, exporting, printing and the clipboard. Part of the [User Manual
 
 - **File > Save** (`Mod+S`) writes a `.fchem` drawing. A new drawing asks for a name.
 - **File > Save As...** (`Shift+Mod+S`) saves under a new name; **Save a Copy...** writes a copy and keeps working on the original.
-- **Recovery copies.** While a drawing has unsaved changes, the engine keeps a recovery copy in the `Autosave` folder of the data folder every 60 seconds (Preferences > General sets how often, or turns it off). Every save is also kept in `Versions` (the last 20 per drawing). File > Open on a recovery copy brings the drawing back.
+- **Recovery copies.** While a drawing has unsaved changes, the engine keeps a recovery copy in the `Autosave` folder of the data folder every 60 seconds (Preferences > General sets how often, or turns it off). Every save is also kept in `Versions` (the last 20 per file). When FormChem ends before you save, Home lists the copies under **Recovered drawings** the next time, each with Open and Discard. Opening the file itself asks whether you want the saved file or the recovered copy; the copy stays until you open or discard it.
 - **Undo history.** Edit > Save Undo History with the File keeps the undo steps in the drawing.
 - **On Android**, every save and export opens Android's save sheet (ACTION_CREATE_DOCUMENT), where you pick the folder and name. Cancelling saves nothing ([Android and touch](Manual-Android)).
 
