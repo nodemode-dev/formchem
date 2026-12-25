@@ -1860,6 +1860,12 @@ RDKit keeps only the number of unpaired electrons, so a singlet is marked on the
 
 RDKit writes bond type 0 for quadruple and ionic bonds, which other programs refuse. `_nearest_orders` writes quadruple as triple and ionic as zero-order (the ZBO lines), and pins the hydrogens, so the formula stays right. Indigo has no zero order either, so on the way to CDXML and CDX zero-order and ionic become hydrogen bonds, the only order there that adds no valence. `UNKEPT` lists per format the orders and stereo marks it cannot hold, and the counts are reported.
 
+## 395. A double bond without geometry stays undefined · _v0.19.1 (services/chem/convert.py _leave_open, assign_stereo; io.py _note_crossed)
+
+A layout has to put the groups of `CC=CC` somewhere, and the drawing was then read as the E isomer. When FormChem makes the layout itself (SMILES, reaction SMILES, InChI, names, agents, a molfile without coordinates), `_leave_open` marks each double bond RDKit calls stereogenic and unspecified, and it is drawn crossed, as the molfile writer of RDKit does. Left out are C=NH, where the hydrogen is implicit, and cumulated bonds, which RDKit lists too but no drawing can answer. Rings under eight are never in RDKit's list. A 3D file keeps the geometry of its coordinates.
+
+`assign_stereo` cleared the direction marks beside a crossed bond, also on a single bond shared with a defined double bond, so `C/C=C/C=CC` lost its E in the SMILES. The shared bond now keeps its mark. All 211 templates written as SMILES still match their stored InChIKey.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).

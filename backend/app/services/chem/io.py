@@ -158,6 +158,15 @@ def _fixed(mol: Chem.Mol, raw: Chem.Mol | None, where: str, warnings: list[dict]
     return mol
 
 
+def _unknown_note(n: int, where: str, warnings: list[dict]) -> None:
+    if n:
+        warnings.append(counted("stereo_unknown", f"{where}: {n} stereo element{'s are' if n > 1 else ' is'} marked unknown (wavy or crossed bonds).", n))
+
+
+def _note_crossed(frag: dict, where: str, warnings: list[dict]) -> None:
+    _unknown_note(sum(1 for b in frag["bonds"].values() if b.get("stereo") == "either"), where, warnings)
+
+
 def mol_notes(mol: Chem.Mol, where: str, warnings: list[dict], coords_expected: bool = True) -> None:
     if mol.GetNumAtoms() > 1:
         if not mol.GetNumConformers():
@@ -171,8 +180,7 @@ def mol_notes(mol: Chem.Mol, where: str, warnings: list[dict], coords_expected: 
                 warnings.append(counted("coordinates_generated", f"{where}: all coordinates were zero; a 2D layout was generated.", 1))
     unknown = sum(1 for b in mol.GetBonds() if b.GetBondDir() == Chem.BondDir.UNKNOWN or b.GetStereo() == Chem.BondStereo.STEREOANY)
     unknown += sum(1 for a in mol.GetAtoms() if a.HasProp("_UnknownStereo") and a.GetIntProp("_UnknownStereo"))
-    if unknown:
-        warnings.append(counted("stereo_unknown", f"{where}: {unknown} stereo element{'s are' if unknown > 1 else ' is'} marked unknown (wavy or crossed bonds).", unknown))
+    _unknown_note(unknown, where, warnings)
     try:
         groups = Chem.GetMolSubstanceGroups(mol)
     except Exception:
@@ -249,6 +257,7 @@ def _read_smiles(text: str, res: ParseResult, row: _Row) -> None:
         if mol.GetNumAtoms() > 1 and not mol.GetNumConformers():
             generated += 1
         res.fragments.append(row.place(mol, _name(mol)))
+        _note_crossed(res.fragments[-1], f"line {n + 1}", res.warnings)
     if generated:
         res.warnings.append(counted("coordinates_generated", f"{generated} structure{'s' if generated > 1 else ''} got a generated 2D layout (SMILES has no coordinates).", generated))
 
@@ -382,6 +391,7 @@ def _reaction(rxn: rdChemReactions.ChemicalReaction, res: ParseResult, row: _Row
             return
         frag = row.place(mol, _name(mol))
         res.fragments.append(frag)
+        _note_crossed(frag, f"{role} {n + 1}", res.warnings)
         roles[role].append(frag["id"])
         ys = [a["y"] for a in frag["atoms"].values()]
         if ys:
@@ -484,6 +494,7 @@ def _read_inchi(text: str, res: ParseResult, row: _Row) -> None:
         mol = amide_form(mol)
         name = line[len(token):].strip() or None
         res.fragments.append(row.place(mol, name))
+        _note_crossed(res.fragments[-1], f"line {n + 1}", res.warnings)
         n_read += 1
     if n_read:
         res.warnings.append(counted("inchi_normalised", "InChI may normalise tautomers and charges; the structure can differ from the original drawing.", n_read))

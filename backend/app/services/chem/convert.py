@@ -440,7 +440,8 @@ def assign_stereo(conv: Conversion) -> None:
         b.SetStereo(Chem.BondStereo.STEREOANY)
         for nb in (b.GetBeginAtom(), b.GetEndAtom()):
             for other in nb.GetBonds():
-                if other.GetBondType() == BT.SINGLE and other.GetBondDir() in (Chem.BondDir.ENDUPRIGHT, Chem.BondDir.ENDDOWNRIGHT):
+                shared = any(x.GetStereo() > Chem.BondStereo.STEREOANY and x.GetIdx() not in unknown_ez for x in other.GetOtherAtom(nb).GetBonds())
+                if other.GetBondType() == BT.SINGLE and other.GetBondDir() in (Chem.BondDir.ENDUPRIGHT, Chem.BondDir.ENDDOWNRIGHT) and not shared:
                     other.SetBondDir(Chem.BondDir.NONE)
         if conv.bond_ids[bi]:
             conv.warnings.append(warning("unknown_ez", "Double bond with unknown E/Z configuration.", bonds=[conv.bond_ids[bi]]))
@@ -500,6 +501,16 @@ def _page_coords(mol: Chem.Mol, bond_length: float) -> list[tuple[float, float]]
     return [(x * k, -y * k) for x, y in pts]
 
 
+def _leave_open(mol: Chem.Mol) -> None:
+    for found in Chem.FindPotentialStereo(mol):
+        if found.type != Chem.StereoType.Bond_Double or found.specified != Chem.StereoSpecified.Unspecified:
+            continue
+        bond = mol.GetBondWithIdx(found.centeredOn)
+        ends = (bond.GetBeginAtom(), bond.GetEndAtom())
+        if bond.GetBondType() == BT.DOUBLE and all(a.GetDegree() > 1 and sum(b.GetBondType() == BT.DOUBLE for b in a.GetBonds()) == 1 for a in ends):
+            bond.SetStereo(Chem.BondStereo.STEREOANY)
+
+
 def _ensure_2d(mol: Chem.Mol) -> bool:
     if mol.GetNumConformers() and not mol.GetConformer().Is3D():
         conf = mol.GetConformer()
@@ -507,6 +518,8 @@ def _ensure_2d(mol: Chem.Mol) -> bool:
             return True
     if mol.GetNumConformers() and mol.GetConformer().Is3D():
         Chem.AssignStereochemistryFrom3D(mol)
+    else:
+        _leave_open(mol)
     from app.services.chem import layout
     layout.depict(mol)
     return False
