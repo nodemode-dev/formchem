@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app import __version__
 from app.core import config, files
-from app.services import history, importers, library, model, package
+from app.services import file_watch, history, importers, library, model, package
 from app.services import ops as opsmod
 from app.services import embedded_source
 from app.services.hub import HUB
@@ -49,6 +49,12 @@ def _shape_derived(found: object, doc_id: str, rev: int) -> dict | None:
 
 class StoreError(ValueError):
     pass
+
+
+class WouldOverwrite(StoreError):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 STYLE_NUMBERS = {"bond_length": (4.0, 72.0), "line_width": (0.1, 8.0), "bold_width": (0.5, 16.0)}
@@ -94,6 +100,8 @@ class Session:
     autosaved_at: float = field(default_factory=time.monotonic)
     slot: str | None = None
     closed: bool = False
+    disk: str | None = None
+    disk_stamp: tuple[int, int] | None = None
     opened: float = field(default_factory=time.time)
     lock: threading.RLock = field(default_factory=threading.RLock)
 
@@ -339,6 +347,7 @@ class Store:
         copy_kept = await asyncio.to_thread(history.newer_copy, own, p, self.slots())
         if ask and copy_kept:
             return {"recovery": copy_kept}
+        read_at = file_watch.stamp(p)
         try:
             doc, media = await asyncio.to_thread(package.read, p)
         except package.PackageError as exc:
@@ -348,6 +357,7 @@ class Store:
         if found is not None:
             return self.info(found)
         s = self.add(doc, media, own)
+        s.disk, s.disk_stamp = doc.get("modified"), read_at
         if steps:
             with s.lock:
                 s.undo = steps
@@ -367,7 +377,7 @@ class Store:
         if held is not None:
             return self.info(held)
         try:
-            doc, media, original = await asyncio.to_thread(history.load_recovery, slot)
+            doc, media, original, disk = await asyncio.to_thread(history.load_recovery, slot)
         except FileNotFoundError as exc:
             raise StoreError(f"There is nothing to recover for {slot}.") from exc
         except ValueError as exc:
@@ -379,7 +389,7 @@ class Store:
         if path is not None and self.find_path(path) is not None:
             path = None
         s = self.add(doc, media, path, dirty=True)
-        s.slot = slot
+        s.slot, s.disk = slot, disk
         await self._announce("opened", s)
         return {**self.info(s), "recovered": True}
 
@@ -425,9 +435,16 @@ class Store:
             target = files.free_name(folder, base)
         return target
 
-    async def save_copy(self, doc_id: str, path: str | Path | None = None, name: str | None = None) -> dict:
+    @staticmethod
+    def _finished(given: Path, overwrite: bool, own: Path | None) -> Path:
+        target = files.with_suffix(given, package.EXT)
+        if target != given and target.exists() and not overwrite and target.resolve() != own:
+            raise WouldOverwrite("file-exists", f"{target.name} already exists.")
+        return target
+
+    async def save_copy(self, doc_id: str, path: str | Path | None = None, name: str | None = None, overwrite: bool = False) -> dict:
         s = self.get(doc_id)
-        target = files.with_suffix(Path(path).expanduser(), package.EXT) if path else self.default_target(s, name)
+        target = self._finished(Path(path).expanduser(), overwrite, s.path) if path else self.default_target(s, name)
         if not target.is_absolute():
             raise StoreError("Give the absolute path to save to.")
         if s.path is not None and target.resolve() == s.path:
@@ -445,17 +462,21 @@ class Store:
         _remember(written.resolve())
         return {"saved": str(written.resolve()), "rev": rev, "bytes": len(data), "copy": True, "modified": doc["modified"]}
 
-    async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None, writer=None) -> dict:
+    async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None, writer=None, overwrite: bool = False) -> dict:
         s = self.get(doc_id)
         target = Path(path).expanduser() if path else s.path if s.path is not None and not name else self.default_target(s, name)
         if not target.is_absolute():
             raise StoreError("Give the absolute path to save to.")
-        target = files.with_suffix(target, package.EXT)
+        target = self._finished(target, overwrite, s.path)
         if target.is_dir():
             raise StoreError(f"{target} is a folder.")
         other = self.find_path(target.resolve())
         if other is not None and other is not s:
             raise StoreError(f"{target.name} is open as another drawing; close it first.")
+        if s.path is not None and target.resolve() == s.path and await asyncio.to_thread(file_watch.changed_since, s):
+            if not overwrite:
+                raise WouldOverwrite("changed-on-disk", f"{target.name} holds changes that this drawing does not have.")
+            await asyncio.to_thread(self.keep_disk_version, s)
         with s.lock:
             rev = s.rev
             s.doc["modified"] = model.now_iso()
@@ -476,6 +497,8 @@ class Store:
             s.path = written.resolve()
             s.saved_rev = rev
             s.dirty = s.rev != rev
+            s.disk, s.disk_stamp = doc["modified"], file_watch.stamp(s.path)
+        await file_watch.settled(s, "save")
         version = None
         try:
             version = await asyncio.to_thread(history.record_version, s.id, data, s.path)
@@ -487,6 +510,15 @@ class Store:
             dirty = s.dirty
         await HUB.broadcast_all({"t": "saved", "doc": s.id, "rev": rev, "path": str(s.path), "modified": doc["modified"], "dirty": dirty})
         return {"saved": str(s.path), "rev": rev, "bytes": len(data), "version": version, "modified": doc["modified"]}
+
+    @staticmethod
+    def keep_disk_version(s: Session) -> None:
+        try:
+            data = s.path.read_bytes()
+            if package.is_package(data):
+                history.record_version(s.id, data, s.path)
+        except OSError as exc:
+            raise StoreError(f"Could not keep a copy of the other version of {s.path.name}: {exc.strerror or exc}.") from exc
 
     async def close(self, doc_id: str) -> dict:
         s = self.get(doc_id)

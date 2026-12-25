@@ -262,7 +262,7 @@ Sign Notebook Entry... records your name, the time and a SHA-256 hash of the con
 
 **Live structures.** Edit > Copy As > Copy as Live Structure (or the same button in the library) puts a structure on the clipboard as a picture with the FormChem drawing inside, for FormDeck, FormTxt or form.md. The other app opens it in FormChem again with a `formai://formchem/edit` link or `./formchem edit-live`; when you save, FormChem writes the new picture back to the library with a higher revision and the other app picks it up. No path is asked.
 
-**Files changed on disk.** When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine.
+**Files changed on disk.** When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine. Saving before you answer asks whether to save anyway, reload or save under another name, and the version you write over is kept in `Versions`.
 
 [LIVE-STRUCTURES.md](LIVE-STRUCTURES.md) is the guide, and [LIVE_STRUCTURES.md](LIVE_STRUCTURES.md) the contract for sibling apps.
 

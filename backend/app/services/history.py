@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from app.core import config, files
-from app.services import model, package
+from app.services import file_watch, model, package
 
 AUTOSAVE_DIR = "Autosave"
 VERSIONS_DIR = "Versions"
@@ -76,9 +76,10 @@ def write_autosave(s) -> bool:
             doc = copy.deepcopy(s.doc)
             media = dict(s.media)
             path = str(s.path) if s.path else None
+            disk = s.disk
             slot = _own_slot(s)
         files.write_atomic(autosave_path(slot), package.pack(doc, media))
-        info = {"id": doc["id"], "title": doc.get("title") or "Untitled", "path": path, "rev": rev, "at": model.now_iso(), "saved": time.time()}
+        info = {"id": doc["id"], "title": doc.get("title") or "Untitled", "path": path, "disk": disk, "rev": rev, "at": model.now_iso(), "saved": time.time()}
         files.write_atomic(autosave_info_path(slot), json.dumps(info).encode("utf-8"))
         with s.lock:
             s.autosaved_rev = max(s.autosaved_rev, rev)
@@ -212,13 +213,18 @@ def newer_copy(path: Path, read: Path, held: set[str]) -> dict | None:
     return next((r for r in list_recovery(held) if r["path"] and r["modified"] > written and same_file(r["path"], path)), None)
 
 
-def load_recovery(doc_id: str) -> tuple[dict, dict[str, bytes], str | None]:
+def load_recovery(doc_id: str) -> tuple[dict, dict[str, bytes], str | None, str | None]:
     path = autosave_path(doc_id)
     if not path.is_file():
         raise FileNotFoundError(f"no autosave for {doc_id}")
     doc, media = package.read(path)
-    original = _autosave_info(doc_id).get("path")
-    return doc, media, original if isinstance(original, str) and original else None
+    info = _autosave_info(doc_id)
+    original = info.get("path") if isinstance(info.get("path"), str) and info["path"] else None
+    disk = info.get("disk") if isinstance(info.get("disk"), str) else None
+    now = file_watch.stamp(Path(original)) if original else None
+    if disk is None and now is not None and now[0] <= path.stat().st_mtime_ns:
+        disk = file_watch.disk_modified(Path(original))
+    return doc, media, original, disk
 
 
 def is_autosave(path: Path) -> str | None:

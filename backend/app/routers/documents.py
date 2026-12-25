@@ -17,7 +17,7 @@ from app.services import embedded_source
 from app.services.chem import writers
 from app.services import ops as opsmod
 from app.services.hub import Client
-from app.services.store import STORE, StoreError
+from app.services.store import STORE, StoreError, WouldOverwrite
 
 router = APIRouter()
 IMPORTS = "Imports"
@@ -229,10 +229,13 @@ async def save(doc_id: str, body: dict = Body(default={})) -> dict:
     _session(doc_id)
     path = body.get("path") if isinstance(body.get("path"), str) and body.get("path").strip() else None
     name = body.get("name") if isinstance(body.get("name"), str) and body.get("name").strip() else None
+    overwrite = body.get("overwrite") is True
     try:
         if body.get("copy") is True:
-            return await STORE.save_copy(doc_id, path.strip() if path else None, name.strip() if name else None)
-        return await STORE.save(doc_id, path.strip() if path else None, name.strip() if name else None)
+            return await STORE.save_copy(doc_id, path.strip() if path else None, name.strip() if name else None, overwrite)
+        return await STORE.save(doc_id, path.strip() if path else None, name.strip() if name else None, overwrite=overwrite)
+    except WouldOverwrite as exc:
+        raise HTTPException(409, {"message": str(exc), "code": exc.code})
     except StoreError as exc:
         raise HTTPException(400, str(exc))
 

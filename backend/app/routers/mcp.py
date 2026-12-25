@@ -935,7 +935,7 @@ async def t_open_document(a: Agent, args: dict) -> dict:
 async def t_save_document(a: Agent, args: dict) -> dict:
     from app.core import files
     from app.services import package
-    from app.services.store import STORE, StoreError
+    from app.services.store import STORE, StoreError, WouldOverwrite
     doc_id, _ = await _doc_id(args)
     s = STORE.get(doc_id)
     raw = str(args.get("path") or "").strip()
@@ -962,6 +962,8 @@ async def t_save_document(a: Agent, args: dict) -> dict:
         raise ToolError("FormChem could not check where this drawing would be saved. Give doc and path, then retry.")
     try:
         out = await STORE.save(doc_id, target, writer=writer)
+    except WouldOverwrite as exc:
+        raise ToolError(f"{exc} Nothing was written. Ask the person to choose Reload or Keep Mine in the window, or save to another path.") from None
     except StoreError as exc:
         raise ToolError(f"{exc} Choose another path and retry.") from None
     return _ok(f"Saved {doc_id} to {out['saved']} (rev {out['rev']}, {out['bytes']:,} bytes).", {"doc": doc_id, **out})

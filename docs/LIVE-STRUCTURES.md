@@ -75,7 +75,9 @@ A sibling app asks FormChem to edit a live structure in one of three ways: the l
 FormChem checks the files of your open drawings once a second. When one changes on disk (another program saved it, or a sync service brought a new copy), a bar appears over the canvas: "[name] changed on disk outside FormChem." Choose:
 
 - Reload: the file on disk replaces the drawing, as one step you can undo. If you had unsaved changes the bar says that Reload discards them.
-- Keep Mine: your version stays and is marked unsaved, so the next save writes over the outside change.
+- Keep Mine: your version stays and is marked unsaved, so the next save writes over the outside change. FormChem keeps a copy of the other version in `Versions`.
+
+Saving without answering the bar asks first: Save Anyway writes over the file and keeps a copy of the other version in `Versions`, Reload shows the other version, and Save As writes yours to another file.
 
 When the file was moved or deleted the bar says so and Reload is off. FormChem's own saves never show the bar, and the canvas does not move when the bar appears.
 

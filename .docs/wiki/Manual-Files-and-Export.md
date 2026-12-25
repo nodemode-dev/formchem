@@ -27,7 +27,7 @@ File > Open (`Mod+O`) opens a file as a new drawing; dropping a file on Home doe
 
 A file from another program opens as a new, unsaved drawing. When something was lost or changed on the way in, a note says so with Details. The file on disk never changes. In the desktop app, double-clicking a `.fchem` or `.fcdb` file opens it in FormChem, and FormChem offers itself in Open With for `.mol`, `.sdf`, `.rxn`, `.cdxml`, `.cdx`, `.smi`, `.pdb`, `.cif`, `.mmcif`, `.jdx` and `.jcamp`.
 
-When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine.
+When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine. Saving before you answer asks whether to save anyway, reload or save under another name, and the version you write over is kept in `Versions`.
 
 ## Exporting
 

@@ -2,7 +2,7 @@ import { onAndroid } from '../ui/android';
 import { WINDOW_KEY_HEADER, windowKey } from './window-key';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly code = '') { super(message); }
 }
 
 export interface Health { ok: boolean; version: string }
@@ -20,8 +20,10 @@ async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = res.statusText;
     const body = await res.json().catch(() => ({})) as { detail?: unknown };
+    const told = body.detail as { message?: unknown; code?: unknown } | null | undefined;
     if (typeof body.detail === 'string' && body.detail) detail = body.detail;
-    throw new ApiError(detail || `HTTP ${res.status}`, res.status);
+    else if (typeof told?.code === 'string' && typeof told.message === 'string') detail = told.message;
+    throw new ApiError(detail || `HTTP ${res.status}`, res.status, typeof told?.code === 'string' ? told.code : '');
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;

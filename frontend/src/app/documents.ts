@@ -15,7 +15,7 @@ import { session } from '../engine/session';
 import { t } from '../i18n';
 import { ApiError, post, upload } from '../io/api';
 import { setAnalysisSource } from '../ui/analysis-panel';
-import { askChoice, askSaveChanges, promptName } from '../ui/dialogs';
+import { askChoice, askSaveChanges, confirmAction, promptName } from '../ui/dialogs';
 import { onAndroid, readOnDevice, saveToDevice } from '../ui/android';
 import { inTauri } from '../ui/dom';
 import { chooseStructureFiles } from '../ui/home';
@@ -282,8 +282,35 @@ export class DocumentActions {
   async save(): Promise<boolean> {
     const c = session.active;
     if (!c) return false;
-    if (c.path) return this.run(() => c.save(), t('Could not save'));
+    if (c.path) return (await this.write(c, (over) => c.save(undefined, undefined, over), t('Could not save'))) !== null;
     return this.saveAs();
+  }
+
+  private async write(c: EngineDocumentClient, send: (overwrite: boolean) => Promise<string | null>, what: string): Promise<string | null> {
+    try {
+      return await send(false);
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : '';
+      if (code === 'file-exists') {
+        const over = await confirmAction(t('Replace the file?'), errText(e), t('Replace'), true);
+        return over ? this.attempt(() => send(true), what) : null;
+      }
+      if (code !== 'changed-on-disk') {
+        toast(`${what}: ${errText(e)}`, 'error');
+        return null;
+      }
+    }
+    const answer = await askChoice(
+      t('The file changed on disk'),
+      t(`${(c.path ?? c.title).split(/[\\/]/).pop()} holds changes that this drawing does not have. Save Anyway writes over that version and keeps a copy of it in the Versions folder. Reload shows it and sets your own changes aside; Undo brings them back.`),
+      [{ id: 'write', label: t('Save Anyway') }, { id: 'reload', label: t('Reload') }, { id: 'saveAs', label: t('Save As...'), kind: 'primary' }],
+    );
+    if (answer === 'write') return this.attempt(() => send(true), what);
+    if (answer === 'saveAs') return (await this.saveAs()) ? c.path : null;
+    if (answer === 'reload') {
+      await post(`/api/files/watch/${encodeURIComponent(c.id)}/reload`).catch((e: unknown) => toast(t(`Could not reload the drawing: ${errText(e)}`), 'error'));
+    }
+    return null;
   }
 
   async saveAs(): Promise<boolean> {
@@ -293,7 +320,7 @@ export class DocumentActions {
       const path = await dialogSave(c.path ?? `${c.title || 'Untitled'}.fchem`).catch(() => null);
       if (!path) return false;
       this.rename(stem(path));
-      return this.run(() => c.save(path), t('Could not save'));
+      return (await this.write(c, (over) => c.save(path, undefined, over), t('Could not save'))) !== null;
     }
     const name = await promptName(t('Save Drawing'), c.title || t('Untitled'), t('Save'), t('Name'));
     if (!name) return false;
@@ -309,7 +336,7 @@ export class DocumentActions {
     if (inTauri()) {
       const path = await dialogSave(`${base}.fchem`).catch(() => null);
       if (!path) return false;
-      where = await this.attempt(() => c.saveCopy(path), t('Could not save a copy'));
+      where = await this.write(c, (over) => c.saveCopy(path, undefined, over), t('Could not save a copy'));
     } else {
       const name = await promptName(t('Save a Copy'), base, t('Save'), t('Name'));
       if (!name) return false;
