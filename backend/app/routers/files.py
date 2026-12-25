@@ -62,12 +62,22 @@ def _payload(body: dict) -> bytes:
         raise HTTPException(400, "The base64 data is not valid.")
 
 
+@router.post("/api/files/taken", dependencies=[Depends(_guard)])
+async def taken_files(body: dict = Body(...)) -> dict:
+    paths = body.get("paths")
+    if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+        raise HTTPException(400, "Give the absolute path of the file to write.")
+    return {"taken": [p for p in paths if _target(p, body.get("picked") is True).exists()]}
+
+
 @router.post("/api/files/write", dependencies=[Depends(_guard)])
 async def write_file(body: dict = Body(...)) -> dict:
     target = _target(body.get("path"), body.get("picked") is True)
     data = _payload(body)
     if len(data) > WRITE_LIMIT:
         raise HTTPException(413, f"The file is larger than {WRITE_LIMIT // (1024 * 1024)} MB.")
+    if body.get("exists") == "number":
+        target = files.free_name(target.parent, target.name)
     try:
         written = await asyncio.to_thread(files.write_atomic, target, data)
     except OSError as exc:

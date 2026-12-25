@@ -319,7 +319,11 @@ The desktop window shows the native save dialog and asks the engine to write the
 { "path": "/Users/me/Desktop/Aspirin.svg", "text": "<svg ...>", "picked": true }
 ```
 
-Send `text` (written as UTF-8) or `base64`. The answer is `{ "path", "bytes" }`. The engine refuses a relative path, a folder that does not exist, a folder as the target, a file over 200 MB, an extension outside its list (pictures `.svg`, `.svgz`, `.png`, `.pdf`, `.eps`, `.ps`; chemistry `.mol`, `.mdl`, `.sdf`, `.sd`, `.rxn`, `.rdf`, `.rd`, `.smi`, `.smiles`, `.cxsmi`, `.cxsmiles`, `.sma`, `.smarts`, `.inchi`, `.key`, `.cml`, `.cdxml`, `.cdx`, `.helm`, `.xyz`, `.mol2`, `.pdb`; data `.txt`, `.csv`, `.tsv`, `.json`, `.jdx`, `.dx`), and any path outside the home folder unless `picked` is true, which the window sends only for a path the person chose in a save dialog. `.fchem` files go through the drawing's own save path. The write is atomic. Agents on `/mcp` do not hold the window key and cannot call it.
+Send `text` (written as UTF-8) or `base64`. The answer is `{ "path", "bytes" }`. The engine refuses a relative path, a folder that does not exist, a folder as the target, a file over 200 MB, an extension outside its list (pictures `.svg`, `.svgz`, `.png`, `.pdf`, `.eps`, `.ps`; chemistry `.mol`, `.mdl`, `.sdf`, `.sd`, `.rxn`, `.rdf`, `.rd`, `.smi`, `.smiles`, `.cxsmi`, `.cxsmiles`, `.sma`, `.smarts`, `.inchi`, `.key`, `.cml`, `.cdxml`, `.cdx`, `.helm`, `.xyz`, `.mol2`, `.pdb`; data `.txt`, `.csv`, `.tsv`, `.json`, `.jdx`, `.dx`), and any path outside the home folder unless `picked` is true, which the window sends only for a path the person chose in a save dialog. `.fchem` files go through the drawing's own save path. The write is atomic and replaces a file that is there; with `"exists": "number"` the new file takes a free name instead (`Aspirin (2).svg`), and `path` in the answer says which. Agents on `/mcp` do not hold the window key and cannot call it.
+
+### POST /api/files/taken
+
+`{ "paths": ["/Users/me/out/A.svg", "/Users/me/out/B.svg"], "picked": true }` answers `{ "taken": [...] }` with the paths that exist already. The window asks it before it writes several files into a folder. The rules for a path are those of `/api/files/write`.
 
 ### Pictures
 
@@ -331,7 +335,7 @@ Send `text` (written as UTF-8) or `base64`. The answer is `{ "path", "bytes" }`.
 
 - **File > Open** reads every format above, pictures that carry a drawing and `.fchem`. A file from another program opens as a new, unsaved drawing, with the import report.
 - **File > Import...** brings the structures, reactions and objects of one or more files (chemistry files, `.fchem` drawings and pictures that carry a drawing) into the drawing that is open, in free space to the right of or below what is there, selected, as one undo step per file, with the import report. An SD file brings at most 50 structures, laid out in a table, and the report says how many were left out; File > Open reads the whole file. Agents pass `path`.
-- **File > Export** has Export Picture... (the dialog: format, scope, resolution, background, scale, margin and "Keep the editable drawing inside the file", remembered between exports), Export as PNG..., SVG..., PDF..., EPS..., CDXML..., Molfile... and SMILES..., and Print.... In the desktop app each one shows the native save dialog (Each structure asks for a folder); in a browser it downloads.
+- **File > Export** has Export Picture... (the dialog: format, scope, resolution, background, scale, margin and "Keep the editable drawing inside the file", remembered between exports), Export as PNG..., SVG..., PDF..., EPS..., CDXML..., Molfile... and SMILES..., and Print.... In the desktop app each one shows the native save dialog (Each structure asks for a folder, and when files with these names are there already it asks whether to replace them or keep both; Cancel writes nothing); in a browser it downloads.
 - **Edit > Copy As** writes SMILES, CXSMILES, Molfile, InChI, InChIKey, SMARTS, SVG, PNG or CDXML to the clipboard, and **Paste** reads every text format above. The clipboard is described in the wiki page Clipboard.
 - Agents run the same through `run_command`: `export-png`, `export-svg`, `export-pdf`, `export-eps`, `export-picture`, `export-cdxml`, `export-mol`, `export-smiles`, `print`, the `copy-*` commands and `paste-special`.
 

@@ -2014,6 +2014,10 @@ An orbital has a direction. A mirror sends the angle r to a fixed turn minus r, 
 
 `mergeFragments` moved atoms and bonds and dropped the rest. Stereo groups now move with a free number where theirs is taken. A `racemic` or `relative` flag speaks for a whole structure, so on either side it is written out as a group of the centres it covered (the narrow ends of wedges); two racemates joined stay two independent groups. Name, data and R-group definitions fill what the larger structure does not have. Every reference to the structure is moved: captions, brackets, orbitals, arrow anchors, spectra, 3D objects, R-group members, and reaction steps with their coefficients and stoichiometry; in a step that already names the larger structure the smaller one is dropped. When two atoms become one, references to the lost atom go to the kept one. A copy made by dragging with Alt keeps its stereo groups and flag.
 
+## 405. Several files into one folder · _v0.19.1 (app/save-file.ts saveFiles, writeAt; ui/existing-files-dialog.ts; backend routers/files.py taken_files, write_file)
+
+The native save dialog asks before it replaces a file, a folder picker does not, so Each structure wrote over files with the same names. The window now asks the engine which names are taken before it writes the first file, and asks once for all of them; Cancel leaves the folder as it was. Every file that was not on that list is written with `exists: "number"`, so one that appears in between is not replaced either.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.
