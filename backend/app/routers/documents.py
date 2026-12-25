@@ -66,6 +66,14 @@ async def recover(doc_id: str) -> dict:
         raise HTTPException(404, str(exc))
 
 
+@router.post("/api/documents/recovery/{slot}/discard", dependencies=GUARD)
+async def discard_recovery(slot: str) -> dict:
+    try:
+        return await STORE.discard_recovery(slot)
+    except StoreError as exc:
+        raise HTTPException(409, str(exc))
+
+
 @router.post("/api/documents/new", dependencies=GUARD)
 async def new_document(body: dict = Body(default={})) -> dict:
     title = body.get("title") if isinstance(body.get("title"), str) else None

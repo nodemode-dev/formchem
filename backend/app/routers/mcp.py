@@ -927,7 +927,8 @@ async def t_open_document(a: Agent, args: dict) -> dict:
         ids = [i for i in (pages[0].get("order") or []) if isinstance(i, str)] if pages else []
     notes = [w.get("text") for w in info.get("warnings") or [] if isinstance(w, dict) and w.get("text")]
     text = (f"Opened {raw} as {doc_id} \"{info['title']}\" ({len(ids)} object{'' if len(ids) == 1 else 's'} on the first page). {_shown_text(shown)}"
-            + (f" Notes from reading it: {'; '.join(notes[:5])}" + (f" (+{len(notes) - 5} more)." if len(notes) > 5 else ".") if notes else ""))
+            + (f" Notes from reading it: {'; '.join(notes[:5])}" + (f" (+{len(notes) - 5} more)." if len(notes) > 5 else ".") if notes else "")
+            + (" A newer recovery copy of this file holds changes that were never saved; tell the person, who can open it under Recovered drawings on Home." if info.get("recovery") else ""))
     return await agent_out.write_result(doc_id, None, ids[:OPEN_ROWS], text, {"opened": raw, "title": info["title"], "shown": shown, "objectsOnPage": len(ids), "warnings": info.get("warnings") or []})
 
 

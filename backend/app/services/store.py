@@ -92,6 +92,8 @@ class Session:
     deriving: bool = False
     autosaved_rev: int = 0
     autosaved_at: float = field(default_factory=time.monotonic)
+    slot: str | None = None
+    closed: bool = False
     opened: float = field(default_factory=time.time)
     lock: threading.RLock = field(default_factory=threading.RLock)
 
@@ -346,35 +348,50 @@ class Store:
                 _trim_history(s)
         _remember(own)
         await self._announce("opened", s)
-        return self.info(s)
+        copy_kept = await asyncio.to_thread(history.newer_copy, own, p, self.slots())
+        return {**self.info(s), **({"recovery": copy_kept} if copy_kept else {})}
 
-    async def recover(self, doc_id: str) -> dict:
-        if doc_id in self.sessions:
-            return self.info(self.sessions[doc_id])
+    def slots(self) -> set[str]:
+        return {s.slot for s in list(self.sessions.values()) if s.slot is not None}
+
+    async def recover(self, slot: str) -> dict:
+        held = next((s for s in self.sessions.values() if s.slot == slot), None)
+        if held is not None:
+            return self.info(held)
         try:
-            doc, media, original = await asyncio.to_thread(history.load_recovery, doc_id)
+            doc, media, original = await asyncio.to_thread(history.load_recovery, slot)
         except FileNotFoundError as exc:
-            raise StoreError(f"There is nothing to recover for {doc_id}.") from exc
+            raise StoreError(f"There is nothing to recover for {slot}.") from exc
+        except ValueError as exc:
+            raise StoreError(str(exc)) from exc
         path = Path(original).expanduser() if original else None
         if path is not None and self.find_path(path) is not None:
             path = None
         s = self.add(doc, media, path, dirty=True)
-        if s.id != doc_id:
-            await asyncio.to_thread(history.clear_autosave, doc_id)
+        s.slot = slot
         await self._announce("opened", s)
         return {**self.info(s), "recovered": True}
 
+    async def discard_recovery(self, slot: str) -> dict:
+        if slot in self.slots():
+            raise StoreError("This recovery copy belongs to an open drawing.")
+        try:
+            await asyncio.to_thread(history.clear_autosave, slot)
+        except ValueError as exc:
+            raise StoreError(str(exc)) from exc
+        return {"discarded": slot}
+
     def versions(self, doc_id: str) -> list[dict]:
-        self.get(doc_id)
-        return history.list_versions(doc_id)
+        s = self.get(doc_id)
+        return history.list_versions(doc_id, s.path)
 
     def recovery(self) -> list[dict]:
-        return history.list_recovery(set(self.sessions))
+        return history.list_recovery(self.slots())
 
     async def restore(self, doc_id: str, version: str) -> dict:
         s = self.get(doc_id)
         try:
-            doc, media = await asyncio.to_thread(history.load_version, doc_id, version)
+            doc, media = await asyncio.to_thread(history.load_version, doc_id, version, s.path)
         except (FileNotFoundError, ValueError) as exc:
             raise StoreError(str(exc)) from exc
         with s.lock:
@@ -448,23 +465,23 @@ class Store:
             s.path = written.resolve()
             s.saved_rev = rev
             s.dirty = s.rev != rev
-            clean = not s.dirty
         version = None
         try:
-            version = await asyncio.to_thread(history.record_version, s.id, data)
+            version = await asyncio.to_thread(history.record_version, s.id, data, s.path)
         except OSError:
             log.exception("could not keep a version of %s", s.id)
-        if clean:
-            await asyncio.to_thread(history.mark_saved, s)
+        await asyncio.to_thread(history.mark_saved, s, rev)
         _remember(s.path)
-        await HUB.broadcast_all({"t": "saved", "doc": s.id, "rev": rev, "path": str(s.path), "modified": doc["modified"], "dirty": not clean})
+        with s.lock:
+            dirty = s.dirty
+        await HUB.broadcast_all({"t": "saved", "doc": s.id, "rev": rev, "path": str(s.path), "modified": doc["modified"], "dirty": dirty})
         return {"saved": str(s.path), "rev": rev, "bytes": len(data), "version": version, "modified": doc["modified"]}
 
     async def close(self, doc_id: str) -> dict:
         s = self.get(doc_id)
         with self._lock:
             self.sessions.pop(doc_id, None)
-        await asyncio.to_thread(history.clear_autosave, doc_id)
+        await asyncio.to_thread(history.forget, s)
         await HUB.broadcast_all({"t": "closed", "doc": doc_id})
         return {"closed": doc_id, "dirty": s.dirty}
 
