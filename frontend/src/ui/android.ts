@@ -1,3 +1,5 @@
+import { fitFinger, keepFieldInView } from './touch';
+
 export type FormFactor = 'desktop' | 'tablet' | 'phone';
 
 interface Platform { os?: string; form?: string; keyboard?: boolean }
@@ -81,6 +83,7 @@ function paint(): void {
   if (root.getAttribute('data-platform') !== 'android') root.setAttribute('data-platform', 'android');
   if (root.getAttribute('data-form') !== form) root.setAttribute('data-form', form);
   root.toggleAttribute('data-keys', platform()?.keyboard === true);
+  fitFinger();
 }
 
 export function mountAndroid(): void {
@@ -91,6 +94,7 @@ export function mountAndroid(): void {
     cb?.(text);
   };
   paint();
+  keepFieldInView();
   document.documentElement.setAttribute('data-gpu', gpu());
   window.addEventListener('form-platform', paint);
 }

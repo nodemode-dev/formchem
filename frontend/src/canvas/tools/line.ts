@@ -1,4 +1,5 @@
 import type { Id, LineObject, Point } from '../../engine/model';
+import { reach } from '../../ui/touch';
 import { dist } from '../geom';
 import type { Tool, ToolContext, ToolPointer } from '../types';
 import { commitDraft, draftFor, moved, previewDraft } from './common';
@@ -57,7 +58,7 @@ export class LineTool implements Tool {
     const pts = this.points;
     if (pts) {
       const at = this.next(pts[pts.length - 1], p);
-      if (dist(at, pts[0]) * ctx.viewport().zoom <= CLOSE_PX && pts.length > 2) {
+      if (dist(at, pts[0]) * ctx.viewport().zoom <= reach(CLOSE_PX) && pts.length > 2) {
         pts.push([pts[0][0], pts[0][1]]);
         this.finish(ctx);
         return;

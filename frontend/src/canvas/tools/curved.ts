@@ -217,7 +217,7 @@ export class CurvedArrowTool implements Tool {
     if (!s) return null;
     const bond = ctx.style().bond_length;
     const doc = ctx.client.doc;
-    let tip = endAt(doc, ctx.page(), p.hit, p.doc, bond, { tail: false });
+    let tip = endAt(doc, ctx.page(), ctx.hitTest(p.doc, { near: true }), p.doc, bond, { tail: false });
     if (sameAnchor(tip.anchor, s.end.anchor)) tip = { at: p.doc };
     if (dist(s.end.at, tip.at) < 1) return null;
     const side = defaultSide(doc, s.end, tip, bond) * (p.alt ? -1 : 1);

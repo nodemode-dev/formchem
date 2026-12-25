@@ -1,5 +1,6 @@
 import type { Id, Point, TlcLane, TlcObject, TlcSpot } from '../../engine/model';
 import { objectPath } from '../../engine/ops';
+import { byFinger, reach } from '../../ui/touch';
 import type { Rect } from '../geom';
 import { spotGeom, tlcLayout } from '../render/tlc';
 import type { ToolContext, ToolPointer } from '../types';
@@ -132,8 +133,8 @@ export function setLaneLabel(d: Draft, oid: Id, index: number, label: string): b
 }
 
 type Grab =
-  | { kind: 'spot'; oid: Id; ref: SpotRef; start: ToolPointer; spot: TlcSpot }
-  | { kind: 'tick'; oid: Id; lane: number; start: ToolPointer };
+  | { kind: 'spot'; oid: Id; ref: SpotRef; start: ToolPointer; spot: TlcSpot; beside?: boolean }
+  | { kind: 'tick'; oid: Id; lane: number; start: ToolPointer; beside?: boolean };
 
 const plateAt = (ctx: ToolContext, p: ToolPointer): TlcObject | null => {
   const h = p.hit;
@@ -170,6 +171,11 @@ export class TlcTool extends BoxTool {
       const size = ctx.style().caption_font.size * 0.7;
       const label = (p as ToolPointer & { clicks?: number }).clicks === 2 || p.doc[1] > t.y + t.h ? laneLabelAt(t, p.doc, size) : -1;
       if (label >= 0) { this.editLabel(ctx, t, label); return; }
+      const near = byFinger() ? reach(0) / ctx.viewport().zoom : 0;
+      const by = near ? spotAt(t, p.doc, near) : null, lane = near && !by ? tickAt(t, p.doc, near) : -1;
+      if (by) this.grab = { kind: 'spot', oid: t.id, ref: by, start: p, spot: t.lanes[by.lane].spots[by.spot], beside: true };
+      else if (lane >= 0) this.grab = { kind: 'tick', oid: t.id, lane, start: p, beside: true };
+      if (this.grab) return;
     }
     super.down(ctx, p);
   }
@@ -186,6 +192,7 @@ export class TlcTool extends BoxTool {
     const g = this.grab;
     this.grab = null;
     if (!g) { super.up(ctx, p); return; }
+    if (g.beside && !moved(g.start, p)) { super.down(ctx, g.start); super.up(ctx, p); return; }
     if (!moved(g.start, p)) { ctx.client.preview(null); return; }
     const d = this.dragDraft(ctx, g, p);
     const label = g.kind === 'tick' ? 'Reorder TLC lanes' : g.start.alt ? 'Duplicate TLC spot' : g.start.shift ? 'Resize TLC spot' : 'Move TLC spot';

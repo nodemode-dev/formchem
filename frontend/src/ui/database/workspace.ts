@@ -608,10 +608,12 @@ class Workspace implements DbWorkspaceHandle {
         setClass(bar, 'is-dragging', false);
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
         save();
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     });
   }
 }

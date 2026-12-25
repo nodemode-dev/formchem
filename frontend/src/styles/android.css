@@ -12,6 +12,69 @@
 
 :root[data-form="phone"] .fc-brand-name, :root[data-form="phone"] .fc-doc-slot { display: none; }
 :root[data-form="phone"] .fc-titlebar { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+:root[data-form="tablet"] .fc-title-tools > :is([data-cmd="undo"], [data-cmd="redo"]) { display: inline-flex; }
+
+:where(:root[data-platform="android"]) button { align-items: normal; }
+
+:root:is([data-form="tablet"], [data-form="phone"]) {
+  & .ft-dock { --dock-head-h: 42px; --dock-tab-h: 36px; --dock-ibtn: 36px; --dock-ask-h: 44px; --dock-ask-ctl-h: 36px; --dock-ctl-h: 36px; }
+  & .fc-db-seg-btn { height: 36px; min-width: 36px; }
+  & .fc-dbf-bar { height: 40px; }
+  & .fc-dbf-bar-btn { height: 36px; min-width: 36px; justify-content: center; }
+  & .fc-tl-chips button { min-height: 36px; }
+  & .fc-v3d .fc-seg button { min-width: 36px; }
+  & .fc-brand { justify-content: center; min-width: 40px; height: 40px; }
+  & .fc-tt-label { min-width: 40px; }
+  & .fc-export-btn > .fc-export-more { width: 36px; }
+  & :is(.fc-icon-btn, .fc-pagestrip-btn, .fc-v3d-swatch) { min-width: 36px; min-height: 36px; }
+  & .fc-pagestrip { height: 40px; }
+  & .fc-pagetab { height: 36px; min-width: 60px; }
+  & :is(.fc-seg button, .fc-v3d-tabs button, .fc-v3d-menu button) { min-height: 36px; }
+  & :is(input, select).fc-input { min-height: 36px; }
+  & :is(.fc-home-nav-hide, .fc-home-nav-show) { width: 24px; }
+  & :is(.fc-home-resizer, .fc-db-resizer)::before { content: ''; position: absolute; inset: 0 -8px; z-index: var(--z-local-2); }
+  & .fc-db-resize { width: 20px; }
+  & .fc-db-resize::after { left: auto; right: 3px; }
+  & .ft-dock-grip::before { content: ''; position: absolute; inset: 0 0 -8px; }
+
+  & .fc-rail-flyout { max-height: calc(100vh - 8px); overflow-y: auto; overscroll-behavior: contain; }
+  & .fc-v3d { grid-template-rows: auto auto auto minmax(260px, 1fr) auto; min-width: 0; min-height: 0; max-height: calc(100vh - var(--fc-titlebar-h)); overflow-y: auto; overscroll-behavior: contain; }
+  & .fc-v3d-head { height: 44px; }
+  & .fc-pt { grid-template-columns: minmax(0, 1fr); }
+  & .fc-pt-head { height: 44px; }
+  & .fc-pt-head .fc-input { flex: 0 1 auto; min-width: 0; }
+}
+
+@media (max-width: 980px) {
+  :root:is([data-form="tablet"], [data-form="phone"]) .fc-pt-body { grid-template-columns: minmax(0, 1fr); }
+  :root:is([data-form="tablet"], [data-form="phone"]) .fc-pt-grid { overflow-x: auto; }
+  :root:is([data-form="tablet"], [data-form="phone"]) .fc-pt-detail { border-left: 0; border-top: 1px solid var(--line-1); }
+}
+
+@media (max-width: 719px) {
+  :root[data-form="phone"] {
+    & .fc-dialog { grid-template-columns: minmax(0, 1fr); }
+    & .fc-dialog-foot { flex-wrap: wrap; }
+    & .fc-lib-bar { grid-template-columns: minmax(0, 1fr); }
+    & .fc-lib-count { display: none; }
+    & .fc-db { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+    & .fc-db-resizer { display: none; }
+    & .fc-db-nav { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--line-0); }
+    & .fc-db-bar { flex-wrap: wrap; height: auto; padding: 8px 12px; }
+    & .fc-db-id { flex: 1 1 auto; }
+    & .fc-db-tools { flex: 1 1 100%; order: 1; }
+    & .fc-db-tool { flex: 1 1 auto; }
+    & .fc-dbf-bar { flex: 1 1 auto; }
+    & :is(.fc-dbf-bar-input, .fc-dbf-bar-status) { min-width: 0; }
+  }
+}
+
+@media (max-width: 599px) {
+  :root[data-form="phone"] .fc-v3d { grid-template-rows: auto auto auto minmax(480px, 1fr) auto; }
+  :root[data-form="phone"] .fc-v3d-main { grid-template: minmax(0, 1fr) 240px / minmax(0, 1fr); }
+  :root[data-form="phone"] .fc-v3d-side { border-left: 0; border-top: 1px solid var(--line-1); }
+  :root[data-form="phone"] .fc-v3d.is-noside .fc-v3d-main { grid-template: minmax(0, 1fr) 0 / minmax(0, 1fr); }
+}
 
 .fc-termux { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; min-height: 0; padding: var(--space-2) var(--space-3); overflow-y: auto; box-sizing: border-box; }
 .fc-termux p, .fc-termux ol { margin: 0; }

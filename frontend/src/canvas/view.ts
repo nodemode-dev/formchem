@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { contextMenuOpen } from '../ui/context-menu';
 import { el, isMac, overlayRoot, q, setClass, setHidden, setText } from '../ui/dom';
 import { menuBarOpen, modalOpen } from '../ui/menu';
+import { coarse, noteFinger, reach, slop } from '../ui/touch';
 import { furnitureOf, FURNITURE_FAMILY, FURNITURE_SIZE } from '../ui/page-furniture';
 import { openCanvasMenu } from './context';
 import { onGridChange, resolveGrid } from './grid';
@@ -29,6 +30,7 @@ const CLICK_MS = 420;
 const CLICK_PX = 5;
 const HANDLE_STEM = 24;
 const OBJECT_HANDLE_PX = 7;
+const TOUCH_HANDLE_PX = 11;
 const OBJECT_HANDLE_TOOLS = new Set(['select', 'lasso']);
 const REVEAL_PAD = 24;
 const READOUT_OFFSET = { x: 16, y: 18 };
@@ -217,6 +219,7 @@ export class CanvasView {
   private lastDown = { t: 0, x: 0, y: 0, n: 0 };
   private readonly touches = new Map<number, Point>();
   private pinch: { d: number; doc: Point; zoom: number } | null = null;
+  private typingShift = 0;
 
   constructor(host: HTMLElement, opts: CanvasViewOptions) {
     this.renderer = opts.renderer;
@@ -542,7 +545,7 @@ export class CanvasView {
     return { x: r.left + x, y: r.top + y };
   }
 
-  hitTest(p: Point, opts?: { ignoreAtoms?: ReadonlySet<string> }): Hit {
+  hitTest(p: Point, opts?: { ignoreAtoms?: ReadonlySet<string>; near?: boolean }): Hit {
     const page = this.page();
     if (!page || !this.doc_) return NO_HIT;
     const r = this.renderer as Renderer & { objectBox?: (id: Id) => Box | null };
@@ -551,6 +554,7 @@ export class CanvasView {
       ignoreAtoms: opts?.ignoreAtoms,
       labelBox: (f, a) => this.renderer.labelBox(f, a),
       objectBox: r.objectBox ? (id) => r.objectBox!(id) : undefined,
+      reach: opts?.near ? reach(0) : 0,
     });
   }
 
@@ -707,12 +711,12 @@ export class CanvasView {
     let d = '';
     if (at) {
       const [x, y] = this.toScreen(at);
-      const r = 4.5;
+      const r = coarse() ? 7 : 4.5;
       d = `M${x.toFixed(1)} ${(y + r).toFixed(1)}V${(y + HANDLE_STEM).toFixed(1)}M${(x + r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x - r).toFixed(1)} ${y.toFixed(1)}A${r} ${r} 0 1 0 ${(x + r).toFixed(1)} ${y.toFixed(1)}Z`;
     }
     let frame = '';
     if (this.doc_ && this.activated && OBJECT_HANDLE_TOOLS.has(this.toolId)) {
-      const s = OBJECT_HANDLE_PX / 2;
+      const s = (coarse() ? TOUCH_HANDLE_PX : OBJECT_HANDLE_PX) / 2;
       for (const h of objectHandles(this.doc, this.sel)) {
         const [x, y] = this.toScreen(h.at);
         d += h.kind === 'bend'
@@ -806,14 +810,14 @@ export class CanvasView {
     this.invalidate();
   }
 
-  private pointer(e: PointerEvent, button: number): ViewPointer {
+  private pointer(e: PointerEvent, button: number, g = this.gesture): ViewPointer {
     const r = this.root.getBoundingClientRect();
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
     const doc: Point = [(sx - this.vp.x) / this.vp.zoom, (sy - this.vp.y) / this.vp.zoom];
     return {
       doc,
       screen: [sx, sy],
-      hit: this.hitTest(doc),
+      hit: this.hitTest(doc, { near: !g || Math.hypot(sx - g.sx, sy - g.sy) <= slop(0) }),
       shift: e.shiftKey,
       alt: e.altKey,
       mod: isMac ? e.metaKey : e.ctrlKey,
@@ -825,7 +829,7 @@ export class CanvasView {
 
   private countClicks(e: PointerEvent): void {
     const now = performance.now(), last = this.lastDown;
-    const near = Math.hypot(e.clientX - last.x, e.clientY - last.y) <= CLICK_PX;
+    const near = Math.hypot(e.clientX - last.x, e.clientY - last.y) <= reach(CLICK_PX);
     last.n = now - last.t <= CLICK_MS && near ? last.n + 1 : 1;
     last.t = now;
     last.x = e.clientX;
@@ -878,6 +882,7 @@ export class CanvasView {
   }
 
   private onDown(e: PointerEvent): void {
+    noteFinger(e);
     if (this.touchDown(e)) return;
     if (this.gesture || this.pinch) return;
     if (document.activeElement !== this.root && !this.editor.isOpen) this.root.focus({ preventScroll: true });
@@ -897,6 +902,7 @@ export class CanvasView {
   }
 
   private onMove(e: PointerEvent): void {
+    noteFinger(e);
     this.inside = true;
     if (this.touchMove(e) || this.pinch) return;
     if (this.kcursor && (e.movementX || e.movementY)) this.setKeyCursor(null, false);
@@ -926,7 +932,7 @@ export class CanvasView {
     }
     this.gesture = null;
     if (!this.doc_) return;
-    const p = this.pointer(e, g.button);
+    const p = this.pointer(e, g.button, g);
     this.tool_?.up?.(this.ctx, p);
     this.placeHandle();
     this.setHover(this.hitTest(p.doc));
@@ -975,13 +981,15 @@ export class CanvasView {
       const c = at ? this.toClient(at) : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       return openCanvasMenu(this, Math.round(c.x), Math.round(c.y), this.hov, { keyboard: true });
     }
-    return openCanvasMenu(this, clientX, clientY, this.hitTest(this.toDoc(clientX, clientY)));
+    return openCanvasMenu(this, clientX, clientY, this.hitTest(this.toDoc(clientX, clientY), { near: true }));
   }
 
   private onContextMenu(e: MouseEvent): void {
     e.preventDefault();
     e.stopPropagation();
     const kb = e.button !== 2 && e.clientX === 0 && e.clientY === 0;
+    const g = this.gesture, r = this.root.getBoundingClientRect();
+    if (g && this.touches.has(g.id) && Math.hypot(e.clientX - r.left - g.sx, e.clientY - r.top - g.sy) <= slop(0)) this.cancelGesture();
     if (kb) this.openMenu();
     else this.openMenu(e.clientX, e.clientY);
   }
@@ -1293,8 +1301,20 @@ export class CanvasView {
       this.vp = { ...this.vp, x: this.vp.x + (w - was.w) / 2, y: this.vp.y + (h - was.h) / 2 };
     }
     this.fitIfReady();
+    if (coarse()) this.keepTyping();
     this.viewDirty = true;
     this.invalidate();
+  }
+
+  private keepTyping(): void {
+    const y = this.vp.y - this.typingShift, at = this.editor.at;
+    this.typingShift = 0;
+    if (at) {
+      const sy = at[1] * this.vp.zoom + y;
+      const room = Math.max(REVEAL_PAD, this.size.h - REVEAL_PAD - this.editor.node.offsetHeight);
+      this.typingShift = Math.max(REVEAL_PAD, Math.min(sy, room)) - sy;
+    }
+    if (y + this.typingShift !== this.vp.y) this.vp = { ...this.vp, y: y + this.typingShift };
   }
 
   focus(): void { this.root.focus({ preventScroll: true }); }
