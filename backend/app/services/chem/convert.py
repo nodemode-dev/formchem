@@ -174,6 +174,18 @@ def _merge_expansion(conv: Conversion, owner: str, exp: dict, pos: tuple[float, 
     return sub.index[attach] + offset
 
 
+def _is_text(a: dict, expand: bool) -> bool:
+    label, element = a.get("label"), a.get("element", "C")
+    if not label or element not in ELEMENTS or abbrev.element_like(label, element):
+        return False
+    return condensed.empirical(label) or expand and not _is_alias(a)
+
+
+def _is_alias(a: dict) -> bool:
+    data = a.get("data")
+    return isinstance(data, dict) and data.get("alias") == a.get("label")
+
+
 def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, depth: int = 0) -> Conversion:
     conv = Conversion(Chem.RWMol())
     atoms: dict = frag.get("atoms") or {}
@@ -206,8 +218,8 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
                 if len(neighbour_elements[aid]) > points:
                     conv.warnings.append(warning("abbreviation_bonds", f"{label} has {points} attachment point(s) but {len(neighbour_elements[aid])} bonds.", [aid]))
         if idx is None:
-            if label and a.get("element", "C") in ELEMENTS and not abbrev.element_like(label, a.get("element", "C")) and condensed.empirical(label):
-                a = {**a, "element": "*"}
+            if _is_text(a, expand):
+                a = {**a, "element": "*", "hydrogens": None, "isotope": None, "radical": None}
             idx = _add(conv, _new_atom(a, conv), aid, True, pos)
         conv.index[aid] = idx
     for aid in conv.unknown:
@@ -551,6 +563,8 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
                     rec["label"] = "D" if a.GetIsotope() == 2 else "T"
             if a.HasProp("molFileAlias") and a.GetProp("molFileAlias"):
                 rec["label"] = a.GetProp("molFileAlias")
+                if not abbrev.element_like(rec["label"], rec["element"]):
+                    rec["data"] = {"alias": rec["label"]}
         if a.GetFormalCharge():
             rec["charge"] = a.GetFormalCharge()
         if a.GetNumRadicalElectrons():

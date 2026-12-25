@@ -119,7 +119,10 @@ def query_mol(frag: dict, expansions: dict | None = None) -> tuple[Chem.Mol, con
     for a in mol.GetAtoms():
         i = a.GetIdx()
         if conv.drawn[i]:
-            text = atom_smarts(atoms[conv.owner[i]], frag, ring_bonds, notes)
+            rec = atoms[conv.owner[i]]
+            if a.GetAtomicNum() == 0 and rec.get("element") not in ("*", "R#"):
+                rec = {**rec, "element": "*"}
+            text = atom_smarts(rec, frag, ring_bonds, notes)
         else:
             text = f"#{a.GetAtomicNum()}" + (";a" if a.GetIsAromatic() else "")
         qa = Chem.AtomFromSmarts(f"[{text}]")

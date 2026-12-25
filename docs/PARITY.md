@@ -445,7 +445,7 @@ What the numbers say:
 | B-3.1.4 | Condensed formula labels parsed by a small grammar | v1 | Full | `be/services/chem/condensed.py` `parse` (longest abbreviation, then element, 0.14.0); labels14 check of 51 labels | |
 | B-3.2.1 | About 200 entries with label, reversal, fragment, category | v1 | Full | 221 entries with label, reversed form, SMILES, category, `aromatic_unit` and `attachments` (`abbrev.library`, `abbrev_data.py`, 0.14.0); checked | |
 | B-3.2.2 | User libraries in a file, editable by agents | v1 | Full | `abbreviations.json` in the data folder (0.6.0), written atomically; MCP `abbreviation_list`, `abbreviation_define`, `abbreviation_remove` (`be/services/agent_abbrev.py`, 0.14.0); called in process | |
-| B-3.2.3 | Collision rules: Ac acetyl, Pr propyl, Np neopentyl only on one carbon | v1 | Full | `ELEMENT_COLLISIONS` and the Np rule in `abbrev.resolve` (0.6.0) | |
+| B-3.2.3 | Collision rules: Ac acetyl, Pr propyl, Ts tosyl, Np neopentyl only on one carbon | v1 | Full | `ELEMENT_COLLISIONS` and the Np rule in `abbrev.resolve` (0.6.0) | |
 | B-AC3.1 | OTs on benzene gives C13H12O3S | v1 | Full | checked | |
 | B-AC3.2 | Expanding and contracting Boc returns the same label and positions | v1 | Full | contract and expand keep atom ids and coordinates (0.6.0; integ6 ibuprofen CO2H round trip exact) | |
 | B-AC3.3 | Ac on N is acetamide, not actinium | v1 | Full | checked: CC(N)=O, C2H5NO | |

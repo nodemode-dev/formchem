@@ -16,7 +16,7 @@ CHAIN_ANGLE = 120.0
 START_ANGLE = 30.0
 SWEEP_STEP = 15.0
 CROWDED = 0.75
-LABEL_H = re.compile(r"^([A-Z][a-z]?)(H\d*)?$")
+LABEL_H = re.compile(r"^(?:H\d*(?=[A-Z]))?([A-Z][a-z]?)(H\d*)?$")
 Point = tuple[float, float]
 
 

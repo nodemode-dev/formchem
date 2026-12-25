@@ -1,6 +1,7 @@
 import type { Derived, FormChemDocument, Id, Page, Reaction, ReactionStep, Stoich, StoichComponent } from '../engine/model';
 import { isFragment } from '../engine/model';
 import { fragmentCounts, hillFormula } from './formula';
+import { isTextLabel } from './label-text';
 
 export type StoichRole = 'reactant' | 'agent' | 'product';
 export type AmountSource = 'mass' | 'volume' | 'equiv' | 'scale' | 'yield' | null;
@@ -113,7 +114,7 @@ function identify(doc: FormChemDocument, id: Id, derived: Derived | null, engine
   const d = derived?.fragments[id];
   const counts = fragmentCounts(o, { expansions: doc.expansions, derived });
   const formula = d?.formula || hillFormula(counts);
-  const generic = Object.values(o.atoms).some((a) => (a.element === '*' || a.element === 'R#') && !a.expansion);
+  const generic = Object.values(o.atoms).some((a) => (a.element === '*' || a.element === 'R#' || isTextLabel(a)) && !a.expansion);
   const fromEngine = pos(d?.mw) ?? pos(engineMw?.[id]);
   const local = generic ? null : averageMass(counts.counts);
   const mw = fromEngine ?? local;

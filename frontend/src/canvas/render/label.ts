@@ -162,7 +162,9 @@ export function labelModel(atom: Atom, nbrs: readonly Neighbour[], style: Style,
     const parts = splitLabel(atom.label);
     const tokens = tokenize(parts.body);
     if (!tokens.length) return null;
-    const attachToken = Math.max(0, tokens.findIndex((t) => t.element));
+    const hydrogenFirst = tokens.length === 2 && tokens[0].text === 'H' && tokens[1].text === atom.element;
+    if (hydrogenFirst && nbrs.length) tokens.reverse();
+    const attachToken = hydrogenFirst && !nbrs.length ? 1 : Math.max(0, tokens.findIndex((t) => t.element));
     return build(tokens, attachToken, parts.isotope, parts.charge || charge, tokens.length > 1 ? side : 'right');
   }
   let symbol = atom.element;

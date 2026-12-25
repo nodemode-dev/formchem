@@ -1,6 +1,7 @@
 import initRDKitModule, { type MainModule, type Mol } from '@rdkit/rdkit';
 import wasmUrl from '@rdkit/rdkit/RDKit_minimal.wasm?url';
 import { fragmentCounts, hillFormula } from '../chem/formula';
+import { isTextLabel } from '../chem/label-text';
 import { valenceState } from '../chem/valence';
 import { ELEMENTS, newId, type Atom, type BondOrder, type BondStereo, type ChemWarning, type Derived, type DerivedFragment, type Expansion, type FormChemDocument, type Fragment, type Id, type Radical, type ValenceError } from './model';
 
@@ -62,7 +63,7 @@ function median(values: number[]): number {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-const isDummy = (a: Atom): boolean => !!a.expansion || !!a.generic || !ELEMENTS.includes(a.element);
+const isDummy = (a: Atom): boolean => !!a.expansion || !!a.generic || !ELEMENTS.includes(a.element) || isTextLabel(a);
 
 interface Written { block: string; atoms: Id[]; bonds: Id[]; dummies: Id[]; skipped: Id[] }
 
@@ -84,7 +85,7 @@ function propLines(tag: string, entries: [number, number][]): string[] {
   return out;
 }
 
-function write(frag: Fragment, coords?: Record<Id, Point>): Written {
+function write(frag: Fragment, coords?: Record<Id, Point>, aliases = false): Written {
   const atoms = Object.keys(frag.atoms);
   if (atoms.length > MAX_ATOMS) throw new Error(`more than ${MAX_ATOMS} atoms`);
   const index = new Map(atoms.map((id, i) => [id, i + 1]));
@@ -92,6 +93,7 @@ function write(frag: Fragment, coords?: Record<Id, Point>): Written {
   const atomLines: string[] = [];
   const chg: [number, number][] = [], iso: [number, number][] = [], rad: [number, number][] = [];
   const dummies: Id[] = [];
+  const labels: string[] = [];
   atoms.forEach((id, i) => {
     const a = frag.atoms[id];
     const [x, y] = coords?.[id] ?? [a.x, a.y];
@@ -99,7 +101,11 @@ function write(frag: Fragment, coords?: Record<Id, Point>): Written {
     if (dummy) dummies.push(id);
     const fields = [0, 0, 0, 0, 0, 0, 0, 0, a.map ?? 0, 0, 0];
     atomLines.push(`${coord(x / k)}${coord(-y / k)}${coord(0)} ${(dummy ? '*' : a.element).padEnd(3)} 0${fields.map(p3).join('')}`);
-    if (dummy) return;
+    if (dummy) {
+      const label = a.label ?? a.generic;
+      if (aliases && label) labels.push(`A  ${p3(i + 1)}`, label);
+      return;
+    }
     if (a.charge) chg.push([i + 1, a.charge]);
     if (a.isotope) iso.push([i + 1, a.isotope]);
     const r = a.radical ? RADICAL_CODE[a.radical] : undefined;
@@ -117,7 +123,7 @@ function write(frag: Fragment, coords?: Record<Id, Point>): Written {
     bonds.push(id);
   }
   const counts = `${p3(atoms.length)}${p3(bonds.length)}  0  0${p3(frag.chiral === 'absolute' ? 1 : 0)}  0  0  0  0  0999 V2000`;
-  const block = ['', '  FormChem', '', counts, ...atomLines, ...bondLines, ...propLines('CHG', chg), ...propLines('ISO', iso), ...propLines('RAD', rad), 'M  END', ''].join('\n');
+  const block = ['', '  FormChem', '', counts, ...atomLines, ...bondLines, ...propLines('CHG', chg), ...propLines('ISO', iso), ...propLines('RAD', rad), ...labels, 'M  END', ''].join('\n');
   return { block, atoms, bonds, dummies, skipped };
 }
 
@@ -179,6 +185,7 @@ function read(block: string, bondLength: number, origin: Point, used: Set<Id>, n
     if (atom.element === 'R#') atom.rgroup = Math.max(1, Math.min(32, rgroup ?? 1));
     const alias = aliases.get(i);
     if (alias) atom.label = alias;
+    if (alias && isTextLabel(atom)) atom.data = { alias };
     if (r.map) atom.map = r.map;
     frag.atoms[id] = atom;
   });
@@ -421,7 +428,7 @@ function expansionsOf(body: Rec): Record<Id, Expansion> | undefined {
 }
 
 function textOf(R: MainModule, frag: Fragment, to: string): { text: string; warnings: ChemWarning[] } {
-  const w = write(frag);
+  const w = write(frag, undefined, to === 'molfile');
   const m = molOf(R, w);
   if (!m) throw new Error(`${engineName} could not read this structure; check its valences and charges.`);
   const bare = bareOf(R, m);
@@ -455,8 +462,9 @@ function exportText(R: MainModule, body: Rec): Rec | undefined {
   const given = Array.isArray(body.fragments) ? body.fragments : isRec(body.fragments) ? Object.values(body.fragments) : [];
   const frags = given.map((f) => fragmentOf(f)).filter((f): f is Fragment => !!f && Object.keys(f.atoms).length > 0);
   if (!frags.length) return undefined;
-  const parts = format === 'sdf' ? frags.map((f) => `${textOf(R, f, 'molfile').text}$$$$\n`) : [textOf(R, merged(frags), format).text];
-  return { format, text: parts.join(''), report: [] };
+  const outs = format === 'sdf' ? frags.map((f) => textOf(R, f, 'molfile')) : [textOf(R, merged(frags), format)];
+  const report = outs.flatMap((o) => o.warnings).map((w) => ({ ...w, count: w.atoms?.length ?? 1, severity: 'warn' }));
+  return { format, text: outs.map((o) => (format === 'sdf' ? `${o.text}$$$$\n` : o.text)).join(''), report };
 }
 
 function convert(R: MainModule, body: Rec): Rec | undefined {

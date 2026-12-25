@@ -1,7 +1,7 @@
 import type { Atom, DerivedFragment, Fragment, Id, Radical, TerminalCarbon } from '../engine/model';
 import { valenceRule } from './elements';
 import { angleBetween, edgesOf, graphOf, isAromatic, orderOf, typicalBondLength, valenceContribution } from './graph';
-import { formatLabel, labelText, reverseLabel, splitLabel, tokenize, type LabelRun } from './label-text';
+import { formatLabel, isTextLabel, labelText,reverseLabel, splitLabel, tokenize, type LabelRun } from './label-text';
 
 export interface ValenceState {
   explicit: number;
@@ -20,7 +20,7 @@ export function radicalElectrons(r: Radical | undefined): number {
   return 0;
 }
 
-const hasChemistry = (a: Atom): boolean => a.element !== '*' && a.element !== 'R#' && !a.expansion;
+const hasChemistry = (a: Atom): boolean => a.element !== '*' && a.element !== 'R#' && !a.expansion && !isTextLabel(a);
 
 export function explicitValence(frag: Fragment, atom: Id): number {
   const g = graphOf(frag);

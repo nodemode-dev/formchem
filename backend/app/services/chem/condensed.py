@@ -403,7 +403,7 @@ def _units(toks: list[Tok]) -> list[list[Tok]] | None:
 
 def _reversed(toks: list[Tok]) -> list[Tok] | None:
     units = _units(toks)
-    if not units or len(units) < 2:
+    if not units or len(units) < 2 and not _is_h(toks[0]):
         return None
     return [t for u in reversed(units) for t in u]
 
