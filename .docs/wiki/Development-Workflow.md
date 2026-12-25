@@ -8,7 +8,7 @@ Engine: `backend/` (FastAPI, Python 3.12, its venv made by `./formchem install` 
 - **Surgical edits.** Change one region at a time, by hand. No scripted rewrites, codemods, patch files or wholesale file rewrites.
 - **Near-zero comments.** No comments in code except where truly unavoidable, no commented-out code. The reason behind a non-obvious decision goes in the HASHOUT log of the area it touches (`frontend/HASHOUT_LOG.md`, `backend/HASHOUT_LOG.md` or `android/HASHOUT_LOG.md`) as a short entry anchored by file and symbol.
 - **Versions with dots.** Versions are written `X.Y.Z` in version files and `vX.Y.Z` in prose and tags, always with dots.
-- **Commits by nodemode-ai.** Commits are authored and committed as nodemode-ai; the owner's `fpush` signs them when the pull request is opened.
+- **Commit identity.** nodemode-ai's own work is authored and committed as nodemode-ai, and the owner's `fpush` signs it when the pull request is opened. A contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased.
 - **No tests** unless the owner asks for them in words.
 - **No emoji, no em dashes**, in code, UI text or markdown. Use commas, colons or parentheses.
 - **Icons** are inline `currentColor` SVG from `frontend/src/ui/icons.ts`. No icon libraries.
