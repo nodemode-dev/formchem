@@ -1886,6 +1886,12 @@ Autosave files were named by document id alone, and a copy of a file (outside Fo
 
 `open()` looked for the path before it read the file in a thread and not after, so two callers at the same moment (a window and an agent) each got a drawing of the same file and their saves overwrote each other. Both now look again after the read; nothing awaits between that look and `add`.
 
+## 393. Every read of a database takes its lock · _v0.19.1 (services/database/store.py Database.meta, set_meta, _take_lock)
+
+One `sqlite3` connection serves the request threads and the import thread. `meta()`, and `rules()` through it, ran a cached statement without the lock while another thread used it, so adding a record during an import could fail with "bad parameter or other API misuse" or, rarely, read another row's value as the duplicate rules. Every other use of `conn` was checked: each runs inside `reading`, `writing` or `db.lock`. The lock is re-entrant, so `meta` inside `writing` is safe.
+
+Whether a lock's holder still runs is asked of `startup.alive`, which the engine's own lock already uses. `os.kill(pid, 0)` is no test on Windows: signal 0 is `CTRL_C_EVENT` there and Python hands it to `GenerateConsoleCtrlEvent`, which fails for a program that is alive, so the lock of a database open in another FormChem was taken over and both wrote to the file. Read in Python's documentation and source, not run on Windows; the POSIX side was run with a living and an ended holder.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).

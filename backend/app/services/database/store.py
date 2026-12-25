@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Iterator
 
 from app import __version__
-from app.core import config
+from app.core import config, startup
 from app.services.database import schema
 
 _ALPHABET = string.ascii_lowercase + string.digits
@@ -39,12 +39,14 @@ class Database:
     owns_lockfile: bool = False
 
     def meta(self, key: str, default: str | None = None) -> str | None:
-        row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        with self.lock:
+            row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
         return row[0] if row else default
 
     def set_meta(self, key: str, value: str) -> None:
         self.writable()
-        self.conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
+        with self.lock:
+            self.conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
 
     def rules(self) -> dict:
         try:
@@ -96,18 +98,6 @@ def _lockfile(path: Path) -> Path:
     return path.with_name(path.name + ".lock")
 
 
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
-
-
 def _take_lock(path: Path) -> str | None:
     lf = _lockfile(path)
     mine = {"pid": os.getpid(), "host": socket.gethostname(), "app": "formchem", "opened": time.time()}
@@ -120,7 +110,7 @@ def _take_lock(path: Path) -> str | None:
             except (OSError, ValueError):
                 held = {}
             pid, host = held.get("pid"), held.get("host")
-            if host == mine["host"] and isinstance(pid, int) and pid != mine["pid"] and not _alive(pid):
+            if host == mine["host"] and isinstance(pid, int) and pid != mine["pid"] and not startup.alive(pid):
                 lf.unlink(missing_ok=True)
                 continue
             if host == mine["host"] and pid == mine["pid"]:
