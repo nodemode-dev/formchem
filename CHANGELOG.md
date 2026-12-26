@@ -2,6 +2,35 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.19.0 · 2026-12-25
+
+FormChem starts on Android again, and exports, settings and touch work there. These changes were checked on a computer that imitates Android, not on a phone or tablet.
+
+### Fixed
+
+- Android: FormChem did not start and showed "No module named 'ptyprocess'" ([issue 19](https://github.com/nodemode-dev/formchem/issues/19)).
+- Android: exports said they were done but no file arrived. Every export now opens Android's save sheet, and the notice names the file after it was written. Cancelling says nothing.
+- Android: the theme, language and panel sizes were forgotten at each start.
+- Android: after a while in the background the window stopped following changes. It now catches up when you come back, and an edit made at that moment is not lost.
+- Android: a structure database opened read-only after Android had closed the app, integrating a spectrum failed, and an agent could not write a new file.
+- Android: menus and table cells no longer close when the keyboard appears, and a label you type stays above it.
+- Android: controls in the periodic table, the 3D view, databases, the structure library and the template dialog no longer lie over each other on phones and tablets.
+- One window that stopped answering could hold up every change in the others, on every system.
+
+### Added
+
+- Android: when FormChem cannot start, the screen gives the reason and a Try again button.
+- Android: Each structure as its own file asks for one folder and puts all the files there.
+- Android: molfile and SMILES exports work, made in the window by RDKit.js.
+- Android: hold a finger still on the canvas to open its menu.
+
+### Changed
+
+- Android: Save As keeps the drawing in FormChem and then offers Android's save sheet. Save keeps it in FormChem only.
+- Android: a tap near an atom, a bond or a handle is enough, and buttons are larger on phones and tablets. A mouse works as before.
+- Android: Print is off, as Android gives the window no way to print. Export a PDF and print that.
+- Android: the web view that shows FormChem no longer sends usage statistics to Google.
+
 ## 0.18.1 · 2026-12-23
 
 A small fix release.
