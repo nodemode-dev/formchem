@@ -168,6 +168,8 @@ export class TextEditor {
 
   get isOpen(): boolean { return !!this.session; }
 
+  get at(): Point | null { return this.session?.at ?? null; }
+
   openRuns(at: Point, runs: readonly Run[], done: (runs: Run[] | null) => void, opts: TextEditOptions = {}): void {
     this.open(at, '', () => undefined, { multiline: true, anchor: 'start', ...opts, label: opts.label ?? t('Edit text: Ctrl or Cmd with minus for subscript, with Shift and plus for superscript, with 0 for normal') }, runs, done);
   }

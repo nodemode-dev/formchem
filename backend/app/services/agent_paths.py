@@ -126,7 +126,7 @@ def fd_path(fd: int) -> Path | None:
         except OSError:
             return None
         return Path(os.fsdecode(raw.split(b"\0", 1)[0]))
-    if sys.platform.startswith("linux"):
+    if sys.platform.startswith(("linux", "android")):
         try:
             return Path(os.readlink(f"/proc/self/fd/{fd}"))
         except OSError:
@@ -278,6 +278,18 @@ def _open_folder(folder: tuple[str, int, int]) -> int:
     return fd
 
 
+def _place(part: str, name: str, dfd: int) -> None:
+    if not config.is_android():
+        os.link(part, name, src_dir_fd=dfd, dst_dir_fd=dfd, follow_symlinks=False)
+        return
+    os.close(os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW | CLOEXEC, NEW_FILE_MODE, dir_fd=dfd))
+    try:
+        os.replace(part, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+    except OSError:
+        os.unlink(name, dir_fd=dfd)
+        raise
+
+
 def write_in(folder: tuple[str, int, int], name: str, data: bytes, replace: bool = False) -> Path:
     if os.sep in name or (os.altsep and os.altsep in name) or name in ("", ".", ".."):
         raise OSError(f"{name} is not a file name.")
@@ -298,7 +310,7 @@ def write_in(folder: tuple[str, int, int], name: str, data: bytes, replace: bool
                 pass
             os.replace(part, name, src_dir_fd=dfd, dst_dir_fd=dfd)
         else:
-            os.link(part, name, src_dir_fd=dfd, dst_dir_fd=dfd, follow_symlinks=False)
+            _place(part, name, dfd)
         return Path(folder[0]) / name
     except FileExistsError:
         raise OSError(f"{Path(folder[0]) / name} appeared while FormChem was writing; nothing was written over it.") from None

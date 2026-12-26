@@ -12,7 +12,7 @@ MAX_ATOMS = 120
 TERMINAL = {"F", "Cl", "Br", "I", "At"}
 CHALCOGEN = {"O", "S", "Se", "Te"}
 MAX_VALENCE = {"C": 4, "Si": 4, "N": 3, "P": 5, "As": 5, "S": 6, "Se": 6, "Te": 6, "B": 3, "Cl": 7, "Br": 5, "I": 7}
-_PT = Chem.GetPeriodicTable() if available("rdkit") else None
+_PT = Chem.GetPeriodicTable() if available("rdkit") else Chem.PeriodicTable
 _SYMBOLS = sorted((s for s in ELEMENTS if s != "*"), key=len, reverse=True)
 _CHARGE = re.compile(r"(\d*)([+-]+)(\d*)$")
 

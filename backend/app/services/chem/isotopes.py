@@ -5,7 +5,7 @@ from rdkit import Chem
 from app.core.native import available
 from app.services.chem import ids, mass, perceive, warning
 
-PT = Chem.GetPeriodicTable() if available("rdkit") else None
+PT = Chem.GetPeriodicTable() if available("rdkit") else Chem.PeriodicTable
 E = mass.ELECTRON_MASS
 PROTON = 1.007276466812
 FINE = 1e-3
@@ -150,6 +150,8 @@ def _atomic_number(symbol: str) -> int:
     try:
         return PT.GetAtomicNumber(symbol)
     except RuntimeError:
+        if not available("rdkit"):
+            raise
         return 0
 CHARGE_TAIL = re.compile(r"([+-])(\d*)$|(\d+)([+-])$")
 SPACED_CHARGE = re.compile(r"^(.*\S)\s+(\d*)([+-])$")

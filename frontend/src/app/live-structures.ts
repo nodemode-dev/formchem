@@ -478,6 +478,7 @@ export function mountLiveStructures(deps: LiveDeps): { dispose(): void } {
 }
 
 export function followLiveLinks(onOpened?: () => void): () => void {
+  let linked = false;
   const offs = [
     live.on('live-open', (m) => {
       if (typeof m.doc !== 'string' || typeof m.id !== 'string') return;
@@ -491,8 +492,16 @@ export function followLiveLinks(onOpened?: () => void): () => void {
     live.on('closed', (m) => { if (typeof m.doc === 'string') dropLink(m.doc); }),
     live.onStatus((s) => {
       if (s !== 'open') return;
-      void structuresApi.links().then((r) => { for (const link of r.links ?? []) setLink(link); }).catch(() => undefined);
+      const first = !linked;
+      linked = true;
+      void structuresApi.links().then((r) => {
+        for (const link of r.links ?? []) {
+          if (first || links.has(link.doc)) setLink(link);
+          else void show(link).then(() => onOpened?.()).catch(() => undefined);
+        }
+      }).catch(() => undefined);
     }),
+    live.onReopen(libraryChanged),
   ];
   return () => { for (const off of offs) off(); };
 }

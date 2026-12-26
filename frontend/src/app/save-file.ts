@@ -1,6 +1,6 @@
 import { t } from '../i18n';
-import { get, post } from '../io/api';
-import { onAndroid, saveToDevice } from '../ui/android';
+import { post, request } from '../io/api';
+import { onAndroid, saveFolderToDevice, saveToDevice, type SavedFolder } from '../ui/android';
 import { inTauri } from '../ui/dom';
 
 export interface SaveFileRequest {
@@ -13,6 +13,7 @@ export interface SaveFileRequest {
 export interface SaveFileResult { saved: boolean; name: string; path?: string; via: 'desktop' | 'download' }
 
 const WRITE_URL = '/api/files/write';
+const OUTBOX_URL = '/api/android/outbox';
 const FOLDER_KEY = 'formchem.saveFolder';
 const CHUNK = 0x8000;
 
@@ -74,9 +75,10 @@ async function pickFolder(): Promise<string | null> {
   return Array.isArray(found) ? found[0] ?? null : found;
 }
 
+const blobOf = (req: SaveFileRequest): Blob => new Blob([typeof req.data === 'string' ? req.data : req.data.slice().buffer], { type: req.mime });
+
 function download(req: SaveFileRequest): void {
-  const part: BlobPart = typeof req.data === 'string' ? req.data : req.data.slice().buffer;
-  const url = URL.createObjectURL(new Blob([part], { type: req.mime }));
+  const url = URL.createObjectURL(blobOf(req));
   const a = document.createElement('a');
   a.href = url;
   a.download = req.name;
@@ -87,12 +89,29 @@ function download(req: SaveFileRequest): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+export async function toOutbox(blob: Blob, name: string, into: Record<string, string> = {}): Promise<string> {
+  const res = await request(`${OUTBOX_URL}?${new URLSearchParams({ name, ...into }).toString()}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob,
+  });
+  const out = await res.json().catch(() => ({})) as { path?: string; detail?: unknown };
+  if (!res.ok || !out.path) throw new Error(typeof out.detail === 'string' ? out.detail : `HTTP ${res.status}`);
+  return out.path;
+}
+
+export async function saveBlobToDevice(blob: Blob, name: string): Promise<string> {
+  return saveToDevice(await toOutbox(blob, name), name);
+}
+
+export async function saveFolderOnAndroid(reqs: SaveFileRequest[], folder: string): Promise<SavedFolder | null> {
+  const into = { batch: Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join(''), folder };
+  let last = '';
+  for (const req of reqs) last = await toOutbox(blobOf(req), req.name, into);
+  return last ? saveFolderToDevice(folderOf(last)) : null;
+}
+
 async function saveOnAndroid(req: SaveFileRequest): Promise<SaveFileResult> {
-  const folder = (await get<{ dataDir?: string }>('/api/capabilities')).dataDir ?? '';
-  if (!folder) return { saved: false, name: req.name, via: 'download' };
-  const written = await writeAt(`${folder}/${safeFileName(req.name)}`, req.data);
-  const label = await saveToDevice(written, req.name, req.mime);
-  return { saved: label !== '', name: label || req.name, path: written, via: 'download' };
+  const label = await saveBlobToDevice(blobOf(req), req.name);
+  return { saved: label !== '', name: label || req.name, via: 'download' };
 }
 
 export async function saveFile(req: SaveFileRequest): Promise<SaveFileResult> {
@@ -110,11 +129,6 @@ export async function saveFile(req: SaveFileRequest): Promise<SaveFileResult> {
 
 export async function saveFiles(reqs: SaveFileRequest[]): Promise<SaveFileResult[]> {
   if (reqs.length === 1) return [await saveFile(reqs[0])];
-  if (onAndroid()) {
-    const out: SaveFileResult[] = [];
-    for (const req of reqs) out.push(await saveOnAndroid(req));
-    return out;
-  }
   if (!inTauri()) {
     const out: SaveFileResult[] = [];
     for (const req of reqs) {

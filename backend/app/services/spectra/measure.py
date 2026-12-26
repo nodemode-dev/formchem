@@ -8,6 +8,7 @@ from app.services.spectra import technique as tech
 MAX_PEAKS = 500
 STICK_FLOOR = 0.01
 NMR_SIGMA = 6.0
+_trapezoid = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
 
 
 def noise(y: np.ndarray) -> float:
@@ -120,7 +121,7 @@ def area(s, lo: float, hi: float, baseline: bool = True) -> float:
     if idx.size < 2:
         return 0.0
     xs, ys = s.x[idx], np.nan_to_num(s.y[idx])
-    total = float(np.trapezoid(ys, xs))
+    total = float(_trapezoid(ys, xs))
     if xs[-1] < xs[0]:
         total = -total
     if baseline:

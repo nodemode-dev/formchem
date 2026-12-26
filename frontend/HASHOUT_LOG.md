@@ -1994,6 +1994,33 @@ FormChem's window is a web page, so a right-click on anything without a menu of 
 
 An extension's panel is a frame sandboxed without `allow-same-origin`, so the page cannot reach into it. The shell can: `browser_menu.rs`, the family's file unchanged, holds the same rule for frames only, and `chrome()` adds it with `initialization_script_for_all_frames`, so the main window and every drawing window have it. It listens on the frame's `window`, after the panel's own handlers, so a right-click menu an extension draws itself still opens. Nothing is written into the extension's files, and its sandbox and content security policy stay as they are. In a browser tab (FormChem run from its source folder) there is no shell, so the browser's menu still opens inside a panel there.
 
+## 392. Every export on Android ends in a sheet · _v0.19.0 (ui/android.ts saveFolderToDevice, shownPath, ask; app/save-file.ts toOutbox, saveBlobToDevice, saveFolderOnAndroid; app/export-commands.ts; app/reaction-commands.ts; app/documents.ts; ui/notebook/entry-editor.ts; ui/database-find/export-dialog.ts; ui/database/record-dialog.ts; extensions/host.ts; i18n part34)
+
+Several exports made a browser download, which a WebView drops, so nothing arrived while the window said it had. Every one now goes through the engine's outbox (backend entry 384) and the shell's sheet, and the notice waits for the sheet's answer and uses the name in it, since the person can change the name there. A cancel says nothing. The wait is one hour, not two minutes: a person may stay in the sheet, and the answer that came after the limit was lost.
+
+"Each structure as its own file" is one folder with one sheet, not a sheet for each file. Save As keeps the drawing in FormChem and then offers the sheet; Save a Copy asks no name, since the sheet does; plain Save stays inside the app, where Home lists it. Paths of the app's private folder are not shown, as nobody can go there, and a path field became Choose. Molfile and SMILES come from RDKit.js. Print is off with its reason, as a page in a WebView cannot print.
+
+The type given to the sheet is `application/octet-stream` for all but common types, so that Android does not add an ending to a name it does not know.
+
+Open: a copy saved to the device does not follow later plain Saves, and a whole `.fcdb` database cannot be taken out on Android, only its records.
+
+## 393. Fingers, the keyboard and an old WebView · _v0.19.0 (ui/touch.ts; ui/menu.ts; ui/context-menu.ts; ui/tool-rail.ts; ui/database/table.ts; canvas/hit.ts, view.ts, rulers.ts; canvas/tools; styles/android.css)
+
+- Android's keyboard makes the window shorter. A menu or a table cell that closed on any resize closed itself when its field was tapped. On touch forms only a change of width closes; a change of height places it again. A label being typed on the page moves above the keyboard.
+- `(pointer: coarse)` is false on a tablet that also takes a pen. `fitFinger` rewrites those rules when `data-form` is tablet or phone. It walks the style sheets at start and on `form-platform`, so a rule in a sheet loaded later is missed.
+- A finger reaches 20 px, by `pointerType`, and the nearest handle wins; a mouse keeps its own numbers. The wider search runs only when the exact one found nothing, and only for a tap, so the eraser and a new bond's end stay exact. A drag that starts on the drawing still moves it when a small drawing's handles would cover it.
+- An old WebView (seen in Chrome 113) gives a button's `align-items` another starting value than today's browsers, so `normal` is written out for Android, with no weight against a rule of its own.
+
+Open: at 412 px only File and Edit fit in the title bar and the other menus need a sideways swipe. The 3D view's hint speaks of a mouse on touch forms too.
+
+## 394. The window catches up after time in the background · _v0.19.0 (io/live.ts; io/api.ts; engine/session.ts; engine/client.ts; ui/chat-panel.ts; ui/view3d-panel.ts; ui/database/workspace.ts; ui/notebook/notebook.ts; ui/file-changed-bar.ts; app/live-structures.ts)
+
+Android freezes an app in the background, and its socket can come back open but dead: `readyState` says open and nothing ever arrives. So the page asks and wants an answer: every 20 seconds while visible, on each return (`form-resume` and the browser's own events) and after each edit. No answer in 3 seconds on Android replaces the link, 15 on a computer, where a long calculation must not cut it. A new link makes every view load again what it may have missed.
+
+After a change by request, a link that stays silent for 200 ms makes the window look at once, so the person's own change does not wait for the repair. An edit is sent on one path only, not queued and posted as well. Save waits up to 6 seconds for an unconfirmed edit, which is longer than the repair takes. The Chat's stream opens again after 40 silent seconds, two of the engine's keepalives. 3Dmol draws again on return, as Android may take its graphics away.
+
+Open: a drawing that an agent closes while the link is dead stays on screen. Closing it on reconnect would also close everything after an engine restart.
+
 ## Not verified at 0.4.0
 
 The lasso tool in the real window (its band path is the marquee's), touch pinch and Safari gesture events, the Tauri webview (dialogs, native accelerators, `contenteditable="plaintext-only"` in older WebKit), light themes, the rotate handle on dark pages, extensions against a real package, and socket drop with resync during an edit. The title field collapses to a sliver at 1280 px wide because the menu bar takes the room; it predates this work.

@@ -32,7 +32,7 @@ NOT_TEXT = {
     "FormChem {0}", "FormChem {0}{1}", "FormChem {0} {1} {2}{3}", "Claude Code {0} {1} {2}{3}", "(desktop app)",
     "Engine {0} · Python {1} · {2}", "RDKit {0} · Indigo {1}", "{0} {1} · Python {2} · RDKit {3} · Indigo {4}",
     "OS {0}", "Browser {0}", "Language {0}", "Theme {0} · accent {1} · density {2}", "{0}\\n\\nSession errors:\\n{1}",
-    'claude mcp add --transport http formchem {0} --header "Authorization: Bearer {1}"', "(prefers-reduced-motion: reduce)", "{0} ms",
+    'claude mcp add --transport http formchem {0} --header "Authorization: Bearer {1}"', "(prefers-reduced-motion: reduce)", "(pointer: coarse)", "(min-width: 0px)", "{0} ms",
     "The engine sent no drawing to render.", "The drawing has no page to render.",
     "The drawing {0} is not the one shown in the FormChem window, so it has no selection there. Give ids, or scope page.",
     "Nothing is selected in the FormChem window. Ask the person to select what to render, or give ids.",

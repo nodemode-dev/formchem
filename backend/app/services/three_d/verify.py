@@ -7,7 +7,7 @@ from app.services.chem import convert, perceive
 from app.services.three_d import warning
 from app.services.three_d.molecule import Model
 
-PT = Chem.GetPeriodicTable() if available("rdkit") else None
+PT = Chem.GetPeriodicTable() if available("rdkit") else Chem.PeriodicTable
 CLASH_SCALE = 0.65
 CT = Chem.ChiralType
 

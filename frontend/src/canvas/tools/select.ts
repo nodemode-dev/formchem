@@ -12,6 +12,7 @@ import { clicks, groupHit, outermostGroup, parentGroups } from './objects';
 import { mode as toolMode } from './modes';
 import { t } from '../../i18n';
 import { flashHint, setHint } from '../../ui/status';
+import { byFinger, reach } from '../../ui/touch';
 import { hoverKey } from './hotkeys';
 import { keepConditionsCentred, nudge, rotateHandle, rotateSelection, selectionBounds, translateSelection } from './transform';
 import { scaleFromDrag, scaleHandleAt, scaleSelection, selectionBondLength, SCALE_CURSORS, type ScaleHandle } from './scale';
@@ -29,8 +30,8 @@ const OPENABLE = new Set(['spectrum']);
 type Mode =
   | { kind: 'move'; start: ToolPointer; sel: Selection; dragging: boolean; duplicate: boolean }
   | { kind: 'rotate'; start: ToolPointer; sel: Selection; centre: Point }
-  | { kind: 'scale'; start: ToolPointer; sel: Selection; handle: ScaleHandle; bounds: Rect; bond: number | null }
-  | { kind: 'handle'; start: ToolPointer; handle: ObjectHandle }
+  | { kind: 'scale'; start: ToolPointer; sel: Selection; handle: ScaleHandle; bounds: Rect; bond: number | null; off: Point }
+  | { kind: 'handle'; start: ToolPointer; handle: ObjectHandle; off: Point }
   | { kind: 'marquee'; start: ToolPointer; base: Selection; add: boolean; touch: boolean }
   | { kind: 'lasso'; start: ToolPointer; base: Selection; add: boolean; touch: boolean; points: Point[] };
 
@@ -63,6 +64,31 @@ function hitSelected(sel: Selection, h: Hit): boolean {
   if (h.kind === 'object') return sel.objects.has(h.object);
   return false;
 }
+
+interface Held { grip?: ObjectHandle | null; corner?: ScaleHandle | null; turn?: boolean; off: Point }
+
+function heldBy(ctx: ToolContext, sel: Selection, p: ToolPointer): Held | null {
+  const doc = ctx.client.doc, zoom = ctx.viewport().zoom, px = reach(HANDLE_SLOP_PX);
+  const grip = handleAt(doc, sel, p.doc, zoom, px), corner = scaleHandleAt(doc, sel, p.doc, zoom, px);
+  const knob = selectionEmpty(sel) ? null : rotateHandle(doc, sel, zoom);
+  const far = (q?: Point | null): number => (q ? dist(q, p.doc) * zoom : Infinity);
+  const g = far(grip?.at), c = far(corner?.at), k = far(knob);
+  if (!byFinger()) return grip ? { grip, off: [0, 0] } : corner ? { corner, off: [0, 0] } : k <= px ? { turn: true, off: [0, 0] } : null;
+  const best = Math.min(g, c, k);
+  if (best > px || (best > HANDLE_SLOP_PX && bodyWins(ctx, sel, p, best))) return null;
+  const at = best === g ? grip!.at : best === c ? corner!.at : p.doc;
+  const off: Point = [at[0] - p.doc[0], at[1] - p.doc[1]];
+  return best === g ? { grip, off } : best === c ? { corner, off } : { turn: true, off };
+}
+
+function bodyWins(ctx: ToolContext, sel: Selection, p: ToolPointer, far: number): boolean {
+  const h = ctx.hitTest(p.doc);
+  if (h.kind !== 'object') return h.kind !== 'none';
+  const r = selectionBounds(ctx.client.doc, sel);
+  return !!r && far > (Math.max(r.w, r.h) * ctx.viewport().zoom) / 4;
+}
+
+const shifted = (p: Point, off: Point): Point => [p[0] + off[0], p[1] + off[1]];
 
 function hitSelection(h: Hit): Selection {
   if (h.kind === 'atom') return makeSelection([selectionKey(h.frag, h.atom)]);
@@ -265,24 +291,23 @@ export class SelectTool implements Tool {
     if (p.button !== 0) return;
     const sel = ctx.selection();
     const now = Date.now();
-    const dbl = this.lastClick && now - this.lastClick.at <= DOUBLE_CLICK_MS && dist(this.lastClick.screen, p.screen) <= HANDLE_SLOP_PX;
+    const dbl = this.lastClick && now - this.lastClick.at <= DOUBLE_CLICK_MS && dist(this.lastClick.screen, p.screen) <= reach(HANDLE_SLOP_PX);
     this.lastClick = { at: now, screen: p.screen };
-    const grip = handleAt(ctx.client.doc, sel, p.doc, ctx.viewport().zoom, HANDLE_SLOP_PX);
-    if (grip) {
-      this.mode = { kind: 'handle', start: p, handle: grip };
+    const held = dbl && byFinger() ? null : heldBy(ctx, sel, p);
+    if (held?.grip) {
+      this.mode = { kind: 'handle', start: p, handle: held.grip, off: held.off };
       return;
     }
-    const corner = scaleHandleAt(ctx.client.doc, sel, p.doc, ctx.viewport().zoom, HANDLE_SLOP_PX);
+    const corner = held?.corner;
     const box = corner ? selectionBounds(ctx.client.doc, sel) : null;
     if (corner && box) {
-      this.mode = { kind: 'scale', start: p, sel, handle: corner, bounds: box, bond: selectionBondLength(ctx.client.doc, sel) };
+      this.mode = { kind: 'scale', start: p, sel, handle: corner, bounds: box, bond: selectionBondLength(ctx.client.doc, sel), off: held.off };
       readout(ctx, { percent: 100, bond: this.mode.bond }, p.doc);
       return;
     }
-    if (!selectionEmpty(sel)) {
-      const h = rotateHandle(ctx.client.doc, sel, ctx.viewport().zoom);
+    if (held?.turn) {
       const r = selectionBounds(ctx.client.doc, sel);
-      if (h && r && dist(h, p.doc) * ctx.viewport().zoom <= HANDLE_SLOP_PX) {
+      if (r) {
         const pv = this.pivot;
         const f = pv ? ctx.client.doc.objects[pv.frag] : undefined;
         const at = pv && isFragment(f) && sel.atoms.has(selectionKey(pv.frag, pv.atom)) ? f.atoms[pv.atom] : undefined;
@@ -384,6 +409,10 @@ export class SelectTool implements Tool {
     const m = this.mode;
     this.mode = null;
     if (!m) return;
+    if (byFinger() && (m.kind === 'scale' || m.kind === 'handle') && !moved(m.start, p)) {
+      const h = groupHit(ctx.client.doc, ctx.hitTest(p.doc));
+      if (h.kind === 'object' && !hitSelected(ctx.selection(), h)) ctx.setSelection(hitSelection(h));
+    }
     if (m.kind === 'scale') {
       readout(ctx, null);
       if (moved(m.start, p)) commitDraft(ctx, 'Scale', this.scaleDraft(ctx, m, p).d);
@@ -486,7 +515,8 @@ export class SelectTool implements Tool {
 
   private handleDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'handle' }>, p: ToolPointer): Draft {
     const d = draftFor(ctx, [m.handle.object]);
-    const at = p.shift || m.handle.kind === 'bend' ? p.doc : snapPoint(ctx, p.doc, p.alt);
+    const to = shifted(p.doc, m.off);
+    const at = p.shift || m.handle.kind === 'bend' ? to : snapPoint(ctx, to, p.alt);
     dragHandle(d, m.handle, at, { shift: p.shift, alt: p.alt });
     if (d.doc.objects[m.handle.object]?.kind === 'arrow' && m.handle.kind !== 'bend') keepConditionsCentred(d, ctx.client.doc, m.handle.object);
     return d;
@@ -494,7 +524,7 @@ export class SelectTool implements Tool {
 
   private scaleDraft(ctx: ToolContext, m: Extract<Mode, { kind: 'scale' }>, p: ToolPointer): { d: Draft; k: number } {
     const d = draftFor(ctx);
-    const { k, centre } = scaleFromDrag(m.handle, m.bounds, p.doc, p.alt, p.shift);
+    const { k, centre } = scaleFromDrag(m.handle, m.bounds, shifted(p.doc, m.off), p.alt, p.shift);
     scaleSelection(d, m.sel, k, centre, { labels: pref('scaleLabels') });
     return { d, k };
   }

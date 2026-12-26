@@ -1,4 +1,5 @@
 import { onAndroid } from '../ui/android';
+import { live } from './live';
 import { WINDOW_KEY_HEADER, windowKey } from './window-key';
 
 export class ApiError extends Error {
@@ -27,8 +28,10 @@ async function json<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function request(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, withKey(init));
+export async function request(url: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(url, withKey(init));
+  if (res.ok && init.method && init.method !== 'GET') live.told();
+  return res;
 }
 
 export const get = <T>(url: string, signal?: AbortSignal): Promise<T> => request(url, { signal }).then((r) => json<T>(r));

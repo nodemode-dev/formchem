@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from app.core import config
+from app.core import android, config
 from app.services import agent_extra, agent_lookup, terminal
 
 agent_extra.register(agent_lookup)
@@ -87,6 +87,8 @@ def cli() -> str | None:
 def info(fresh: bool = False) -> dict:
     if not fresh and _cache["value"] is not None and time.time() - _cache["at"] < 60:
         return _cache["value"]
+    if config.is_android():
+        return agent_lookup.answer(agent_lookup.Found("claude", "Claude Code")) | {"said": android.CLAUDE_CODE}
     found = located("claude", fresh)
     _cache["value"], _cache["at"] = agent_lookup.answer(found, agent_lookup.install("claude"), OTHERWISE), time.time()
     return _cache["value"]

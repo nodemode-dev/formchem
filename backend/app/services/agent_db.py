@@ -1,5 +1,6 @@
 import asyncio
 
+from app.core import native
 from app.services import mcp_contract
 
 ROWS_DEFAULT = 20
@@ -338,4 +339,4 @@ async def call(name: str, args: dict, agent_name: str) -> dict:
     except (ValueError, TypeError, KeyError) as exc:
         return _fail(f"{name}: bad arguments ({type(exc).__name__}: {_clip(exc, 200)}).")
     except Exception as exc:
-        return _fail(f"{name} failed: {type(exc).__name__}: {_clip(exc, 300)}")
+        return _fail(f"{name} failed: {_clip(native.said(exc), 300)}")

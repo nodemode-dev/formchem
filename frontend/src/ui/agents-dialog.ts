@@ -2,6 +2,7 @@ import { commands } from '../commands/registry';
 import { t } from '../i18n';
 import { api } from '../io/api';
 import { VERSION } from '../version';
+import { onAndroid } from './android';
 import { copyButtonHtml, copyText, Dialog, flashCopied, segOn, segSet } from './dialogs';
 import { el, escapeHtml, q, setChecked, setClass, setHidden, setText } from './dom';
 import { PREFS_EVENT, agentsAllowed, errText, loadSettings, sealBroken, setAgentsAllowed, str } from './prefs/store';
@@ -92,7 +93,7 @@ class AgentsDialog extends Dialog {
     void this.syncAllow();
     const caps = await api.capabilities().catch((): Record<string, unknown> => ({}));
     if (typeof caps.port === 'number' || typeof caps.port === 'string') this.port = String(caps.port);
-    this.dataDir = str(caps.dataDir);
+    this.dataDir = onAndroid() ? '' : str(caps.dataDir);
     this.syncPort();
     const said = await api.get<{ token?: unknown }>('/api/agents/token').catch((): { token?: unknown } => ({}));
     this.token = str(said.token);

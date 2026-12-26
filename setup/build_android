@@ -71,6 +71,9 @@ say "4 of 5: the notices for what the APK carries"
 "$STAGE/venv/bin/python" setup/notices_android.py --site "$STAGE/site" --python "$CHAQUOPY_PYTHON" --desktop THIRD-PARTY-NOTICES.txt --out "$STAGE/python/THIRD-PARTY-NOTICES.txt"
 cp LICENSE NOTICE.md "$STAGE/python/"
 
+say "the staged engine starts"
+setup/android_start_check "$STAGE/python" || fail "the engine does not start with what the APK would carry (the lines above say why)"
+
 say "5 of 5: the APK"
 export ANDROID_SDK_ROOT="$SDK" ANDROID_HOME="$SDK"
 (

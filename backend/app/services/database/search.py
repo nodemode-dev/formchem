@@ -87,7 +87,9 @@ class Screen:
 
 
 def _popcount(words: np.ndarray) -> np.ndarray:
-    return np.bitwise_count(words).sum(axis=-1, dtype=np.int64)
+    if hasattr(np, "bitwise_count"):
+        return np.bitwise_count(words).sum(axis=-1, dtype=np.int64)
+    return np.unpackbits(np.ascontiguousarray(words).view(np.uint8), axis=-1).sum(axis=-1, dtype=np.int64)
 
 
 def _words(raw: bytes | None) -> np.ndarray | None:
@@ -254,7 +256,7 @@ SIMILARITY_METHOD = f"Tanimoto on {chem.FP_METHOD}, {ENGINE}"
 def _similarity(s: Screen, t: dict, universe: np.ndarray, stats: dict) -> tuple[np.ndarray, np.ndarray]:
     q = query_mol(t["structure"])
     qwords = _words(chem.to_bytes(chem.similarity_fp(q)))
-    qbits = int(np.bitwise_count(qwords).sum())
+    qbits = int(_popcount(qwords))
     stats["screened"] = stats.get("screened", 0) + int(universe.sum())
     scores = np.zeros(len(s), dtype=np.float64)
     if len(s) == 0:

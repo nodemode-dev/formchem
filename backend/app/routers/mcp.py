@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request, Response
 
-from app.core import config
+from app.core import config, native
 from app.routers import live
 from app.routers.live import local_origin
 from app.services import agent_abbrev, agent_balance, agent_db, agent_helm, agent_helm_out, agent_isotopes, agent_library, agent_notebook, agent_pages, agent_standardise, agent_xtb, bridge
@@ -2327,7 +2327,7 @@ async def _dispatch(a: Agent, name: str, args: dict) -> dict:
     except (ValueError, TypeError, KeyError) as exc:
         return _fail(f"{name}: bad arguments ({type(exc).__name__}: {_clip(str(exc), 200)}).")
     except Exception as exc:
-        return _fail(f"{name} failed: {type(exc).__name__}: {_clip(str(exc), 300)}")
+        return _fail(f"{name} failed: {_clip(native.said(exc), 300)}")
     finally:
         agent_paths.ungate(gated)
         for copy in copies:

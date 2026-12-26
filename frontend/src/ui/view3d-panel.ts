@@ -8,6 +8,7 @@ import type { Op } from '../engine/ops';
 import { methodLabel, threeApi, untilRev, type Constraint3d, type CrystalAnswer, type EnergyTerms, type ForceField, type ScanAnswer, type VariantAnswer } from '../engine/three-api';
 import { t } from '../i18n';
 import { ApiError } from '../io/api';
+import { onReturn } from '../io/live';
 import { signedUrl } from '../io/signed-url';
 import { el, escapeHtml, overlayRoot, patchList, q, qa, setAttr, setChecked, setClass, setDisabled, setHidden, setText, setTitle, setValue } from './dom';
 import { icon } from './icons';
@@ -343,7 +344,9 @@ export class View3dPanel {
     });
     this.dragging();
     const stage = q(this.root, '.fc-v3d-stage');
-    new ResizeObserver(() => { if (this.isOpen && stage.clientWidth > 0 && stage.clientHeight > 0) this.viewer?.resize(); }).observe(stage);
+    const redraw = (): void => { if (this.isOpen && stage.clientWidth > 0 && stage.clientHeight > 0) this.viewer?.resize(); };
+    new ResizeObserver(redraw).observe(stage);
+    onReturn(redraw);
     const bg = (): void => this.viewer?.setBackground(getComputedStyle(q(this.root, '.fc-v3d-stage')).backgroundColor);
     new MutationObserver(() => requestAnimationFrame(bg)).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme', 'data-oled'] });
     this.reduced.addEventListener('change', () => { if (this.reduced.matches) this.setSpin(false); this.paintControls(); });

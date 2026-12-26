@@ -3,6 +3,7 @@ import { formatKeys, type CommandDef } from '../commands/registry';
 import { t } from '../i18n';
 import { el, overlayRoot, setAttr, setClass, setHtml, setText, setTitle } from './dom';
 import { hasIcon, icon } from './icons';
+import { closeUnlessKeyboard } from './touch';
 
 export interface RailView {
   tools(): ToolDef[];
@@ -86,9 +87,7 @@ export class ToolRail {
     const outside = (e: PointerEvent): void => { if (!this.flyout.hidden && !this.flyout.contains(e.target as Node) && !this.flyFor?.node.contains(e.target as Node)) this.closeFlyout(false); };
     document.addEventListener('pointerdown', outside, true);
     this.offs.push(() => document.removeEventListener('pointerdown', outside, true));
-    const onResize = (): void => this.closeFlyout(false);
-    window.addEventListener('resize', onResize);
-    this.offs.push(() => window.removeEventListener('resize', onResize));
+    this.offs.push(closeUnlessKeyboard(() => this.closeFlyout(false), () => { if (this.flyFor) this.placeFlyout(this.flyFor); }));
     this.node.addEventListener('keydown', (e) => this.railKey(e));
     this.flyout.addEventListener('keydown', (e) => this.flyKey(e));
     this.sync();
@@ -148,6 +147,7 @@ export class ToolRail {
       this.pick(this.current(slot));
     });
     node.addEventListener('pointerdown', (e) => {
+      this.suppress = false;
       if (e.button !== 0 || slot.tools.length < 2) return;
       hold = window.setTimeout(() => { this.suppress = true; this.openFlyout(slot, false); }, HOLD_MS);
     });
@@ -211,16 +211,19 @@ export class ToolRail {
       row.addEventListener('click', () => { this.closeFlyout(false); this.pick(def); });
       this.flyout.appendChild(row);
     }
-    const r = slot.node.getBoundingClientRect();
     this.flyout.style.visibility = 'hidden';
     this.flyout.hidden = false;
-    const h = this.flyout.offsetHeight;
-    this.flyout.style.left = `${Math.round(r.right + 6)}px`;
-    this.flyout.style.top = `${Math.round(Math.max(4, Math.min(r.top, window.innerHeight - h - 4)))}px`;
+    this.placeFlyout(slot);
     this.flyout.style.visibility = '';
     setClass(slot.node, 'is-open', true);
     slot.node.setAttribute('aria-expanded', 'true');
     if (focus) (this.flyout.querySelector('.is-active') as HTMLElement | null ?? this.flyout.firstElementChild as HTMLElement | null)?.focus();
+  }
+
+  private placeFlyout(slot: Slot): void {
+    const r = slot.node.getBoundingClientRect(), h = this.flyout.offsetHeight;
+    this.flyout.style.left = `${Math.round(r.right + 6)}px`;
+    this.flyout.style.top = `${Math.round(Math.max(4, Math.min(r.top, window.innerHeight - h - 4)))}px`;
   }
 
   closeFlyout(refocus: boolean): void {

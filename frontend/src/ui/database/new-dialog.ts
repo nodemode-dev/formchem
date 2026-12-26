@@ -1,5 +1,6 @@
 import { databaseApi, type Info } from '../../engine/database-api';
 import { t } from '../../i18n';
+import { onAndroid } from '../android';
 import { Dialog } from '../dialogs';
 import { el, escapeHtml, inTauri, setDisabled, setHidden, setText } from '../dom';
 import { icon } from '../icons';
@@ -29,7 +30,7 @@ class NewDatabase extends Dialog {
     this.field(t('Title'), this.title);
     const where = el('<div class="fc-db-dlg-where"></div>');
     where.append(this.folder, this.browse);
-    this.field(t('Folder'), where);
+    setHidden(this.field(t('Folder'), where), onAndroid());
     this.body.append(this.note, this.error);
     this.folder.placeholder = t('Databases in the FormChem data folder');
     setHidden(this.browse, !inTauri());

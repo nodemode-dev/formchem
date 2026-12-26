@@ -3,7 +3,9 @@ package ai.nodemode.formchem
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -44,6 +46,11 @@ object Files {
         val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return null
         val root = data(context)
         return file.takeIf { it.isFile && it.path.startsWith(root.path + File.separator) }
+    }
+
+    fun insideFolder(context: Context, path: String): File? {
+        val folder = runCatching { File(path).canonicalFile }.getOrNull() ?: return null
+        return folder.takeIf { it.isDirectory && it.path.startsWith(data(context).path + File.separator) }
     }
 
     fun readText(context: Context, path: String): String? {
@@ -100,4 +107,42 @@ object Files {
     fun copyOut(context: Context, file: File, uri: Uri): Boolean = runCatching {
         context.contentResolver.openOutputStream(uri, "wt")?.use { out -> FileInputStream(file).use { it.copyTo(out) } } != null
     }.getOrDefault(false)
+
+    class Copied(val done: Int, val of: Int, val name: String)
+
+    fun copyTree(context: Context, from: File, tree: Uri): Copied {
+        val of = from.walkTopDown().count { it.isFile }
+        val resolver = context.contentResolver
+        val top = runCatching {
+            val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            DocumentsContract.createDocument(resolver, root, DocumentsContract.Document.MIME_TYPE_DIR, freeName(from.name, childNames(context, tree)))
+        }.getOrNull() ?: return Copied(0, of, from.name)
+        var done = 0
+        fun into(folder: File, parent: Uri) {
+            for (child in folder.listFiles().orEmpty().sortedBy { it.name }) {
+                val mime = if (child.isDirectory) DocumentsContract.Document.MIME_TYPE_DIR else mimeOf(child.name)
+                val made = runCatching { DocumentsContract.createDocument(resolver, parent, mime, child.name) }.getOrNull() ?: continue
+                if (child.isDirectory) into(child, made) else if (copyOut(context, child, made)) done++
+            }
+        }
+        into(from, top)
+        return Copied(done, of, displayName(context, top) ?: from.name)
+    }
+
+    fun mimeOf(name: String): String =
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+
+    private fun childNames(context: Context, tree: Uri): Set<String> = runCatching {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        context.contentResolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { cursor ->
+            generateSequence { if (cursor.moveToNext()) cursor.getString(0).orEmpty() else null }.map { it.lowercase() }.toSet()
+        }
+    }.getOrNull().orEmpty()
+
+    private fun freeName(name: String, taken: Set<String>): String {
+        var free = name
+        var n = 2
+        while (free.lowercase() in taken) free = "$name (${n++})"
+        return free
+    }
 }
