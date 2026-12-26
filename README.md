@@ -212,7 +212,7 @@ cd formchem
 | `setup/` | the scripts behind `./formchem` |
 | `demos/` | three offline browser demos built from the window's code |
 
-Its size, in non-blank lines: about 57,000 of TypeScript, 2,600 of CSS, 45,200 of Python, 1,200 of Rust (product code, tests excluded, counted by `./formchem counts`; `./formchem counts --check` fails when this line drifts from the code).
+Its size, in non-blank lines: about 57,400 of TypeScript, 2,700 of CSS, 45,500 of Python, 1,200 of Rust (product code, tests excluded, counted by `./formchem counts`; `./formchem counts --check` fails when this line drifts from the code).
 
 Docs: [`CHANGELOG.md`](CHANGELOG.md), [`docs/MANUAL.md`](docs/MANUAL.md), [`docs/PARITY.md`](docs/PARITY.md), [`docs/FORMATS.md`](docs/FORMATS.md), [`docs/3D.md`](docs/3D.md), [`docs/SPECTRA.md`](docs/SPECTRA.md), [`docs/NAMES.md`](docs/NAMES.md), [`docs/DATABASES.md`](docs/DATABASES.md), [`docs/LIVE-STRUCTURES.md`](docs/LIVE-STRUCTURES.md), [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md), [`docs/HELM.md`](docs/HELM.md), [`docs/CLI.md`](docs/CLI.md), [`.docs/wiki`](.docs/wiki) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md)
 

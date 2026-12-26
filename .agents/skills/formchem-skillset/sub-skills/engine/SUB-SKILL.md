@@ -19,7 +19,7 @@ Keep the engine small, local and guarded: it answers only this computer, only th
 | `backend/app/core/window_key.py` | `x-formchem-window-key`; every non-read request except `OPEN` (`/mcp`, `/api/window/key`) needs it; one-time stream tickets |
 | `backend/app/core/seal.py` | HMAC seal of `agentsAllowed` and `agentsBlocked` with a key in the OS keychain (service FormChem) |
 | `backend/app/routers/system.py` | window key and ticket, health, version, notices, capabilities, settings; `SETTINGS_KEYS` |
-| `backend/app/routers/live.py` | `/api/live`: hello, ping, away, toolResult; `HANDLERS[type]` and `LEAVERS` for other modules |
+| `backend/app/routers/live.py` | `/api/live`: hello (`was` drops the window's old link), ping (`n` comes back in `pong`), away, toolResult; one send queue per window with a 5 s limit; `HANDLERS[type]` and `LEAVERS` for other modules |
 | `backend/app/services/hub.py` | `HUB`: clients, agents seen, `broadcast`, `broadcast_all` |
 | `backend/app/services/bridge.py` | `windows()`, `window_connected()`, `window_call(name, args, doc, timeout)`; `READ_ONLY` names may be retried on another window |
 | `backend/app/routers/library.py`, `services/library.py` | The Home library (recent and pinned items); `library.remember` runs on open, import and save |
@@ -27,7 +27,7 @@ Keep the engine small, local and guarded: it answers only this computer, only th
 | `backend/app/services/history.py` | Autosave loop (`autosaveSeconds`, else `autosaveInterval`, default 60 s, clamped 10 to 3600) to `[data dir]/Autosave/[doc id].fchem` plus `.json`; recovery list; versions (20 per document) under `[data dir]/Versions/[doc id]/` on every save; `start()` and `stop()` from the lifespan |
 | `backend/app/services/package.py` | `.fchem` zip: `mimetype` first and stored, `document.json`, `media/`, optional `thumbs/`; atomic write; `read` refuses a wrong mimetype, a newer `format_version` or an invalid document with one sentence (`PackageError`) |
 | `backend/app/services/importers.py` | Structure files into a new unsaved drawing through `chem.io.read_file`, rescaled to the style bond length, laid out from the top-left margin, titled by the file stem |
-| `backend/app/routers/documents.py` | `/api/documents`: list, `new`, `open`, `upload` (into `[data dir]/Imports/`), `recovery`, `GET /{id}` (info, doc and current derived), `/{id}/tx`, `undo`, `redo`, `save` (`path`, `name`, `copy`), `close`, `versions`, `restore`; registers `live.HANDLERS["tx"]` |
+| `backend/app/routers/documents.py` | `/api/documents`: list, `new`, `open`, `upload` (into `[data dir]/Imports/`), `recovery`, `GET /{id}` (info, doc, current derived and `applied`, the last 64 transaction ids; an id sent twice is applied once), `/{id}/tx`, `undo`, `redo`, `save` (`path`, `name`, `copy`), `close`, `versions`, `restore`; registers `live.HANDLERS["tx"]` |
 | `backend/app/core/files.py` | Safe names and `free_name` for Drawings, Imports and versions |
 | `backend/formchem_engine.py` | Frozen and desktop entry point; `--selfcheck`; `MODULES` checked at start |
 

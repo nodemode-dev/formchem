@@ -17,7 +17,7 @@ FormChem is the chemical structure drawing suite of the FormAI family: local-fir
 | Desktop app on Linux | Built and run under Xvfb for v0.13.0 |
 | Desktop app on macOS and Windows | Built by formcompiler; running it has **no recorded check** in this repository |
 | Own title bar on Windows and Linux (v0.17.0) | Working, **in testing** |
-| Android app (v0.17.0, build fixed in v0.17.1) | **Experimental**: no device test recorded; RDKit and Indigo features say "Not available on Android" |
+| Android app (v0.17.0, starts since v0.19.0) | **Experimental**: no device test recorded; RDKit and Indigo features say "Not available on Android" |
 | iPad | **Not built** |
 | Tests | `backend/tests` (MCP contract), run in CI; no window tests |
 
