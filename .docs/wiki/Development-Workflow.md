@@ -20,12 +20,13 @@ Engine: `backend/` (FastAPI, Python 3.12, its venv made by `./formchem install` 
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request and on pushes to main and `compile_v*` (runs on main and compile branches are never cancelled, because formcompiler releases a commit only when this workflow passed on it). Four jobs:
+`.github/workflows/ci.yml` runs on every pull request and on pushes to main and `compile_v*` (runs on main and compile branches are never cancelled, because formcompiler releases a commit only when this workflow passed on it). Five jobs:
 
 | Job | What it checks |
 | --- | --- |
 | frontend | `npm ci`, `npm audit --audit-level=low`, `npm run build` (which type-checks first) |
 | backend | `pip install -r requirements.txt`, compile every module, `formchem_engine.py --selfcheck`, the pytest suite in `backend/tests`, `setup/agents.py sync --check`, then boot the engine and probe `/api/health` and `/api/version` |
+| android-engine | on Python 3.13 with only the Android packages, `setup/android_start_check`: the Android engine starts twice and its routes answer |
 | notices | `setup/notices.py --check`: third-party notices cover what ships |
 | scripts | `bash -n` on every shell script, no em dash in tracked Markdown, no emoji in tracked text |
 

@@ -73,7 +73,11 @@ The Extensions panel shows a refused extension with its reason: a manifest that 
 | --- | --- |
 | "Not available on Android" | RDKit and Indigo have no Android build, so the engine on Android runs without them. Reactions, names, standardising, predictions, 3D builds, HELM, database chemistry and similarity search say so; xtb and CREST run only on a computer. Use the desktop app for those. |
 | A shared MOL, SDF or SMILES file opens, a CML or CDX file does not | The window reads MOL, SDF and SMILES itself with RDKit.js; other formats go to the engine, which cannot read them on Android. |
-| Saving shows Android's save sheet every time | That is how saving works there: every save and export goes through ACTION_CREATE_DOCUMENT, and you pick the place. Cancelling the sheet saves nothing. |
+| "FormChem could not start its engine: ModuleNotFoundError: No module named 'ptyprocess'" | Fixed in v0.19.0. Install the newer version; your drawings stay. |
+| "FormChem could not start its engine" with another reason | Press Try again. When it comes back, report the reason shown on the screen; it can be selected and copied. |
+| An export said it was done and no file was there | Fixed in v0.19.0: every export opens Android's save sheet, and the notice names the file only after it was written. |
+| The theme and language were back to the start each time | Fixed in v0.19.0. |
+| Exporting shows Android's save sheet every time | That is how it works there: you pick the place. Cancelling the sheet puts nothing on the device. File > Save keeps the drawing inside FormChem and shows no sheet. |
 | The Termux tab shows two setup steps | Termux is not installed, or has not allowed FormChem to run commands in it. Follow the steps in the tab; Chat with a model provider works without Termux. |
 | `setup/build_android` stopped while downloading the Python runtime | Fixed in v0.17.1: it tries a second copy of the same file and checks its hash. Update the checkout and build again. |
 

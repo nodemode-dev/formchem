@@ -1,4 +1,5 @@
 import { locale, t } from '../i18n';
+import { shownPath } from './android';
 import { el, escapeHtml, patchList, setClass, setText, setTitle, swapMedia } from './dom';
 import { icon } from './icons';
 
@@ -78,7 +79,7 @@ function blank(preview: HTMLElement, kind: ListKind): void {
 export function updateCard(node: HTMLElement, kind: ListKind, item: LibraryItem): void {
   setText(node.querySelector('.fc-card-name'), item.name);
   setText(node.querySelector('.fc-card-meta'), metaOf(kind, item));
-  setTitle(node, item.path || item.description || item.name);
+  setTitle(node, shownPath(item.path ?? '') || item.description || item.name);
   setClass(node, 'is-missing', item.exists === false);
   const img = node.querySelector<HTMLImageElement>('.fc-card-preview > img');
   if (img && item.thumb && img.getAttribute('src') !== item.thumb) void swapMedia(img, item.thumb).catch(() => undefined);

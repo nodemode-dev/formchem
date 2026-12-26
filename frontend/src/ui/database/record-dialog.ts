@@ -1,5 +1,8 @@
 import { databaseApi, type Attachment, type Info, type Record_ } from '../../engine/database-api';
 import { t } from '../../i18n';
+import { saveBlobToDevice } from '../../app/save-file';
+import { request } from '../../io/api';
+import { onAndroid } from '../android';
 import { copyText, Dialog } from '../dialogs';
 import { el, escapeHtml, inTauri, patchList, q, setDisabled, setHidden, setText } from '../dom';
 import { icon } from '../icons';
@@ -65,6 +68,12 @@ class RecordDetails extends Dialog {
     setHidden(this.linkBtn, !inTauri());
     this.addBtn.addEventListener('click', () => void this.addFile());
     this.linkBtn.addEventListener('click', () => void this.linkFile());
+    if (onAndroid()) this.atts.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest('a');
+      if (!a) return;
+      e.preventDefault();
+      void this.takeOut(a.href, a.getAttribute('download') || 'file');
+    });
     this.facts.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-copy-text]');
       if (b) void copyText(b.dataset.copyText ?? '').then((ok) => toast(ok ? t('Copied') : t('Could not copy to the clipboard'), ok ? 'info' : 'error'));
@@ -140,6 +149,17 @@ class RecordDetails extends Dialog {
     const url = databaseApi.attachmentUrl(info.db, a.id);
     if (link.getAttribute('href') !== url) link.setAttribute('href', url);
     link.setAttribute('download', a.name);
+  }
+
+  private async takeOut(url: string, name: string): Promise<void> {
+    try {
+      const res = await request(url);
+      if (!res.ok) throw new Error(t(`The download answered HTTP ${res.status}`));
+      const label = await saveBlobToDevice(await res.blob(), name);
+      if (label) toast(`${t('Saved a copy on the device as')} ${label}`);
+    } catch (e) {
+      toast(t(`Could not open ${name}: ${errText(e)}`), 'error');
+    }
   }
 
   private async addFile(): Promise<void> {

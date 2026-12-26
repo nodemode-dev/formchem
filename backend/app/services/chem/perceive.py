@@ -7,7 +7,7 @@ from rdkit.Chem import rdCIPLabeler
 from app.core.native import available
 from app.services.chem import convert, warning
 
-PT = Chem.GetPeriodicTable() if available("rdkit") else None
+PT = Chem.GetPeriodicTable() if available("rdkit") else Chem.PeriodicTable
 SAN = Chem.SanitizeFlags
 CIP_MAX_ITERATIONS = 250_000
 

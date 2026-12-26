@@ -1838,6 +1838,37 @@ An installed FormChem had no MCP command: the stdio bridge was a script in the s
 
 `key_views` read every provider's key to show whether one was saved and its last four characters, so opening the Chat settings could ask for the keychain once per provider. `keys.json` in the data folder now holds only names and last four characters, and the settings read that. A key is read when its provider is about to be used, then kept in memory until the engine stops. The first `summary()` of a run calls `adopt()`, which lists the keys saved earlier. A mark in the list (`.adopted`) says it is done, not the file's existence, so a key saved or used first does not hide the older ones. When the keychain refuses, it is tried again when the person opens the Chat settings (`/api/chat/config?look=1`, `keys.look`, which needs the window key) and at the next start; the plain status call never asks twice in one run. An adopted key shows without its last four characters until its first use. `redact` hides the keys read since the start, which are the only ones a provider's message can repeat. `form_secrets.py` is unchanged. The seal of the agent permission still reads its own entry at the start.
 
+## 381. The engine starts on Android, and says why when it does not · _v0.19.0 (services/terminal.py; formchem_android.py start, _Told, _reason; core/native.py said; services/claude_code.py; services/xtb/discovery.py; services/chem PT)
+
+`terminal.py` imported `ptyprocess` when it was loaded. It is not in `requirements_android.txt`, since Android gives an app no terminal, so the import ended every start (issue 19). It is no longer imported there. The rule: a module `main.py` reaches may import at its top only what `requirements_android.txt` lists, or RDKit and Indigo, which have stand-ins. `sys.platform` is "android" there, not "linux".
+
+uvicorn turns a failed start into an exit code (3 for the lifespan, 1 for a taken port), which told nobody anything. `_Told` takes the first error line uvicorn logs and `start` puts it in its error. A second `start()` after a failure works, and `start()` no longer answers the address of an engine that has died. `PT` was None without RDKit, so a formula's isotope pattern answered 500; it is now the stand-in, which answers 501 in words. `said()` takes the class name off those messages.
+
+Open: `/api/elements`, `/api/chem/densities`, `/api/helm/monomers` and `/api/analysis/abbreviations` answer 501 on Android although most of their data is fixed text; the window has its own values or goes without.
+
+## 382. What Android refuses, or leaves behind · _v0.19.0 (services/database/store.py; services/agent_paths.py; services/spectra/measure.py; services/database/search.py; setup/android_start_check, android_start_check.py; setup/build_android; ci.yml android-engine)
+
+- Android ends an app without telling it, so a database's `.lock` nearly always stays, and the old process number may belong to another app by the next start: the database opened read-only. One process owns the folder there, so a lock from the same host is stale.
+- Android refuses hard links, which `agent_paths` used to put a finished file in place without writing over another. There the name is taken with O_EXCL and the finished file replaces it.
+- Chaquopy's NumPy is 1.26, without `trapezoid` and `bitwise_count`. Both have a fallback, and the desktop's NumPy 2 path is unchanged.
+- `setup/android_start_check` starts the engine with only the Android packages, with the platform name and the link refusal imitated, reads every GET route without a path parameter, kills the engine and starts it again beside a lock that names a living process. `build_android` runs it on the staged engine before the APK, and CI has a job for it. It stops when its Python has a desktop-only package, which is how the missing import went unseen before.
+
+## 383. Settings that last on Android · _v0.19.0 (core/runtime.py steady_port; services/window_store.py; routers/window_store.py; formchem_android.py window_script)
+
+Each start took a new port, so the page had a new address and an empty `localStorage`: theme, language and panel sizes were lost. `steady_port` takes the port of the last start when it is free (`window-port.txt`). It may be taken, so the entries are also kept in `window-store.json`: the page sends them 250 ms after a change, or at once when it is hidden, and `window_script()` puts them back before the page's first script, so the right theme is in the first frame. The script restores once for each run of the engine (a mark in `sessionStorage`), or a reload would undo what was changed since. Names that look like a secret and values that hold the window key or an agent token are never written. `PUT /api/window/store` answers 404 off Android.
+
+## 384. The outbox · _v0.19.0 (routers/outbox.py; services/outbox.py; services/store.py; main.py)
+
+A WebView drops a download, so a file made in the window has to become a real file the shell can copy. `POST /api/android/outbox?name=` takes the raw bytes into the data folder's `Outbox`, on Android only. Each file has a folder of its own, so names never collide; `batch` and `folder` put several in one folder for `saveFolder`. The outbox is emptied at each start and files older than a day are swept, not deleted after the save: the shell copies after the page has its answer from the engine. A copy written there is not added to Recent. Before, exports were written to the top of the data folder through `/api/files/write`, where they stayed and could write over one another.
+
+Open, desktop: `SUFFIXES` in `routers/files.py` has no `.tif`, `.jpg`, `.jpeg`, `.webp` or `.fcstyle`. By reading, those exports are refused in the desktop app ("FormChem does not write .tif files"). It was not run there and is not changed here.
+
+## 385. One silent window no longer holds up the engine · _v0.19.0 (routers/live.py; services/hub.py; services/store.py applied; routers/chat.py)
+
+The engine sent each change to its windows one after another and waited for each. A phone's frozen window never reads, so when its buffer was full every change and every request waited too. Each window now has its own queue and a 5 second limit on a send. `pong` carries the ping's number, so the page knows the answer is a new one. A window that connects again names its old link (`was`), which is dropped at once, so a question from an agent is asked again in the new link.
+
+A drawing remembers its last 64 transaction ids and `GET /api/documents/{id}` lists them as `applied`: a window that never got its answer can tell a lost answer from a refused edit, and the same id sent twice is applied once. The Chat's keepalive is a message (`{"t":"ping"}`), since a page cannot see an event stream's comments.
+
 ## Not verified at 0.7.0
 
 No macOS build was made: the one-folder freeze with Python 3.14 (in particular that `fc_flatten_engine` finds and replaces `Python.framework` and that `otool` finds nothing still linking it), the signed and notarized build, the launch time against the old 30 seconds, and multiprocessing under the frozen engine. At a2c81f6 `build_app`'s own freeze step does not pass `--collect-submodules fontTools`, which `setup/freeze_backend` does; a desktop app built with `./build_app` may lack fontTools' table modules, which would turn the font subsets off. EPS was not rendered (no Ghostscript). CDXML and CDX files made by the reference suite itself were never read; only Indigo-written files were. `formchem.bat` and `setup/convert.bat` were not run (no Windows here).

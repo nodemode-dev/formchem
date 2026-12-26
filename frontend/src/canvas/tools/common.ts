@@ -1,5 +1,6 @@
 import { isFragment, newId, resolveStyle, type DocObject, type FormChemDocument, type Id, type Point, type TextObject } from '../../engine/model';
 import type { Op } from '../../engine/ops';
+import { slop } from '../../ui/touch';
 import { dist, unionRect, type Rect } from '../geom';
 import { selectionKey, type Hit, type Selection, type ToolContext, type ToolPointer } from '../types';
 import { currentPage, Draft, type AtomRef } from './draft';
@@ -43,7 +44,7 @@ export function previewDraft(ctx: ToolContext, d: Draft | null, extra: Op[] = []
 
 export const atomRef = (h: Hit): AtomRef | null => (h.kind === 'atom' ? { frag: h.frag, atom: h.atom } : null);
 
-export const moved = (a: ToolPointer, b: ToolPointer): boolean => dist(a.screen, b.screen) > CLICK_SLOP_PX;
+export const moved = (a: ToolPointer, b: ToolPointer): boolean => dist(a.screen, b.screen) > slop(CLICK_SLOP_PX);
 
 export function ignoreSet(atoms: Iterable<AtomRef>): Set<string> {
   const s = new Set<string>();

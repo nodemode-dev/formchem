@@ -3,9 +3,13 @@ import { onAndroid } from './android';
 import { el, patchList, setClass, setHidden, setText } from './dom';
 import { icon } from './icons';
 import { toast } from './toast';
+import { onReturn } from '../io/live';
 import { signedUrl } from '../io/signed-url';
 
 const REOPEN_MS = 2000;
+const QUIET_MS = 40000;
+const RETURN_MS = 20000;
+const ANSWER_MS = 300;
 
 type Role = 'user' | 'assistant' | 'tool' | 'note';
 type Mode = 'connected' | 'claudecode' | 'providers';
@@ -74,6 +78,8 @@ export class ChatPanel {
   private timer = 0;
   private open = new Set<string>();
   private testing = false;
+  private heard = 0;
+  private readonly offReturn = onReturn(() => this.look(RETURN_MS));
 
   constructor(host: HTMLElement, private readonly docId: () => string | null, private readonly hooks: ChatHooks = {}) {
     this.root = el(`<div class="fc-chat">
@@ -112,7 +118,8 @@ export class ChatPanel {
     if (!this.cid) this.tick();
     if (!said || this.status.busy || !this.cid) return false;
     this.stick = true;
-    try { await call(`/api/chat/${encodeURIComponent(this.cid)}/send`, 'POST', { text: said }); return true; } catch (err) {
+    const since = performance.now();
+    try { await call(`/api/chat/${encodeURIComponent(this.cid)}/send`, 'POST', { text: said }); this.expect(since); return true; } catch (err) {
       toast((err as Error).message, 'error');
       return false;
     }
@@ -120,6 +127,7 @@ export class ChatPanel {
 
   dispose(): void {
     window.clearInterval(this.timer);
+    this.offReturn();
     this.close();
     cancelAnimationFrame(this.raf);
     this.root.remove();
@@ -157,7 +165,17 @@ export class ChatPanel {
     const want = visible ? this.docId() ?? 'general' : '';
     if (!want) { if (this.source) this.close(); return; }
     if (want !== this.cid || !this.source) this.connect(want);
+    else this.look(QUIET_MS);
     if (this.cfg?.provider === 'connected') this.paintHead();
+  }
+
+  private look(quiet: number): void {
+    if (this.source && document.visibilityState === 'visible' && performance.now() - this.heard > quiet) this.connect(this.cid);
+  }
+
+  private expect(since: number): void {
+    const src = this.source;
+    window.setTimeout(() => { if (src && this.source === src && this.heard < since) this.connect(this.cid); }, ANSWER_MS);
   }
 
   private close(): void {
@@ -175,7 +193,8 @@ export class ChatPanel {
     }
     const src = new EventSource(signedUrl(`/api/chat/${encodeURIComponent(cid)}/events`));
     this.source = src;
-    src.onmessage = (e) => { try { this.onEvent(JSON.parse(e.data as string) as Record<string, unknown>); } catch { return; } };
+    this.heard = performance.now();
+    src.onmessage = (e) => { if (this.source !== src) return; this.heard = performance.now(); try { this.onEvent(JSON.parse(e.data as string) as Record<string, unknown>); } catch { return; } };
     src.onerror = () => {
       if (this.source !== src) return;
       src.close();
@@ -300,7 +319,8 @@ export class ChatPanel {
 
   private async clear(): Promise<void> {
     if (!this.msgs.length || !this.cid) return;
-    try { await call(`/api/chat/${encodeURIComponent(this.cid)}`, 'DELETE'); } catch (err) { toast((err as Error).message, 'error'); }
+    const since = performance.now();
+    try { await call(`/api/chat/${encodeURIComponent(this.cid)}`, 'DELETE'); this.expect(since); } catch (err) { toast((err as Error).message, 'error'); }
   }
 
   private active(): Row | null {

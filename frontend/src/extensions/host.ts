@@ -1,8 +1,10 @@
 import { commands as registry, type CatalogueEntry, type CommandDef as AppCommand, type CommandParam, type CommandRegistry } from '../commands/registry';
 import type { DocumentClient } from '../engine/client-api';
 import type { Op } from '../engine/ops';
+import { saveBlobToDevice } from '../app/save-file';
 import { get, post } from '../io/api';
 import { t } from '../i18n';
+import { onAndroid } from '../ui/android';
 import { el, inTauri, overlayRoot, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { SETTINGS_EVENT } from '../ui/themes';
@@ -779,6 +781,11 @@ export class FormchemExtensions {
       return engine('/api/extensions/save', { path, data });
     }
     const blob = new Blob([bytesOf(data)], { type });
+    if (onAndroid()) {
+      const label = await saveBlobToDevice(blob, safe);
+      if (!label) throw new HostError(ERR.CANCELLED, 'no place was chosen');
+      return { saved: true, name: label };
+    }
     const picker = (window as unknown as { showSaveFilePicker?: (o: { suggestedName: string }) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
     if (picker) {
       try {

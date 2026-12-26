@@ -14,8 +14,8 @@ Keep FormChem in step with the family contracts (CONTRACTS.md C1 to C5, C9, C10)
 | Area | Files |
 | --- | --- |
 | Android shell | `android/` (`MainActivity.kt`, `Engine.kt`, `Files.kt`, `FormchemApp.kt`, the shared `Termux.kt`, `EngineProvider.kt`, `SecretKey.kt`), `setup/build_android`, `setup/android_wheels.py`, `setup/notices_android.py`, `backend/requirements_android.txt` |
-| Android engine | `backend/formchem_android.py` (start, alive, stop, the stand-ins), `backend/app/core/native.py` (`available()`), `backend/app/core/android.py` (refusals) |
-| Android window | `frontend/src/ui/android.ts`, `ui/termux.ts`, `ui/ollama-tab.ts`, `styles/android.css`, `app/save-file.ts`, `app/system-open.ts` |
+| Android engine | `backend/formchem_android.py` (start, alive, stop, `window_script`, the stand-ins), `backend/app/core/native.py` (`available()`), `backend/app/core/android.py` (refusals), `services/window_store.py` (kept settings, `PUT /api/window/store`), `services/outbox.py` (`POST /api/android/outbox`), `setup/android_start_check` |
+| Android window | `frontend/src/ui/android.ts` (the bridge: `save`, `saveFolder`, `readText`, Termux), `ui/touch.ts`, `io/live.ts` (`onReturn`, `onReopen`, `form-resume`), `ui/termux.ts`, `ui/ollama-tab.ts`, `styles/android.css`, `app/save-file.ts`, `app/system-open.ts` |
 | Android chemistry in the window | `frontend/src/engine/rdkit-window.ts` (RDKit.js, `@rdkit/rdkit`), `io/api.ts` `IN_WINDOW`, `engine/client.ts` `derivedIn`, `app/documents.ts` `openInWindow`, `app/import-files.ts`, `ui/android.ts` `readOnDevice` with `Files.readText` for files shared from other apps |
 | Keys | `backend/app/services/form_secrets.py` (shared, never edited), `services/keys.py` |
 | Providers | `backend/app/services/providers.py`, `services/chat/engine.py`, `services/chat/providers.py` (`Responses`), `routers/chat.py`, `frontend/src/ui/chat-panel.ts` |
@@ -30,9 +30,12 @@ Keep FormChem in step with the family contracts (CONTRACTS.md C1 to C5, C9, C10)
 4. The Chat's modes are `connected`, `claudecode` and `providers`; the old `anthropic`, `openai` and `ollama` settings and keys move into `providers` on first read. OpenCode picks Responses for `gpt-` models, Messages for Anthropic-compatible ones, chat completions otherwise.
 5. macOS never draws a menu bar in a window: `has-native-menus` is set in the boot script. Linux and Windows open without decorations and FormChem's titlebar holds the menus; Linux's Use the desktop's titlebar is read in `titlebar.rs` when a window is built. On Android the full menu row shows and scrolls sideways; it is not folded.
 6. Every new string goes through `t()` and into a keys part with all 25 languages; `./formchem i18n check` passes.
+7. A module the engine loads at its start imports only what `backend/requirements_android.txt` lists. On Android `sys.platform` is "android", hard links are refused, NumPy is 1.26 and the app is killed without notice, so a lock from the same host is stale.
+8. A new export goes through `saveFile` or `saveFiles` in `app/save-file.ts` and speaks after the answer, with the name in it. A browser download is dropped by a WebView.
+9. A popup or field on touch forms does not close when only the window's height changes (the keyboard); use `closeUnlessKeyboard` and `reach` from `ui/touch.ts`.
 
 ## Gate
 
 - `python3 setup/i18n_tool.py check` passes; `npx tsc --noEmit` is clean; `cargo check` in `src-tauri` passes.
-- The engine imports with RDKit and Indigo stood in (a scratch run that puts `formchem_android._Stand()` first in `sys.meta_path`) and answers `/api/health`.
+- `setup/android_start_check` passes (Python 3.13 with only the Android packages; `ANDROID_CHECK_PYTHON` names a ready one).
 - `cd android && ./gradlew :app:compileReleaseKotlin` compiles (the pip step needs `setup/build_android`'s wheels).

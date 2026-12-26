@@ -63,7 +63,7 @@ export interface ToolContext {
   client: DocumentClient;
   page(): Id;
   style(): Style;
-  hitTest(p: Point, opts?: { ignoreAtoms?: ReadonlySet<string> }): Hit;
+  hitTest(p: Point, opts?: { ignoreAtoms?: ReadonlySet<string>; near?: boolean }): Hit;
   selection(): Selection;
   setSelection(s: Selection): void;
   setHover(h: Hit): void;

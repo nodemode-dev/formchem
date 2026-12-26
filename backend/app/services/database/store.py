@@ -120,7 +120,8 @@ def _take_lock(path: Path) -> str | None:
             except (OSError, ValueError):
                 held = {}
             pid, host = held.get("pid"), held.get("host")
-            if host == mine["host"] and isinstance(pid, int) and pid != mine["pid"] and not _alive(pid):
+            left = host == mine["host"] and isinstance(pid, int) and pid != mine["pid"] and not _alive(pid)
+            if left or (config.is_android() and host in (None, mine["host"])):
                 lf.unlink(missing_ok=True)
                 continue
             if host == mine["host"] and pid == mine["pid"]:

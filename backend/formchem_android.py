@@ -3,7 +3,6 @@ import importlib.machinery
 import importlib.util
 import logging
 import os
-import socket
 import sys
 import threading
 import time
@@ -100,18 +99,11 @@ def _stand_in() -> None:
         sys.meta_path.append(_Stand())
 
 
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-def _environment(home: str, here: Path, port: int) -> Path:
+def _environment(home: str, here: Path) -> Path:
     data = Path(home) / "FormChem"
     data.mkdir(parents=True, exist_ok=True)
     os.environ["HOME"] = home
     os.environ["FORMCHEM_DATA_DIR"] = str(data)
-    os.environ["FORMCHEM_PORT"] = str(port)
     os.environ["FORMCHEM_PLATFORM"] = "android"
     os.environ["FORMCHEM_DESKTOP"] = "1"
     os.environ["FORMCHEM_WINDOW_KEY_STDOUT"] = "1"
@@ -124,24 +116,41 @@ def _environment(home: str, here: Path, port: int) -> Path:
     return data
 
 
+class _Told(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__(logging.ERROR)
+        self.reason = ""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        lines = record.getMessage().strip().splitlines()
+        if lines and not self.reason:
+            self.reason = lines[-1].strip()
+
+
+def _reason(failure: list[BaseException]) -> str:
+    return f"{type(failure[0]).__name__}: {failure[0]}" if failure else "no reason given"
+
+
 def start(home: str, secret_key=None) -> str:
     """Starts the engine on 127.0.0.1 in this process and answers its address and the window key, one per line.
     secret_key: the data key FormSecretKey.load unwrapped with the Android Keystore. It stays in this process; it is
     never put in os.environ or handed to another program."""
-    if _HELD.get("address"):
+    if _HELD.get("address") and alive():
         return _HELD["address"]
     if secret_key is None:
         raise RuntimeError("the app gave the engine no data key from the Android Keystore, so saved keys cannot be opened")
     here = Path(__file__).resolve().parent
-    port = _free_port()
-    data = _environment(home, here, port)
+    data = _environment(home, here)
     _stand_in()
 
     import uvicorn
     from fastapi.responses import JSONResponse
 
+    from app.core import runtime
     from app.services import keys
 
+    port = runtime.steady_port(data)
+    os.environ["FORMCHEM_PORT"] = str(port)
     keys.start(android_key=bytes(secret_key))
     from app.core import window_key
     from app.main import app
@@ -154,6 +163,8 @@ def start(home: str, secret_key=None) -> str:
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, loop="asyncio", http="h11", ws="wsproto",
                                            lifespan="on", log_level="info", access_log=False))
     failure: list[BaseException] = []
+    told = _Told()
+    logging.getLogger("uvicorn.error").addHandler(told)
 
     def serve() -> None:
         try:
@@ -165,15 +176,27 @@ def start(home: str, secret_key=None) -> str:
     thread = threading.Thread(target=serve, name="formchem-engine", daemon=True)
     thread.start()
     deadline = time.monotonic() + START_LIMIT
-    while not server.started:
-        if failure or not thread.is_alive():
-            raise RuntimeError(f"the engine stopped before it served: {failure[0] if failure else 'no reason given'}")
-        if time.monotonic() > deadline:
-            raise RuntimeError(f"the engine did not start within {int(START_LIMIT)} seconds")
-        time.sleep(0.05)
+    try:
+        while not server.started:
+            if failure or not thread.is_alive():
+                raise RuntimeError(f"the engine stopped before it served: {told.reason or _reason(failure)}")
+            if time.monotonic() > deadline:
+                server.should_exit = True
+                raise RuntimeError(f"the engine did not start within {int(START_LIMIT)} seconds")
+            time.sleep(0.05)
+    finally:
+        logging.getLogger("uvicorn.error").removeHandler(told)
     log.info("android engine serving on 127.0.0.1:%s with data in %s", port, data)
-    _HELD.update(server=server, thread=thread, address=f"http://127.0.0.1:{port}\n{window_key.KEY}")
+    _HELD.update(server=server, thread=thread, data=data, address=f"http://127.0.0.1:{port}\n{window_key.KEY}")
     return _HELD["address"]
+
+
+def window_script() -> str:
+    if not _HELD.get("address"):
+        return ""
+    from app.services import window_store
+
+    return window_store.script(_HELD["data"], _HELD["address"].split("\n", 1)[0])
 
 
 def alive() -> bool:

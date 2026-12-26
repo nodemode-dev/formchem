@@ -15,10 +15,12 @@ import { post } from '../io/api';
 import { live } from '../io/live';
 import { session } from '../engine/session';
 import { t } from '../i18n';
+import { onAndroid } from '../ui/android';
 import { copyText, Dialog, promptName } from '../ui/dialogs';
 import { el, inTauri, setText } from '../ui/dom';
 import { askReactionRoles, type RoleRow } from '../ui/roles-dialog';
 import { toast } from '../ui/toast';
+import { saveBlobToDevice } from './save-file';
 
 export interface ReactionCommandDeps {
   view: CanvasView;
@@ -159,7 +161,12 @@ async function exportReaction(view: CanvasView, client: DocumentClient, format: 
     return;
   }
   const out = await reactionsApi.exportText(client.id, step, format);
-  const url = URL.createObjectURL(new Blob([out.text], { type: format === 'smiles' ? 'chemical/x-daylight-smiles' : 'chemical/x-mdl-rxnfile' }));
+  if (onAndroid()) {
+    const label = await saveBlobToDevice(new Blob([out.text]), name);
+    if (label) toast(`${t('Exported the reaction to')} ${label}${noteWarnings(out.warnings)}`);
+    return;
+  }
+  const url =URL.createObjectURL(new Blob([out.text], { type: format === 'smiles' ? 'chemical/x-daylight-smiles' : 'chemical/x-mdl-rxnfile' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

@@ -1,0 +1,30 @@
+#!/bin/bash
+# Starts the Android engine on this computer with only the packages Android gets, twice, the second time with what a
+# killed app leaves behind, and fails on an error or a 500:
+#
+#   setup/android_start_check [FOLDER]    FOLDER holds app/ and formchem_android.py; backend/ when left out
+#
+# Needs python3.13. ANDROID_CHECK_PYTHON names a Python that already has backend/requirements_android.txt and nothing
+# more; otherwise a venv is made in android/staged. NumPy 1.26 has no wheel for Python 3.13 here, so its first install
+# compiles it, which takes minutes and a C compiler.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+FOLDER="$(cd "${1:-$ROOT/backend}" && pwd)"
+PY="${ANDROID_CHECK_PYTHON:-}"
+
+if [ -z "$PY" ]; then
+  command -v python3.13 >/dev/null || { echo "STOP: python3.13 is not on PATH" >&2; exit 1; }
+  VENV="$ROOT/android/staged/check-venv"
+  WANT="$ROOT/backend/requirements_android.txt"
+  if ! cmp -s "$WANT" "$VENV/installed.txt"; then
+    mkdir -p "$ROOT/android/staged"
+    python3.13 -m venv --clear "$VENV"
+    "$VENV/bin/python" -m pip install -q --upgrade pip
+    "$VENV/bin/python" -m pip install -q -r "$WANT"
+    cp "$WANT" "$VENV/installed.txt"
+  fi
+  PY="$VENV/bin/python"
+fi
+
+PYTHONDONTWRITEBYTECODE=1 "$PY" "$ROOT/setup/android_start_check.py" "$FOLDER"

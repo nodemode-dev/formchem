@@ -1,6 +1,6 @@
 # Android and touch
 
-FormChem for Android is new in v0.17.0. It is the same window as on a computer, with part of the chemistry missing, and it has not yet been checked on a device by the FormChem project: treat it as a test version. Part of the [User Manual](User-Manual); the developer's page is [Android](Android).
+FormChem for Android is new in v0.17.0; use v0.19.0 or later, since the versions before it did not start. It is the same window as on a computer, with part of the chemistry missing, and it has not yet been checked on a device by the FormChem project: treat it as a test version. Part of the [User Manual](User-Manual); the developer's page is [Android](Android).
 
 ## Installing
 
@@ -41,7 +41,13 @@ Reactions, names, standardising, NMR and spectrum predictions, 3D builds, HELM, 
 
 ## Saving and exporting
 
-Every save and export opens Android's save sheet (ACTION_CREATE_DOCUMENT). Pick a folder (Downloads, a cloud drive, an SD card) and a name, then press Save. Cancelling the sheet saves nothing. File > Save on a new drawing, File > Save As..., File > Export and every other file the app writes all go through the same sheet.
+File > Save keeps the drawing inside FormChem, where Home lists it. To put a file on the device, use File > Save As..., File > Save a Copy... or File > Export: they open Android's save sheet. Pick a folder (Downloads, a cloud drive, an SD card) and a name, then press Save. Cancelling the sheet puts nothing on the device.
+
+- Each structure as its own file asks for one folder and puts all the files there.
+- A copy you saved on the device does not change when you press Save again in FormChem; save it once more.
+- Print is not available: export a PDF and print it from another app.
+
+Your theme, language and panel sizes stay when you close FormChem and open it again.
 
 ## Agents on the device (Termux)
 
@@ -55,4 +61,4 @@ The Ollama tab reaches an Ollama server by its address and can make it the Chat'
 
 ## Touch
 
-Tap a tool, then tap or drag on the page as you would click or drag with a mouse. Hover keys need a keyboard; with a keyboard attached, they work as on a computer. Without one, select an atom or bond and use the menus.
+Tap a tool, then tap or drag on the page as you would click or drag with a mouse. A tap near an atom, a bond or a handle is enough. Hold a finger still to open the menu for what is under it. Hover keys need a keyboard; with a keyboard attached, they work as on a computer. Without one, select an atom or bond and use the menus.

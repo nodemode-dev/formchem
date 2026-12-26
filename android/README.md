@@ -16,16 +16,29 @@ setup/build_android [VERSION]    # release-dist/formchem-VERSION-android-arm64.a
 
 It needs Java 17, the Android SDK (`ANDROID_SDK_ROOT`), Node 22, Python 3.13 as `python3.13` and Rust with the `aarch64-linux-android` target (for pydantic-core); the NDK 28.2.13676358 is installed unless `NDK_HOME` names one. Versions: AGP 8.13.2, Kotlin 2.2.21, Chaquopy 17.2.0, Gradle 8.14.3, Python 3.13 in the app. FormChem runs no other program on Android, so nothing is fetched from formai-binaries.
 
+Before Gradle, the build starts the staged engine on this computer with `setup/android_start_check`, with only the Android packages, twice, the second time with what a killed app leaves behind. It also runs alone and in CI.
+
 The APK is signed with the family's release key when `FORMAI_ANDROID_KEYSTORE`, `FORMAI_ANDROID_KEYSTORE_PASSWORD`, `FORMAI_ANDROID_KEY_ALIAS` and `FORMAI_ANDROID_KEY_PASSWORD` are set (`FORMCHEM_ANDROID_*` and `FORMPDF_ANDROID_*` work as fallbacks), with Android's debug key otherwise.
 
 ## What is here
 
 | File | Role |
 | --- | --- |
-| `app/src/main/java/ai/nodemode/formchem/MainActivity.kt` | the WebView, the window key and `window.__FORM_PLATFORM__` before the page's scripts, files in and out, the Termux bridge for the page |
+| `app/src/main/java/ai/nodemode/formchem/MainActivity.kt` | the WebView, the window key and `window.__FORM_PLATFORM__` before the page's scripts, the kept settings, files in and out, `form-resume` on return, the reason and Try again when the engine did not start, the Termux bridge for the page |
 | `Engine.kt` | unwraps the secrets key, starts `formchem_android.start` once, publishes the engine to `EngineProvider`, clears it when the engine stops |
-| `Files.kt` | `content:` files copied into the data folder's `Inbox` with a 1 GiB cap; `readText` hands a MOL, SDF or SMILES file there (up to 64 MiB) to the window as text through the bridge's `readText`, so RDKit.js reads it when the engine cannot; saving a file out through Android's save sheet |
+| `Files.kt` | `content:` files copied into the data folder's `Inbox` with a 1 GiB cap; `readText` hands a MOL, SDF or SMILES file there (up to 64 MiB) to the window as text through the bridge's `readText`, so RDKit.js reads it when the engine cannot; saving a file or a whole folder out through Android's sheets |
 | `Termux.kt`, `EngineProvider.kt`, `SecretKey.kt` | the family's shared files, unchanged except the package line |
+
+## The page's bridge
+
+`window.FormchemAndroid` answers through `window.__formchemAndroidDone(token, text)`:
+
+- `save(token, path, name, mime)`: Android's save sheet, then a copy. Answers the final name, or '' after a cancel or a failure (a failure shows its own message).
+- `saveFolder(token, path)`: Android's folder sheet, then a copy of the folder. Answers `{"files", "of", "name"}`, or '' after a cancel.
+- `readText(token, path)`: the text of a shared MOL, SDF or SMILES file.
+- `termuxProbe`, `termuxAllow`, `termuxStart`: the Termux tab.
+
+A path must be inside FormChem's data folder; files made in the window go to its `Outbox` first through `POST /api/android/outbox`. The shell sends the event `form-resume` when the person comes back, and `form-platform` when the form factor or keyboard changed. The WebView's usage statistics are turned off in the manifest.
 
 ## Form factors
 

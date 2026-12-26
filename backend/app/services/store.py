@@ -12,7 +12,7 @@ from app import __version__
 from app.core import config, files
 from app.services import history, importers, library, model, package
 from app.services import ops as opsmod
-from app.services import embedded_source
+from app.services import embedded_source, outbox
 from app.services.hub import HUB
 from app.services.three_d import stale
 
@@ -23,6 +23,7 @@ JOURNAL_KEY = "undo_journal"
 SAVE_HISTORY_KEY = "save_history"
 DRAWINGS = "Drawings"
 LABEL_LIMIT = 120
+APPLIED_LIMIT = 64
 OUTSIDE_ORIGINS = ("user", "agent", "system")
 AFTER_CHANGE: list = []
 log = logging.getLogger("formchem.store")
@@ -93,6 +94,7 @@ class Session:
     autosaved_rev: int = 0
     autosaved_at: float = field(default_factory=time.monotonic)
     opened: float = field(default_factory=time.time)
+    applied: dict = field(default_factory=dict)
     lock: threading.RLock = field(default_factory=threading.RLock)
 
     @property
@@ -234,7 +236,7 @@ class Store:
     def snapshot(self, doc_id: str) -> dict:
         s = self.get(doc_id)
         with s.lock:
-            out = {**self.info(s), "doc": copy.deepcopy(s.doc)}
+            out = {**self.info(s), "doc": copy.deepcopy(s.doc), "applied": list(s.applied)}
             if s.derived is not None and s.derived.get("rev") == s.rev:
                 out["derived"] = copy.deepcopy(s.derived)
             return out
@@ -414,7 +416,8 @@ class Store:
             written, data = await asyncio.to_thread(package.write, target, doc, media)
         except OSError as exc:
             raise StoreError(f"Could not write {target}: {exc.strerror or exc}.") from exc
-        _remember(written.resolve())
+        if not outbox.holds(written):
+            _remember(written.resolve())
         return {"saved": str(written.resolve()), "rev": rev, "bytes": len(data), "copy": True, "modified": doc["modified"]}
 
     async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None, writer=None) -> dict:
@@ -504,6 +507,9 @@ class Store:
         s = self.get(doc_id)
         with s.lock:
             prepared = self._prepare(tx, origin)
+            again = s.applied.get(prepared["id"])
+            if again is not None:
+                return {"tx": again["tx"], "rev": again["rev"], "changed": False, "merged": None}
             watched = stale.watch(s.doc, prepared["ops"])
             done = stale.settle(s.doc, opsmod.apply_transaction(s.doc, prepared), watched)
             if not done["ops"]:
@@ -521,6 +527,9 @@ class Store:
             s.redo.clear()
             _trim_history(s)
             s.chain = True
+            s.applied[done["id"]] = {"tx": done, "rev": s.rev}
+            if len(s.applied) > APPLIED_LIMIT:
+                s.applied.pop(next(iter(s.applied)))
             return {"tx": done, "rev": s.rev, "changed": True, "merged": merged["id"] if merged else None}
 
     def travel_now(self, doc_id: str, back: bool) -> dict | None:

@@ -59,7 +59,7 @@ import { fitMenuRow, mountTitleTools } from './ui/titlebar';
 import { registerSystemOpen } from './app/system-open';
 import type { DockAppTab } from './dock/adapter';
 import { icon } from './ui/icons';
-import { mountAndroid, onAndroid } from './ui/android';
+import { mountAndroid, onAndroid, shownPath } from './ui/android';
 import { OLLAMA, mountOllama } from './ui/ollama-tab';
 import { TERMUX, mountTermux } from './ui/termux';
 import { toast } from './ui/toast';
@@ -128,6 +128,7 @@ const ANDROID_AGENTS = /^(new-terminal|claude-code|install-.+)$/;
 const ANDROID_AGENTS_WHY = 'Not available on Android: agents run in Termux, from the dock';
 const ANDROID_PROGRAMS = /^(xtb-optimise|crest-conformers)$/;
 const ANDROID_PROGRAMS_WHY = 'Not available on Android: xtb and CREST run only on a computer';
+const ANDROID_PRINT_WHY = 'Not available on Android: export a PDF and print it from another app';
 const EXPORT_ITEMS = ['export-png', 'export-svg', 'export-pdf', 'export-eps', '-', 'export-cdxml', 'export-mol', 'export-smiles'];
 
 const errText = (e: unknown): string => t(e instanceof Error ? e.message : String(e));
@@ -171,7 +172,7 @@ function syncGrid(stage: HTMLElement): void {
 function recentCommands(lib: Library, open: (item: LibraryItem) => void): { ids: string[]; off: () => void } {
   const items = lib.recent.slice(0, RECENT_IN_MENU);
   const ids = items.map((it) => `recent:${it.id}`);
-  const off = commands.register(...items.map((it, i) => ({ id: ids[i], label: it.name, group: 'File', icon: 'history', description: it.path ?? it.name, run: () => open(it) })));
+  const off = commands.register(...items.map((it, i) => ({ id: ids[i], label: it.name, group: 'File', icon: 'history', description: it.path ? shownPath(it.path) : it.name, run: () => open(it) })));
   return { ids, off };
 }
 
@@ -297,7 +298,7 @@ export function startApp(): ShellHosts {
     },
     ownTabs: () => androidTabs,
   }, () => dock));
-  if (onAndroid()) commands.blocked = (cmd) => (ANDROID_AGENTS.test(cmd.id) ? ANDROID_AGENTS_WHY : ANDROID_PROGRAMS.test(cmd.id) ? ANDROID_PROGRAMS_WHY : '');
+  if (onAndroid()) commands.blocked = (cmd) => (ANDROID_AGENTS.test(cmd.id) ? ANDROID_AGENTS_WHY : ANDROID_PROGRAMS.test(cmd.id) ? ANDROID_PROGRAMS_WHY : cmd.id === 'print' ? ANDROID_PRINT_WHY : '');
   dock.onChange = () => commandStateChanged();
   dock.onTab = () => commandStateChanged();
   dock.mount(h.root, h.status);

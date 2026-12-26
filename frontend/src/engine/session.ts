@@ -50,7 +50,17 @@ export class Session {
       live.on('closed', (m) => this.onClosed(m)),
       live.on('saved', () => this.refreshRecentSoon()),
       live.on('opened', () => this.refreshRecentSoon()),
+      live.onReopen(() => this.refreshRecentSoon()),
+      live.onQuiet(() => void this.catchUp()),
     );
+  }
+
+  private async catchUp(): Promise<void> {
+    const res = await get<{ documents?: DocumentInfo[] }>(DOCUMENTS).catch(() => null);
+    for (const info of res?.documents ?? []) {
+      const c = this.docs.get(info.id);
+      if (c && info.rev > c.rev) void c.resync();
+    }
   }
 
   get active(): EngineDocumentClient | null { return this.activeId ? this.docs.get(this.activeId) ?? null : null; }
