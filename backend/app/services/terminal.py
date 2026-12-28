@@ -7,9 +7,11 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-from app.core import config
+from app.core import android, config
 
-if os.name == "nt":
+if config.is_android():
+    PtyProcess = None
+elif os.name == "nt":
     from winpty import PtyProcess
 else:
     from ptyprocess import PtyProcessUnicode as PtyProcess
@@ -119,6 +121,8 @@ def _pump(session: Session, proc, gen: int) -> None:
 
 
 def _spawn(session: Session) -> None:
+    if PtyProcess is None:
+        raise OSError(android.TERMINAL)
     where = session.cwd if os.path.isdir(session.cwd) else str(Path.home())
     proc = PtyProcess.spawn(session.argv, cwd=where, env=session.env, dimensions=(session.rows, session.cols))
     session.proc = proc

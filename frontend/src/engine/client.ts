@@ -26,6 +26,7 @@ export interface DocumentInfo {
 export interface DocumentSnapshot extends DocumentInfo {
   doc: FormChemDocument;
   derived?: Derived | null;
+  applied?: Id[];
 }
 
 export interface SelectionHooks { read(): unknown; restore(selection: unknown): void }
@@ -41,7 +42,7 @@ interface Slot { tx?: Transaction; acks: Id[]; meta?: LiveMessage }
 interface Arrival { tx?: Transaction; ack?: Id; meta?: LiveMessage }
 
 const GAP_MS = 1500;
-const SETTLE_MS = 3000;
+const SETTLE_MS = 6000;
 const EARLY_DERIVED = 8;
 
 const errorsOf = (e: unknown): string[] => (e instanceof OpError ? e.errors : [e instanceof Error ? e.message : String(e)]);
@@ -306,7 +307,7 @@ export class EngineDocumentClient implements DocumentClient {
     if (this.gapTimer) clearTimeout(this.gapTimer);
     this.gapTimer = null;
     const oldRev = this.confirmedRev;
-    const included = new Set<Id>();
+    const included = new Set<Id>(snap.applied ?? []);
     for (const [rev, slot] of [...this.slots]) {
       if (rev > snap.rev) continue;
       for (const id of slot.acks) included.add(id);

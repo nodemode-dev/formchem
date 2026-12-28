@@ -2,6 +2,7 @@ import { databaseApi, type ExportFormat, type HitList, type Info } from '../../e
 import { t } from '../../i18n';
 import { safeFileName } from '../../app/save-file';
 import type { DbContext } from '../database/workspace-types';
+import { onAndroid, saveToDevice } from '../android';
 import { Dialog, segOn, segSet } from '../dialogs';
 import { el, q, setChecked, setClass, setDisabled, setText } from '../dom';
 import { toast } from '../toast';
@@ -150,6 +151,13 @@ class ExportDialog extends Dialog {
         return;
       }
       const out = await databaseApi.exportTo(info.db, body);
+      if (onAndroid()) {
+        const label = await saveToDevice(out.path, `${stem}.${ext}`);
+        if (!label) return;
+        this.close();
+        toast(out.skipped ? t(`Exported ${count(out.written)} records to ${label}; ${count(out.skipped)} skipped`) : t(`Exported ${count(out.written)} records to ${label}`));
+        return;
+      }
       if (!out.url) throw new Error(t('The engine gave no download address.'));
       await downloadOnce(out.url, `${stem}.${ext}`);
       this.close();

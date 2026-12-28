@@ -19,3 +19,19 @@ Decisions and removed code for the Android shell, newest last.
 
 - The first suite release built every Android app at once, and Maven Central answered the shared download of Chaquopy's arm64-v8a runtime with 429 Too Many Requests, so the pydantic-core build stopped. `setup/android_wheels.py` `target()` now tries Maven Central and then Google's mirror of it, which serves the same file, and accepts the zip only when its SHA-256 matches the pin for CHAQUOPY_PYTHON 3.13.16-0, so a second source cannot bring in a different runtime.
 - Removed code: `TARGET_URL`, replaced by `TARGET_URLS` and `TARGET_SHA256`.
+
+## v0.19.0 · The app starts, saves folders and says why a start failed
+
+- The start failed on every device (issue 19, backend entry 381). `Engine.kt` also kept the failed answer for the life of the process, so opening the app again showed the old error. Only a good start is kept now, and `stop()` clears the answer a second time on the main thread, so a start that ended just before it cannot leave a dead address.
+- A failed start shows its reason as text the person can select and scroll, with Try again. Try again calls `formchem_android.start` in the same process, so that function must leave nothing behind when it fails.
+- `saveFolder(token, path)` opens Android's folder sheet and copies a whole folder. It answers `{"files", "of", "name"}`, or '' when cancelled. `Files.insideFolder` takes any folder below the data folder but not the data folder itself, which holds the keys and settings.
+- `save` shows a toast when the copy fails and nothing when the person cancels. The type for the sheet comes from the name's ending, because Android adds an ending of its own when the type and the ending disagree (`x.smi.txt`).
+- `window_script()` (backend entry 383) is asked for on the Python thread for each new WebView and added before `loadUrl`. A script added after `loadUrl` comes too late for the first page.
+- `onResume` sends `form-resume` to the page (frontend entry 394). `WebView.onResume` and `onPause` are in `onStart` and `onStop`, not in `onResume` and `onPause`, so the page keeps running beside another app in split screen.
+- `pointer()` leaves out every device that is also a touch screen or a pen: a pen screen names itself a mouse, and a tablet with one got the desktop layout. `reform()` compares the whole platform script, since a keyboard can come and go without the form changing.
+- A download that no code took over shows a sentence and writes a log line without the query. A WebView drops such a download silently, which is how lost exports went unseen.
+- The manifest has `android.webkit.WebView.MetricsOptOut`: Android's WebView can send usage statistics to Google, and nothing about a person's use leaves a Form app.
+- The app shares no file with other apps, so no FileProvider was added.
+- Not run on a device or an emulator from this repository: the Kotlin compiled, and the window ran against a stand-in shell in Chrome.
+- Open: if Android drops the activity while a save sheet is up, the document it made stays empty. If the engine dies while the window is open, the window is not loaded again until the next start of the activity.
+- Removed code: the `form` field, replaced by `told`.

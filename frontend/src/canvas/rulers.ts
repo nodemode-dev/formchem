@@ -2,6 +2,7 @@ import { newId, type Units } from '../engine/model';
 import { t } from '../i18n';
 import { el, q, setClass, setHidden, setStyleVar, setText, setTitle } from '../ui/dom';
 import { local, setLocal } from '../ui/prefs/store';
+import { byFinger, noteFinger, reach } from '../ui/touch';
 import { fmt } from './render/geom';
 import { Keyed, svgEl } from './render/svg';
 import type { CanvasView } from './view';
@@ -181,7 +182,9 @@ export class Rulers {
     const r = this.view.root.getBoundingClientRect(), v = this.view.viewport();
     const s = a.horizontal ? e.clientX - r.left : e.clientY - r.top;
     const pick: Guide['axis'] = a.horizontal ? 'x' : 'y';
-    let g = this.list().find((x) => x.axis === pick && Math.abs(x.at * v.zoom + (pick === 'x' ? v.x : v.y) - s) <= GRAB_PX);
+    noteFinger(e);
+    const away = (x: Guide): number => Math.abs(x.at * v.zoom + (pick === 'x' ? v.x : v.y) - s);
+    let g = this.list().filter((x) => x.axis === pick && away(x) <= reach(GRAB_PX)).sort((x, y) => (byFinger() ? away(x) - away(y) : 0))[0];
     if (!g) {
       const p = this.view.toDoc(e.clientX, e.clientY);
       g = a.horizontal ? { id: newId('g'), axis: 'y', at: p[1] } : { id: newId('g'), axis: 'x', at: p[0] };

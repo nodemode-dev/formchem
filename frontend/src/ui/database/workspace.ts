@@ -4,6 +4,7 @@ import { databaseApi, type DatabaseChange, type FieldValue, type HitList, type I
 import { t } from '../../i18n';
 import { ApiError, api } from '../../io/api';
 import { live } from '../../io/live';
+import { shownPath } from '../android';
 import { confirmAction } from '../dialogs';
 import { el, escapeHtml, patchList, q, qa, setAttr, setClass, setDisabled, setHidden, setText, setTitle } from '../dom';
 import { icon } from '../icons';
@@ -123,6 +124,11 @@ class Workspace implements DbWorkspaceHandle {
     this.sel.onChange(() => this.patchPicked());
     commands.onChange(() => this.patchActions());
     live.on('database', (msg) => this.liveChange(msg as unknown as DatabaseChange));
+    live.onReopen(() => {
+      const db = this.info?.db;
+      if (db) for (const change of ['records', 'hitlists'] as const) this.liveChange({ t: 'database', db, change });
+      if (this.visible()) void this.refreshList();
+    });
     void api.version().then((v) => setEngineVersion(typeof v.rdkit === 'string' ? v.rdkit : null)).catch(() => undefined);
     this.registerView({ id: 'table', label: t('Table'), icon: 'table', order: 10, mount: (h) => new TableView(h, this.ctx) });
     this.registerView({ id: 'gallery', label: t('Gallery'), icon: 'sorter', order: 20, mount: (h) => new GalleryView(h, this.ctx) });
@@ -288,7 +294,7 @@ class Workspace implements DbWorkspaceHandle {
     const info = this.info;
     if (!this.viewSpecs.has(this.active)) this.active = this.views()[0] ?? '';
     setText(q(this.root, '.fc-db-title'), info?.title ?? t('Databases'));
-    setTitle(q(this.root, '.fc-db-title'), info?.path ?? '');
+    setTitle(q(this.root, '.fc-db-title'), shownPath(info?.path ?? ''));
     setHidden(q(this.root, '.fc-db-count'), !info);
     setText(q(this.root, '.fc-db-count'), info ? t(`${info.count.toLocaleString()} records`) : '');
     const ro = q(this.root, '.fc-db-ro');
@@ -318,7 +324,7 @@ class Workspace implements DbWorkspaceHandle {
       setText(n.querySelector('.is-count'), o.count.toLocaleString());
       const b = q(n, '.fc-db-nav-item');
       setClass(b, 'is-active', o.db === info?.db);
-      setTitle(b, o.readonly ? t(`${o.path} (read-only)`) : o.path);
+      setTitle(b, o.readonly ? t(`${shownPath(o.path)} (read-only)`) : shownPath(o.path));
     };
     patchList(this.openList, this.opened, {
       key: (o) => o.db,
@@ -602,10 +608,12 @@ class Workspace implements DbWorkspaceHandle {
         setClass(bar, 'is-dragging', false);
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
         save();
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     });
   }
 }

@@ -1,5 +1,7 @@
 import { databaseApi, type Attachment, type Entry } from '../../engine/database-api';
 import { t } from '../../i18n';
+import { saveBlobToDevice } from '../../app/save-file';
+import { onAndroid } from '../android';
 import { promptName, segOn, segSet } from '../dialogs';
 import { el, inTauri, q, setAttr, setClass, setDisabled, setHidden, setHtml, setText, setValue } from '../dom';
 import { icon } from '../icons';
@@ -39,7 +41,12 @@ function fromDateValue(v: string): number | null {
   return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 1000 : null;
 }
 
-function save(blob: Blob, name: string): void {
+async function save(blob: Blob, name: string): Promise<void> {
+  if (onAndroid()) {
+    const label = await saveBlobToDevice(blob, name);
+    if (label) toast(`${t('Saved a copy on the device as')} ${label}`);
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -305,7 +312,7 @@ export class EntryEditor {
         toast(t(`Exported entry ${e.number} to ${out.path}.`));
       } else {
         const file = await notebookApi.download(db, e.uid, format, picture);
-        save(file.blob, file.name);
+        await save(file.blob, file.name);
       }
     } catch (err) {
       toast(t(`Could not export the entry: ${errText(err)}`), 'error');
@@ -329,7 +336,7 @@ export class EntryEditor {
     if (!db) return;
     try {
       const got = await notebookApi.attachment(db, a.id);
-      save(got.blob, a.name);
+      await save(got.blob, a.name);
     } catch (err) {
       toast(t(`Could not open ${a.name}: ${errText(err)}`), 'error');
     }

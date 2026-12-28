@@ -1,5 +1,6 @@
 import { commands } from '../commands/registry';
 import { PopupMenu, restoreFocus, type MenuItem } from './menu';
+import { closeUnlessKeyboard } from './touch';
 
 export interface ContextMenuOptions { keyboard?: boolean; onClose?: () => void }
 
@@ -27,7 +28,7 @@ function shared(): PopupMenu {
     if (!handled) m.close();
   }, true);
   window.addEventListener('blur', () => m.close());
-  window.addEventListener('resize', () => m.close());
+  closeUnlessKeyboard(() => m.close(), () => m.fit());
   menu = m;
   return m;
 }

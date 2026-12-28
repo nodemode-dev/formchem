@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { el, escapeHtml, patchList, q, setAttr, setClass, setHidden, setStyleVar, setText, setTitle } from '../dom';
 import { icon } from '../icons';
 import { toast } from '../toast';
+import { coarse } from '../touch';
 import { columnPicker, type ColumnPicker, type PickItem } from './column-picker';
 import { builtinKeys, builtinLabel, cellText, clampWidth, columnsFor, editText, fieldLabel, fieldText, methodOf, parseValue, readPrefs, savePrefs, sortKeyOf, type Column, type ColumnPrefs } from './columns';
 import { errText, setData, type BuiltinPane, type DbInternal } from './internal';
@@ -89,7 +90,7 @@ export class TableView implements BuiltinPane {
       if (col?.editable) this.startEdit(uid, col);
       else this.ctx.openRecord(uid);
     });
-    this.scroller.addEventListener('scroll', () => { if (this.editing) this.finishEdit(true); }, { passive: true });
+    this.scroller.addEventListener('scroll', () => { if (this.editing && !coarse()) this.finishEdit(true); }, { passive: true });
   }
 
   show(): void {
@@ -460,6 +461,8 @@ export class TableView implements BuiltinPane {
       const key = row && !want.has(row.uid) ? row.uid : `~${i}`;
       want.set(key, { i, row: key.startsWith('~') ? null : row });
     }
+    const typed = coarse() && this.editing ? this.active.get(this.editing.uid) : undefined;
+    if (typed?.row && !want.has(typed.key) && src.rowAt(typed.index)?.uid === typed.key) want.set(typed.key, { i: typed.index, row: typed.row });
     const free: RowEl[] = [];
     for (const [k, r] of this.active) if (!want.has(k)) { free.push(r); this.active.delete(k); }
     for (const [k, w] of want) {

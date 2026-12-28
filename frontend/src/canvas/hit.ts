@@ -11,6 +11,7 @@ export interface HitOptions {
   ignoreAtoms?: ReadonlySet<string>;
   labelBox?: (frag: Id, atom: Id) => Box | null;
   objectBox?: (id: Id) => Box | null;
+  reach?: number;
 }
 
 export const NO_HIT: Hit = Object.freeze({ kind: 'none' });
@@ -220,7 +221,39 @@ export function hitTest(doc: FormChemDocument, page: Page, p: Point, opts: HitOp
     const d = objectDistance(doc, o, p, opts.objectBox);
     if (d <= tol) return { kind: 'object', object: o.id, d };
   }
-  return NO_HIT;
+  return opts.reach ? nearestHit(doc, order, p, opts, opts.reach / zoom) : NO_HIT;
+}
+
+const NEAR_END = 0.3;
+
+function nearestHit(doc: FormChemDocument, order: readonly Id[], p: Point, opts: HitOptions, reach: number): Hit {
+  let best: Hit = NO_HIT, bestD = reach;
+  const take = (d: number, hit: Hit): void => { if (d < bestD) { bestD = d; best = hit; } };
+  for (const id of order) {
+    const o = doc.objects[id];
+    if (o.locked) continue;
+    if (!isFragment(o)) {
+      const d = objectDistance(doc, o, p, opts.objectBox);
+      take(d, { kind: 'object', object: o.id, d });
+      continue;
+    }
+    const box = fragBox(o);
+    if (!box || !inBox(p, inflate(box, reach + styleFor(doc, o).bond_length))) continue;
+    const free = (a: Id): boolean => !ignored(opts.ignoreAtoms, o.id, a);
+    for (const a of Object.values(o.atoms)) {
+      if (!free(a.id)) continue;
+      const lb = opts.labelBox?.(o.id, a.id), centre = Math.hypot(p[0] - a.x, p[1] - a.y);
+      take(lb ? Math.min(centre, boxDistance(p, lb)) : centre, { kind: 'atom', frag: o.id, atom: a.id, d: centre });
+    }
+    for (const b of Object.values(o.bonds)) {
+      const a1 = o.atoms[b.a], a2 = o.atoms[b.b];
+      if (!a1 || !a2 || !free(b.a) || !free(b.b)) continue;
+      const { d, t } = segmentDistance(p, [a1.x, a1.y], [a2.x, a2.y]);
+      if (t < NEAR_END || t > 1 - NEAR_END) take(d, { kind: 'atom', frag: o.id, atom: t < NEAR_END ? b.a : b.b, d });
+      else take(d, { kind: 'bond', frag: o.id, bond: b.id, d, t });
+    }
+  }
+  return best;
 }
 
 export type Region = { kind: 'rect'; box: Box } | { kind: 'lasso'; points: Point[] };

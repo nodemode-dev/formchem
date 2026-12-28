@@ -10,7 +10,7 @@ from app.services.chem import geometry, ids, mass, perceive, warning
 from app.services.chem.reactions import ROW_BONDS, END_BONDS, _items, _walk, bond_length, coefficient, direction
 from app.services.chem.rxnio import fragments_in, plain_text
 
-PT = Chem.GetPeriodicTable() if available("rdkit") else None
+PT = Chem.GetPeriodicTable() if available("rdkit") else Chem.PeriodicTable
 MASS_TOLERANCE = 0.01
 MAX_COEFFICIENT = 50
 CO_PRODUCTS = (

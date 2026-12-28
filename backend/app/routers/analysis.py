@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.core import window_key
+from app.core import native, window_key
 from app.routers.chem import MAX_TEXT, _bond_length, _expansions, _fragment, _num
 from app.services import ops as opsmod
 from app.services.chem import ENGINE, abbrev, check, convert, hydrogens, ids, isotopes, markush, mass, perceive, props, query, search, standardise, stereo, superatom, v3000
@@ -103,7 +103,7 @@ def _each(src: Source, fn) -> dict:
         try:
             out[fid] = fn(frag)
         except Exception as exc:
-            out[fid] = {"error": f"{type(exc).__name__}: {exc}"}
+            out[fid] = {"error": native.said(exc)}
     return {"fragments": out, "engine": ENGINE}
 
 

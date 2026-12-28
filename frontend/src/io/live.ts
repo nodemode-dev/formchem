@@ -1,10 +1,32 @@
+import { onAndroid } from '../ui/android';
 import { streamTicket } from './window-key';
 
 export interface LiveMessage { t: string; [k: string]: unknown }
 export type LiveHandler = (msg: LiveMessage) => void;
 export type LiveStatus = 'connecting' | 'open' | 'closed';
 
-const KEEP_WHEN_OFFLINE = new Set(['hello', 'sub', 'unsub', 'ping']);
+const KEEP_WHEN_OFFLINE = new Set(['hello', 'sub', 'unsub', 'ping', 'tx']);
+const MUST_ARRIVE = new Set(['toolResult', 'consentAnswer']);
+const BEAT_MS = 20000;
+const PONG_MS = 3000;
+const PONG_DESKTOP_MS = 15000;
+const LATE_MS = 1000;
+const OPEN_MS = 6000;
+const OPEN_DESKTOP_MS = 20000;
+const QUIET_MS = 200;
+
+export function onReturn(fn: () => void): () => void {
+  const seen = (): void => { if (document.visibilityState === 'visible') fn(); };
+  const names = ['pageshow', 'focus', 'online', 'form-resume'];
+  document.addEventListener('visibilitychange', seen);
+  document.addEventListener('resume', seen);
+  for (const n of names) window.addEventListener(n, seen);
+  return () => {
+    document.removeEventListener('visibilitychange', seen);
+    document.removeEventListener('resume', seen);
+    for (const n of names) window.removeEventListener(n, seen);
+  };
+}
 
 export class LiveClient {
   clientId = '';
@@ -16,6 +38,17 @@ export class LiveClient {
   private retry = 0;
   private timer = 0;
   private wanted = false;
+  private beat = 0;
+  private probe = 0;
+  private opening = 0;
+  private quiet = 0;
+  private asked = 0;
+  private turn = 0;
+  private everOpen = false;
+  private unproven: { text: string; after: number }[] = [];
+  private unbind: (() => void) | null = null;
+  private readonly reopenHandlers = new Set<() => void>();
+  private readonly quietHandlers = new Set<() => void>();
 
   constructor(private name = 'window', private readonly path = '/api/live') {}
 
@@ -25,16 +58,91 @@ export class LiveClient {
   connect(): void {
     if (this.wanted) return;
     this.wanted = true;
+    this.unbind ??= onReturn(() => this.check());
+    this.beat = window.setInterval(() => { if (document.visibilityState === 'visible') this.check(); }, BEAT_MS);
     this.open();
   }
 
   close(): void {
     this.wanted = false;
     window.clearTimeout(this.timer);
+    window.clearInterval(this.beat);
+    this.unbind?.();
+    this.unbind = null;
+    this.drop();
+    this.setStatus('closed');
+  }
+
+  check(): void {
+    if (!this.wanted) return;
+    if (this.status === 'closed' || (this.ws && this.ws.readyState >= WebSocket.CLOSING)) { this.renew(); return; }
+    if (this.status === 'open' && this.ws && !this.probe) this.ping(this.ws);
+  }
+
+  told(): void {
+    this.check();
+    if (this.quiet || !this.probe) return;
+    this.quiet = window.setTimeout(() => {
+      this.quiet = 0;
+      if (this.probe) for (const h of [...this.quietHandlers]) h();
+    }, QUIET_MS);
+  }
+
+  onQuiet(handler: () => void): () => void {
+    this.quietHandlers.add(handler);
+    return () => { this.quietHandlers.delete(handler); };
+  }
+
+  onReopen(handler: () => void): () => void {
+    this.reopenHandlers.add(handler);
+    return () => { this.reopenHandlers.delete(handler); };
+  }
+
+  private ping(ws: WebSocket): void {
+    const n = ++this.asked;
+    const sent = performance.now();
+    const patience = onAndroid() ? PONG_MS : PONG_DESKTOP_MS;
+    this.probe = window.setTimeout(() => {
+      this.probe = 0;
+      if (this.ws !== ws) return;
+      if (performance.now() - sent > patience + LATE_MS) this.ping(ws);
+      else this.renew();
+    }, patience);
+    ws.send(JSON.stringify({ t: 'ping', n }));
+  }
+
+  private heard(n: unknown): void {
+    if (typeof n !== 'number') return;
+    this.unproven = this.unproven.filter((m) => m.after >= n);
+    if (n !== this.asked) return;
+    window.clearTimeout(this.probe);
+    this.probe = 0;
+    if (this.unproven.length && this.ws) this.ping(this.ws);
+  }
+
+  private drop(): void {
+    this.turn++;
+    window.clearTimeout(this.probe);
+    window.clearTimeout(this.opening);
+    this.probe = this.opening = 0;
+    this.queue.unshift(...this.unproven.splice(0).map((m) => m.text));
     const ws = this.ws;
     this.ws = null;
-    if (ws) { ws.onclose = null; ws.close(); }
+    ws?.close();
+  }
+
+  private lost(): void {
+    this.drop();
     this.setStatus('closed');
+    this.later();
+  }
+
+  private renew(): void {
+    this.drop();
+    window.clearTimeout(this.timer);
+    this.retry = 0;
+    this.setStatus('closed');
+    this.open();
   }
 
   setName(name: string): void {
@@ -58,14 +166,22 @@ export class LiveClient {
 
   send(msg: LiveMessage): boolean {
     const text = JSON.stringify(msg);
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) { this.ws.send(text); return true; }
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(text);
+      if (MUST_ARRIVE.has(msg.t)) this.unproven.push({ text, after: this.asked });
+      if (msg.t === 'tx' || MUST_ARRIVE.has(msg.t)) this.check();
+      return true;
+    }
     if (!KEEP_WHEN_OFFLINE.has(msg.t)) this.queue.push(text);
     return false;
   }
 
   private open(): void {
+    const turn = ++this.turn;
+    window.clearTimeout(this.opening);
+    this.opening = window.setTimeout(() => { if (this.turn === turn) this.lost(); }, onAndroid() ? OPEN_MS : OPEN_DESKTOP_MS);
     this.setStatus('connecting');
-    void streamTicket().then((ticket) => this.dial(ticket));
+    void streamTicket().then((ticket) => { if (this.turn === turn) this.dial(ticket); });
   }
 
   private dial(ticket: string): void {
@@ -75,29 +191,33 @@ export class LiveClient {
     try {
       ws = new WebSocket(`${proto}://${location.host}${this.path}${ticket ? `?ticket=${encodeURIComponent(ticket)}` : ''}`);
     } catch {
-      this.later();
+      this.lost();
       return;
     }
     this.ws = ws;
     ws.onopen = () => {
+      if (this.ws !== ws) return;
+      window.clearTimeout(this.opening);
+      this.opening = 0;
       this.retry = 0;
-      ws.send(JSON.stringify({ t: 'hello', kind: 'window', name: this.name }));
       for (const m of this.queue.splice(0)) ws.send(m);
+      ws.send(JSON.stringify({ t: 'hello', kind: 'window', name: this.name, ...(this.clientId ? { was: this.clientId } : {}) }));
+      const again = this.everOpen;
+      this.everOpen = true;
       this.setStatus('open');
+      if (again) for (const h of [...this.reopenHandlers]) h();
     };
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
       let msg: LiveMessage;
       try { msg = JSON.parse(String(ev.data)) as LiveMessage; } catch (e) { console.error('[live] bad message', e); return; }
       if (!msg || typeof msg.t !== 'string') return;
+      if (msg.t === 'pong') { this.heard(msg.n); return; }
       if (msg.t === 'hello' && typeof msg.client === 'string') this.clientId = msg.client;
       this.emit(msg.t, msg);
       this.emit('*', msg);
     };
-    ws.onclose = () => {
-      if (this.ws === ws) this.ws = null;
-      this.setStatus('closed');
-      this.later();
-    };
+    ws.onclose = () => { if (this.ws === ws) this.lost(); };
   }
 
   private later(): void {

@@ -2,6 +2,7 @@ import { el, q, setClass, setDisabled, setText, setTitle } from './dom';
 import { icon } from './icons';
 import { IS_MAC, type CommandRegistry } from '../commands/registry';
 import { t } from '../i18n';
+import { closeUnlessKeyboard } from './touch';
 
 export type MenuItem = string | '-' | SubMenu;
 export interface SubMenu { label: string; items: MenuItem[] }
@@ -260,6 +261,16 @@ export class PopupMenu {
     this.panel.style.visibility = '';
   }
 
+  fit(): void {
+    if (!this.isOpen) return;
+    const floor = this.root().floor;
+    if (floor !== null) this.panel.style.maxHeight = `${menuCap(floor)}px`;
+    const { top, height } = this.panel.getBoundingClientRect();
+    this.panel.style.top = `${Math.round(Math.max(floor ?? MENU_PAD, Math.min(top, window.innerHeight - height - MENU_PAD)))}px`;
+    this.showMore(true);
+    this.openSub?.fit();
+  }
+
   showMore(instant = false): void { moreHint(this.panel, this.list, instant, this.root().floor !== null); }
 
   update(items?: MenuItem[]): void {
@@ -342,7 +353,7 @@ export class MenuBar {
       if (!m.menu.contains(tg) && !m.btn.contains(tg)) this.close();
     }, true);
     window.addEventListener('blur', () => { this.close(); this.altLone = false; setClass(document.documentElement, 'is-menu-mnemonics', false); });
-    window.addEventListener('resize', () => this.close());
+    closeUnlessKeyboard(() => this.close(), () => { if (this.openIndex >= 0) this.bars[this.openIndex].menu.fit(); });
     document.addEventListener('keydown', (e) => this.key(e), true);
     document.addEventListener('keyup', (e) => this.altUp(e), true);
     commands.onChange(() => this.update());

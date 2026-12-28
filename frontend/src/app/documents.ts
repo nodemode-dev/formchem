@@ -24,6 +24,7 @@ import { showImportReportOf, type ImportedMeta } from '../ui/import-report';
 import { setDocTitle } from '../ui/titlebar';
 import { toast } from '../ui/toast';
 import { commandStateChanged } from './commands-shell';
+import { safeFileName, toOutbox } from './save-file';
 
 export interface DocumentHooks {
   showHome(): void;
@@ -283,7 +284,7 @@ export class DocumentActions {
     const c = session.active;
     if (!c) return false;
     if (c.path) return (await this.write(c, (over) => c.save(undefined, undefined, over), t('Could not save'))) !== null;
-    return this.saveAs();
+    return this.saveAs(false);
   }
 
   private async write(c: EngineDocumentClient, send: (overwrite: boolean) => Promise<string | null>, what: string): Promise<string | null> {
@@ -313,7 +314,7 @@ export class DocumentActions {
     return null;
   }
 
-  async saveAs(): Promise<boolean> {
+  async saveAs(toDevice = true): Promise<boolean> {
     const c = session.active;
     if (!c) return false;
     if (inTauri()) {
@@ -325,13 +326,26 @@ export class DocumentActions {
     const name = await promptName(t('Save Drawing'), c.title || t('Untitled'), t('Save'), t('Name'));
     if (!name) return false;
     this.rename(name);
-    return this.run(() => c.save(undefined, name), t('Could not save'));
+    if (!(await this.run(() => c.save(undefined, name), t('Could not save')))) return false;
+    if (toDevice && onAndroid() && c.path) await this.copyToDevice(c.path, stem(c.path));
+    return true;
+  }
+
+  private async copyToDevice(path: string, name: string): Promise<boolean> {
+    const label = await saveToDevice(path, `${name}.fchem`);
+    if (label) toast(`${t('Saved a copy on the device as')} ${label}`);
+    return !!label;
   }
 
   async saveCopy(): Promise<boolean> {
     const c = session.active;
     if (!c) return false;
     const base = `${c.title || t('Untitled')} ${t('copy')}`;
+    if (onAndroid()) {
+      const name = safeFileName(base);
+      const made = await this.attempt(async () => c.saveCopy(await toOutbox(new Blob([]), `${name}.fchem`)), t('Could not save a copy'));
+      return !!made && this.copyToDevice(made, name);
+    }
     let where: string | null;
     if (inTauri()) {
       const path = await dialogSave(`${base}.fchem`).catch(() => null);
@@ -341,11 +355,6 @@ export class DocumentActions {
       const name = await promptName(t('Save a Copy'), base, t('Save'), t('Name'));
       if (!name) return false;
       where = await this.attempt(() => c.saveCopy(undefined, name), t('Could not save a copy'));
-    }
-    if (where && onAndroid()) {
-      const label = await saveToDevice(where, `${stem(where)}.fchem`, 'application/x-formchem');
-      if (label) toast(`${t('Saved a copy on the device as')} ${label}`);
-      return !!label;
     }
     if (where) toast(`${t('Saved a copy as')} ${stem(where)}`);
     return !!where;

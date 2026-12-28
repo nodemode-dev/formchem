@@ -1,5 +1,6 @@
 import asyncio
 
+from app.core import native
 from app.services import mcp_contract
 from app.services.chem import abbrev
 
@@ -87,4 +88,4 @@ async def call(name: str, args: dict, agent_name: str) -> dict:
     except ValueError as exc:
         return _fail(str(exc))
     except Exception as exc:
-        return _fail(f"{name} failed: {type(exc).__name__}: {exc}")
+        return _fail(f"{name} failed: {native.said(exc)}")

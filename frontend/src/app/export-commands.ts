@@ -5,13 +5,15 @@ import { commands, type CommandDef } from '../commands/registry';
 import { isFragment, type FormChemDocument, type Id, type Page } from '../engine/model';
 import { t } from '../i18n';
 import { get } from '../io/api';
+import { onAndroid } from '../ui/android';
 import { askExport, type ExportChoice, type ExportScope, type PictureFormat } from '../ui/export-dialog';
 import { furnitureOf } from '../ui/page-furniture';
 import { toast } from '../ui/toast';
+import { clipText } from './clip-formats';
 import { subsetDocument, type SourceScope } from './embedded-source';
 import { pictureFile, pictureSvg } from './picture';
 import { printPicture } from './print';
-import { safeFileName, saveFiles, type SaveFileRequest } from './save-file';
+import { safeFileName, saveBlobToDevice, saveFiles, saveFolderOnAndroid, type SaveFileRequest } from './save-file';
 
 export interface ExportCommandDeps {
   view: CanvasView;
@@ -122,6 +124,13 @@ export function registerExportCommands(deps: ExportCommandDeps): () => void {
       warnings.push(...made.warnings);
       files.push(made);
     }
+    if (files.length > 1 && onAndroid()) {
+      const got = await saveFolderOnAndroid(files, baseName());
+      if (!got) return;
+      if (got.files < got.of) toast(t(`Only ${got.files} of ${got.of} files could be saved in ${got.name}`), 'error');
+      else toast(`${t('Exported')} ${got.files} ${t('files')}: ${got.name}${noteOf(warnings)}`);
+      return;
+    }
     const saved = (await saveFiles(files)).filter((r) => r.saved);
     if (!saved.length) return;
     toast(`${saved.length === 1 ? `${t('Exported')} ${saved[0].name}` : `${t('Exported')} ${saved.length} ${t('files')}`}${noteOf(warnings)}`);
@@ -131,6 +140,13 @@ export function registerExportCommands(deps: ExportCommandDeps): () => void {
     const c = view.client, page = view.page();
     if (!c || !page || !ready()) { toast(t('There is nothing on the page to export.')); return; }
     const s = view.selection();
+    if (onAndroid() && format !== 'cdxml') {
+      const part = subsetDocument(view.doc, page.id, isEmpty(s) ? null : s, isEmpty(s) ? 'page' : 'selection');
+      const made = await clipText({ ...part, pages: part.pages.map((p) => ({ ...p, reactions: [] })) }, format);
+      const label = await saveBlobToDevice(new Blob([made.text, made.text.endsWith('\n') ? '' : '\n']), `${baseName()}.${ext}`);
+      if (label) toast(`${t('Exported')} ${label}${noteOf(made.notes)}`);
+      return;
+    }
     const ids = isEmpty(s) ? [] : [...new Set([...fragmentsTouched(s), ...s.objects])];
     const query = new URLSearchParams({ format, scope: ids.length ? 'selection' : 'page', page: page.id, as: 'json' });
     if (ids.length) query.set('ids', ids.join(','));
