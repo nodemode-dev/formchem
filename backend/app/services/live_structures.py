@@ -516,6 +516,7 @@ async def open_live(item_id: str | None = None, obj: object = None, sibling: obj
 
 async def save_live(doc_id: str, svg: object = None, png: object = None, width: object = None, height: object = None) -> dict:
     import asyncio
+    from app.services import history
     from app.services.hub import HUB
     from app.services.store import STORE
     link = LINKS.get(doc_id)
@@ -536,6 +537,7 @@ async def save_live(doc_id: str, svg: object = None, png: object = None, width: 
         s.saved_rev = rev
         s.dirty = s.rev != rev
         dirty = s.dirty
+    await asyncio.to_thread(history.mark_saved, s, rev)
     await HUB.broadcast_all({"t": "saved", "doc": doc_id, "rev": rev, "path": None, "modified": item["modified"], "dirty": dirty})
     await HUB.broadcast_all({"t": "live-structure", "id": item["id"], "rev": item["rev"]})
     return item

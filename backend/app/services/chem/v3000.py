@@ -1,6 +1,6 @@
 from rdkit import Chem
 
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, io, markush, perceive, query, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, io, labels, markush, perceive, query, spins, warning
 
 PREFIX = "M  V30 "
 WIDTH = 78
@@ -103,8 +103,8 @@ def _decorate(block: str, frag: dict, conv, notes: list[dict], attach: dict[str,
     return out
 
 
-def _ctab(frag: dict, expansions: dict | None, notes: list[dict], attach: dict[str, int] | None = None) -> list[str]:
-    mol, extra = io._writable(frag, expansions)
+def _ctab(frag: dict, expansions: dict | None, notes: list[dict], attach: dict[str, int] | None = None, held: dict[str, str] | None = None) -> list[str]:
+    mol, extra = io._writable(frag, expansions, labels.TYPE, held)
     asked = {k for k, a in (frag.get("atoms") or {}).items() if query.is_query_atom(a)}
     notes.extend(w for w in extra if w["code"] != "query_ignored" and not (w["code"] == "unknown_label" and set(w.get("atoms", [])) <= asked))
     conv = perceive.prepare(frag, expansions)
@@ -112,7 +112,7 @@ def _ctab(frag: dict, expansions: dict | None, notes: list[dict], attach: dict[s
         block = Chem.MolToV3KMolBlock(mol, includeStereo=True, kekulize=True)
     except Exception:
         block = Chem.MolToV3KMolBlock(mol, includeStereo=True, kekulize=False)
-    return _decorate(block, frag, conv, notes, attach)
+    return _decorate(spins.write(mol, block), frag, conv, notes, attach)
 
 
 def _member(frag: dict, row: dict) -> dict:
@@ -121,9 +121,9 @@ def _member(frag: dict, row: dict) -> dict:
             "bonds": {k: b for k, b in (frag.get("bonds") or {}).items() if b["a"] not in stubs and b["b"] not in stubs}}
 
 
-def write(frag: dict, expansions: dict | None = None, members: dict[str, dict] | None = None) -> tuple[str, list[dict]]:
+def write(frag: dict, expansions: dict | None = None, members: dict[str, dict] | None = None, held: dict[str, str] | None = None) -> tuple[str, list[dict]]:
     notes: list[dict] = []
-    lines = _ctab(frag, expansions, notes)
+    lines = _ctab(frag, expansions, notes, None, held)
     blocks: list[str] = []
     if frag.get("rgroups"):
         desc = markush.describe(frag, members or {})
@@ -135,7 +135,7 @@ def write(frag: dict, expansions: dict | None = None, members: dict[str, dict] |
             blocks.append(f"{PREFIX}RLOGIC {g['if_then'] or 0} {1 if g['rest_h'] else 0} {g['occurrence']}")
             for row in g["members"]:
                 member = _member(members[row["object"]], row)
-                ctab = _ctab(member, expansions, notes, {a: 1 for a in row["attach"][:1]})
+                ctab = _ctab(member, expansions, notes, {a: 1 for a in row["attach"][:1]}, held)
                 start = next(i for i, l in enumerate(ctab) if l == f"{PREFIX}BEGIN CTAB")
                 end = next(i for i, l in enumerate(ctab) if l == f"{PREFIX}END CTAB")
                 blocks.extend(ctab[start:end + 1])
@@ -210,6 +210,7 @@ def _read_ctab(lines: list[str], bond_length: float, origin: tuple[float, float]
     mol = Chem.MolFromMolBlock("\n".join(HEADER + clean + ["M  END"]), sanitize=False, removeHs=False, strictParsing=False)
     if mol is None:
         raise ValueError("a CTAB in this molfile cannot be read")
+    spins.read(mol, "\n".join(clean))
     try:
         Chem.SanitizeMol(mol, Chem.SanitizeFlags.SANITIZE_ALL ^ Chem.SanitizeFlags.SANITIZE_PROPERTIES, catchErrors=True)
         mol.UpdatePropertyCache(strict=False)

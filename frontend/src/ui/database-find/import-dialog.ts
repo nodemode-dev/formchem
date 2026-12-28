@@ -118,7 +118,7 @@ class ImportDialog extends Dialog {
     setText(this.go, p === 'done' ? t('Done') : t('Import'));
     setText(this.cancel, busy && p !== 'reading' ? t('Stop') : p === 'done' ? t('Close') : t('Cancel'));
     for (const s of Array.from(this.table.querySelectorAll<HTMLSelectElement>('select'))) setDisabled(s, busy || p === 'done');
-    const showReport = (p === 'done' || p === 'checked') && !!this.job?.report.length;
+    const showReport = (p === 'done' || p === 'checked') && !!(this.job?.report.length || this.job?.notes.length);
     setHidden(this.report, !showReport);
     setHidden(this.table, showReport || !this.preview);
     setHidden(this.placeholder, !!this.preview);
@@ -257,11 +257,13 @@ class ImportDialog extends Dialog {
   }
 
   private fillReport(job: Job): void {
-    setText(q(this.report, '.fc-dbf-imp-report-head span'), job.dry_run ? t(`${count(job.failed)} records would fail`) : t(`${count(job.failed)} records failed`));
+    const failed = job.dry_run ? t(`${count(job.failed)} records would fail`) : t(`${count(job.failed)} records failed`);
+    const notes = t(`Notes: ${count(job.notes.length)}`);
+    setText(q(this.report, '.fc-dbf-imp-report-head span'), job.notes.length ? `${failed} · ${notes}` : failed);
     const list = q(this.report, 'ol');
-    list.replaceChildren(...job.report.map((r) => {
+    list.replaceChildren(...[...job.report, ...job.notes].map((r) => {
       const li = el('<li><span class="fc-dbf-imp-rec"></span><span></span></li>');
-      setText(li.children[0], t(`Record ${r.record}`));
+      setText(li.children[0], r.record ? t(`Record ${r.record}`) : t('File'));
       setText(li.children[1], t(r.reason));
       return li;
     }));
@@ -271,7 +273,7 @@ class ImportDialog extends Dialog {
     const j = this.job;
     if (!j) return '';
     const head = t(`Import of ${this.fileName.textContent ?? ''}: ${j.read} read, ${j.added} added, ${j.updated} updated, ${j.failed} failed`);
-    return [head, ...j.report.map((r) => `${r.record}\t${r.reason}`)].join('\n');
+    return [head, ...[...j.report, ...j.notes].map((r) => `${r.record || ''}\t${r.reason}`)].join('\n');
   }
 
   private async onCancel(): Promise<void> {

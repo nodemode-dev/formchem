@@ -1,0 +1,7 @@
+{
+  "0": "Vazby zvláštního řádu (dativní, nulového řádu, vodíkové, iontové nebo čtyřnásobné), které {0} neumí uložit, se zapisují jako nejbližší druh, který má ({1}).",
+  "1": "Radikály se do {0} neukládají ({1}); při otevření mají atomy místo nich vodíky. CDXML je zachová.",
+  "2": "Singletové radikály se do {0} neukládají ({1}); při otevření jsou z nich triplety.",
+  "3": "Vlnité a zkřížené vazby se do {0} neukládají ({1}); ztratí se označení neznámé stereochemie.",
+  "4": "Obecné popisky se do {0} neukládají ({1}); zapisují se jako libovolné atomy."
+}

@@ -1,0 +1,7 @@
+{
+  "0": "Wiązania o szczególnym rzędzie (datywne, zerowego rzędu, wodorowe, jonowe lub poczwórne), których {0} nie może zapisać, są zapisywane jako najbliższy dostępny rodzaj ({1}).",
+  "1": "Rodniki nie są przechowywane w {0} ({1}); po otwarciu atomy mają zamiast nich wodory. CDXML je zachowuje.",
+  "2": "Rodniki singletowe nie są przechowywane w {0} ({1}); po otwarciu stają się trypletami.",
+  "3": "Wiązania faliste i skrzyżowane nie są przechowywane w {0} ({1}); oznaczenie nieznanej stereochemii zostaje utracone.",
+  "4": "Etykiety ogólne nie są przechowywane w {0} ({1}); są zapisywane jako dowolne atomy."
+}

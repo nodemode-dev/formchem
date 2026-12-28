@@ -1,0 +1,7 @@
+{
+  "0": "Bindingen van een speciale orde (datief, nulde orde, waterstof, ionair of viervoudig) die {0} niet kan opslaan, worden geschreven als de dichtstbijzijnde soort die het heeft ({1}).",
+  "1": "Radicalen worden niet opgeslagen in {0} ({1}); de atomen komen terug met waterstofatomen in hun plaats. CDXML behoudt ze.",
+  "2": "Singletradicalen worden niet opgeslagen in {0} ({1}); ze komen terug als tripletten.",
+  "3": "Golvende en gekruiste bindingen worden niet opgeslagen in {0} ({1}); de stereochemie die ze als onbekend markeren gaat verloren.",
+  "4": "Generieke labels worden niet opgeslagen in {0} ({1}); ze worden als willekeurige atomen geschreven."
+}

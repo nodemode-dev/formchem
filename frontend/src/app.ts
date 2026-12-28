@@ -4,6 +4,7 @@ import { display as canvasDisplay, mountCanvas } from './app/canvas';
 import { gridShown, onGridChange, setGridShown } from './canvas/grid';
 import { mirrorCatalogue } from './app/catalogue';
 import { mountClipboard } from './app/clipboard';
+import { mountCloseGuard } from './app/close-guard';
 import { commandStateChanged, FIELD_NATIVE, registerShellCommands } from './app/commands-shell';
 import { registerDatabaseCommands } from './app/database-commands';
 import { DocumentActions } from './app/documents';
@@ -56,6 +57,7 @@ import { insertStoichTable, isStoichOpen, mountStoichPanel, toggleStoich } from 
 import { insertTemplate, templateDialog, type TemplateHooks } from './ui/template-dialog';
 import { applyTheme, readDensity, watchSharedTheme } from './ui/themes';
 import { fitMenuRow, mountTitleTools } from './ui/titlebar';
+import { reopenDrawings } from './app/reopen';
 import { registerSystemOpen } from './app/system-open';
 import type { DockAppTab } from './dock/adapter';
 import { icon } from './ui/icons';
@@ -327,6 +329,7 @@ export function startApp(): ShellHosts {
     openDatabase: (target) => openDatabase(target),
     save: () => (liveActive() ? saveLive(liveDeps) : null),
   });
+  mountCloseGuard((closing, front) => docs.settleAll(closing, front));
   const openItem = (item: LibraryItem): void => {
     if (item.path) void docs.openPath(item.path);
     else toast(t('This drawing has no file to open.'), 'error');
@@ -449,7 +452,7 @@ export function startApp(): ShellHosts {
     },
   });
   home.setPasteEnabled(true);
-  if (!session.active) home.open('start');
+  reopenDrawings(() => { if (!session.active) home?.open('start'); });
 
   answerWindowTools(commands, live);
   registerAgentWindow({ view: canvas.view, display: canvasDisplay, hideHome: leaveHome });

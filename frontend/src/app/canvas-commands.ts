@@ -120,7 +120,7 @@ function stereoBondsIn(view: CanvasView): number {
   for (const [fid, atoms] of atomsOfSelection(view.doc, view.selection())) {
     const f = view.doc.objects[fid];
     if (f?.kind !== 'fragment') continue;
-    for (const b of Object.values(f.bonds)) if ((b.stereo === 'wedge' || b.stereo === 'hash') && atoms.has(b.a) && atoms.has(b.b)) n++;
+    for (const b of Object.values(f.bonds)) if ((b.stereo === 'wedge' || b.stereo === 'hash' || b.stereo === 'hollow') && atoms.has(b.a) && atoms.has(b.b)) n++;
   }
   return n;
 }

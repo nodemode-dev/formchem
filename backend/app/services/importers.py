@@ -271,14 +271,14 @@ def _reaction(doc: dict, page: dict, result: object, bond_length: float, ids: _I
     margin = float(page.get("margins", 36))
     reactions = getattr(result, "reactions", None) or [result.reaction]
     try:
-        from app.services.chem import reactions as rx, scheme
+        from app.services.chem import reactions as rx, records, scheme
         if len(reactions) > 1:
             found = scheme.layout_steps(result, bond_length, (margin, margin), ids.used)
             steps = found["steps"]
         else:
             comment = str(reactions[0].get("conditions") or "")
             if not comment and source.suffix.lower() == ".rxn":
-                comment = scheme.rxn_comment(source.read_text(encoding="utf-8", errors="replace"))
+                comment = scheme.rxn_comment(records.read_text(source))
             found = scheme.layout(result, bond_length, (margin, margin), ids.used, comment)
             steps = found["reaction"]["steps"]
     except Exception as exc:

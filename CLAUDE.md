@@ -21,7 +21,7 @@ Load the skill `.claude/skills/formchem-harness` for using the app. For work on 
 - No emoji, no em dashes in markdown, icons are inline currentColor SVG in ui/icons.ts, z-index only from tokens.css.
 - Zero DOM flash: patch nodes, never rebuild a live container; verify under 4x CPU and network throttling.
 - Skills: every skill or sub-skill under `.claude/skills` or `.agents/skills` is authored and repaired through the god-tier-skill-creator pipeline, and its validator (`scripts/validate_skill.py`) must report zero FAIL before a hand-back. After any edit to a skill or to `TOOLS` in `backend/app/routers/mcp.py`, run `./formchem agents sync` and commit the mirror.
-- Commits: Conventional Commits `type(scope): summary (x.y.z)` with a body, version bump commit last. Identity `nodemode-ai <mackin@nodemode.ai>`, with no attribution lines of any kind.
+- Commits: Conventional Commits `type(scope): summary (x.y.z)` with a body, version bump commit last. No attribution lines of any kind. Identity `nodemode-ai <mackin@nodemode.ai>` for nodemode-ai's own work only: a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email. Nobody else's commits are ever re-authored, re-signed, squashed or rebased.
 
 ## Clean-room rule
 

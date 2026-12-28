@@ -1,0 +1,7 @@
+{
+  "0": "Ikatan berorde khusus (datif, orde nol, hidrogen, ionik, atau rangkap empat) yang tidak dapat disimpan {0} ditulis sebagai jenis terdekat yang dimilikinya ({1}).",
+  "1": "Radikal tidak disimpan di {0} ({1}); atomnya kembali dengan hidrogen sebagai gantinya. CDXML mempertahankannya.",
+  "2": "Radikal singlet tidak disimpan di {0} ({1}); radikal itu kembali sebagai triplet.",
+  "3": "Ikatan bergelombang dan bersilang tidak disimpan di {0} ({1}); stereokimia yang ditandainya sebagai tidak diketahui hilang.",
+  "4": "Label generik tidak disimpan di {0} ({1}); label itu ditulis sebagai atom apa pun."
+}

@@ -14,6 +14,7 @@ import {
 } from '../../engine/model';
 import { apply, atomPath, bondPath, objectPath, pagePath, type Op } from '../../engine/ops';
 import { dist } from '../geom';
+import { mergedStereo, repoint, repointRGroups, repointStep, type Renamed } from './merge';
 
 export type AtomPatch = { [K in keyof Atom]?: Atom[K] | undefined };
 export type BondPatch = { [K in keyof Bond]?: Bond[K] | undefined };
@@ -167,9 +168,43 @@ export class Draft {
   mergeFragments(into: Id, from: Id): void {
     if (into === from) return;
     const src = this.frag(from);
+    const dst = this.frag(into);
     for (const a of Object.values(src.atoms)) this.push({ op: 'set', path: atomPath(into, a.id), value: a });
     for (const b of Object.values(src.bonds)) this.push({ op: 'set', path: bondPath(into, b.id), value: b });
+    const stereo = mergedStereo(dst, src);
+    this.setField(into, 'stereo_groups', stereo.groups);
+    this.setField(into, 'chiral', stereo.chiral);
+    if (!dst.name && src.name) this.setField(into, 'name', src.name);
+    if (src.rgroups) this.setField(into, 'rgroups', { ...src.rgroups, ...dst.rgroups });
+    if (src.data) this.setField(into, 'data', { ...src.data, ...dst.data });
+    for (const o of Object.values(this.doc.objects)) if (isFragment(o) && o.id !== from) this.setField(o.id, 'rgroups', repointRGroups(o, from, into));
+    this.repoint(new Map([[from, into]]));
+    for (const p of this.doc.pages) {
+      const reactions = p.reactions?.map((r) => ({ ...r, steps: r.steps.map((s) => repointStep(s, from, into)) }));
+      if (reactions?.some((r, i) => r.steps.some((s, k) => s !== p.reactions![i].steps[k]))) this.push({ op: 'set', path: pagePath(p.id, 'reactions'), value: reactions });
+    }
     this.removeObject(from);
+  }
+
+  replaceAtom(fid: Id, gone: Id, kept: Id): void {
+    const to = new Map([[gone, kept]]);
+    this.setField(fid, 'stereo_groups', repoint(this.frag(fid).stereo_groups, to));
+    for (const o of Object.values(this.doc.objects)) if (isFragment(o)) this.setField(o.id, 'rgroups', repoint(o.rgroups, to));
+    this.repoint(to);
+  }
+
+  repoint(to: Renamed): void {
+    for (const o of Object.values(this.doc.objects)) {
+      if (isFragment(o)) continue;
+      const next = repoint(o, to);
+      if (next === o) continue;
+      for (const key of Object.keys(next) as (keyof DocObject)[]) this.setField(o.id, key, next[key]);
+    }
+  }
+
+  private setField(oid: Id, key: string, value: unknown): void {
+    if ((this.doc.objects[oid] as unknown as Record<string, unknown>)[key] === value) return;
+    this.push({ op: 'set', path: objectPath(oid, key), ...(value === undefined ? {} : { value }) });
   }
 
   join(a: AtomRef, b: AtomRef): Id {

@@ -1,3 +1,5 @@
+import codecs
+import gzip
 import io as stdio
 import re
 import sys
@@ -8,10 +10,12 @@ from typing import IO, Callable, Iterator
 
 from rdkit import Chem, RDLogger, rdBase
 
-from app.services.chem import ids, io
+from app.services.chem import ids, io, labels, spins
 
 STREAMED = ("sdf", "smiles", "cxsmiles", "inchi", "rdf", "molfile")
 TARGETS = ("smiles", "cxsmiles", "inchi", "inchikey", "sdf", "molfile")
+CHUNK_BYTES = 1 << 20
+_ENCODINGS: dict[tuple, str] = {}
 NOISE = ("****", "Violation occurred", "Failed Expression", "Stacktrace", "----------", "Post-condition", "Pre-condition", "Invariant Violation")
 
 
@@ -80,6 +84,7 @@ def _molblock(i: int, block: str) -> Record:
     if mol is None:
         why = explain(lambda: Chem.MolFromMolBlock(text, strictParsing=False))
         return Record(i, None, name, text, why or _why(text))
+    spins.read(mol, text)
     return Record(i, mol, name, text)
 
 
@@ -94,9 +99,59 @@ def _is_file(source: object) -> bool:
         return False
 
 
+def _raw(path: Path) -> IO[bytes]:
+    return gzip.open(path, "rb") if path.suffix.lower() == ".gz" else open(path, "rb")
+
+
+def _mostly_utf8(path: Path) -> bool:
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    good = bad = 0
+    with _raw(path) as fh:
+        while part := fh.read(CHUNK_BYTES):
+            text = decoder.decode(part)
+            lost = text.count("\ufffd")
+            bad += lost
+            good += len(text) - len(text.encode("ascii", "ignore")) - lost
+    return good > bad
+
+
+def _find_encoding(path: Path) -> str:
+    with _raw(path) as fh:
+        part = fh.read(CHUNK_BYTES)
+        if part[:4] in (codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE):
+            return "utf-32"
+        if part[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+            return "utf-16"
+        guess = io._utf16_guess(part)
+        if guess:
+            return guess
+        decoder = codecs.getincrementaldecoder("utf-8")()
+        try:
+            while part:
+                decoder.decode(part)
+                part = fh.read(CHUNK_BYTES)
+            decoder.decode(b"", True)
+        except UnicodeDecodeError:
+            return "utf-8-sig" if _mostly_utf8(path) else "cp1252"
+    return "utf-8-sig"
+
+
+def open_text(path: str | Path, newline: str | None = None) -> IO[str]:
+    p = Path(path)
+    st = p.stat()
+    key = (str(p), st.st_mtime_ns, st.st_size)
+    encoding = _ENCODINGS.get(key)
+    if encoding is None:
+        encoding = _find_encoding(p)
+        if len(_ENCODINGS) >= 64:
+            _ENCODINGS.clear()
+        _ENCODINGS[key] = encoding
+    return stdio.TextIOWrapper(_raw(p), encoding=encoding, errors="replace", newline=newline)
+
+
 def _lines_of(source: str | Path | IO[str]) -> Iterator[str]:
     if _is_file(source):
-        with open(source, "r", encoding="utf-8-sig", errors="replace", newline="") as fh:
+        with open_text(source, newline="") as fh:
             yield from fh
         return
     if hasattr(source, "read"):
@@ -178,7 +233,7 @@ def write_record(rec: Record, to: str) -> str:
             raise ValueError(notes[0]["text"] if notes else "no InChI")
         return key if to == "inchikey" else inchi
     if to in ("sdf", "molfile"):
-        block = Chem.MolToMolBlock(mol)
+        block = labels.molblock(mol)
         if to == "sdf":
             fields = "".join(f">  <{k}>\n{v}\n\n" for k, v in rec.data.items())
             return block + fields + "$$$$"

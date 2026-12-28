@@ -34,7 +34,7 @@ Drop a FormChem picture or a live structure on the canvas to insert it there; ho
 
 ## When a file changes outside FormChem
 
-If the file of an open drawing changes on disk, a bar over the canvas offers Reload (undoable) or Keep Mine (your next save wins). FormChem's own saves never show it.
+If the file of an open drawing changes on disk, a bar over the canvas offers Reload (undoable) or Keep Mine (your next save wins). A save before that answer asks first, and the version written over is kept in `Versions`. FormChem's own saves never show it.
 
 ## Not yet
 

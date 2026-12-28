@@ -186,6 +186,11 @@ def _job_text(j: dict) -> str:
     more = (j.get("failed") or 0) - min(len(j.get("report") or []), REPORT_LINES)
     if more > 0:
         lines.append(f"- and {more} more in the job's report")
+    notes = j.get("notes") or []
+    for item in notes[:REPORT_LINES]:
+        lines.append(f"- note: {'record ' + str(item['record']) + ' ' if item.get('record') else ''}{_clip(item.get('reason'), 160)}")
+    if len(notes) > REPORT_LINES:
+        lines.append(f"- and {len(notes) - REPORT_LINES} more notes in the job's notes")
     if j.get("error"):
         lines.append(f"Error: {_clip(j['error'], 300)}")
     if j["state"] == "running":

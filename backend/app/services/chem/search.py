@@ -5,7 +5,7 @@ from app.services.chem import perceive, query, warning
 MAX_HITS = 1000
 
 
-def query_from(fragment: dict | None, smarts: str | None, expansions: dict | None = None) -> tuple[Chem.Mol, list[str] | None, list[dict]]:
+def query_from(fragment: dict | None, smarts: str | None, expansions: dict | None = None, geometry: bool = False) -> tuple[Chem.Mol, list[str] | None, list[dict]]:
     if smarts is not None:
         qm = Chem.MolFromSmarts(smarts.strip())
         if qm is None:
@@ -14,12 +14,18 @@ def query_from(fragment: dict | None, smarts: str | None, expansions: dict | Non
     if not fragment or not fragment.get("atoms"):
         raise ValueError("give a query fragment with atoms, or smarts")
     qm, conv, notes = query.query_mol(fragment, expansions)
+    if geometry and qm.GetNumAtoms() == conv.mol.GetNumAtoms():
+        for b in conv.mol.GetBonds():
+            if b.GetStereo() > Chem.BondStereo.STEREOANY:
+                qb = qm.GetBondBetweenAtoms(b.GetBeginAtomIdx(), b.GetEndAtomIdx())
+                qb.SetStereoAtoms(*b.GetStereoAtoms())
+                qb.SetStereo(b.GetStereo())
     return qm, conv.owner, notes
 
 
 def substructure(targets: dict[str, dict], fragment: dict | None = None, smarts: str | None = None, expansions: dict | None = None,
                  max_hits: int = MAX_HITS, chirality: bool = False) -> dict:
-    qm, owners, notes = query_from(fragment, smarts, expansions)
+    qm, owners, notes = query_from(fragment, smarts, expansions, chirality)
     hits: list[dict] = []
     by_object: dict[str, int] = {}
     truncated = False

@@ -5,6 +5,15 @@ export interface LabelRun { t: string; sub?: boolean; sup?: boolean }
 export interface LabelParts { isotope: string; body: string; charge: string }
 
 const CHARGE_TAIL = /(\d*)([+-]+)$/;
+const NAMES_ELEMENT = /^\d*(?:H\d*)?([A-Z][a-z]?)(?:H\d*)?(?:\d*[+-]+\d*)?$/;
+export const GROUP_SYMBOLS: ReadonlySet<string> = new Set(['Ac', 'Pr', 'Np', 'Ts']);
+
+export function isTextLabel(a: { element: string; label?: string; data?: Record<string, unknown> }): boolean {
+  if (!a.label || a.element === '*' || a.element === 'R#') return false;
+  if (a.element === 'H' && (a.label === 'D' || a.label === 'T')) return false;
+  if (a.label === a.element) return GROUP_SYMBOLS.has(a.label);
+  return NAMES_ELEMENT.exec(a.label)?.[1] !== a.element && a.data?.alias !== a.label;
+}
 
 export function splitLabel(text: string): LabelParts {
   let rest = text;

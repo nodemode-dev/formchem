@@ -77,6 +77,7 @@ async def lifespan(this: FastAPI):
     history.start()
     file_watch.ensure_started()
     yield
+    await history.autosave_all()
     file_watch.stop()
     await chat_engine.stop_all()
     terminals.close_all()

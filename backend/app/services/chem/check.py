@@ -114,7 +114,7 @@ def _queries(frag: dict) -> list[dict]:
 
 def _labels(frag: dict) -> list[dict]:
     hits = [k for k, a in (frag.get("atoms") or {}).items() if a.get("label") in abbrev.ELEMENT_COLLISIONS and a.get("element") == a.get("label")]
-    return [warning("label_collides", "This label is also an element symbol; it is read as the abbreviation (acetyl, propyl, neopentyl).", hits)] if hits else []
+    return [warning("label_collides", "This label is also an element symbol; it is read as the abbreviation (acetyl, propyl, neopentyl, tosyl).", hits)] if hits else []
 
 
 def hypervalent_fix(frag: dict, atom_ids: list[str]) -> dict | None:

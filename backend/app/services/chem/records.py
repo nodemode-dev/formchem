@@ -7,7 +7,7 @@ from typing import Iterator
 from rdkit import Chem
 from rdkit.Chem import rdChemReactions
 
-from app.services.chem import ids, io, perceive, stream
+from app.services.chem import ids, io, labels, perceive, stream
 
 READ =("sdf", "smiles", "cxsmiles", "inchi", "molfile", "rxn", "rsmiles", "rdf", "cml", "cdxml", "cdx", "fchem")
 WRITE = ("smiles", "cxsmiles", "sdf", "molfile", "inchi", "inchikey", "cml", "rxn", "rsmiles", "fchem")
@@ -59,9 +59,7 @@ def read_text(path: str | Path) -> str:
 
 
 def _lines(path: str | Path) -> Iterator[str]:
-    p = Path(path)
-    opener = gzip.open(p, "rt", encoding="utf-8", errors="replace") if p.suffix.lower() == ".gz" else open(p, encoding="utf-8-sig", errors="replace")
-    with opener as fh:
+    with stream.open_text(path) as fh:
         yield from fh
 
 
@@ -218,7 +216,7 @@ def mol_text(mol: Chem.Mol, fmt: str, name: str = "", data: dict | None = None, 
     if fmt in ("sdf", "molfile"):
         out = Chem.Mol(mol)
         out.SetProp("_Name", name)
-        block = Chem.MolToMolBlock(out, forceV3000=v3000 or out.GetNumAtoms() > 999 or out.GetNumBonds() > 999)
+        block = labels.molblock(out, v3000)
         if fmt == "molfile":
             return block
         lines = [block]

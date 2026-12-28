@@ -7,7 +7,7 @@ from typing import Any
 from rdkit import Chem
 from rdkit.Geometry import Point3D
 
-from app.services.chem import DEFAULT_BOND_LENGTH, abbrev, condensed, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, abbrev, condensed, labels, spins, warning
 from app.services.model import ELEMENTS, new_id
 
 BT = Chem.BondType
@@ -69,7 +69,7 @@ def _order_key(order: Any) -> Any:
     return order
 
 
-def _query_label(a: dict) -> str:
+def query_label(a: dict) -> str:
     q = a.get("query") if isinstance(a.get("query"), dict) else {}
     if q.get("list"):
         return ("not" if q.get("not") else "") + "[" + ",".join(str(s) for s in q["list"]) + "]"
@@ -89,7 +89,7 @@ def _new_atom(a: dict, conv: Conversion) -> Chem.Atom:
         conv.generic.append(aid)
     elif el == "*" or el not in ELEMENTS:
         atom = Chem.Atom(0)
-        asked = _query_label(a)
+        asked = query_label(a)
         label = a.get("label") or a.get("generic") or asked
         if label:
             atom.SetProp("dummyLabel", label)
@@ -109,6 +109,8 @@ def _new_atom(a: dict, conv: Conversion) -> Chem.Atom:
     rad = RADICAL_ELECTRONS.get(a.get("radical") or "none", 0)
     if rad:
         atom.SetNumRadicalElectrons(rad)
+    if a.get("radical") == "singlet":
+        spins.mark(atom)
     if a.get("hydrogens") is not None:
         atom.SetNumExplicitHs(int(a["hydrogens"]))
         atom.SetNoImplicit(True)
@@ -174,6 +176,24 @@ def _merge_expansion(conv: Conversion, owner: str, exp: dict, pos: tuple[float, 
     return sub.index[attach] + offset
 
 
+def _is_text(a: dict, expand: bool) -> bool:
+    label, element = a.get("label"), a.get("element", "C")
+    if not label or element not in ELEMENTS or abbrev.element_like(label, element):
+        return False
+    return condensed.empirical(label) or expand and not is_alias(a)
+
+
+def is_alias(a: dict) -> bool:
+    data = a.get("data")
+    return isinstance(data, dict) and data.get("alias") == a.get("label")
+
+
+def take_alias(a: dict, label: str) -> None:
+    a["label"] = label
+    if a.get("element") in ELEMENTS and not abbrev.element_like(label, a["element"]):
+        a["data"] = {**(a.get("data") or {}), "alias": label}
+
+
 def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, depth: int = 0) -> Conversion:
     conv = Conversion(Chem.RWMol())
     atoms: dict = frag.get("atoms") or {}
@@ -206,8 +226,8 @@ def to_mol(frag: dict, expansions: dict | None = None, expand: bool = True, dept
                 if len(neighbour_elements[aid]) > points:
                     conv.warnings.append(warning("abbreviation_bonds", f"{label} has {points} attachment point(s) but {len(neighbour_elements[aid])} bonds.", [aid]))
         if idx is None:
-            if label and a.get("element", "C") in ELEMENTS and not abbrev.element_like(label, a.get("element", "C")) and condensed.empirical(label):
-                a = {**a, "element": "*"}
+            if _is_text(a, expand):
+                a = {**a, "element": "*", "hydrogens": None, "isotope": None, "radical": None}
             idx = _add(conv, _new_atom(a, conv), aid, True, pos)
         conv.index[aid] = idx
     for aid in conv.unknown:
@@ -420,7 +440,8 @@ def assign_stereo(conv: Conversion) -> None:
         b.SetStereo(Chem.BondStereo.STEREOANY)
         for nb in (b.GetBeginAtom(), b.GetEndAtom()):
             for other in nb.GetBonds():
-                if other.GetBondType() == BT.SINGLE and other.GetBondDir() in (Chem.BondDir.ENDUPRIGHT, Chem.BondDir.ENDDOWNRIGHT):
+                shared = any(x.GetStereo() > Chem.BondStereo.STEREOANY and x.GetIdx() not in unknown_ez for x in other.GetOtherAtom(nb).GetBonds())
+                if other.GetBondType() == BT.SINGLE and other.GetBondDir() in (Chem.BondDir.ENDUPRIGHT, Chem.BondDir.ENDDOWNRIGHT) and not shared:
                     other.SetBondDir(Chem.BondDir.NONE)
         if conv.bond_ids[bi]:
             conv.warnings.append(warning("unknown_ez", "Double bond with unknown E/Z configuration.", bonds=[conv.bond_ids[bi]]))
@@ -436,9 +457,9 @@ def assign_stereo(conv: Conversion) -> None:
         conv.problems.append({"code": "stereo_groups_failed", "text": str(exc)})
 
 
-def _wedges_from_mol(mol: Chem.Mol) -> dict[int, tuple[str, int]]:
+def _wedges_from_mol(mol: Chem.Mol, as_drawn: bool = True) -> dict[int, tuple[str, int]]:
     out: dict[int, tuple[str, int]] = {}
-    if any(b.HasProp("_MolFileBondStereo") for b in mol.GetBonds()):
+    if as_drawn and any(b.HasProp("_MolFileBondStereo") or b.HasProp("_MolFileBondCfg") for b in mol.GetBonds()):
         try:
             Chem.ReapplyMolBlockWedging(mol)
         except Exception:
@@ -480,15 +501,28 @@ def _page_coords(mol: Chem.Mol, bond_length: float) -> list[tuple[float, float]]
     return [(x * k, -y * k) for x, y in pts]
 
 
-def _ensure_2d(mol: Chem.Mol) -> None:
+def _leave_open(mol: Chem.Mol) -> None:
+    for found in Chem.FindPotentialStereo(mol):
+        if found.type != Chem.StereoType.Bond_Double or found.specified != Chem.StereoSpecified.Unspecified:
+            continue
+        bond = mol.GetBondWithIdx(found.centeredOn)
+        ends = (bond.GetBeginAtom(), bond.GetEndAtom())
+        if bond.GetBondType() == BT.DOUBLE and all(a.GetDegree() > 1 and sum(b.GetBondType() == BT.DOUBLE for b in a.GetBonds()) == 1 for a in ends):
+            bond.SetStereo(Chem.BondStereo.STEREOANY)
+
+
+def _ensure_2d(mol: Chem.Mol) -> bool:
     if mol.GetNumConformers() and not mol.GetConformer().Is3D():
         conf = mol.GetConformer()
         if mol.GetNumAtoms() < 2 or any(abs(conf.GetAtomPosition(i).x) + abs(conf.GetAtomPosition(i).y) > 1e-4 for i in range(mol.GetNumAtoms())):
-            return
+            return True
     if mol.GetNumConformers() and mol.GetConformer().Is3D():
         Chem.AssignStereochemistryFrom3D(mol)
+    else:
+        _leave_open(mol)
     from app.services.chem import layout
     layout.depict(mol)
+    return False
 
 
 def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tuple[float, float] = (72.0, 72.0),
@@ -503,12 +537,12 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
                 used.add(i)
                 return i
 
-    _ensure_2d(mol)
+    as_drawn = _ensure_2d(mol)
     try:
         mol.UpdatePropertyCache(strict=False)
     except Exception:
         pass
-    wedges = _wedges_from_mol(mol)
+    wedges = _wedges_from_mol(mol, as_drawn)
     try:
         Chem.Kekulize(mol, clearAromaticFlags=True)
     except Exception:
@@ -523,6 +557,7 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
     if name:
         frag["name"] = name
     ids: list[str] = []
+    shown = labels.grouped(mol)
     for a in mol.GetAtoms():
         aid = fresh("a")
         ids.append(aid)
@@ -539,10 +574,9 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
                 rec["rgroup"] = max(1, min(32, int(cx.group(1))))
             else:
                 rec["element"] = "*"
-                for prop in ("molFileAlias", "dummyLabel", "atomLabel"):
-                    if a.HasProp(prop) and a.GetProp(prop) not in ("", "*"):
-                        rec["label"] = a.GetProp(prop)
-                        break
+                label = shown.get(a.GetIdx()) or labels.text_of(a)
+                if label:
+                    rec["label"] = label
         else:
             rec["element"] = ELEMENTS[z - 1]
             if a.GetIsotope():
@@ -550,11 +584,11 @@ def from_mol(mol: Chem.Mol, bond_length: float = DEFAULT_BOND_LENGTH, origin: tu
                 if z == 1 and a.GetIsotope() in (2, 3):
                     rec["label"] = "D" if a.GetIsotope() == 2 else "T"
             if a.HasProp("molFileAlias") and a.GetProp("molFileAlias"):
-                rec["label"] = a.GetProp("molFileAlias")
+                take_alias(rec, a.GetProp("molFileAlias"))
         if a.GetFormalCharge():
             rec["charge"] = a.GetFormalCharge()
         if a.GetNumRadicalElectrons():
-            rec["radical"] = _radical_name(a.GetNumRadicalElectrons())
+            rec["radical"] = "singlet" if spins.marked(a) else _radical_name(a.GetNumRadicalElectrons())
         if a.GetAtomMapNum():
             rec["map"] = a.GetAtomMapNum()
         frag["atoms"][aid] = rec

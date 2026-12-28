@@ -1,7 +1,7 @@
 import type { Bond, Derived, Expansion, FormChemDocument, Fragment, Id } from '../engine/model';
 import { isFragment } from '../engine/model';
 import { edgesOf, graphOf, orderOf } from './graph';
-import type { LabelRun } from './label-text';
+import { isTextLabel, type LabelRun } from './label-text';
 import { chargeText, hydrogenCount, valenceState } from './valence';
 
 export interface FormulaCounts { counts: Record<string, number>; charge: number }
@@ -42,7 +42,7 @@ export function fragmentCounts(
       expansionCounts(exp, edgesOf(g, a.id).map((e) => e.bond), out);
       continue;
     }
-    if (a.element === '*' || a.element === 'R#') continue;
+    if (a.element === '*' || a.element === 'R#' || isTextLabel(a)) continue;
     add(out.counts, a.element, 1);
     add(out.counts, 'H', hydrogenCount(frag, a.id, derived));
     out.charge += a.charge ?? 0;

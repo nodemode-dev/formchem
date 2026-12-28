@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Iterator
 
 from app import __version__
-from app.core import config
+from app.core import config, startup
 from app.services.database import schema
 
 _ALPHABET = string.ascii_lowercase + string.digits
@@ -39,12 +39,14 @@ class Database:
     owns_lockfile: bool = False
 
     def meta(self, key: str, default: str | None = None) -> str | None:
-        row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        with self.lock:
+            row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
         return row[0] if row else default
 
     def set_meta(self, key: str, value: str) -> None:
         self.writable()
-        self.conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
+        with self.lock:
+            self.conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
 
     def rules(self) -> dict:
         try:
@@ -96,16 +98,9 @@ def _lockfile(path: Path) -> Path:
     return path.with_name(path.name + ".lock")
 
 
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
+def _holds(pid: int, opened: object) -> bool:
+    since = startup.moment(opened)
+    return startup.alive(pid) and (not since or startup.created(pid) <= since + startup.SLACK)
 
 
 def _take_lock(path: Path) -> str | None:
@@ -120,7 +115,7 @@ def _take_lock(path: Path) -> str | None:
             except (OSError, ValueError):
                 held = {}
             pid, host = held.get("pid"), held.get("host")
-            left = host == mine["host"] and isinstance(pid, int) and pid != mine["pid"] and not _alive(pid)
+            left = host == mine["host"] and isinstance(pid, int) and not _holds(pid, held.get("opened"))
             if left or (config.is_android() and host in (None, mine["host"])):
                 lf.unlink(missing_ok=True)
                 continue

@@ -1,4 +1,5 @@
 import { ELEMENTS, isFragment, type Atom, type Id } from '../../engine/model';
+import { GROUP_SYMBOLS } from '../../chem/label-text';
 import type { Hit, Selection } from '../types';
 import { elementPatch } from './build';
 import { splitKey } from './common';
@@ -67,6 +68,7 @@ export interface LabelResult { patch: Record<string, unknown>; kind: 'charge' | 
 export function interpretLabel(text: string, atom: Atom): LabelResult {
   const t = text.trim();
   if (!t) return { kind: 'clear', patch: { label: undefined, hydrogens: undefined } };
+  if (atom.element === '*' && atom.label === t) return { kind: 'label', patch: {} };
   const charge = parseCharge(t);
   if (charge !== null) return { kind: 'charge', patch: { charge: charge || undefined } };
   if (t === 'D' || t === 'T') return { kind: 'element', patch: elementPatch('H', { isotope: t === 'D' ? 2 : 3, label: t }) };
@@ -77,22 +79,26 @@ export function interpretLabel(text: string, atom: Atom): LabelResult {
       const extra: Partial<Atom> = {};
       if (plain[1]) extra.isotope = Math.min(300, Math.max(1, parseInt(plain[1], 10)));
       const c = plain[3] ? parseCharge(plain[3]) : null;
+      if (GROUP_SYMBOLS.has(sym) && !plain[1] && c === null) extra.label = sym;
       const patch = elementPatch(sym, extra);
       patch.charge = c !== null ? c || undefined : atom.charge;
       return { kind: 'element', patch };
     }
   }
-  const hyd = /^([A-Z][a-z]?)H(\d*)(\d*[+-])?$/.exec(t);
-  if (hyd && SYMBOLS.has(hyd[1]) && hyd[1] !== 'H') {
-    const count = hyd[2] ? Math.min(12, parseInt(hyd[2], 10)) : 1;
-    const patch = elementPatch(hyd[1], { hydrogens: count, label: t });
-    const c = hyd[3] ? parseCharge(hyd[3]) : null;
+  const named = (s: string): boolean => SYMBOLS.has(s) && !GROUP_SYMBOLS.has(s);
+  const after = /^([A-Z][a-z]?)H(\d*)(\d*[+-])?$/.exec(t);
+  const before = /^H(\d*)([A-Z][a-z]?)(\d*[+-])?$/.exec(t);
+  const [sym, n, tail] = after ? [after[1], after[2], after[3]] : before ? [before[2], before[1], before[3]] : ['H', '', undefined];
+  if (named(sym) && sym !== 'H') {
+    const count = n ? Math.min(12, parseInt(n, 10)) : 1;
+    const patch = elementPatch(sym, { hydrogens: count, label: t });
+    const c = tail ? parseCharge(tail) : null;
     if (c !== null) patch.charge = c || undefined;
     return { kind: 'element', patch };
   }
   const lead = /^([A-Z][a-z]?)/.exec(t);
   let element = '*';
-  if (lead) element = SYMBOLS.has(lead[1]) ? lead[1] : SYMBOLS.has(lead[1][0]) ? lead[1][0] : '*';
+  if (lead) element = named(lead[1]) ? lead[1] : SYMBOLS.has(lead[1][0]) ? lead[1][0] : '*';
   return { kind: 'label', patch: elementPatch(element, { label: t }) };
 }
 

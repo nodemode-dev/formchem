@@ -1,4 +1,4 @@
-import { isFragment, type DocObject, type FormChemDocument, type Id, type Point } from '../../engine/model';
+import { isFragment, type DocObject, type FormChemDocument, type Id, type OrbitalObject, type Point } from '../../engine/model';
 import { objectPath } from '../../engine/ops';
 import { flipAbout, rectCentre, ringCentre, rotateAbout, unionRect, type Rect } from '../geom';
 import type { Selection, ToolContext } from '../types';
@@ -40,13 +40,16 @@ export function rotateHandle(doc: FormChemDocument, sel: Selection, zoom: number
   return [r.x + r.w / 2, r.y - ROTATE_HANDLE_PX / Math.max(zoom, 1e-6)];
 }
 
+const MIRROR_TURN: Partial<Record<OrbitalObject['type'], { h: number; v: number }>> = {
+  p: { h: 180, v: 0 }, sp: { h: 180, v: 0 }, d: { h: 90, v: 90 }, pi: { h: 0, v: 180 },
+};
+
 function mapObject(d: Draft, obj: DocObject, f: Mapper, o: MapOpts, depth = 0): void {
   const set = (key: string, value: unknown): void => d.push({ op: 'set', path: objectPath(obj.id, key), value });
-  const rot = (cur: number | undefined): number | undefined => {
+  const rot = (cur: number | undefined, turn = 0): number | undefined => {
     let r = cur ?? 0;
     if (o.rotate) r += o.rotate;
-    if (o.mirror === 'h') r = -r;
-    if (o.mirror === 'v') r = -r;
+    if (o.mirror) r = turn - r;
     r = ((r % 360) + 360) % 360;
     return r === 0 && cur === undefined ? undefined : r;
   };
@@ -104,7 +107,7 @@ function mapObject(d: Draft, obj: DocObject, f: Mapper, o: MapOpts, depth = 0): 
       set('x', c[0]);
       set('y', c[1]);
       if (obj.kind === 'orbital' && (o.rotate || o.mirror)) {
-        const r = rot(obj.rot);
+        const r = rot(obj.rot, o.mirror ? MIRROR_TURN[obj.type]?.[o.mirror] : 0);
         if (r !== undefined) set('rot', r);
       }
       return;
@@ -148,8 +151,11 @@ export function invertWedges(d: Draft, fid: Id, atoms: Set<Id> | null): void {
   const f = d.frag(fid);
   for (const b of Object.values(f.bonds)) {
     if (atoms && !(atoms.has(b.a) && atoms.has(b.b))) continue;
-    if (b.stereo === 'wedge') d.setBond(fid, b.id, { stereo: 'hash' });
-    else if (b.stereo === 'hash') d.setBond(fid, b.id, { stereo: 'wedge' });
+    const { hollow, ...rest } = b.data ?? {};
+    const plain = Object.keys(rest).length ? rest : undefined;
+    if (b.stereo === 'hollow') d.setBond(fid, b.id, { stereo: 'hash', data: { ...rest, hollow: true } });
+    else if (b.stereo === 'wedge') d.setBond(fid, b.id, { stereo: 'hash', ...(hollow ? { data: plain } : {}) });
+    else if (b.stereo === 'hash') d.setBond(fid, b.id, hollow ? { stereo: 'hollow', data: plain } : { stereo: 'wedge' });
   }
 }
 

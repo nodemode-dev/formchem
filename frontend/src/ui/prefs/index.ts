@@ -6,6 +6,7 @@ import {
 import type { Units } from '../../engine/model';
 import { commands } from '../../commands/registry';
 import { setLanguage, storedLanguage, t } from '../../i18n';
+import { reloadWindow } from '../../io/reload';
 import { entryStatus, setEntry } from '../desktop-entry';
 import { readDesktopTitlebar, setDesktopTitlebar } from '../titlebar-mode';
 import { confirmAction, Dialog, segOn, segSet } from '../dialogs';
@@ -269,7 +270,7 @@ class PreferencesDialog extends Dialog {
     const ok = await confirmAction(t('Reset all preferences?'), t('Every preference kept in this window and in the engine goes back to how FormChem comes. Drawings and the library are kept. FormChem reloads.'), t('Reset'), true);
     if (!ok) return;
     await resetAll();
-    location.reload();
+    reloadWindow();
   }
 
   private syncLook(): void {

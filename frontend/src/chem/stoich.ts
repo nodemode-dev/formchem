@@ -1,6 +1,7 @@
 import type { Derived, FormChemDocument, Id, Page, Reaction, ReactionStep, Stoich, StoichComponent } from '../engine/model';
 import { isFragment } from '../engine/model';
 import { fragmentCounts, hillFormula } from './formula';
+import { isTextLabel } from './label-text';
 
 export type StoichRole = 'reactant' | 'agent' | 'product';
 export type AmountSource = 'mass' | 'volume' | 'equiv' | 'scale' | 'yield' | null;
@@ -33,6 +34,7 @@ export interface StoichResult {
   rows: StoichRow[];
   limiting: Id | null;
   limitingAuto: boolean;
+  basis: Id | null;
   refMmol: number | null;
   scaleMmol: number | null;
   product: Id | null;
@@ -113,7 +115,7 @@ function identify(doc: FormChemDocument, id: Id, derived: Derived | null, engine
   const d = derived?.fragments[id];
   const counts = fragmentCounts(o, { expansions: doc.expansions, derived });
   const formula = d?.formula || hillFormula(counts);
-  const generic = Object.values(o.atoms).some((a) => (a.element === '*' || a.element === 'R#') && !a.expansion);
+  const generic = Object.values(o.atoms).some((a) => (a.element === '*' || a.element === 'R#' || isTextLabel(a)) && !a.expansion);
   const fromEngine = pos(d?.mw) ?? pos(engineMw?.[id]);
   const local = generic ? null : averageMass(counts.counts);
   const mw = fromEngine ?? local;
@@ -131,6 +133,12 @@ function directMmol(t: StoichComponent, mw: number | null, purity: number): { mm
   const density = pos(t.density_g_ml);
   if (density !== null && mw) return { mmol: (vol * density * 1000 * f) / mw, source: 'volume' };
   return null;
+}
+
+function least(rows: readonly StoichRow[]): StoichRow | undefined {
+  let found: StoichRow | undefined;
+  for (const r of rows) if (r.mmol !== null && (!found || r.mmol / r.coef < ((found.mmol as number) / found.coef) * (1 - 1e-9))) found = r;
+  return found;
 }
 
 export function computeStoich(
@@ -172,16 +180,12 @@ export function computeStoich(
 
   const reactants = rows.filter((r) => r.role === 'reactant');
   const chosen = data.limiting ? inputs.find((r) => r.id === data.limiting) : undefined;
-  let lim: StoichRow | undefined = chosen;
-  if (!lim) {
-    const measured = reactants.filter((r) => r.mmol !== null && pos(r.typed.equiv) === null);
-    lim = measured.sort((a, b) => (a.mmol as number) / a.coef - (b.mmol as number) / b.coef)[0] ?? reactants[0];
-  }
   const scale = pos(data.scale_mmol);
-  const limEquiv = lim ? pos(lim.typed.equiv) : null;
-  const ref = scale ?? (lim && lim.mmol !== null ? lim.mmol / (limEquiv ?? 1) : null);
-  if (lim && scale !== null) { lim.mmol = scale * (limEquiv ?? 1); lim.source = 'scale'; }
-  if (lim) lim.limiting = true;
+  const basis = chosen ?? (scale !== null ? reactants.find((r) => r.mmol === null) : undefined)
+    ?? least(reactants.filter((r) => pos(r.typed.equiv) === null)) ?? least(reactants) ?? reactants[0];
+  const measured = basis && basis.mmol !== null ? basis : inputs.find((r) => r.mmol !== null);
+  const ref = scale ?? (measured ? (measured.mmol as number) / (pos(measured.typed.equiv) ?? 1) : null);
+  if (basis && scale !== null) { basis.mmol = scale * (pos(basis.typed.equiv) ?? 1); basis.source = 'scale'; }
 
   for (const r of inputs) {
     const eq = pos(r.typed.equiv);
@@ -193,11 +197,14 @@ export function computeStoich(
       : r.massMg !== null && r.density ? r.massMg / r.density / 1000 : null);
   }
 
+  const lim = chosen ?? least(reactants) ?? basis;
+  if (lim) lim.limiting = true;
+
   const products = rows.filter((r) => r.role === 'product');
   const limCoef = lim?.coef ?? 1;
   for (const p of products) {
     p.equiv = p.coef / limCoef;
-    p.mmol = ref !== null ? (ref * p.coef) / limCoef : null;
+    p.mmol = lim && lim.mmol !== null ? (lim.mmol * p.coef) / limCoef : null;
     p.massMg = p.mmol !== null && p.mw ? p.mmol * p.mw : null;
     p.source = p.mmol !== null ? 'yield' : null;
   }
@@ -208,6 +215,7 @@ export function computeStoich(
     rows,
     limiting: lim?.id ?? null,
     limitingAuto: !chosen,
+    basis: basis?.id ?? null,
     refMmol: ref,
     scaleMmol: scale,
     product: product?.id ?? null,

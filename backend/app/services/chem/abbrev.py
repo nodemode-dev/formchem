@@ -132,9 +132,9 @@ PREFERRED = ("Pr", "Bu", "Ac", "TBS", "CO2H", "Ms")
 CAPS: dict[str, tuple[str, ...]] = dict(abbrev_data.CAPS)
 USER_FILE = "abbreviations.json"
 _user: dict = {"key": None, "entries": {}, "errors": []}
-_tokens: dict = {"key": None, "map": None}
+_tokens: dict = {"key": None, "map": None, "reversed": {}}
 
-ELEMENT_COLLISIONS = {"Ac", "Pr", "Np"}
+ELEMENT_COLLISIONS = {"Ac", "Pr", "Np", "Ts"}
 
 _ELEMENT_LIKE = re.compile(r"^\d*(H\d*)?([A-Z][a-z]?)(H\d*)?(\d*[+-]+\d*)?$")
 
@@ -313,8 +313,11 @@ def _single_attachment() -> dict[str, str]:
     key = _user["key"]
     if _tokens["key"] != key or _tokens["map"] is None:
         rows = {label: smi for label, (smi, _) in ABBREVIATIONS.items() if smi.count("*") == 1}
-        rows.update({label: e["smiles"] for label, e in user_entries().items() if e["smiles"].count("*") == 1})
-        _tokens.update(key=key, map=rows)
+        turned = {rev: smi for label, (smi, rev) in ABBREVIATIONS.items() if label in rows}
+        mine = {label: e for label, e in user_entries().items() if e["smiles"].count("*") == 1}
+        rows.update({label: e["smiles"] for label, e in mine.items()})
+        turned.update({e["reversed"]: e["smiles"] for e in mine.values()})
+        _tokens.update(key=key, map=rows, reversed=turned)
         _condensed.cache_clear()
     return _tokens["map"]
 
@@ -322,7 +325,7 @@ def _single_attachment() -> dict[str, str]:
 @lru_cache(maxsize=1024)
 def _condensed(label: str, bonds: int) -> str | None:
     found = condensed.parse(label, bonds, _single_attachment())
-    return found.smiles if found else None
+    return found.smiles if found else _tokens["reversed"].get(label)
 
 
 def condensed_smiles(label: str | None, element: str, bonds: int) -> str | None:

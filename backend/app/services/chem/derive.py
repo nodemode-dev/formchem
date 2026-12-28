@@ -9,7 +9,7 @@ from app.services.chem import ENGINE, ids, mass, perceive, warning
 CACHE_SIZE = 2048
 REACTION_CHECKS = 64
 CHECK_FIELDS = ("balanced", "elements", "charge", "mass", "warnings")
-ATOM_FIELDS = ("element", "charge", "isotope", "radical", "hydrogens", "label", "expansion", "generic", "rgroup", "map", "query", "ignore_warnings")
+ATOM_FIELDS = ("element", "charge", "isotope", "radical", "hydrogens", "label", "expansion", "generic", "rgroup", "map", "query", "ignore_warnings", "data")
 BOND_FIELDS = ("a", "b", "order", "stereo", "query", "topology")
 FRAGMENT_FIELDS = ("chiral", "stereo_groups")
 

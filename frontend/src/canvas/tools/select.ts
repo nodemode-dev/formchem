@@ -148,6 +148,7 @@ export function mergeAtoms(d: Draft, from: AtomRef, into: AtomRef): void {
     const next: Bond = { ...b, a: b.a === from.atom ? into.atom : b.a, b: b.b === from.atom ? into.atom : b.b };
     d.push({ op: 'set', path: bondPath(fid, b.id), value: next });
   }
+  d.replaceAtom(fid, from.atom, into.atom);
   d.push({ op: 'set', path: atomPath(fid, from.atom) });
 }
 
@@ -251,6 +252,9 @@ export function duplicateSelection(d: Draft, sel: Selection): Selection {
       d.push({ op: 'set', path: bondPath(nf, nid), value: { ...structuredClone(b), id: nid, a: na, b: nb } });
       bonds.push(selectionKey(nf, nid));
     }
+    const groups = (src.stereo_groups ?? []).map((g) => (g.atoms ? { ...g, atoms: g.atoms.flatMap((a) => map.get(a) ?? []) } : { ...g })).filter((g) => !g.atoms || g.atoms.length);
+    if (groups.length) d.push({ op: 'set', path: objectPath(nf, 'stereo_groups'), value: groups });
+    if (src.chiral) d.push({ op: 'set', path: objectPath(nf, 'chiral'), value: src.chiral });
   }
   for (const oid of sel.objects) {
     const o = d.doc.objects[oid];

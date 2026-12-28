@@ -12,6 +12,9 @@ VIEW_BUILTINS = ("uid", "number", "batch", "smiles", "formula", "mw")
 EDITABLE = ("label", "unit", "digits", "choices", "position", "width", "hidden", "type", "computed")
 _TRUE = {"true", "yes", "y", "1", "t", "on"}
 _FALSE = {"false", "no", "n", "0", "f", "off"}
+CODE = re.compile(r"[+-]?(0\d+|\d{16,})")
+GROUPED = re.compile(r"[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?")
+COMMA_NUMBER = re.compile(r"[+-]?\d+,\d+([eE][+-]?\d+)?")
 
 
 def stores_text(ftype: str) -> bool:
@@ -257,7 +260,14 @@ def _number(value: object, text: bool) -> float:
     if isinstance(value, (int, float)):
         return float(value)
     if isinstance(value, str) and value.strip():
-        s = value.strip().replace(",", "") if text else value.strip()
+        s = value.strip()
+        if text and "," in s:
+            if GROUPED.fullmatch(s):
+                s = s.replace(",", "")
+            elif COMMA_NUMBER.fullmatch(s):
+                s = s.replace(",", ".")
+            else:
+                raise ValueError("not a number")
         return float(s)
     raise ValueError("not a number")
 
@@ -358,6 +368,8 @@ def detect(samples: list[str]) -> str:
         return "text"
     if any("\n" in v for v in vals):
         return "richtext"
+    if any(CODE.fullmatch(v) for v in vals):
+        return "text"
 
     def all_of(test) -> bool:
         for v in vals:

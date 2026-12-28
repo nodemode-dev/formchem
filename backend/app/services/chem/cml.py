@@ -2,7 +2,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from rdkit import Chem
 
-from app.services.chem import io
+from app.services.chem import io, spins
 
 NAMESPACE = "http://www.xml-cml.org/schema"
 ROLE_LISTS = (("reactants", "reactantList", "reactant"), ("agents", "spectatorList", "spectator"), ("products", "productList", "product"))
@@ -48,7 +48,7 @@ def molecule(frag: dict, mid: str, expansions: dict | None, indent: str = "  ") 
         if z:
             attrs.append(f'hydrogenCount="{a.GetTotalNumHs(includeNeighbors=True)}"')
         if a.GetNumRadicalElectrons():
-            attrs.append(f'spinMultiplicity="{a.GetNumRadicalElectrons() + 1}"')
+            attrs.append(f'spinMultiplicity="{1 if spins.marked(a) else a.GetNumRadicalElectrons() + 1}"')
         label = _label(a) if not z else None
         if label:
             out.append(f"{indent}    <atom {' '.join(attrs)}><label value={quoteattr(label)}/></atom>")

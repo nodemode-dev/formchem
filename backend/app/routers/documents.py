@@ -17,7 +17,7 @@ from app.services import embedded_source
 from app.services.chem import writers
 from app.services import ops as opsmod
 from app.services.hub import Client
-from app.services.store import STORE, StoreError
+from app.services.store import STORE, StoreError, WouldOverwrite
 
 router = APIRouter()
 IMPORTS = "Imports"
@@ -66,6 +66,14 @@ async def recover(doc_id: str) -> dict:
         raise HTTPException(404, str(exc))
 
 
+@router.post("/api/documents/recovery/{slot}/discard", dependencies=GUARD)
+async def discard_recovery(slot: str) -> dict:
+    try:
+        return await STORE.discard_recovery(slot)
+    except StoreError as exc:
+        raise HTTPException(409, str(exc))
+
+
 @router.post("/api/documents/new", dependencies=GUARD)
 async def new_document(body: dict = Body(default={})) -> dict:
     title = body.get("title") if isinstance(body.get("title"), str) else None
@@ -80,7 +88,7 @@ async def open_document(body: dict = Body(...)) -> dict:
     if not isinstance(path, str) or not path.strip():
         raise HTTPException(400, "Give the absolute path of the file to open.")
     try:
-        return await STORE.open(path.strip())
+        return await STORE.open(path.strip(), ask=body.get("ask") is True)
     except StoreError as exc:
         raise HTTPException(400, str(exc))
 
@@ -221,10 +229,13 @@ async def save(doc_id: str, body: dict = Body(default={})) -> dict:
     _session(doc_id)
     path = body.get("path") if isinstance(body.get("path"), str) and body.get("path").strip() else None
     name = body.get("name") if isinstance(body.get("name"), str) and body.get("name").strip() else None
+    overwrite = body.get("overwrite") is True
     try:
         if body.get("copy") is True:
-            return await STORE.save_copy(doc_id, path.strip() if path else None, name.strip() if name else None)
-        return await STORE.save(doc_id, path.strip() if path else None, name.strip() if name else None)
+            return await STORE.save_copy(doc_id, path.strip() if path else None, name.strip() if name else None, overwrite)
+        return await STORE.save(doc_id, path.strip() if path else None, name.strip() if name else None, overwrite=overwrite)
+    except WouldOverwrite as exc:
+        raise HTTPException(409, {"message": str(exc), "code": exc.code})
     except StoreError as exc:
         raise HTTPException(400, str(exc))
 

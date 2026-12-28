@@ -1,0 +1,7 @@
+{
+  "0": "{0} içinde saklanamayan özel dereceli bağlar (datif, sıfırıncı dereceli, hidrojen, iyonik veya dörtlü), sahip olduğu en yakın tür olarak yazılır ({1}).",
+  "1": "Radikaller {0} içinde saklanmaz ({1}); atomlar yerlerine hidrojenlerle geri gelir. CDXML bunları korur.",
+  "2": "Singlet radikaller {0} içinde saklanmaz ({1}); triplet olarak geri gelirler.",
+  "3": "Dalgalı ve çapraz bağlar {0} içinde saklanmaz ({1}); bilinmiyor olarak işaretledikleri stereokimya kaybolur.",
+  "4": "Genel etiketler {0} içinde saklanmaz ({1}); herhangi bir atom olarak yazılırlar."
+}

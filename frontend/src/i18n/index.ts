@@ -1,3 +1,5 @@
+import { reloadWindow } from '../io/reload';
+
 export const LANGUAGES: Array<[string, string]> = [
   ['en', 'English'], ['es', 'Español (España)'], ['es-MX', 'Español (México)'], ['pt-BR', 'Português (Brasil)'], ['fr', 'Français (France)'],
   ['fr-CA', 'Français (Canada)'], ['de', 'Deutsch'], ['it', 'Italiano'], ['nl', 'Nederlands'], ['da', 'Dansk'], ['fi', 'Suomi'], ['nb', 'Norsk bokmål'],
@@ -27,7 +29,7 @@ export function storedLanguage(): string {
 
 export function setLanguage(next: string): void {
   try { localStorage.setItem(STORE, next); } catch { return; }
-  window.location.reload();
+  reloadWindow();
 }
 
 function escape(s: string): string { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }

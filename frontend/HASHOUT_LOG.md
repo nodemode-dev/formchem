@@ -1994,6 +1994,52 @@ FormChem's window is a web page, so a right-click on anything without a menu of 
 
 An extension's panel is a frame sandboxed without `allow-same-origin`, so the page cannot reach into it. The shell can: `browser_menu.rs`, the family's file unchanged, holds the same rule for frames only, and `chrome()` adds it with `initialization_script_for_all_frames`, so the main window and every drawing window have it. It listens on the frame's `window`, after the panel's own handlers, so a right-click menu an extension draws itself still opens. Nothing is written into the extension's files, and its sandbox and content security policy stay as they are. In a browser tab (FormChem run from its source folder) there is no shell, so the browser's menu still opens inside a panel there.
 
+## 401. Typed labels: hydrogens first, and symbols that are also groups · _v0.19.1 (canvas/tools/edit.ts interpretLabel; canvas/tools/hotkeys.ts putLabel; ui/atom-properties.ts abbreviation; canvas/render/label.ts labelModel; chem/label-text.ts isTextLabel, GROUP_SYMBOLS; chem/formula.ts, valence.ts, stoich.ts; engine/rdkit-window.ts isDummy, write, read, exportText)
+
+`HO`, `H2N`, `H3N+` and `HCl` now give the heavy atom with its hydrogens and keep the text as typed. `labelModel` turns such a label round when the atom has a bond, so the bond meets the heavy atom on either side; alone on the page it reads as typed. Ac, Pr, Np and Ts typed bare keep the label beside the element, which is what the engine's collision rule needs; with a mass number or a charge (`225Ac`, `Ac3+`) they stay the metal, and so do the two-letter hover keys and the periodic table. A label from the abbreviation picker that is in the library goes on a `*` atom, so Fm and a person's own entry named like an element work; anything else typed there is read as a typed label. Enter on an unchanged `*` label changes nothing.
+
+`isTextLabel` is the window's copy of the engine's rule without the library. The provisional formula leaves such atoms out, and on Android, where no library runs, they are `*` atoms with the `incomplete` note in place of their first element. The Android molfile and SD writer adds the label as an alias line, and its export report carries the notes.
+
+## 402. One formula for several structures · _v0.19.1 (ui/analysis-panel.ts engineCounts, combinedCounts)
+
+With more than one structure on the page or in the selection, the panel added up the window's own counts, which do not know what an abbreviation holds, beside masses that came from the engine. It now adds the engine's formulas. The charge at the end of a formula is ambiguous (`O2-`), so its size comes from the exact mass over m/z. A formula with an isotope or a generic label cannot be added this way and still falls back to the window's counts.
+
+## 403. Every mirror keeps the configuration · _v0.19.1 (canvas/tools/transform.ts invertWedges, MIRROR_TURN; canvas/tools/template.ts fuseOnBond; app/canvas-commands.ts stereoBondsIn; backend services/chem/superatom.py expand)
+
+A hollow wedge is a wedge towards the viewer, but the flip turned only solid and hashed ones, so a centre drawn hollow became its mirror image while the status line said nothing. It now becomes hashed, and `data.hollow` on the bond brings the hollow look back at the next flip; drawing a solid wedge there and flipping drops the mark. Two other places mirror atoms and forgot the wedges: a template fused on the far side of a bond, and Expand Abbreviation when the mirrored layout has fewer clashes.
+
+An orbital has a direction. A mirror sends the angle r to a fixed turn minus r, and the turn depends on the shape: p and sp 180 for left and right, pi 180 for up and down, d 90 for both, because its shaded lobes swap diagonals. s, dz2 and sigma look the same after minus r.
+
+## 404. Joining keeps what belonged to the smaller structure · _v0.19.1 (canvas/tools/merge.ts; canvas/tools/draft.ts mergeFragments, replaceAtom; canvas/tools/select.ts mergeAtoms, duplicateSelection)
+
+`mergeFragments` moved atoms and bonds and dropped the rest. Stereo groups now move with a free number where theirs is taken. A `racemic` or `relative` flag speaks for a whole structure, so on either side it is written out as a group of the centres it covered (the narrow ends of wedges); two racemates joined stay two independent groups. Name, data and R-group definitions fill what the larger structure does not have. Every reference to the structure is moved: captions, brackets, orbitals, arrow anchors, spectra, 3D objects, R-group members, and reaction steps with their coefficients and stoichiometry; in a step that already names the larger structure the smaller one is dropped. When two atoms become one, references to the lost atom go to the kept one. A copy made by dragging with Alt keeps its stereo groups and flag.
+
+## 405. Several files into one folder · _v0.19.1 (app/save-file.ts saveFiles, writeAt; ui/existing-files-dialog.ts; backend routers/files.py taken_files, write_file)
+
+The native save dialog asks before it replaces a file, a folder picker does not, so Each structure wrote over files with the same names. The window now asks the engine which names are taken before it writes the first file, and asks once for all of them; Cancel leaves the folder as it was. Every file that was not on that list is written with `exists: "number"`, so one that appears in between is not replaced either.
+
+## 406. Home offers what was never saved · _v0.19.1 (ui/home-kept.ts; styles/home-kept.css; ui/home.ts refresh, open; engine/session.ts open, forget; app/documents.ts openPath; ui/dialogs.ts askChoice)
+
+The engine had recovery copies and two routes for them, and nothing in the window called them. Home's start page now has two lists that show only when they hold something: Recovered drawings (copies left by a session that ended) and Unsaved drawings (open in the engine with unsaved changes, but not in this window). They load with the library and are painted in the same step, so Home changes once, and `forget` drops a closed drawing from the engine's list so it never flashes there. Discard asks first, because it deletes the only copy.
+
+`openPath` sends `ask`, and the engine answers with the copy instead of opening the file when a newer one exists. Asking first, and not after the file is open, keeps the file's path free for the recovered drawing and Home from flashing between the two. Esc opens nothing and keeps both. `askChoice` is a dialog with any number of buttons; it fills its foot before it opens.
+
+## 407. The last window asks before it closes · _v0.19.1 (app/close-guard.ts; app/documents.ts settleAll; ui/native-menu.ts; ui/updates.ts setBeforeInstall; src-tauri/src/close_guard.rs, main.rs, build.rs, capabilities/default.json; services/history.py autosave_due, autosave_all)
+
+Only Close Drawing asked about unsaved changes; the close button, Alt+F4, Cmd+Q, Close Window and Restart and update ended the app at once. The shell now holds the close of the last document window and asks its page (`formchem://close-asked`); the page answers `heard`, goes through every drawing the engine lists as unsaved, also ones no window shows, and says `quit` when all are answered. A window that is not the last closes without a question, because its drawings stay open in the engine and Home lists them. Drawings answered with Don't Save are closed only when every question is answered, so Cancel on the second one keeps the first; before an update they stay as recovery copies, since a download can still fail.
+
+The page says `ready` when its listener stands and a page load takes that back, so a window that is still loading closes as before. A page that hangs never says `heard`: a close or quit more than 8 seconds after one without an answer goes through. macOS gets its own Quit item, because the system's sends `terminate:`, which reaches neither a close request nor `ExitRequested` (FormCAD's and FormCut's logs). Quit in the Dock's menu, logging out and a crash still ask nothing, so the engine writes the first recovery copy at the next tick after the first change (5 seconds) instead of after the whole interval, and writes one for every unsaved drawing when it is stopped cleanly.
+
+In a browser tab `beforeunload` asks, but not when FormChem reloads itself (`io/reload.ts`), and not on Android, where the page is not a tab.
+
+## 408. A reload brings the drawings back · _v0.19.1 (app/reopen.ts; app.ts startApp; io/reload.ts; i18n/index.ts setLanguage; ui/prefs/index.ts reset)
+
+A language change or Reset Preferences reloads the page, and the new page started with no drawings although the engine still had them. The ids of the open drawings and the active one are kept in `sessionStorage`, which belongs to one window and ends with it. They are used only when the page was reloaded: a tab opened with `window.open` starts with a copy of its opener's `sessionStorage` and must still start on Home. Home opens only when nothing came back, so it does not flash first.
+
+## 409. The sentences of 0.19.1's file and import fixes in every language · _v0.19.1 (i18n part40; setup/i18n_tool.py NOT_TEXT; styles/dialogs.css .fc-dialog-foot)
+
+Part 40 holds the strings of entries 406 and 407 and of the engine's entries 401 and 403, with the engine's own sentences that reach the window (what an import left out). The number leaves room for parts made at the same time. A dialog's buttons wrap when a language needs more room than the dialog has.
+
 ## 392. Every export on Android ends in a sheet · _v0.19.0 (ui/android.ts saveFolderToDevice, shownPath, ask; app/save-file.ts toOutbox, saveBlobToDevice, saveFolderOnAndroid; app/export-commands.ts; app/reaction-commands.ts; app/documents.ts; ui/notebook/entry-editor.ts; ui/database-find/export-dialog.ts; ui/database/record-dialog.ts; extensions/host.ts; i18n part34)
 
 Several exports made a browser download, which a WebView drops, so nothing arrived while the window said it had. Every one now goes through the engine's outbox (backend entry 384) and the shell's sheet, and the notice waits for the sheet's answer and uses the name in it, since the person can change the name there. A cancel says nothing. The wait is one hour, not two minutes: a person may stay in the sheet, and the answer that came after the limit was lost.

@@ -210,6 +210,43 @@ class SaveChanges extends Dialog {
   }
 }
 
+export interface ChoiceButton<T extends string> { id: T; label: string; kind?: 'primary' | 'ghost' | 'danger' }
+
+class Choose extends Dialog {
+  private readonly text = el('<p class="fc-note fc-confirm-text"></p>');
+  private resolve: ((v: string | null) => void) | null = null;
+
+  constructor() {
+    super('', 500);
+    this.body.appendChild(this.text);
+    this.onClose = () => this.finish(null);
+  }
+
+  ask(title: string, text: string, options: ChoiceButton<string>[]): Promise<string | null> {
+    this.finish(null);
+    this.setTitle(title);
+    setText(this.text, text);
+    this.foot.replaceChildren();
+    const made = options.map((o) => this.button(o.label, o.kind ?? 'ghost', () => this.finish(o.id)));
+    this.open(made[made.length - 1]);
+    return new Promise((r) => { this.resolve = r; });
+  }
+
+  private finish(v: string | null): void {
+    const r = this.resolve;
+    this.resolve = null;
+    if (this.isOpen) this.close();
+    r?.(v);
+  }
+}
+
+let chooseDialog: Choose | null = null;
+
+export function askChoice<T extends string>(title: string, text: string, options: ChoiceButton<T>[]): Promise<T | null> {
+  chooseDialog ??= new Choose();
+  return chooseDialog.ask(title, text, options) as Promise<T | null>;
+}
+
 let confirmDialog: Confirm | null = null;
 let promptDialog: Prompt | null = null;
 let saveDialog: SaveChanges | null = null;

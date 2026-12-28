@@ -1,0 +1,7 @@
+{
+  "0": "Los enlaces de orden especial (dativos, de orden cero, de hidrógeno, iónicos o cuádruples) que {0} no puede almacenar se escriben como el tipo más cercano que tiene ({1}).",
+  "1": "Los radicales no se almacenan en {0} ({1}); los átomos vuelven con hidrógenos en su lugar. CDXML los conserva.",
+  "2": "Los radicales singlete no se almacenan en {0} ({1}); vuelven como tripletes.",
+  "3": "Los enlaces ondulados y cruzados no se almacenan en {0} ({1}); se pierde la estereoquímica que marcan como desconocida.",
+  "4": "Las etiquetas genéricas no se almacenan en {0} ({1}); se escriben como cualquier átomo."
+}

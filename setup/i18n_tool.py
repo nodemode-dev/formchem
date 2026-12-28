@@ -24,7 +24,7 @@ NOT_TEXT = {
     "Antigravity", "Grok", "Grok Build", "OpenCode", "Ollama", "Termux", "Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity",
     "North", "South", "East", "West", "FORM-DARK", "Apache License 2.0", "Apache-2.0", "Copyright 2026 NodeAgentc, Inc. ·",
     "Copyright 2026 NodeAgentc, Inc. Apache-2.0", "by nodemode.ai", "FormChem",
-    "{0} Copyright 2026 NodeAgentc, Inc. · {1}", "Cmd", "in",
+    "{0} Copyright 2026 NodeAgentc, Inc. · {1}", "Cmd", "CmdOrCtrl+Q", "in",
     "web {0}", "no {0}", "image/svg+xml, {0}", "HTTP {0}", "claude mcp add --transport http formchem {0}",
     "IEND", "IHDR", "Software", "Software\\0FormChem", "/Subtype /application#2Fx-formchem+json", "font-weight:400 700",
     "duplicate command: {0}", "missing element: {0}", "no fragment {0}", "no atom {0}", "unhandled: {0}", "(none given)",

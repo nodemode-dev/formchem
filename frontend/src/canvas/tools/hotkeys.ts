@@ -35,7 +35,7 @@ function setPending(next: Pending | null, now?: string): void {
 export interface HoverPanels {
   atom?(ctx: ToolContext, at: AtomRef): void;
   bond?(ctx: ToolContext, frag: Id, bond: Id): void;
-  abbreviation?(ctx: ToolContext, at: AtomRef): Promise<string | null>;
+  abbreviation?(ctx: ToolContext, at: AtomRef): Promise<{ label: string; group: boolean } | null>;
 }
 let panels: HoverPanels = {};
 
@@ -69,10 +69,11 @@ function labelAt(ctx: ToolContext, at: AtomRef, initial: string): void {
   });
 }
 
-function putLabel(ctx: ToolContext, at: AtomRef, text: string): void {
+function putLabel(ctx: ToolContext, at: AtomRef, text: string, group = false): void {
   const d2 = draftFor(ctx, [at.frag]);
   if (!isFragment(d2.doc.objects[at.frag]) || !d2.frag(at.frag).atoms[at.atom]) return;
-  applyLabel(d2, at, text);
+  if (group) d2.setAtom(at.frag, at.atom, elementPatch('*', { label: text }));
+  else applyLabel(d2, at, text);
   commitDraft(ctx, 'Set label', d2);
   if (text.trim()) lastLabel = { frag: at.frag, atom: at.atom, text: text.trim() };
   lastTouched = at;
@@ -255,7 +256,7 @@ function atomKey(ctx: ToolContext, e: KeyboardEvent, at: AtomRef): boolean {
       const pick = panels.abbreviation;
       if (!pick) return false;
       e.preventDefault?.();
-      void pick(ctx, at).then((label) => { if (label) putLabel(ctx, at, label); });
+      void pick(ctx, at).then((picked) => { if (picked?.label) putLabel(ctx, at, picked.label, picked.group); });
       return true;
     }
     default:

@@ -2,6 +2,7 @@ import type { CanvasView } from '../canvas/view';
 import { atomsByFragment } from '../canvas/selection';
 import { onPendingElement, setHoverPanels, type PendingReading } from '../canvas/tools/hotkeys';
 import { commands, type CommandDef } from '../commands/registry';
+import { analysisApi } from '../engine/analysis-api';
 import type { DocumentClient } from '../engine/client-api';
 import { ELEMENTS, type Atom, type Fragment, type Id, type LabelSide, type Radical, type ShowCarbon } from '../engine/model';
 import { atomPath, sameValue, type Op } from '../engine/ops';
@@ -248,10 +249,13 @@ export function registerAtomPropertyCommands(d: AtomPropertyDeps): () => void {
   const offPanels = setHoverPanels({
     atom: (ctx, at) => { openAtomProperties({ client: ctx.client, frag: at.frag, atom: at.atom }); },
     bond: (ctx, frag, bond) => { openBondProperties({ client: ctx.client, frag, bond }); },
-    abbreviation: (ctx, at) => {
+    abbreviation: async (ctx, at) => {
       const f = ctx.client.doc.objects[at.frag] as Fragment | undefined;
       const atom = f?.kind === 'fragment' ? f.atoms[at.atom] : undefined;
-      return askAbbreviation({ title: t('Abbreviation for this Atom'), okLabel: t('Set Label'), initial: atom?.label ?? '', hint: t('Pick a library abbreviation or type a label; it replaces the atom label.') });
+      const label = await askAbbreviation({ title: t('Abbreviation for this Atom'), okLabel: t('Set Label'), initial: atom?.label ?? '', hint: t('Pick a library abbreviation or type a label; it replaces the atom label.') });
+      if (!label) return null;
+      const library = await analysisApi.abbreviations().catch(() => []);
+      return { label, group: library.some((a) => a.label === label) };
     },
   });
   const offTip = mountPendingElementTip();

@@ -1,0 +1,7 @@
+{
+  "0": "I legami di ordine speciale (dativi, di ordine zero, a idrogeno, ionici o quadrupli) che {0} non può memorizzare vengono scritti come il tipo più vicino disponibile ({1}).",
+  "1": "I radicali non sono memorizzati in {0} ({1}); gli atomi tornano con idrogeni al loro posto. CDXML li conserva.",
+  "2": "I radicali di singoletto non sono memorizzati in {0} ({1}); tornano come tripletti.",
+  "3": "I legami ondulati e incrociati non sono memorizzati in {0} ({1}); la stereochimica che segnano come sconosciuta va persa.",
+  "4": "Le etichette generiche non sono memorizzate in {0} ({1}); vengono scritte come atomi qualsiasi."
+}

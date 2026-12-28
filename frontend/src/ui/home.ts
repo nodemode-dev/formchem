@@ -4,6 +4,7 @@ import { brandMark, PRODUCT_NAME } from './brand';
 import { el, escapeHtml, q, qa, setAttr, setClass, setHidden, setText } from './dom';
 import { EMPTY_LIBRARY, homeIcon, patchCards, type Library, type LibraryItem, type ListKind } from './home-cards';
 import { mountHomeDemos, type HomeDemos } from './home-demos';
+import { mountHomeKept, type HomeKept } from './home-kept';
 import { homeTemplatesSection } from './home-templates';
 import { icon } from './icons';
 import { loadTemplates } from './template-dialog';
@@ -115,6 +116,7 @@ ${navItem('trash', 'delete', 'Trash')}
 <p class="fc-home-drop-say">${x('Drop a structure file here to open it.')}</p>
 </div>
 </section>
+<div class="fc-home-kept" data-kept-host hidden></div>
 <section class="fc-home-block"><header class="fc-home-block-head"><h2 class="fc-home-block-title">${x('Recent drawings')}</h2><button class="fc-btn fc-btn-ghost fc-btn-sm" type="button" data-v="recent">${x('See all')}</button></header>${grid('recent', RECENT_ON_START, EMPTY_RECENT)}</section>
 <div class="fc-home-demos-host" data-demos-host></div>
 <div class="fc-home-tl-host" data-tl-host="start"></div>
@@ -148,12 +150,14 @@ export class Home {
   private loaded = false;
   private seq = 0;
   private readonly demos: HomeDemos;
+  private readonly kept: HomeKept;
 
   constructor(host: HTMLElement, private readonly hooks: HomeHooks) {
     this.root = el(markup());
     host.appendChild(this.root);
     this.sidePanel();
     this.wire();
+    this.kept = mountHomeKept(q(this.root, '[data-kept-host]'));
     this.demos = mountHomeDemos(q(this.root, '[data-demos-host]'));
     const insert = (id: string): void => this.hooks.openTemplate?.(id);
     homeTemplatesSection(q(this.root, '[data-tl-host="start"]'), { insert, limit: 12 });
@@ -204,6 +208,7 @@ export class Home {
     const was = this.isOpen();
     if (view) this.show(view);
     setText(this.root.querySelector('.fc-home-greeting'), greeting());
+    if (!was) this.kept.sync();
     setHidden(this.root, false);
     document.body.classList.add('fc-home-open');
     document.title = PRODUCT_NAME;
@@ -237,12 +242,10 @@ export class Home {
 
   async refresh(): Promise<void> {
     const n = ++this.seq;
-    try {
-      const raw = await get<Partial<Library>>('/api/library');
-      if (n === this.seq) this.setLibrary(raw);
-    } catch {
-      if (n === this.seq && !this.loaded) this.setLibrary(this.lib);
-    }
+    const [raw, showKept] = await Promise.all([get<Partial<Library>>('/api/library').catch(() => null), this.kept.load()]);
+    if (n !== this.seq) return;
+    showKept();
+    if (raw || !this.loaded) this.setLibrary(raw ?? this.lib);
   }
 
   setLibrary(raw: Partial<Library>): void {

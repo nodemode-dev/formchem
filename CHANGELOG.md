@@ -2,6 +2,43 @@
 
 Versions follow `v*.*.*` with dots. Dates are US Eastern.
 
+## 0.19.1 · 2026-12-25
+
+A fix release: unsaved drawings are no longer lost, typed labels count as the group they name, and files and database imports come through whole.
+
+### Added
+
+- Home lists Recovered drawings after FormChem ended before you saved, each with Open and Discard, and Unsaved drawings that are still open in FormChem but not in this window.
+- Export of each structure into a folder asks once when files with the same names are there: Replace, Keep Both or Cancel.
+
+### Changed
+
+- Closing the last window, quitting and Restart and update ask about each drawing with unsaved changes. Before, FormChem ended at once.
+- Opening a file that has a newer recovery copy asks which of the two you want. The first copy is written a few seconds after your first change, no longer after a minute.
+- Saving asks when another program changed the file, and the version you write over is kept in `Versions`.
+- A label FormChem cannot read, such as CHCl3 or Linker, stays as text with a warning and is left out of the formula. Before, its first letter was counted as an element.
+- A double bond without E or Z in a SMILES, InChI or name is drawn crossed and stays undefined. Before, it became the E isomer.
+- IDs with leading zeros and whole numbers of more than 15 digits are imported as text. `1,5` in a number field is read as 1.5, and `1,200` stays 1200.
+
+### Fixed
+
+- Labels that start with hydrogen or are written the other way round (HO, H2N, HCl, OHC, O2N) count as what they say. Ac, Pr, Np and Ts typed on a bond, or picked from the abbreviation list, give acetyl, propyl, neopentyl and tosyl, not the metals.
+- The formula of several structures in the Analysis panel counts what their abbreviations hold.
+- A recovery copy was hidden when you opened its file and deleted when you closed it, and two copies of one drawing shared one recovery copy and one set of versions.
+- Choosing another language or resetting the preferences removed the open drawings from the window.
+- A file opened twice at the same moment became two drawings that wrote over each other, and a change made while a save was finishing had no recovery copy.
+- Linux: Save As with a name typed without `.fchem` replaced a drawing of that name without asking.
+- Molfiles and SD files with text labels open in other programs and come back with their labels. Ar no longer turns into argon.
+- Wavy bonds and wedges come back from V3000, CDXML and CDX files as drawn, 3D molfiles with wedges no longer open as the mirror image, and singlet carbenes stay singlets in molfiles and SD files.
+- The export report names radicals, special bonds, wavy bonds, labels and atom map numbers that a format cannot keep.
+- SD values that start with a greater-than sign, such as `>98%`, are kept.
+- Database import keeps fields that first appear after record 200, reads accented letters, µ and ° from Windows files, and lists values and fields it left out.
+- Database search with Match chirality finds E and Z double bonds, and a search inside a drawing no longer takes one for the other.
+- Adding structures while an import runs no longer fails now and then. On Windows, a database that is open in another FormChem opens read-only.
+- Flip keeps the configuration of centres drawn with hollow wedges, and orbitals turn with it. Fused templates and expanded abbreviations keep the configuration too.
+- Joining two structures keeps the stereo groups, data, captions, arrows and reaction roles of the smaller one.
+- The stoichiometry panel, its table and the agent tools show the same equivalents. A refreshed table keeps its columns, and a reactant with less than one equivalent counts as the limiting one, so the theoretical yield is right.
+
 ## 0.19.0 · 2026-12-25
 
 FormChem starts on Android again, and exports, settings and touch work there. These changes were checked on a computer that imitates Android, not on a phone or tablet.

@@ -1,0 +1,7 @@
+{
+  "0": "Các liên kết bậc đặc biệt (cho nhận, bậc không, hiđro, ion hoặc bậc bốn) mà {0} không lưu được sẽ được ghi thành loại gần nhất mà nó có ({1}).",
+  "1": "Gốc tự do không được lưu trong {0} ({1}); khi mở lại, nguyên tử có hiđro thay vào đó. CDXML giữ được chúng.",
+  "2": "Gốc tự do singlet không được lưu trong {0} ({1}); khi mở lại chúng thành triplet.",
+  "3": "Liên kết lượn sóng và liên kết chéo không được lưu trong {0} ({1}); dấu lập thể không xác định bị mất.",
+  "4": "Nhãn tổng quát không được lưu trong {0} ({1}); chúng được ghi là nguyên tử bất kỳ."
+}

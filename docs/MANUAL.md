@@ -50,7 +50,7 @@ Released builds come from [formai.tools](https://formai.tools/download/). Until 
 
 **Opening files.** Double-clicking a `.fchem` drawing opens it in FormChem, and double-clicking a `.fcdb` database opens it in the database workspace. FormChem also offers itself in Open With for `.mol`, `.sdf`, `.rxn`, `.cdxml`, `.cdx`, `.smi`, `.pdb`, `.cif`, `.mmcif`, `.jdx` and `.jcamp` files, without taking them over from the program that owns them: structure files open as drawings, PDB and mmCIF files as drawings with their 3D model, and spectra as drawings with the spectrum. While FormChem is running, a file you open from the system goes to the window that is already open and comes to the front; a second copy of the app does not start. `.fchem` and `.fcdb` files show FormChem's document icons in Finder, in Explorer after the `.exe` installer (the `.msi` gives them the app icon), and in Linux file managers after the `.deb` or `.rpm`; an AppImage cannot register file types or icons by itself. `formai://formchem/...` links from the other Form apps open FormChem as well ([Live structures and the library](#live-structures-and-the-library)).
 
-**Quitting.** Closing the last window ends the engine with the app. On Windows the engine is tied to the app so that it ends even if the app is stopped from the Task Manager.
+**Quitting.** Closing the last window asks about unsaved drawings, then ends the engine with the app. On Windows the engine is tied to the app so that it ends even if the app is stopped from the Task Manager.
 
 **Updates.** The app never checks for updates on its own. Help > Check for Updates asks once; Preferences > Network > Check for updates at start makes it ask at every start. An update is downloaded only after you agree, and the app restarts into it. A build you made yourself has no update key and says so; its new versions come from building again.
 
@@ -74,6 +74,8 @@ On Windows use `formchem.bat install` and `formchem.bat`. `./formchem install --
 Home opens at start and with File > Home (`Alt+Mod+H`). It is the place to begin a drawing or come back to one.
 
 - **Start**: New drawing, Open file, and Paste SMILES or name, which opens Structure from SMILES. Drop a chemistry file anywhere on the panel to open it; the chips list what opens (FCHEM, MOL, SDF, RXN, SMILES, CDXML, CDX, CML, CIF, PDB, JDX).
+- **Recovered drawings**: shown only when FormChem ended before changes were saved ([Saving](#saving)).
+- **Unsaved drawings**: shown only when a drawing with unsaved changes is still open in FormChem, but not in this window, for example after you closed its window. Open brings it here.
 - **Recent drawings**: the drawings you opened or saved, newest first. See all shows every one.
 - **Demos**: five prepared drawings with a preview each: aspirin, aspirin in two steps with its curved-arrow mechanism, the alanine and ibuprofen enantiomers with R and S labels, cholesterol in 3D with three conformers, and benzocaine with its predicted 1H NMR spectrum. Click one to open it as a new drawing; your changes stay in the copy until you save it somewhere. Help > Demos brings you here. Three more demos run in a browser with nothing installed: open `demos/drawing/index.html`, `demos/reactions/index.html` or `demos/3d/index.html` from the source folder.
 - **Templates**: 260 whole molecules to start from, in ten categories (starter structures, heterocycles, polycyclic aromatics, amino acids, sugars, nucleobases and nucleosides, common drugs, natural products, reagents and catalysts, solvents), searchable by name, tag or InChIKey; click one to insert it into the open drawing, or into a new one when none is open. The library holds only starter structures and whole, real molecules; groups such as Boc live in the abbreviation library, and glassware is under Insert > Glassware....
@@ -132,7 +134,7 @@ Format > Document Style... shows the drawing's nine style values in the unit you
 
 ### Saving
 
-File > Save (`Mod+S`) writes a `.fchem` drawing; a new drawing asks for a name. Save As (`Shift+Mod+S`) and Save a Copy work as usual. While a drawing has unsaved changes the engine keeps a recovery copy in the `Autosave` folder every 60 seconds (Preferences > General), and every save is also kept in `Versions` (the last 20 per drawing); File > Open on a recovery copy brings the drawing back. The format is specified in [FORMAT.md](FORMAT.md).
+File > Save (`Mod+S`) writes a `.fchem` drawing; a new drawing asks for a name. Save As (`Shift+Mod+S`) and Save a Copy work as usual. Closing the last window, quitting and Restart and update ask about each drawing with unsaved changes: Save, Don't Save or Cancel. While a drawing has unsaved changes the engine keeps a recovery copy in the `Autosave` folder, first a few seconds after the first change and then every 60 seconds (Preferences > General), and every save is also kept in `Versions` (the last 20 per file). When FormChem ends before you save, Home lists the copies under Recovered drawings the next time, each with Open and Discard; opening the file itself asks whether you want the saved file or the recovered copy. The format is specified in [FORMAT.md](FORMAT.md).
 
 ## Reactions
 
@@ -260,7 +262,7 @@ Sign Notebook Entry... records your name, the time and a SHA-256 hash of the con
 
 **Live structures.** Edit > Copy As > Copy as Live Structure (or the same button in the library) puts a structure on the clipboard as a picture with the FormChem drawing inside, for FormDeck, FormTxt or form.md. The other app opens it in FormChem again with a `formai://formchem/edit` link or `./formchem edit-live`; when you save, FormChem writes the new picture back to the library with a higher revision and the other app picks it up. No path is asked.
 
-**Files changed on disk.** When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine.
+**Files changed on disk.** When a drawing's file changes outside FormChem, a bar offers Reload or Keep Mine. Saving before you answer asks whether to save anyway, reload or save under another name, and the version you write over is kept in `Versions`.
 
 [LIVE-STRUCTURES.md](LIVE-STRUCTURES.md) is the guide, and [LIVE_STRUCTURES.md](LIVE_STRUCTURES.md) the contract for sibling apps.
 

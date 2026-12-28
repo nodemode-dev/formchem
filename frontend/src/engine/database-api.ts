@@ -99,7 +99,7 @@ export interface SavedQuery { id: number; name: string; folder: string; query: Q
 
 export type JobState = 'running' | 'done' | 'failed' | 'cancelled';
 export interface JobReportItem { record: number; reason: string }
-export interface Job { job: string; state: JobState; read: number; added: number; updated: number; failed: number; report: JobReportItem[]; dry_run: boolean }
+export interface Job { job: string; state: JobState; read: number; added: number; updated: number; failed: number; report: JobReportItem[]; notes: JobReportItem[]; dry_run: boolean }
 
 export interface ImportColumn { name: string; type: FieldType; sample: string[] }
 export interface ImportPreview { format: string; count: number; columns: ImportColumn[]; mapping: Record<string, string> }

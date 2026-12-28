@@ -73,16 +73,15 @@ async def check() -> list[str]:
         now = stamp(s.path)
         state = _STATE.get(s.id)
         if state is None or state["path"] != path:
-            _STATE[s.id] = {"path": path, "stamp": now, "pending": False}
-            continue
+            state = _STATE[s.id] = {"path": path, "stamp": s.disk_stamp or now, "pending": False}
         if now == state["stamp"]:
             continue
         state["stamp"] = now
         if now is not None:
             on_disk = await asyncio.to_thread(disk_modified, s.path)
             with s.lock:
-                mine = s.doc.get("modified")
-            if on_disk is not None and on_disk == mine:
+                mine = (s.doc.get("modified"), s.disk)
+            if _STATE.get(s.id) is not state or (on_disk is not None and on_disk in mine):
                 continue
         state["pending"] = True
         changed.append(s.id)
@@ -90,6 +89,22 @@ async def check() -> list[str]:
     for gone in set(_STATE) - seen:
         _STATE.pop(gone, None)
     return changed
+
+
+def changed_since(s) -> bool:
+    now = stamp(s.path)
+    if now is None or now == s.disk_stamp:
+        return False
+    found = disk_modified(s.path)
+    return found is None or found not in (s.disk, s.doc.get("modified"))
+
+
+async def settled(s, choice: str) -> None:
+    from app.services.hub import HUB
+    before = _STATE.get(s.id)
+    _STATE[s.id] = {"path": str(s.path), "stamp": s.disk_stamp, "pending": False}
+    if before is not None and before["pending"]:
+        await HUB.broadcast_all({"t": "file-resolved", "doc": s.id, "choice": choice})
 
 
 def _session(doc_id: str):
@@ -104,12 +119,13 @@ def _session(doc_id: str):
 
 
 async def reload(doc_id: str) -> dict:
-    from app.services import package
+    from app.services import history, package
     from app.services import ops as opsmod
     from app.services.hub import HUB
     from app.services.store import STORE
     s = _session(doc_id)
     path = s.path
+    read_at = stamp(path)
     try:
         doc, media = await asyncio.to_thread(package.read, path)
     except package.PackageError as exc:
@@ -131,7 +147,9 @@ async def reload(doc_id: str) -> dict:
         s.saved_rev = s.rev
         s.dirty = False
         rev = s.rev
-    _STATE[doc_id] = {"path": str(path), "stamp": stamp(path), "pending": False}
+        s.disk, s.disk_stamp = doc.get("modified"), read_at
+    _STATE[doc_id] = {"path": str(path), "stamp": read_at, "pending": False}
+    await asyncio.to_thread(history.mark_saved, s, rev)
     await HUB.broadcast_all({"t": "saved", "doc": doc_id, "rev": rev, "path": str(path), "modified": s.doc.get("modified"), "dirty": False})
     await HUB.broadcast_all({"t": "file-resolved", "doc": doc_id, "choice": "reload"})
     return {"doc": doc_id, "choice": "reload", "rev": rev, "changed": len(ops)}
@@ -139,13 +157,20 @@ async def reload(doc_id: str) -> dict:
 
 async def keep(doc_id: str) -> dict:
     from app.services.hub import HUB
+    from app.services.store import STORE, StoreError
     s = _session(doc_id)
+    read_at = stamp(s.path)
+    if read_at is not None:
+        try:
+            await asyncio.to_thread(STORE.keep_disk_version, s)
+        except StoreError as exc:
+            raise WatchError(str(exc), 500) from None
+        s.disk, s.disk_stamp = await asyncio.to_thread(disk_modified, s.path), read_at
     with s.lock:
         s.dirty = True
+        s.autosaved_rev = -1
         rev = s.rev
-    state = _STATE.get(doc_id)
-    if state is not None:
-        state["pending"] = False
+    _STATE[doc_id] = {"path": str(s.path), "stamp": read_at, "pending": False}
     await HUB.broadcast_all({"t": "saved", "doc": doc_id, "rev": rev, "path": str(s.path), "modified": s.doc.get("modified"), "dirty": True})
     await HUB.broadcast_all({"t": "file-resolved", "doc": doc_id, "choice": "keep"})
     return {"doc": doc_id, "choice": "keep", "rev": rev}

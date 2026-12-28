@@ -207,19 +207,19 @@ export class EngineDocumentClient implements DocumentClient {
   canUndo(): boolean { return this.pending.length > 0 || this.engineUndo; }
   canRedo(): boolean { return this.pending.length === 0 && this.engineRedo; }
 
-  async save(path?: string, name?: string): Promise<string | null> {
+  async save(path?: string, name?: string, overwrite = false): Promise<string | null> {
     if (this.closed) return null;
     await this.settle();
-    const res = await post<{ saved?: string; rev?: number }>(docUrl(this.id, 'save'), path ? { path } : name ? { name } : {});
+    const res = await post<{ saved?: string; rev?: number }>(docUrl(this.id, 'save'), { ...(path ? { path } : name ? { name } : {}), ...(overwrite ? { overwrite } : {}) });
     const rev = typeof res.rev === 'number' ? res.rev : this.confirmedRev;
     this.noteSaved(res.saved ?? path ?? this.filePath, rev, !(rev === this.confirmedRev && !this.pending.length));
     return this.filePath;
   }
 
-  async saveCopy(path?: string, name?: string): Promise<string | null> {
+  async saveCopy(path?: string, name?: string, overwrite = false): Promise<string | null> {
     if (this.closed) return null;
     await this.settle();
-    const res = await post<{ saved?: string }>(docUrl(this.id, 'save'), { copy: true, ...(path ? { path } : name ? { name } : {}) });
+    const res = await post<{ saved?: string }>(docUrl(this.id, 'save'), { copy: true, ...(path ? { path } : name ? { name } : {}), ...(overwrite ? { overwrite } : {}) });
     return res.saved ?? null;
   }
 

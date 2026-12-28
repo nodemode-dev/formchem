@@ -204,6 +204,10 @@ def run(args) -> int:
                     print(f"  record {r['record']}: {r['reason']}")
                 if len(job["report"]) > SHOWN and not args.errors:
                     print(f"  ... {len(job['report']) - SHOWN} more; give --errors FILE to list them all")
+                for r in job["notes"][:SHOWN]:
+                    print(f"  record {r['record']}: {r['reason']}" if r["record"] else f"  {r['reason']}")
+                if len(job["notes"]) > SHOWN:
+                    print(f"  ... {len(job['notes']) - SHOWN} more notes; give --json to list them all")
                 if job.get("error"):
                     print(f"  {job['error']}", file=sys.stderr)
             return 0 if job["state"] == "done" else 1

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app import __version__
 from app.core import config, files
-from app.services import history, importers, library, model, package
+from app.services import file_watch, history, importers, library, model, package
 from app.services import ops as opsmod
 from app.services import embedded_source, outbox
 from app.services.hub import HUB
@@ -50,6 +50,12 @@ def _shape_derived(found: object, doc_id: str, rev: int) -> dict | None:
 
 class StoreError(ValueError):
     pass
+
+
+class WouldOverwrite(StoreError):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 STYLE_NUMBERS = {"bond_length": (4.0, 72.0), "line_width": (0.1, 8.0), "bold_width": (0.5, 16.0)}
@@ -93,6 +99,10 @@ class Session:
     deriving: bool = False
     autosaved_rev: int = 0
     autosaved_at: float = field(default_factory=time.monotonic)
+    slot: str | None = None
+    closed: bool = False
+    disk: str | None = None
+    disk_stamp: tuple[int, int] | None = None
     opened: float = field(default_factory=time.time)
     applied: dict = field(default_factory=dict)
     lock: threading.RLock = field(default_factory=threading.RLock)
@@ -303,7 +313,7 @@ class Store:
         await self._announce("opened", s)
         return self.info(s)
 
-    async def open(self, path: str | Path, named: Path | None = None) -> dict:
+    async def open(self, path: str | Path, named: Path | None = None, ask: bool = False) -> dict:
         p = Path(path).expanduser()
         if not p.is_absolute():
             raise StoreError("Give the absolute path of the file to open.")
@@ -336,47 +346,75 @@ class Store:
             return {**self.info(s), "imported": str(own), "warnings": warnings}
         if p.suffix.lower() != package.EXT:
             raise StoreError(f"FormChem cannot open {p.suffix or 'this kind of'} files.")
+        copy_kept = await asyncio.to_thread(history.newer_copy, own, p, self.slots())
+        if ask and copy_kept:
+            return {"recovery": copy_kept}
+        read_at = file_watch.stamp(p)
         try:
             doc, media = await asyncio.to_thread(package.read, p)
         except package.PackageError as exc:
             raise StoreError(str(exc)) from exc
         steps = _take_journal(doc)
+        found = self.find_path(own)
+        if found is not None:
+            return self.info(found)
         s = self.add(doc, media, own)
+        s.disk, s.disk_stamp = doc.get("modified"), read_at
         if steps:
             with s.lock:
                 s.undo = steps
                 _trim_history(s)
         _remember(own)
         await self._announce("opened", s)
-        return self.info(s)
+        return {**self.info(s), **({"recovery": copy_kept} if copy_kept else {})}
 
-    async def recover(self, doc_id: str) -> dict:
-        if doc_id in self.sessions:
-            return self.info(self.sessions[doc_id])
+    def slots(self) -> set[str]:
+        return {s.slot for s in list(self.sessions.values()) if s.slot is not None}
+
+    def _holder(self, slot: str) -> Session | None:
+        return next((s for s in self.sessions.values() if s.slot == slot), None)
+
+    async def recover(self, slot: str) -> dict:
+        held = self._holder(slot)
+        if held is not None:
+            return self.info(held)
         try:
-            doc, media, original = await asyncio.to_thread(history.load_recovery, doc_id)
+            doc, media, original, disk = await asyncio.to_thread(history.load_recovery, slot)
         except FileNotFoundError as exc:
-            raise StoreError(f"There is nothing to recover for {doc_id}.") from exc
+            raise StoreError(f"There is nothing to recover for {slot}.") from exc
+        except ValueError as exc:
+            raise StoreError(str(exc)) from exc
+        held = self._holder(slot)
+        if held is not None:
+            return self.info(held)
         path = Path(original).expanduser() if original else None
         if path is not None and self.find_path(path) is not None:
             path = None
         s = self.add(doc, media, path, dirty=True)
-        if s.id != doc_id:
-            await asyncio.to_thread(history.clear_autosave, doc_id)
+        s.slot, s.disk = slot, disk
         await self._announce("opened", s)
         return {**self.info(s), "recovered": True}
 
+    async def discard_recovery(self, slot: str) -> dict:
+        if slot in self.slots():
+            raise StoreError("This recovery copy belongs to an open drawing.")
+        try:
+            await asyncio.to_thread(history.clear_autosave, slot)
+        except ValueError as exc:
+            raise StoreError(str(exc)) from exc
+        return {"discarded": slot}
+
     def versions(self, doc_id: str) -> list[dict]:
-        self.get(doc_id)
-        return history.list_versions(doc_id)
+        s = self.get(doc_id)
+        return history.list_versions(doc_id, s.path)
 
     def recovery(self) -> list[dict]:
-        return history.list_recovery(set(self.sessions))
+        return history.list_recovery(self.slots())
 
     async def restore(self, doc_id: str, version: str) -> dict:
         s = self.get(doc_id)
         try:
-            doc, media = await asyncio.to_thread(history.load_version, doc_id, version)
+            doc, media = await asyncio.to_thread(history.load_version, doc_id, version, s.path)
         except (FileNotFoundError, ValueError) as exc:
             raise StoreError(str(exc)) from exc
         with s.lock:
@@ -399,9 +437,16 @@ class Store:
             target = files.free_name(folder, base)
         return target
 
-    async def save_copy(self, doc_id: str, path: str | Path | None = None, name: str | None = None) -> dict:
+    @staticmethod
+    def _finished(given: Path, overwrite: bool, own: Path | None) -> Path:
+        target = files.with_suffix(given, package.EXT)
+        if target != given and target.exists() and not overwrite and target.resolve() != own:
+            raise WouldOverwrite("file-exists", f"{target.name} already exists.")
+        return target
+
+    async def save_copy(self, doc_id: str, path: str | Path | None = None, name: str | None = None, overwrite: bool = False) -> dict:
         s = self.get(doc_id)
-        target = files.with_suffix(Path(path).expanduser(), package.EXT) if path else self.default_target(s, name)
+        target = self._finished(Path(path).expanduser(), overwrite, s.path) if path else self.default_target(s, name)
         if not target.is_absolute():
             raise StoreError("Give the absolute path to save to.")
         if s.path is not None and target.resolve() == s.path:
@@ -420,17 +465,21 @@ class Store:
             _remember(written.resolve())
         return {"saved": str(written.resolve()), "rev": rev, "bytes": len(data), "copy": True, "modified": doc["modified"]}
 
-    async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None, writer=None) -> dict:
+    async def save(self, doc_id: str, path: str | Path | None = None, name: str | None = None, writer=None, overwrite: bool = False) -> dict:
         s = self.get(doc_id)
         target = Path(path).expanduser() if path else s.path if s.path is not None and not name else self.default_target(s, name)
         if not target.is_absolute():
             raise StoreError("Give the absolute path to save to.")
-        target = files.with_suffix(target, package.EXT)
+        target = self._finished(target, overwrite, s.path)
         if target.is_dir():
             raise StoreError(f"{target} is a folder.")
         other = self.find_path(target.resolve())
         if other is not None and other is not s:
             raise StoreError(f"{target.name} is open as another drawing; close it first.")
+        if s.path is not None and target.resolve() == s.path and await asyncio.to_thread(file_watch.changed_since, s):
+            if not overwrite:
+                raise WouldOverwrite("changed-on-disk", f"{target.name} holds changes that this drawing does not have.")
+            await asyncio.to_thread(self.keep_disk_version, s)
         with s.lock:
             rev = s.rev
             s.doc["modified"] = model.now_iso()
@@ -451,23 +500,34 @@ class Store:
             s.path = written.resolve()
             s.saved_rev = rev
             s.dirty = s.rev != rev
-            clean = not s.dirty
+            s.disk, s.disk_stamp = doc["modified"], file_watch.stamp(s.path)
+        await file_watch.settled(s, "save")
         version = None
         try:
-            version = await asyncio.to_thread(history.record_version, s.id, data)
+            version = await asyncio.to_thread(history.record_version, s.id, data, s.path)
         except OSError:
             log.exception("could not keep a version of %s", s.id)
-        if clean:
-            await asyncio.to_thread(history.mark_saved, s)
+        await asyncio.to_thread(history.mark_saved, s, rev)
         _remember(s.path)
-        await HUB.broadcast_all({"t": "saved", "doc": s.id, "rev": rev, "path": str(s.path), "modified": doc["modified"], "dirty": not clean})
+        with s.lock:
+            dirty = s.dirty
+        await HUB.broadcast_all({"t": "saved", "doc": s.id, "rev": rev, "path": str(s.path), "modified": doc["modified"], "dirty": dirty})
         return {"saved": str(s.path), "rev": rev, "bytes": len(data), "version": version, "modified": doc["modified"]}
+
+    @staticmethod
+    def keep_disk_version(s: Session) -> None:
+        try:
+            data = s.path.read_bytes()
+            if package.is_package(data):
+                history.record_version(s.id, data, s.path)
+        except OSError as exc:
+            raise StoreError(f"Could not keep a copy of the other version of {s.path.name}: {exc.strerror or exc}.") from exc
 
     async def close(self, doc_id: str) -> dict:
         s = self.get(doc_id)
         with self._lock:
             self.sessions.pop(doc_id, None)
-        await asyncio.to_thread(history.clear_autosave, doc_id)
+        await asyncio.to_thread(history.forget, s)
         await HUB.broadcast_all({"t": "closed", "doc": doc_id})
         return {"closed": doc_id, "dirty": s.dirty}
 

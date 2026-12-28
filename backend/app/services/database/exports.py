@@ -8,6 +8,7 @@ from pathlib import Path
 
 from rdkit import Chem
 
+from app.services.chem import labels
 from app.services.database import fields as fieldsmod
 from app.services.database import store
 from app.services.database.store import DatabaseError
@@ -102,8 +103,7 @@ def _sd_record(row, values: dict, columns: list[dict], v3000: bool) -> str:
         if mol is None:
             raise ValueError("the stored structure could not be read")
         mol.SetProp("_Name", "")
-        big = mol.GetNumAtoms() > 999 or mol.GetNumBonds() > 999
-        block = Chem.MolToV3KMolBlock(mol) if v3000 or big else Chem.MolToMolBlock(mol)
+        block = labels.molblock(mol, v3000)
     items = []
     for f in columns:
         value = values.get(f["name"])

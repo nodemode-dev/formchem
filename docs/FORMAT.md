@@ -255,7 +255,7 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | `show_number` | false | draw the atom number next to the atom, at 70 percent of the label size in the largest free gap (built from 0.14.0) |
 | `number` | absent | the atom number text, 1 to 8 characters (`"5"`, `"3a"`, `"C7"`); absent shows the atom's 1-based position in the fragment's `atoms` (built from 0.14.0). The 0.14.0 window always writes `number` when it turns a number on, and draws no number for `show_number` without `number`, so other writers should set both |
 | `color` | absent | colour override for the label and the atom's marks |
-| `data` | absent | free key-value pairs, kept through every round trip |
+| `data` | absent | free key-value pairs, kept through every round trip. `alias` holds the label a molfile gave as the alias of a real atom: while `label` is the same text, the atom counts as its `element` |
 
 ### Bonds
 
@@ -274,7 +274,7 @@ A fragment may hold several disconnected pieces (a salt is one fragment). Fields
 | `reacting` | absent | reaction centre mark: `"broken"`, `"formed"`, `"order"`, `"stereo"`, `"unchanged"`, `"centre"` (built from 0.5.0) |
 | `z` | 0 | stacking among the fragment's bonds at crossings; higher is in front. Bring to front sets it above the current maximum |
 | `color` | absent | colour override |
-| `data` | absent | free key-value pairs |
+| `data` | absent | free key-value pairs. `hollow` true on a hashed bond marks a hollow wedge that a flip turned round; the next flip gives the hollow wedge back |
 
 Order and display are orthogonal: a bold bond is still single; a dashed bond is single for display unless its order is `"hydrogen"`.
 

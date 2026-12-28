@@ -5,10 +5,12 @@ import statistics
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Iterator
+from xml.sax.saxutils import escape
 
 from rdkit import Chem
 
-from app.services.chem import DEFAULT_BOND_LENGTH, convert, geometry, query, report, warning
+from app.services.chem import DEFAULT_BOND_LENGTH, convert, formats, geometry, labels, query, report, spins, warning
 from app.services.chem.reactions import fresh_id
 from app.services.model import ELEMENTS
 
@@ -421,8 +423,12 @@ def read(source: str | bytes, is_path: bool, fmt: str, bond_length: float = DEFA
     from app.services.chem import io
     used = used if used is not None else set()
     ind = indigo()
+    held: dict[str, str] = {}
     try:
-        obj = _load(ind, source, is_path)
+        text = None
+        if fmt == "cdxml":
+            text, held = _hold_labels(Path(source).read_text(encoding="utf-8", errors="replace") if is_path else source.decode("utf-8", "replace") if isinstance(source, bytes) else source)
+        obj = _load(ind, source, is_path) if text is None else _load(ind, text, False)
         ket = json.loads(obj.json())
     except Exception as exc:
         return [], [], [warning("parse_failed", f"{fmt.upper()}: {exc}")]
@@ -455,6 +461,11 @@ def read(source: str | bytes, is_path: bool, fmt: str, bond_length: float = DEFA
     frame = _Frame(points, lengths, bond_length, origin)
     fragments: list[dict] = []
     for m in mols:
+        for a in _ket_atoms(m):
+            label = a.get("label")
+            if isinstance(label, str) and label not in held and not labels.WORD.fullmatch(label):
+                a["label"] = f"{labels.HELD}{len(held)}X"
+                held[a["label"]] = label
         part = json.dumps({"root": {"nodes": [{"$ref": "mol0"}]}, "mol0": m})
         is_query = False
         try:
@@ -484,6 +495,8 @@ def read(source: str | bytes, is_path: bool, fmt: str, bond_length: float = DEFA
                 continue
             frag = convert.from_mol(mol, bond_length, (0.0, 0.0), used=used)
         for a in frag["atoms"].values():
+            if a.get("label") in held:
+                a["label"] = held[a["label"]]
             listed = str(a.get("label") or "").split(",")
             if a.get("element") == "*" and len(listed) > 1 and all(s in ELEMENTS for s in listed):
                 a.pop("label")
@@ -557,19 +570,19 @@ def read(source: str | bytes, is_path: bool, fmt: str, bond_length: float = DEFA
     return fragments, objects, notes
 
 
-def _mol_node(ind, frag: dict, expansions: dict | None, members: dict | None, bl: float, notes: list[dict]) -> list[dict]:
+def _mol_node(ind, frag: dict, expansions: dict | None, members: dict | None, bl: float, notes: list[dict], held: dict[str, str]) -> list[dict]:
     from app.services.chem import io, v3000
     asks_query = query.has_query(frag) or bool(frag.get("rgroups"))
     if asks_query:
-        block, more = v3000.write(frag, expansions, members)
+        block, more = v3000.write(frag, expansions, members, held)
         notes.extend(more)
         loaders = ("loadQueryMolecule",)
     else:
-        mol, more = io._writable(frag, expansions)
+        mol, more = io._writable(frag, expansions, labels.TYPE, held)
         notes.extend(more)
         if frag.get("chiral") not in ("relative", "racemic"):
             mol.SetIntProp("_MolFileChiralFlag", 1)
-        block = Chem.MolToV3KMolBlock(mol, includeStereo=True, kekulize=True)
+        block = spins.write(mol, Chem.MolToV3KMolBlock(mol, includeStereo=True, kekulize=True))
         loaders = ("loadMolecule", "loadQueryMolecule")
     block = _rescale(block, frag)
     last = None
@@ -583,6 +596,42 @@ def _mol_node(ind, frag: dict, expansions: dict | None, members: dict | None, bl
         return _joined(mols) + [{"$rg": ket[k]} for k in ket if k.startswith("rg")]
     notes.append(warning("structure_dropped", f"A structure could not be converted ({last})."))
     return []
+
+
+def _ket_atoms(node: object) -> Iterator[dict]:
+    if isinstance(node, dict):
+        yield from (a for a in node.get("atoms") or [] if isinstance(a, dict))
+        node = [v for k, v in node.items() if k != "atoms"]
+    if isinstance(node, list):
+        for v in node:
+            yield from _ket_atoms(v)
+
+
+def _show_labels(xml: str, held: dict[str, str]) -> str:
+    for key, label in held.items():
+        xml = xml.replace(f'NodeType="GenericNickname" GenericNickname="{key}"', 'NodeType="Unspecified"').replace(f">{key}<", f">{escape(label)}<")
+    return xml
+
+
+def _hold_labels(xml: str) -> tuple[str | None, dict[str, str]]:
+    try:
+        root = ET.fromstring(xml.lstrip("\ufeff").encode("utf-8"))
+    except ET.ParseError:
+        return None, {}
+    held: dict[str, str] = {}
+    for n in root.iter("n"):
+        kind, runs = n.get("NodeType"), [s for s in n.iter("s") if s.text]
+        label = " ".join("".join(s.text for s in runs).split())
+        if not (kind == "Unspecified" and label in labels.TAKEN | {"R"} or kind == "GenericNickname" and label in ELEMENTS):
+            continue
+        key = f"{labels.HELD}{len(held)}X"
+        held[key] = label
+        for s in runs:
+            s.text = ""
+        runs[0].text = key
+        if n.get("GenericNickname"):
+            n.set("GenericNickname", key)
+    return ET.tostring(root, encoding="unicode") if held else None, held
 
 
 def _joined(mols: list[dict]) -> list[dict]:
@@ -630,10 +679,17 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
     bl = float(style.get("bond_length") or DEFAULT_BOND_LENGTH)
     notes: list[dict] = []
     ket: dict = {"root": {"nodes": []}}
-    n = 0
+    n = unread = 0
+    held: dict[str, str] = {}
     rgroups: dict[str, dict] = {}
     for frag in fragments:
-        for node in _mol_node(ind, frag, expansions, members, bl, notes):
+        for node in _mol_node(ind, frag, expansions, members, bl, notes, held):
+            for a in _ket_atoms(node):
+                text = held.get(str(a.get("label")))
+                if text is None or (text in labels.TAKEN or text == "R") and not binary:
+                    continue
+                a["label"] = text if text not in labels.TAKEN or text in query.GENERIC_SMARTS else "R"
+                unread += text in labels.TAKEN or text == "R"
             if "$rg" in node:
                 body = node["$rg"]
                 key = f"rg{(body.get('rlogic') or {}).get('number', len(rgroups) + 1)}"
@@ -695,7 +751,7 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
     if any(f.get("data") for f in fragments):
         notes.append(report.item("data_dropped", sum(1 for f in fragments if f.get("data")), "Structure data fields are not written to this format."))
     if not ket["root"]["nodes"]:
-        raise ValueError("there is nothing to write")
+        raise ValueError(next((n["text"] for n in notes if n.get("code") == "structure_dropped"), "there is nothing to write"))
     text = json.dumps(ket)
     if has_arrow:
         doc = None
@@ -718,9 +774,11 @@ def write(fragments: list[dict], objects: list[dict], style: dict, expansions: d
         if doc is None:
             raise ValueError("the drawing could not be converted")
     try:
-        out = base64.b64decode(doc.b64cdx()) if binary else doc.cdxml()
+        out = base64.b64decode(doc.b64cdx()) if binary else _show_labels(doc.cdxml(), held)
     except Exception as exc:
         raise ValueError(f"Indigo cannot write this drawing ({exc})") from exc
+    if unread:
+        notes.append(formats.labels_lost(unread, "CDX drawing"))
     if binary:
         notes.append(report.item("styles_dropped", 1, "Colours, fonts, bond styles and the page setup are not written; Indigo writes its own defaults."))
         return out, notes

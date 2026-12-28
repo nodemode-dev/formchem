@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from rdkit import Chem
 
 from app.services import model
-from app.services.chem import cdxio, cml, formats, ids, io, perceive, query, rdfio, report, rxnio, v3000, warning
+from app.services.chem import cdxio, cml, formats, ids, io, labels, perceive, query, rdfio, report, rxnio, spins, v3000, warning
 from app.services.chem.reactions import ReactionError
 
 SCOPES = ("page", "selection", "document")
@@ -121,9 +121,10 @@ def collect(doc: dict, scope: str = "page", page: str | None = None, ids_: list[
     return Scope(doc, fragments, annotations, steps, members, title)
 
 
-def features(frag: dict) -> dict[str, int]:
+def features(frag: dict, orders: tuple = (), marks: tuple = ()) -> dict[str, int]:
     atoms = [a for a in (frag.get("atoms") or {}).values() if isinstance(a, dict)]
     bonds = [b for b in (frag.get("bonds") or {}).values() if isinstance(b, dict)]
+    spins = [a.get("radical") for a in atoms]
     groups = [g for g in frag.get("stereo_groups") or [] if isinstance(g, dict) and g.get("kind") in ("and", "or")]
     return {
         "enhanced_stereo": len(groups) + (1 if frag.get("chiral") in ("relative", "racemic") else 0),
@@ -133,6 +134,11 @@ def features(frag: dict) -> dict[str, int]:
         "names": 1 if frag.get("name") else 0,
         "maps": sum(1 for a in atoms if a.get("map")),
         "styles": sum(1 for a in atoms + bonds if any(a.get(k) for k in STYLE_KEYS)),
+        "radicals": sum(1 for s in spins if s and s != "none"),
+        "singlets": spins.count("singlet"),
+        "special_bonds": sum(1 for b in bonds if b.get("order") in orders),
+        "hydrogen_bonds": sum(1 for b in bonds if b.get("order") == "hydrogen"),
+        "unknown_stereo": sum(1 for b in bonds if b.get("stereo") in marks),
     }
 
 
@@ -153,7 +159,9 @@ def needs_v3000(frag: dict) -> list[str]:
 
 
 LOSS_CODES = {"enhanced_stereo": "enhanced_stereo_lost", "query": "query_lost", "rgroups": "rgroups_lost", "data": "data_dropped",
-              "names": "names_dropped", "maps": "maps_dropped", "styles": "styles_dropped"}
+              "names": "names_dropped", "maps": "maps_dropped", "styles": "styles_dropped", "radicals": "radicals_lost", "singlets": "singlets_lost",
+              "special_bonds": "special_bonds_lost", "hydrogen_bonds": "special_bonds_lost", "unknown_stereo": "unknown_stereo_lost"}
+SPECIAL_BONDS = "Bonds of a special order (dative, zero-order, hydrogen, ionic or quadruple) that {fmt} cannot store are written as the nearest kind it has ({n})."
 LOSS_TEXTS = {
     "enhanced_stereo": "{n} enhanced stereo group{s} (AND, OR) {are} not stored in {fmt}; the centres are written as plain stereo.",
     "query": "{n} query feature{s} {are} not stored in {fmt}.",
@@ -162,6 +170,11 @@ LOSS_TEXTS = {
     "names": "{n} structure name{s} {are} not stored in {fmt}.",
     "maps": "{n} atom map number{s} {are} not stored in {fmt}.",
     "styles": "Colours, bond display and label styles of {n} atom{s} and bond{s} are not stored in {fmt}.",
+    "radicals": "Radicals are not stored in {fmt} ({n}); the atoms come back with hydrogens in their place. CDXML keeps them.",
+    "singlets": "Singlet radicals are not stored in {fmt} ({n}); they come back as triplets.",
+    "special_bonds": SPECIAL_BONDS,
+    "hydrogen_bonds": SPECIAL_BONDS,
+    "unknown_stereo": "Wavy and crossed bonds are not stored in {fmt} ({n}); the stereo they mark as unknown is lost.",
 }
 
 
@@ -180,10 +193,11 @@ class _Writer:
         self.steps_written: list[dict] = []
         self.name = formats.get(fmt)["name"]
 
-    def note_losses(self, frags: list[dict], lost: list[str]) -> None:
+    def note_losses(self, frags: list[dict], lost: list[str], fmt: str | None = None) -> None:
         totals: dict[str, int] = {}
+        orders, marks = formats.unkept(fmt or self.fmt)
         for f in frags:
-            for key, n in features(f).items():
+            for key, n in features(f, orders, marks).items():
                 if n and key in lost:
                     totals[key] = totals.get(key, 0) + n
         for key, n in totals.items():
@@ -227,14 +241,14 @@ class _Writer:
             text, more = v3000.write(frag, self.sc.expansions, self.sc.members)
             self.notes.extend(more)
             return text
-        mol, more = io._writable(frag, self.sc.expansions)
+        mol, more = io._writable(frag, self.sc.expansions, labels.ALIAS)
         self.notes.extend(more)
         mol.SetStereoGroups([])
         try:
-            return Chem.MolToMolBlock(mol, includeStereo=True, kekulize=True)
+            return spins.write(mol, Chem.MolToMolBlock(mol, includeStereo=True, kekulize=True))
         except Exception:
             self.notes.append(warning("cannot_kekulise", "Aromatic bonds were written as type 4 because the system cannot be kekulised."))
-            return Chem.MolToMolBlock(mol, includeStereo=True, kekulize=False)
+            return spins.write(mol, Chem.MolToMolBlock(mol, includeStereo=True, kekulize=False))
 
     def lost_for(self, version: str) -> list[str]:
         return formats.loses(self.fmt, version)
@@ -365,10 +379,17 @@ def _write_rdf(w: _Writer) -> str:
     return rdfio.write(records)
 
 
+def _labelled(frag: dict, conv) -> int:
+    atoms = frag.get("atoms") or {}
+    return sum(1 for aid in {*conv.generic, *conv.unknown} if atoms[aid].get("element") != "R#" and (atoms[aid].get("label") or atoms[aid].get("generic")))
+
+
 def _smiles_of(frag: dict, expansions: dict | None, cx: bool, coords: bool) -> tuple[str, list[dict]]:
     conv = perceive.prepare(frag, expansions)
     mol = ids.identifier_mol(conv.mol)
     notes = list(conv.warnings)
+    if not cx and (n := _labelled(frag, conv)):
+        notes.append(formats.labels_lost(n, "SMILES"))
     if conv.expanded:
         notes.append(warning("abbreviations_expanded", "Abbreviations are written as their full structures."))
     if not cx:
@@ -395,7 +416,11 @@ def _write_smiles(w: _Writer) -> str:
             continue
         w.notes.extend(more)
         w.steps_written.append(step)
-        in_steps.update(f["id"] for f in _step_frags(w, step))
+        stepped = _step_frags(w, step)
+        in_steps.update(f["id"] for f in stepped)
+        w.note_losses(stepped, [k for k in formats.loses("rsmiles") if k != "data"], "rsmiles")
+        if n := sum(_labelled(f, perceive.prepare(f, w.sc.expansions)) for f in stepped):
+            w.notes.append(formats.labels_lost(n, "SMILES"))
         lines.append(text)
     if w.fmt == "rsmiles":
         if not lines:

@@ -6,7 +6,7 @@ from rdkit.Chem import rdMolDescriptors, rdFingerprintGenerator
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
 from app.core.native import available
-from app.services.chem import mass
+from app.services.chem import labels, mass
 
 if available("rdkit"):
     RDLogger.DisableLog("rdApp.*")
@@ -99,8 +99,7 @@ def element_counts(mol: Chem.Mol) -> dict[str, int]:
 
 
 def molblock(mol: Chem.Mol) -> str:
-    v3000 = mol.GetNumAtoms() > 999 or mol.GetNumBonds() > 999 or bool(mol.GetStereoGroups())
-    return Chem.MolToV3KMolBlock(mol) if v3000 else Chem.MolToMolBlock(mol)
+    return labels.molblock(mol, bool(mol.GetStereoGroups()))
 
 
 def register_values(structure: dict | str) -> dict:

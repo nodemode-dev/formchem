@@ -1,0 +1,7 @@
+{
+  "0": "Bindinger av en spesiell orden (dative, nullteordens, hydrogen-, ioniske eller firedoble) som {0} ikke kan lagre, skrives som den nærmeste typen det har ({1}).",
+  "1": "Radikaler lagres ikke i {0} ({1}); atomene kommer tilbake med hydrogener i stedet. CDXML beholder dem.",
+  "2": "Singlettradikaler lagres ikke i {0} ({1}); de kommer tilbake som tripletter.",
+  "3": "Bølgede og kryssede bindinger lagres ikke i {0} ({1}); stereokjemien de merker som ukjent, går tapt.",
+  "4": "Generiske etiketter lagres ikke i {0} ({1}); de skrives som vilkårlige atomer."
+}

@@ -8,6 +8,7 @@ The desktop app is a thin Tauri 2 shell around the same window, with the engine 
 | `src-tauri/src/engine_start.rs` | The waits for the engine (90 s for its address, 10 s for the window key), the start-up failure sentences, the data folder and the engine log path |
 | `src-tauri/src/reveal.rs` | The splash: its rounded corners and the reveal of the main window once the page is ready |
 | `src-tauri/src/traffic_lights.rs` | The macOS overlay title bar with the traffic lights inset, kept in place on resize, focus and theme changes |
+| `src-tauri/src/close_guard.rs` | Holds the close of the last window, and macOS's Quit, until its page has asked about unsaved drawings; a page that does not answer for 8 seconds no longer holds it |
 | `src-tauri/src/win_job.rs` | The Windows job object that ends the engine with the app |
 | `src-tauri/src/packaged.rs` | Finds the engine folder: Resources/engine/formchem-engine in the app bundle, or engine/formchem-engine beside the program under `tauri dev`; without it the shell starts the sidecar |
 | `src-tauri/src/system_wayland.rs` | Linux AppImage only: restarts once with the system's Wayland libraries when the bundled ones cannot open a display (v0.16.0); `FORMCHEM_BUNDLED_WAYLAND=1` keeps the bundled copies |

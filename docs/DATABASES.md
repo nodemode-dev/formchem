@@ -129,7 +129,9 @@ The dialog shows the columns with their detected types. Map each to an existing 
 - New (an empty database) or Append: every good record becomes a new record; duplicates follow the database's rules, with "ask" read as "register anyway".
 - Merge: a record that matches an existing one, by structure (the duplicate rules) or by a field you name, updates that record's mapped fields; the rest are added.
 
-Check counts what would be added, updated and failed without writing anything. Import runs in the background with a progress line; Stop ends it part way and keeps what was imported. A bad record never stops an import: the report lists each failed record with its number in the file and a plain reason (RDKit's own words follow in brackets), and Copy Report copies it.
+Check counts what would be added, updated and failed without writing anything. Import runs in the background with a progress line; Stop ends it part way and keeps what was imported. A bad record never stops an import: the report lists each failed record with its number in the file and a plain reason (RDKit's own words follow in brackets), then notes on values and fields that were left out of records that did import, and Copy Report copies it.
+
+Numbers may use a point or a comma: `1,200` is read as 1200 and `1,5` as 1.5, and one value such as `1,5` makes every comma of that column a decimal one. IDs with leading zeros stay text, so `000290` keeps its zeros.
 
 ## Exporting records
 

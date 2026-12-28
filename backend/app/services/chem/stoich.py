@@ -87,6 +87,14 @@ def _fixed(comp: dict, mw: float | None, purity: float, table_density: float | N
     return None, None, None
 
 
+def _least(rows: list[dict]) -> dict | None:
+    found = None
+    for r in rows:
+        if r["mmol"] and (found is None or r["mmol"] / r["coefficient"] < found["mmol"] / found["coefficient"] * (1 - 1e-9)):
+            found = r
+    return found
+
+
 def compute(doc: dict, reaction: dict, step: dict, derived: dict | None) -> dict:
     st = step.get("stoich") if isinstance(step.get("stoich"), dict) else {}
     comps = st.get("components") if isinstance(st.get("components"), dict) else {}
@@ -113,15 +121,18 @@ def compute(doc: dict, reaction: dict, step: dict, derived: dict | None) -> dict
     users = [r for r in rows if r["role"] != "product"]
     reactants = [r for r in rows if r["role"] == "reactant"]
     scale = _pos(st.get("scale_mmol"))
-    limiting_set = st.get("limiting") if (by_id.get(st.get("limiting")) or {}).get("role") == "reactant" else None
+    limiting_set = st.get("limiting") if (by_id.get(st.get("limiting")) or {}).get("role") in ("reactant", "agent") else None
     if st.get("limiting") and not limiting_set:
         notes.append(warning("bad_limiting", "The chosen limiting reagent is not a reactant of this step."))
-    reference = None
-    if scale:
-        reference = scale
-    else:
-        pick = [by_id[limiting_set]] if limiting_set else []
-        for r in pick + users:
+    basis = by_id[limiting_set] if limiting_set else None
+    if basis is None and scale:
+        basis = next((r for r in reactants if not r["mmol"]), None)
+    basis = basis or _least([r for r in reactants if not r["equiv_entered"]]) or _least(reactants) or next(iter(reactants), None)
+    reference = scale
+    if scale and basis is not None:
+        basis["mmol"], basis["source"] = scale * (basis["equiv_entered"] or 1.0), "scale"
+    if not scale:
+        for r in ([basis] if basis else []) + users:
             if r["source"] and r["mmol"]:
                 reference = r["mmol"] / (r["equiv_entered"] or 1.0)
                 break
@@ -144,8 +155,7 @@ def compute(doc: dict, reaction: dict, step: dict, derived: dict | None) -> dict
                 r["volume_ml"] = r["mass_mg"] / r["density_g_ml"] / 1000
     limiting = by_id.get(limiting_set) if limiting_set else None
     if limiting is None:
-        ranked = [r for r in reactants if r["mmol"]]
-        limiting = min(ranked, key=lambda r: r["mmol"] / r["coefficient"]) if ranked else None
+        limiting = _least(reactants)
     for r in rows:
         r["limiting"] = limiting is not None and r is limiting
     target = st.get("product") if (by_id.get(st.get("product")) or {}).get("role") == "product" else next((r["id"] for r in rows if r["role"] == "product"), None)
