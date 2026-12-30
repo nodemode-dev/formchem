@@ -165,6 +165,21 @@ FormChem hosts Form extensions (Form Extension Contract, API 1): FormPortal inst
 - **Databases:** one SQLite file per database with plain-English tables, specified in [`docs/DATABASE.md`](docs/DATABASE.md); searches screen fingerprints in memory before RDKit confirms a match.
 - **Format:** `.fchem` is a zip package around `document.json`, specified in [`docs/FORMAT.md`](docs/FORMAT.md).
 
+<!-- formbench:start -->
+## FormBench
+
+<p>
+  <a href="https://formai.tools/benchmarks/formchem/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://formai.tools/benchmarks/formchem/score-dark.svg">
+      <img src="https://formai.tools/benchmarks/formchem/score.svg" alt="FormChem's current FormBench scores: Parity and Beyond" width="720">
+    </picture>
+  </a>
+</p>
+
+How FormChem compares with what it replaces and with its open rivals, check by check: [formai.tools/benchmarks/formchem](https://formai.tools/benchmarks/formchem/). The picture always shows the newest scores.
+<!-- formbench:end -->
+
 ## Download
 
 | Platform | Download | Release |
